@@ -70,7 +70,7 @@ void vsf_i2c_request_irq_handler(vsf_i2c_t *i2c_ptr,
                 temp_cmd &= ~VSF_I2C_CMD_STOP;
             }
             uint16_t data = i2c_request_ptr->buffer_ptr[i2c_request_ptr->idx - 1];
-            vsf_err_t ret = i2c_request_ptr->fn(i2c_ptr, data, temp_cmd);
+            vsf_err_t ret = i2c_request_ptr->fn(i2c_ptr, temp_cmd, data);
             VSF_HAL_ASSERT(ret == VSF_ERR_NONE);
         } else {
             cur_interrupt_mask = VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE;
@@ -106,7 +106,7 @@ vsf_err_t vsf_i2c_request_master_request(vsf_i2c_t *i2c_ptr,
     }
 
     vsf_protect_t orig = __vsf_i2c_protect();
-    vsf_err_t ret = i2c_request_ptr->fn(i2c_ptr, address, cmd);
+    vsf_err_t ret = i2c_request_ptr->fn(i2c_ptr, cmd, address);
     __vsf_i2c_unprotect(orig);
 
     return ret;
