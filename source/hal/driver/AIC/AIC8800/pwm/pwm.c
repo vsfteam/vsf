@@ -105,12 +105,13 @@ vsf_err_t vsf_hw_pwm_set(vsf_hw_pwm_t *hw_pwm_ptr, uint8_t channel, uint32_t per
     // TODO: support free timer
     // TODO: support same period
 
-    // search idle timer
-    if (hw_pwm_ptr->timer_mask == ((1 << VSF_HW_PWM0_TIMER_COUNT) - 1)) {
-        return VSF_ERR_FAIL;
-    }
     int timer_index = hw_pwm_ptr->pwm_map[channel];
     if ((timer_index < 0) || (timer_index >= VSF_HW_PWM0_TIMER_COUNT)) {
+        // search idle timer for an unmapped channel; a mapped channel
+        // reuses its timer even when all timers are allocated
+        if (hw_pwm_ptr->timer_mask == ((1 << VSF_HW_PWM0_TIMER_COUNT) - 1)) {
+            return VSF_ERR_FAIL;
+        }
         for (timer_index = 0; timer_index < VSF_HW_PWM0_TIMER_COUNT; timer_index++) {
             if (!(hw_pwm_ptr->timer_mask & (1 << timer_index))) {
                 hw_pwm_ptr->timer_mask |= (1 << timer_index);

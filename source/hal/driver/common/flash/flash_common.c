@@ -48,7 +48,7 @@ void vsf_flash_fini(vsf_flash_t *flash_ptr)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
-    VSF_HAL_ASSERT(flash_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(flash_ptr->op->fini != NULL);
 
     flash_ptr->op->fini(flash_ptr);
 }

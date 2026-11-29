@@ -48,7 +48,7 @@ void vsf_dma_fini(vsf_dma_t *dma_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
     VSF_HAL_ASSERT(dma_ptr->op != NULL);
-    VSF_HAL_ASSERT(dma_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(dma_ptr->op->fini != NULL);
 
     dma_ptr->op->fini(dma_ptr);
 }

@@ -174,7 +174,7 @@ void vsf_fifo2req_spi_irq_disable(vsf_fifo2req_spi_t *fifo2req_spi_ptr, vsf_spi_
 
     fifo2req_spi_ptr->irq_mask &= ~request_irq_mask;
     if (others_irq_mask) {
-        vsf_spi_irq_disable(fifo2req_spi_ptr->spi, irq_mask);
+        vsf_spi_irq_disable(fifo2req_spi_ptr->spi, others_irq_mask);
     }
 }
 

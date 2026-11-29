@@ -49,7 +49,7 @@ void vsf_rtc_fini(vsf_rtc_t *rtc_ptr)
 {
     VSF_HAL_ASSERT(rtc_ptr != NULL);
     VSF_HAL_ASSERT(rtc_ptr->op != NULL);
-    VSF_HAL_ASSERT(rtc_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(rtc_ptr->op->fini != NULL);
 
     rtc_ptr->op->fini(rtc_ptr);
 }

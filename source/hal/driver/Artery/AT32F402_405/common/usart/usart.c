@@ -92,6 +92,10 @@ vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_init)(
         VSF_HAL_ASSERT(false);
         return VSF_ERR_BUG;
     }
+    if (!cfg_ptr->baudrate) {
+        VSF_HAL_ASSERT(false);
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     clk_hz /= cfg_ptr->baudrate;
     if (clk_hz < 16 || clk_hz >= 0x10000) {
         VSF_HAL_ASSERT(false);

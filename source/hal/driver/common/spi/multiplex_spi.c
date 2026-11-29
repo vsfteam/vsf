@@ -409,7 +409,7 @@ vsf_err_t vsf_multiplex_spi_request_transfer(vsf_multiplex_spi_t *m_spi_ptr,
     VSF_HAL_ASSERT(count > 0);
     if (m_spi_ptr->request.count != 0) {
         VSF_HAL_ASSERT(0);  // The last transfer was not completed
-        return VSF_ERR_NONE;
+        return VSF_ERR_FAIL;
     }
 
     m_spi_ptr->request.out_buffer_ptr = out_buffer_ptr;
@@ -466,6 +466,9 @@ vsf_spi_status_t vsf_multiplex_spi_status(vsf_multiplex_spi_t *m_spi_ptr)
         vsf_protect_t state = vsf_multiplex_spi_protect();
             result = vsf_spi_status(spi_info_ptr->spi);
         vsf_multiplex_spi_unprotect(state);
+    } else if (m_spi_ptr->request.count != 0) {
+        // request queued but the shared spi is held by another instance
+        result.is_busy = 1;
     }
 
     return result;

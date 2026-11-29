@@ -464,7 +464,7 @@ void vsf_hw_i2s_tx_fini(vsf_hw_i2s_t *hw_i2s_ptr)
         __NOP(); __NOP(); __NOP();
     }
 
-    if (!hw_i2s_ptr->tx.path_opened) {
+    if (!hw_i2s_ptr->rx.path_opened) {
         if (0 == hw_i2s_const->idx) {
             reg->aud_intf_i2s_cfg0 &= ~AUD_PROC_I2S_ENABLE_0;
         } else {

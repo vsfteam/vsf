@@ -48,7 +48,7 @@ void vsf_wdt_fini(vsf_wdt_t *wdt_ptr)
 {
     VSF_HAL_ASSERT(wdt_ptr != NULL);
     VSF_HAL_ASSERT(wdt_ptr->op != NULL);
-    VSF_HAL_ASSERT(wdt_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(wdt_ptr->op->fini != NULL);
 
     wdt_ptr->op->fini(wdt_ptr);
 }

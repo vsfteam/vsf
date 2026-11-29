@@ -69,6 +69,7 @@ typedef struct vsf_hw_adc_t {
 #endif
 
     vsf_adc_cfg_t           cfg;
+    vsf_adc_isr_t           user_isr;
 
     vsf_teda_t              teda;
 
@@ -384,7 +385,7 @@ static void __vsf_hw_adc_request_isr_handler(void *target, vsf_adc_t *adc_ptr, v
     } else {
         hw_adc_ptr->status.is_busy = 0;
         vsf_hw_adc_irq_disable(hw_adc_ptr, VSF_ADC_IRQ_MASK_CPL);
-        vsf_adc_isr_t *isr = &hw_adc_ptr->cfg.isr;
+        vsf_adc_isr_t *isr = &hw_adc_ptr->user_isr;
         hw_adc_ptr->buffer_ptr = hw_adc_ptr->request.buf;
         if (NULL != isr->handler_fn) {
             isr->handler_fn(isr->target_ptr, adc_ptr, VSF_ADC_IRQ_MASK_CPL);
@@ -401,6 +402,7 @@ static void __vsf_hw_adc_req_init(vsf_hw_adc_t *hw_adc_ptr, void *buffer_ptr, ui
 
     if (    (hw_adc_ptr->cfg.isr.handler_fn != NULL)
         &&  (hw_adc_ptr->cfg.isr.handler_fn != __vsf_hw_adc_request_isr_handler)) {
+        hw_adc_ptr->user_isr = hw_adc_ptr->cfg.isr;
         hw_adc_ptr->cfg.isr.handler_fn = __vsf_hw_adc_request_isr_handler;
     }
 }
