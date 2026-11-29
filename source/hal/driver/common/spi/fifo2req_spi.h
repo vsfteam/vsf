@@ -72,6 +72,8 @@ vsf_class(vsf_fifo2req_spi_t) {
         
         vsf_spi_isr_t isr;
         vsf_spi_irq_mask_t irq_mask;
+        uint_fast32_t tx_transferred_count;
+        uint_fast32_t rx_transferred_count;
     )
 };
 
