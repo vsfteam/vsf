@@ -99,7 +99,9 @@ vsf_class(vsf_multiplex_i2c_t) {
         vsf_slist_node_t slist_node;
         vsf_i2c_cfg_t cfg;
         vsf_i2c_irq_mask_t irq_mask;
+        uint_fast16_t transferred_count;
         uint8_t id;
+        bool is_inited;
 
         struct {
             vsf_i2c_cmd_t cmd;
