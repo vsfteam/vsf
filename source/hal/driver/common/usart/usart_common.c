@@ -48,7 +48,7 @@ void vsf_usart_fini(vsf_usart_t *usart_ptr)
 {
     VSF_HAL_ASSERT(usart_ptr != NULL);
     VSF_HAL_ASSERT(usart_ptr->op != NULL);
-    VSF_HAL_ASSERT(usart_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(usart_ptr->op->fini != NULL);
 
     usart_ptr->op->fini(usart_ptr);
 }
