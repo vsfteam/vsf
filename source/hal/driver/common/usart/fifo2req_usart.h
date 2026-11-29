@@ -78,6 +78,8 @@ vsf_class(vsf_fifo2req_usart_t) {
 
         vsf_usart_isr_t isr;
         vsf_usart_irq_mask_t irq_mask;
+        bool rx_active;
+        bool tx_active;
     )
 };
 
