@@ -56,8 +56,8 @@
 #   ifndef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_START
 #       define VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_START          1
 #   endif
-#   ifndef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP_RESTART
-#       define VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP_RESTART   1
+#   ifndef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP
+#       define VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP           1
 #   endif
 #   ifndef VSF_I2C_CFG_CAPABILITY_SUPPORT_RESTART
 #       define VSF_I2C_CFG_CAPABILITY_SUPPORT_RESTART           1
@@ -104,7 +104,7 @@ vsf_i2c_capability_t vsf_real_i2c_capability(vsf_real_i2c_t *i2c_ptr)
     vsf_i2c_capability_t i2c_capability = {
         .irq_mask                   = VSF_I2C_CFG_CAPABILITY_IRQ_MASK,
         .support_no_start           = VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_START,
-        .support_no_stop_restart    = VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP_RESTART,
+        .support_no_stop            = VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP,
         .support_restart            = VSF_I2C_CFG_CAPABILITY_SUPPORT_RESTART,
         .max_transfer_size          = VSF_I2C_CFG_CAPABILITY_MAX_TRANSFER_SIZE,
         .min_transfer_size          = VSF_I2C_CFG_CAPABILITY_MIN_TRANSFER_SIZE,
@@ -162,7 +162,7 @@ vsf_i2c_irq_mask_t vsf_real_i2c_irq_clear(vsf_real_i2c_t *i2c_ptr, vsf_i2c_irq_m
 #undef VSF_I2C_CFG_REIMPLEMENT_API_IRQ_CLEAR
 #undef VSF_I2C_CFG_CAPABILITY_IRQ_MASK
 #undef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_START
-#undef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP_RESTART
+#undef VSF_I2C_CFG_CAPABILITY_SUPPORT_NO_STOP
 #undef VSF_I2C_CFG_CAPABILITY_SUPPORT_RESTART
 #undef VSF_I2C_CFG_CAPABILITY_MAX_TRANSFER_SIZE
 #undef VSF_I2C_CFG_CAPABILITY_MIN_TRANSFER_SIZE
