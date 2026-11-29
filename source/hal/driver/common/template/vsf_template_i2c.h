@@ -392,8 +392,24 @@ enum {
 /**
  * \~english
  * @brief Predefined VSF I2C commands that can be reimplemented in specific HAL drivers.
+ *
+ * @note A START / RESTART / STOP condition is generated ONLY if the matching bit
+ *       (VSF_I2C_CMD_START / VSF_I2C_CMD_RESTART / VSF_I2C_CMD_STOP) is set in cmd.
+ *       A driver must never generate a condition that is not requested. In particular,
+ *       if neither VSF_I2C_CMD_STOP nor VSF_I2C_CMD_RESTART is set, the transaction is
+ *       left open (the bus is kept) and can be continued by a subsequent request.
+ *       Exception: when a request is aborted by a master error, some controllers force
+ *       a STOP condition in hardware (see the note in vsf_i2c_master_request).
  * \~chinese
  * @brief 预定义的 VSF I2C 命令，可以在具体的 HAL 驱动中重新实现。
+ *
+ * @note 只有当 cmd 中对应的命令位（VSF_I2C_CMD_START / VSF_I2C_CMD_RESTART /
+ *       VSF_I2C_CMD_STOP）置位时，才会产生 START / RESTART / STOP 条件。
+ *       驱动绝不能自行产生未被请求的条件。特别是，当 VSF_I2C_CMD_STOP 和
+ *       VSF_I2C_CMD_RESTART 都未置位时，事务保持打开（总线被占用保持），
+ *       可以由后续请求继续。
+ *       例外：当请求被主机错误中止时，部分控制器的硬件会强制产生 STOP 条件
+ *       （参见 vsf_i2c_master_request 的说明）。
  */
 #if VSF_I2C_CFG_REIMPLEMENT_TYPE_CMD == DISABLED
 typedef enum vsf_i2c_cmd_t {
@@ -1218,6 +1234,10 @@ extern vsf_i2c_capability_t vsf_i2c_capability(vsf_i2c_t *i2c_ptr);
  * @note When count is non-zero, buffer_ptr must not be NULL.
  *       The variables pointed to by cur_cmd_ptr and offset_ptr must be cleared before the first call.
  *       When fsm_rt_on_going is returned, continue calling this function until completion.
+ *       cmd follows the same START / RESTART / STOP semantics as vsf_i2c_master_request
+ *       (conditions are generated only when the matching bit is set). After fsm_rt_err (NAK),
+ *       the transaction may have ended without a STOP condition; the next transfer must set
+ *       VSF_I2C_CMD_START.
  *
  * \~chinese
  * @brief I2C 主机进行一次 FIFO 传输
@@ -1235,6 +1255,9 @@ extern vsf_i2c_capability_t vsf_i2c_capability(vsf_i2c_t *i2c_ptr);
  * @note 当 count 不为 0 时，buffer_ptr 不能为空指针。
  *       cur_cmd_ptr 和 offset_ptr 指向的变量在第一次调用之前必须清零。
  *       当返回 fsm_rt_on_going 时，需要继续调用此函数直到完成。
+ *       cmd 遵循与 vsf_i2c_master_request 相同的 START / RESTART / STOP 语义（只有对应
+ *       命令位置位时才产生相应条件）。返回 fsm_rt_err（NAK）后，事务可能在没有 STOP
+ *       条件的情况下结束；下一次传输必须置位 VSF_I2C_CMD_START。
  */
 extern fsm_rt_t vsf_i2c_master_fifo_transfer(vsf_i2c_t *i2c_ptr,
                                              uint16_t address,
@@ -1287,6 +1310,18 @@ extern uint_fast16_t vsf_i2c_slave_fifo_transfer(vsf_i2c_t *i2c_ptr,
  *       such as VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK / VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT.
  *       buffer_ptr must remain valid until completion is signaled. For the interrupt events
  *       see @ref vsf_i2c_irq_mask_t.
+ * @note START / RESTART / STOP conditions are generated only when the matching bit is set
+ *       in cmd (see @ref vsf_i2c_cmd_t). If neither VSF_I2C_CMD_STOP nor
+ *       VSF_I2C_CMD_RESTART is set, the transaction is left open and can be continued by
+ *       a later request.
+ * @note When the request ends with a master error (see VSF_I2C_IRQ_MASK_MASTER_ERR), the
+ *       controller aborts the transaction and the bus is left in a hardware-dependent state:
+ *       some controllers (e.g. the STM32 v2 I2C IP and the Synopsys DW_apb_i2c) unconditionally
+ *       generate a STOP when aborting on a NACK, others may leave the transaction open with no
+ *       STOP on the bus (refer to I2C-bus specification UM10204: after a NACK the master can
+ *       generate either a STOP or a repeated START). Whether a STOP is issued after an error
+ *       must not be relied upon in either direction. The next request must set
+ *       VSF_I2C_CMD_START to start a new transaction on the bus.
  *
  * \~chinese
  * @brief I2C 主机请求一次传输
@@ -1303,6 +1338,15 @@ extern uint_fast16_t vsf_i2c_slave_fifo_transfer(vsf_i2c_t *i2c_ptr,
  *       VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE，或主机错误掩码如
  *       VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK / VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT 通知。
  *       buffer_ptr 在完成通知之前必须保持有效。具体的中断事件请参考 @ref vsf_i2c_irq_mask_t。
+ * @note 只有当 cmd 中对应的命令位置位时才会产生 START / RESTART / STOP 条件（参见
+ *       @ref vsf_i2c_cmd_t）。如果 VSF_I2C_CMD_STOP 和 VSF_I2C_CMD_RESTART 都未置位，
+ *       事务保持打开，可以由后续请求继续。
+ * @note 当请求以主机错误结束（参见 VSF_I2C_IRQ_MASK_MASTER_ERR）时，控制器会中止事务，
+ *       总线处于依赖硬件的状态：部分控制器（如 STM32 v2 I2C IP 和 Synopsys DW_apb_i2c）
+ *       在 NACK 中止时会无条件产生 STOP，另一些则可能让事务保持打开、总线上没有 STOP
+ *       （参考 I2C 总线规范 UM10204：收到 NAK 后，主机可以产生 STOP 或者重复 START）。
+ *       任何一方都不应依赖错误后是否产生了 STOP。下一个请求必须置位 VSF_I2C_CMD_START
+ *       以在总线上开始新的事务。
  */
 extern vsf_err_t vsf_i2c_master_request(vsf_i2c_t *i2c_ptr,
                                         uint16_t address,

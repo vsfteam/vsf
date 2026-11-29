@@ -162,5 +162,52 @@ vsf_eth_capability_t vsf_eth_capability(vsf_eth_t *eth_ptr)
     return eth_ptr->op->capability(eth_ptr);
 }
 
+
+vsf_eth_irq_mask_t vsf_eth_irq_clear(vsf_eth_t *eth_ptr, vsf_eth_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(eth_ptr != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op->irq_clear != NULL);
+
+    return eth_ptr->op->irq_clear(eth_ptr, irq_mask);
+}
+
+vsf_err_t vsf_eth_phy_read_reg(vsf_eth_t *eth_ptr, uint16_t reg_addr, uint32_t *value_ptr)
+{
+    VSF_HAL_ASSERT(eth_ptr != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op->phy_read_reg != NULL);
+
+    return eth_ptr->op->phy_read_reg(eth_ptr, reg_addr, value_ptr);
+}
+
+vsf_err_t vsf_eth_phy_write_reg(vsf_eth_t *eth_ptr, uint16_t reg_addr, uint32_t value)
+{
+    VSF_HAL_ASSERT(eth_ptr != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op->phy_write_reg != NULL);
+
+    return eth_ptr->op->phy_write_reg(eth_ptr, reg_addr, value);
+}
+
+vsf_err_t vsf_eth_phy_set_mode(vsf_eth_t *eth_ptr, vsf_eth_phy_mode_t mode)
+{
+    VSF_HAL_ASSERT(eth_ptr != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op->phy_set_mode != NULL);
+
+    return eth_ptr->op->phy_set_mode(eth_ptr, mode);
+}
+
+vsf_err_t vsf_eth_phy_get_link_status(vsf_eth_t *eth_ptr, vsf_eth_phy_mode_t *phy_mode_ptr)
+{
+    VSF_HAL_ASSERT(eth_ptr != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op != NULL);
+    VSF_HAL_ASSERT(eth_ptr->op->phy_get_link_status != NULL);
+
+    return eth_ptr->op->phy_get_link_status(eth_ptr, phy_mode_ptr);
+}
+
 #endif /* VSF_ETH_CFG_MULTI_CLASS == ENABLED */
+
 #endif /* VSF_HAL_USE_ETH == ENABLED */

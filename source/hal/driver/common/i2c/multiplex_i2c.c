@@ -40,6 +40,15 @@
 #define vsf_multiplex_i2c_protect               vsf_protect(VSF_MULTIPLEX_I2C_PROTECT_LEVEL)
 #define vsf_multiplex_i2c_unprotect             vsf_unprotect(VSF_MULTIPLEX_I2C_PROTECT_LEVEL)
 
+// Irqs the multiplexer itself needs on the shared i2c to detect request
+// completion and errors (including NAK). They are always enabled regardless
+// of the current holder's irq_mask: hardware drivers only report events that
+// have been enabled, so without these a NAK would never release the holder
+// and the multiplexer would stall.
+#define VSF_I2C_MULTIPLEX_INTERNAL_IRQ_MASK     (VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE    \
+                                              |   VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT          \
+                                              |   VSF_I2C_IRQ_MASK_MASTER_ERR)
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -101,10 +110,13 @@ static vsf_err_t __m_i2c_reconfig_and_request(vsf_multiplex_i2c_t *m_i2c_ptr, bo
 
         while (fsm_rt_cpl != vsf_i2c_enable(multiplexer->i2c_ptr));
 
+        // completion/error detection must work even if the current holder
+        // does not enable these irqs itself
+        vsf_i2c_irq_enable(multiplexer->i2c_ptr, VSF_I2C_MULTIPLEX_INTERNAL_IRQ_MASK);
         if (m_i2c_ptr->irq_mask != 0) {
             vsf_i2c_irq_enable(multiplexer->i2c_ptr, m_i2c_ptr->irq_mask);
-            multiplexer->irq_mask = m_i2c_ptr->irq_mask;
         }
+        multiplexer->irq_mask = m_i2c_ptr->irq_mask;
     } else {
         if (multiplexer->irq_mask != m_i2c_ptr->irq_mask) {
             if (multiplexer->irq_mask != 0) {
@@ -140,15 +152,20 @@ static void __i2c_isr_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq_
     //   Acknowledge signal. The master can then generate either a STOP condition to abort the
     //   transfer, or a repeated START condition to start a new transfer.
     //
-    // The current request may end without generating a STOP when the NAK is received.
-    // So the next request must have START.
-    vsf_i2c_irq_mask_t cpl_irq_mask = VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT
-                                    | VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT
-                                    | VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK
-                                    | VSF_I2C_IRQ_MASK_MASTER_ARBITRATION_LOST
-                                    | VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE;
+    // A request can end without a STOP condition on the bus in two cases:
+    //  - a master error (NAK and the like) aborted the transaction, so even a requested
+    //    STOP may not have been generated;
+    //  - VSF_I2C_CMD_STOP was not set and the transaction is intentionally left open.
+    // In the first case the holder is always released, because the aborted request will
+    // never complete. In the second case the holder keeps the bus and is only released
+    // after a completed request that ends with a STOP. In both cases the next request
+    // must set VSF_I2C_CMD_START (see the template contract in vsf_template_i2c.h).
+    vsf_i2c_irq_mask_t err_irq_mask = VSF_I2C_IRQ_MASK_MASTER_ERR;
+    vsf_i2c_irq_mask_t cpl_irq_mask = VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE
+                                    | VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT;
 
-    if ((irq_mask & cpl_irq_mask) && (m_i2c_ptr->request.cmd & VSF_I2C_CMD_STOP)) {
+    if (((irq_mask & err_irq_mask) != 0)
+     || (((irq_mask & cpl_irq_mask) != 0) && (m_i2c_ptr->request.cmd & VSF_I2C_CMD_STOP))) {
         vsf_multiplex_i2c_t *new_m_i2c_ptr;
 
         vsf_protect_t state = vsf_multiplex_i2c_protect();

@@ -88,7 +88,7 @@ typedef struct VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) {
     const VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_const_t) *const_param;
     struct {
         vsf_spi_isr_t           isr;
-        vsf_i2c_irq_mask_t      irq_mask;
+        vsf_spi_irq_mask_t     irq_mask;
         vsf_hw_spi_dma_t        tx;            // TX DMA context
         vsf_hw_spi_dma_t        rx;            // RX DMA context
         uint32_t                transfer_count; // Total transfer count

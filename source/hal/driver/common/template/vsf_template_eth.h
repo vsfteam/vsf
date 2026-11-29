@@ -593,6 +593,7 @@ enum {
                          | VSF_ETH_IRQ_MASK_TX_COMPLETE
                          | VSF_ETH_IRQ_MASK_SG_RX_AVAILABLE
                          | VSF_ETH_IRQ_MASK_SG_TX_COMPLETE
+                         | VSF_ETH_IRQ_MASK_PHY_LINK_CHANGE
                          | VSF_ETH_IRQ_MASK_ERROR,
 #endif
 };
@@ -1066,7 +1067,7 @@ extern vsf_err_t vsf_eth_recv_sg_request(vsf_eth_t *eth_ptr, vsf_eth_recv_sg_buf
  * @param[in] eth_ptr: a pointer to structure @ref vsf_eth_t
  * @param[in] ctrl_ptr: pointer to the control command, refer to @ref vsf_eth_ctrl_t
  * @param[in] param: control command parameter, the specific type depends on the control command
- *                   For example, VSF_ETH_CTRL_SET_MAC_ADDRESS requires a uint8_t* type parameter
+ *                   For example, VSF_ETH_CTRL_GET_MAC_ADDRESS requires a uint8_t* type parameter
  * @return vsf_err_t: VSF_ERR_NONE if control command was executed successfully, or a negative error code
  *
  * \~chinese

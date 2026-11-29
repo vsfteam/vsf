@@ -230,6 +230,32 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_get_time)(
     return VSF_ERR_NONE;
 }
 
+// convert Unix epoch seconds (1970-01-01 based, matching the hardware counter
+// read back by _rtc_get_time) to calendar fields; civil_from-days algorithm
+static void __rp2040_rtc_epoch_to_tm(uint64_t seconds, vsf_rtc_tm_t *rtc_tm)
+{
+    uint64_t days = seconds / 86400;
+    uint32_t secs_of_day = (uint32_t)(seconds % 86400);
+
+    rtc_tm->tm_hour = secs_of_day / 3600;
+    rtc_tm->tm_min  = (secs_of_day % 3600) / 60;
+    rtc_tm->tm_sec  = secs_of_day % 60;
+
+    // 1970-01-01 is a Thursday
+    rtc_tm->tm_wday = (uint8_t)((days + 4) % 7);
+
+    int64_t z = (int64_t)days + 719468;
+    int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    uint64_t doe = (uint64_t)(z - era * 146097);
+    uint64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t y = (int64_t)yoe + era * 400;
+    uint64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    uint32_t mp = (uint32_t)((5 * doy + 2) / 153);
+    rtc_tm->tm_mday = (uint8_t)(doy - (153 * mp + 2) / 5 + 1);
+    rtc_tm->tm_mon  = (uint8_t)(mp < 10 ? mp + 3 : mp - 9);
+    rtc_tm->tm_year = (uint16_t)(y + (rtc_tm->tm_mon <= 2));
+}
+
 vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_set_time)(
     VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_t) *rtc_ptr,
     vsf_rtc_time_t seconds,
@@ -240,11 +266,22 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_set_time)(
 
     rtc_hw_t *reg = rtc_ptr->reg;
 
+    // setup_0/setup_1 are calendar field registers (see _rtc_set above),
+    // NOT a raw seconds counter: convert first
+    vsf_rtc_tm_t rtc_tm;
+    __rp2040_rtc_epoch_to_tm(seconds, &rtc_tm);
+
     reg->ctrl = 0;
     __rp2040_rtc_wait_not_active(reg);
 
-    reg->setup_0 = (uint32_t)(seconds & 0xFFFFFFFF);
-    reg->setup_1 = (uint32_t)(seconds >> 32);
+    reg->setup_0 = ((uint32_t)(rtc_tm.tm_year & 0xFFF) << RTC_SETUP_0_YEAR_LSB)
+                 | ((uint32_t)(rtc_tm.tm_mon  & 0xF)   << RTC_SETUP_0_MONTH_LSB)
+                 | ((uint32_t)(rtc_tm.tm_mday & 0x1F)  << RTC_SETUP_0_DAY_LSB);
+
+    reg->setup_1 = ((uint32_t)(rtc_tm.tm_wday & 0x7)   << RTC_SETUP_1_DOTW_LSB)
+                 | ((uint32_t)(rtc_tm.tm_hour & 0x1F)  << RTC_SETUP_1_HOUR_LSB)
+                 | ((uint32_t)(rtc_tm.tm_min  & 0x3F)  << RTC_SETUP_1_MIN_LSB)
+                 | ((uint32_t)(rtc_tm.tm_sec  & 0x3F)  << RTC_SETUP_1_SEC_LSB);
 
     reg->ctrl = RTC_CTRL_LOAD_BITS | RTC_CTRL_RTC_ENABLE_BITS;
     __rp2040_rtc_wait_active(reg);
