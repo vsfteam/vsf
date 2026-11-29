@@ -35,6 +35,13 @@
 
 #define VSF_USART_IMP_DEC_EXTERN_OP     ENABLED
 
+#ifndef VSF_FIFO2REQ_USART_PROTECT_LEVEL
+#   define VSF_FIFO2REQ_USART_PROTECT_LEVEL     interrupt
+#endif
+
+#define vsf_fifo2req_usart_protect      vsf_protect(VSF_FIFO2REQ_USART_PROTECT_LEVEL)
+#define vsf_fifo2req_usart_unprotect    vsf_unprotect(VSF_FIFO2REQ_USART_PROTECT_LEVEL)
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -70,33 +77,43 @@ static void __vsf_fifo2req_usart_isr_handler(void * target_ptr,
     VSF_HAL_ASSERT(usart_ptr != NULL);
 
     vsf_usart_irq_mask_t current_irq_mask = irq_mask & ~(VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX);
+    vsf_usart_isr_t isr;
 
-    if (irq_mask & VSF_USART_IRQ_MASK_RX) {
-        if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_RX_CPL) {
-            if (__vsf_fifo2req_usart_process(&fifo2req_ptr->rx, usart_ptr, vsf_usart_rxfifo_read)) {
-                vsf_usart_irq_disable(usart_ptr, VSF_USART_IRQ_MASK_RX);
-                current_irq_mask |= VSF_USART_IRQ_MASK_RX_CPL;
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        if (irq_mask & VSF_USART_IRQ_MASK_RX) {
+            if (fifo2req_ptr->rx_active) {
+                if (__vsf_fifo2req_usart_process(&fifo2req_ptr->rx, usart_ptr, vsf_usart_rxfifo_read)) {
+                    vsf_usart_irq_disable(usart_ptr, VSF_USART_IRQ_MASK_RX);
+                    fifo2req_ptr->rx_active = false;
+                    if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_RX_CPL) {
+                        current_irq_mask |= VSF_USART_IRQ_MASK_RX_CPL;
+                    }
+                }
+            } else if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_RX) {
+                current_irq_mask |= VSF_USART_IRQ_MASK_RX;
             }
-        } else {
-            current_irq_mask |= VSF_USART_IRQ_MASK_RX;
         }
-    }
 
-    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
-        if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_TX_CPL) {
-            if (__vsf_fifo2req_usart_process(&fifo2req_ptr->tx, usart_ptr, vsf_usart_txfifo_write)) {
-                vsf_usart_irq_disable(usart_ptr, VSF_USART_IRQ_MASK_TX);
-                current_irq_mask |= VSF_USART_IRQ_MASK_TX_CPL;
+        if (irq_mask & VSF_USART_IRQ_MASK_TX) {
+            if (fifo2req_ptr->tx_active) {
+                if (__vsf_fifo2req_usart_process(&fifo2req_ptr->tx, usart_ptr, vsf_usart_txfifo_write)) {
+                    vsf_usart_irq_disable(usart_ptr, VSF_USART_IRQ_MASK_TX);
+                    fifo2req_ptr->tx_active = false;
+                    if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_TX_CPL) {
+                        current_irq_mask |= VSF_USART_IRQ_MASK_TX_CPL;
+                    }
+                }
+            } else if (fifo2req_ptr->irq_mask & VSF_USART_IRQ_MASK_TX) {
+                current_irq_mask |= VSF_USART_IRQ_MASK_TX;
             }
-        } else {
-            current_irq_mask |= VSF_USART_IRQ_MASK_TX;
         }
-    }
+
+        isr = fifo2req_ptr->isr;
+    vsf_fifo2req_usart_unprotect(state);
 
     if (current_irq_mask & VSF_USART_IRQ_ALL_BITS_MASK) {
-        vsf_usart_isr_t *isr_ptr = &fifo2req_ptr->isr;
-        if (isr_ptr->handler_fn != NULL) {
-            isr_ptr->handler_fn(isr_ptr->target_ptr, (vsf_usart_t *)fifo2req_ptr, current_irq_mask);
+        if (isr.handler_fn != NULL) {
+            isr.handler_fn(isr.target_ptr, (vsf_usart_t *)fifo2req_ptr, current_irq_mask);
         }
     }
 }
@@ -120,6 +137,7 @@ vsf_err_t vsf_fifo2req_usart_init(vsf_fifo2req_usart_t * fifo2req_usart_ptr,
     VSF_HAL_ASSERT(cfg_ptr != NULL);
 
     vsf_usart_cfg_t request_cfg = *cfg_ptr;
+    vsf_usart_isr_t orig_isr = fifo2req_usart_ptr->isr;
 
     fifo2req_usart_ptr->isr = request_cfg.isr;
     request_cfg.isr.handler_fn = __vsf_fifo2req_usart_isr_handler;
@@ -130,8 +148,15 @@ vsf_err_t vsf_fifo2req_usart_init(vsf_fifo2req_usart_t * fifo2req_usart_ptr,
         vsf_usart_capability_t capability = vsf_usart_capability(fifo2req_usart_ptr->usart);
         vsf_usart_irq_mask_t irq_mask = capability.irq_mask & (VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX);
         if (irq_mask != (VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX)) {
+            vsf_usart_fini(fifo2req_usart_ptr->usart);
+            fifo2req_usart_ptr->isr = orig_isr;
             return VSF_ERR_NOT_SUPPORT;
         }
+        fifo2req_usart_ptr->rx_active = false;
+        fifo2req_usart_ptr->tx_active = false;
+        fifo2req_usart_ptr->irq_mask = 0;
+    } else {
+        fifo2req_usart_ptr->isr = orig_isr;
     }
     return err;
 }
@@ -184,16 +209,19 @@ void vsf_fifo2req_usart_irq_enable(vsf_fifo2req_usart_t *fifo2req_usart_ptr, vsf
     VSF_HAL_ASSERT(fifo2req_usart_ptr->usart != NULL);
 
     VSF_HAL_ASSERT((irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0);
-    VSF_HAL_ASSERT(((irq_mask & VSF_USART_IRQ_MASK_RX) == 0) || ((fifo2req_usart_ptr->irq_mask & VSF_USART_IRQ_MASK_RX_CPL) == 0));
-    VSF_HAL_ASSERT(((irq_mask & VSF_USART_IRQ_MASK_TX) == 0) || ((fifo2req_usart_ptr->irq_mask & VSF_USART_IRQ_MASK_TX_CPL) == 0));
 
-    vsf_usart_irq_mask_t request_irq_mask = irq_mask & (VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_TX_CPL);
     vsf_usart_irq_mask_t others_irq_mask = irq_mask & ~(VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_TX_CPL);
 
-    fifo2req_usart_ptr->irq_mask |= request_irq_mask;
-    if (others_irq_mask) {
-        vsf_usart_irq_enable(fifo2req_usart_ptr->usart, others_irq_mask);
-    }
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        vsf_usart_irq_mask_t next_mask = fifo2req_usart_ptr->irq_mask | irq_mask;
+        VSF_HAL_ASSERT(((next_mask & VSF_USART_IRQ_MASK_RX) == 0) || ((next_mask & VSF_USART_IRQ_MASK_RX_CPL) == 0));
+        VSF_HAL_ASSERT(((next_mask & VSF_USART_IRQ_MASK_TX) == 0) || ((next_mask & VSF_USART_IRQ_MASK_TX_CPL) == 0));
+
+        fifo2req_usart_ptr->irq_mask = next_mask;
+        if (others_irq_mask) {
+            vsf_usart_irq_enable(fifo2req_usart_ptr->usart, others_irq_mask);
+        }
+    vsf_fifo2req_usart_unprotect(state);
 }
 
 void vsf_fifo2req_usart_irq_disable(vsf_fifo2req_usart_t *fifo2req_usart_ptr, vsf_usart_irq_mask_t irq_mask)
@@ -203,13 +231,14 @@ void vsf_fifo2req_usart_irq_disable(vsf_fifo2req_usart_t *fifo2req_usart_ptr, vs
 
     VSF_HAL_ASSERT((irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0);
 
-    vsf_usart_irq_mask_t request_irq_mask = irq_mask & (VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_TX_CPL);
     vsf_usart_irq_mask_t others_irq_mask = irq_mask & ~(VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_TX_CPL);
 
-    fifo2req_usart_ptr->irq_mask &= ~request_irq_mask;
-    if (others_irq_mask) {
-        vsf_usart_irq_disable(fifo2req_usart_ptr->usart, others_irq_mask);
-    }
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        fifo2req_usart_ptr->irq_mask &= ~irq_mask;
+        if (others_irq_mask) {
+            vsf_usart_irq_disable(fifo2req_usart_ptr->usart, others_irq_mask);
+        }
+    vsf_fifo2req_usart_unprotect(state);
 }
 
 vsf_usart_status_t vsf_fifo2req_usart_status(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
@@ -268,9 +297,14 @@ vsf_err_t vsf_fifo2req_usart_request_rx(vsf_fifo2req_usart_t *fifo2req_usart_ptr
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
     VSF_HAL_ASSERT(fifo2req_usart_ptr->usart != NULL);
+    VSF_HAL_ASSERT(buffer_ptr != NULL);
+    VSF_HAL_ASSERT(count > 0);
 
-   __vsf_fifo2req_usart_isr_init(&fifo2req_usart_ptr->rx, buffer_ptr, count);
-   vsf_usart_irq_enable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_RX);
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        __vsf_fifo2req_usart_isr_init(&fifo2req_usart_ptr->rx, buffer_ptr, count);
+        fifo2req_usart_ptr->rx_active = true;
+        vsf_usart_irq_enable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_RX);
+    vsf_fifo2req_usart_unprotect(state);
 
     return VSF_ERR_NONE;
 }
@@ -282,11 +316,23 @@ vsf_err_t vsf_fifo2req_usart_request_tx(vsf_fifo2req_usart_t *fifo2req_usart_ptr
     VSF_HAL_ASSERT(buffer_ptr != NULL);
     VSF_HAL_ASSERT(count > 0);
 
-    __vsf_fifo2req_usart_isr_init(&fifo2req_usart_ptr->tx, buffer_ptr, count);
-    __vsf_fifo2req_usart_isr_handler(fifo2req_usart_ptr, fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_TX);
+    vsf_usart_irq_mask_t cb_mask = 0;
+    vsf_usart_isr_t isr;
 
-    if (fifo2req_usart_ptr->tx.count < fifo2req_usart_ptr->tx.max_count) {
-        vsf_usart_irq_enable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_TX);
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        __vsf_fifo2req_usart_isr_init(&fifo2req_usart_ptr->tx, buffer_ptr, count);
+        fifo2req_usart_ptr->tx_active = true;
+        if (__vsf_fifo2req_usart_process(&fifo2req_usart_ptr->tx, fifo2req_usart_ptr->usart, vsf_usart_txfifo_write)) {
+            fifo2req_usart_ptr->tx_active = false;
+            cb_mask = fifo2req_usart_ptr->irq_mask & VSF_USART_IRQ_MASK_TX_CPL;
+        } else {
+            vsf_usart_irq_enable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_TX);
+        }
+        isr = fifo2req_usart_ptr->isr;
+    vsf_fifo2req_usart_unprotect(state);
+
+    if ((cb_mask != 0) && (isr.handler_fn != NULL)) {
+        isr.handler_fn(isr.target_ptr, (vsf_usart_t *)fifo2req_usart_ptr, cb_mask);
     }
 
     return VSF_ERR_NONE;
@@ -297,7 +343,11 @@ vsf_err_t vsf_fifo2req_usart_cancel_rx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
     VSF_HAL_ASSERT(fifo2req_usart_ptr->usart != NULL);
 
-    vsf_usart_irq_disable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_RX);
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        vsf_usart_irq_disable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_RX);
+        fifo2req_usart_ptr->rx_active = false;
+        fifo2req_usart_ptr->rx.max_count = fifo2req_usart_ptr->rx.count;
+    vsf_fifo2req_usart_unprotect(state);
     return VSF_ERR_NONE;
 }
 
@@ -306,7 +356,11 @@ vsf_err_t vsf_fifo2req_usart_cancel_tx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
     VSF_HAL_ASSERT(fifo2req_usart_ptr->usart != NULL);
 
-    vsf_usart_irq_disable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_TX);
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        vsf_usart_irq_disable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_TX);
+        fifo2req_usart_ptr->tx_active = false;
+        fifo2req_usart_ptr->tx.max_count = fifo2req_usart_ptr->tx.count;
+    vsf_fifo2req_usart_unprotect(state);
     return VSF_ERR_NONE;
 }
 
