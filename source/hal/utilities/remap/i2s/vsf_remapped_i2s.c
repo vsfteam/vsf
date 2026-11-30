@@ -51,6 +51,12 @@ vsf_err_t vsf_remapped_i2s_init(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
     return vsf_i2s_init(i2s->target, i2s_cfg);
 }
 
+void vsf_remapped_i2s_fini(vsf_remapped_i2s_t *i2s)
+{
+    VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
+    vsf_i2s_fini(i2s->target);
+}
+
 vsf_err_t vsf_remapped_i2s_get_configuration(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
