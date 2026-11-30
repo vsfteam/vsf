@@ -48,7 +48,7 @@ void vsf_adc_fini(vsf_adc_t *adc_ptr)
 {
     VSF_HAL_ASSERT(adc_ptr != NULL);
     VSF_HAL_ASSERT(adc_ptr->op != NULL);
-    VSF_HAL_ASSERT(adc_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(adc_ptr->op->fini != NULL);
 
     adc_ptr->op->fini(adc_ptr);
 }
