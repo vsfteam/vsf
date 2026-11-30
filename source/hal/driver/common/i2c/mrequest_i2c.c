@@ -58,13 +58,19 @@ static void __i2c_next_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq
     vsf_mrequest_i2c_t *m_i2c_ptr = (vsf_mrequest_i2c_t *)target_ptr;
     VSF_HAL_ASSERT(NULL != m_i2c_ptr);
 
-    if (m_i2c_ptr->request.count != 0) {        // buffer is empty
-        // Because the completion interrupt of the first request has been returned.
-        // if the first request returns other interrupts, only assertions can be made here.
-        VSF_HAL_ASSERT((irq_mask & ~(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_TX)) == 0);
+    if (m_i2c_ptr->request.count != 0) {
+        if ((irq_mask & ~(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_TX)) != 0) {
+            if (!(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)) {
+                vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
+            }
+            memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+            m_i2c_ptr->is_busy = false;
+            __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
+            return;
+        }
 
-        if (irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX) {
-            // Request type is write then write, first write complete
+        if ((irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)
+         && !(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)) {
             vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
         }
 
@@ -74,8 +80,9 @@ static void __i2c_next_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq
                                                   m_i2c_ptr->request.count,
                                                   m_i2c_ptr->request.buffer_ptr);
         memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
-        VSF_HAL_ASSERT(result == VSF_ERR_NONE);
-        (void) result;
+        if (result != VSF_ERR_NONE) {
+            m_i2c_ptr->is_busy = false;
+        }
     } else {
         m_i2c_ptr->is_busy = false;
         __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
