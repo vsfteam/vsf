@@ -111,6 +111,7 @@ static void __i2c_next_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq
                     vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
                 }
             vsf_unprotect_int(orig);
+            __i2c_cpl_isr_handler(target_ptr, i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_ERR);
         }
     } else {
         __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
