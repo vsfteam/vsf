@@ -112,10 +112,18 @@
 #       define VSF_TIMER_CFG_CAPABILITY_TIMER_BITLEN    32
 #   endif
 #   ifndef VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM
-#       define VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM     1
+#       ifdef VSF_TIMER_CHANNEL_MODE_PWM
+#           define VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM     1
+#       else
+#           define VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM     0
+#       endif
 #   endif
 #   ifndef VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT
-#       define VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT 32
+#       if VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM
+#           define VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT 32
+#       else
+#           define VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT 0
+#       endif
 #   endif
 #endif
 
