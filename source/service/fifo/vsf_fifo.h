@@ -103,7 +103,23 @@ extern "C" {
 #define __declare_vsf_fifo(__name)                                              \
             vsf_dcl_class(vsf_fifo(__name))
 
+#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
+#   define __VSF_FIFO_STATIC_ASSERT(__COND, __MSG)      _Static_assert((__COND), __MSG)
+#elif defined(__cplusplus) && (__cplusplus >= 201103L)
+#   define __VSF_FIFO_STATIC_ASSERT(__COND, __MSG)      static_assert((__COND), __MSG)
+#else
+#   define __VSF_FIFO_STATIC_ASSERT(__COND, __MSG)      VSF_STATIC_ASSERT((__COND))
+#endif
+
+#define __VSF_FIFO_DEPTH_VALID(__DEPTH)                                         \
+            (((size_t)(__DEPTH) > 0) &&                                         \
+             ((size_t)(__DEPTH) <= (size_t)((vsf_fifo_index_t)-1)) &&           \
+             ((size_t)(__DEPTH) <= (size_t)((vsf_fifo_fast_index_t)-1)))
+
 #define __define_vsf_fifo(__name, __item_type, __depth)                         \
+            __VSF_FIFO_STATIC_ASSERT(                                           \
+                __VSF_FIFO_DEPTH_VALID(__depth),                                \
+                "vsf_fifo depth must fit in vsf_fifo_index_t and vsf_fifo_fast_index_t"); \
             vsf_class(vsf_fifo(__name)) {                                       \
                 private_member(                                                 \
                     implement(vsf_fifo_base_t)                                  \
@@ -136,7 +152,12 @@ extern "C" {
 
 // upper-case for simplified user interface
 #define VSF_FIFO_INIT(__FIFO)           /* the address of the fifo */           \
-            vsf_fifo_init((vsf_fifo_t *)(__FIFO), dimof((__FIFO)->__mem));
+            do {                                                                \
+                __VSF_FIFO_STATIC_ASSERT(                                       \
+                    __VSF_FIFO_DEPTH_VALID(dimof((__FIFO)->__mem)),             \
+                    "vsf_fifo depth must fit in vsf_fifo_index_t and vsf_fifo_fast_index_t"); \
+                vsf_fifo_init((vsf_fifo_t *)(__FIFO), dimof((__FIFO)->__mem));  \
+            } while (0)
 
 #define VSF_FIFO_GET_HEAD(__FIFO)       /* the address of the fifo */           \
             __vsf_fifo_get_head((vsf_fifo_t *)(__FIFO), (__FIFO)->__mem, sizeof((__FIFO)->__mem[0]))
@@ -169,6 +190,9 @@ extern "C" {
 #ifndef vsf_fifo_fast_item_size_t
 #   define vsf_fifo_fast_item_size_t    uint_fast16_t
 #endif
+
+__VSF_FIFO_STATIC_ASSERT(sizeof(vsf_fifo_fast_index_t) >= sizeof(vsf_fifo_index_t),
+                         "vsf_fifo_fast_index_t must be at least as wide as vsf_fifo_index_t");
 
 /*============================ TYPES =========================================*/
 
