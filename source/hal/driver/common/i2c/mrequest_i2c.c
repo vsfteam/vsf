@@ -58,33 +58,53 @@ static void __i2c_next_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq
     vsf_mrequest_i2c_t *m_i2c_ptr = (vsf_mrequest_i2c_t *)target_ptr;
     VSF_HAL_ASSERT(NULL != m_i2c_ptr);
 
-    if (m_i2c_ptr->request.count != 0) {
-        if ((irq_mask & ~(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_TX)) != 0) {
-            if (!(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)) {
-                vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
-            }
+    bool has_next = false;
+    bool is_err = false;
+    bool disable_tx = false;
+    vsf_i2c_cmd_t next_cmd = (vsf_i2c_cmd_t)0;
+    uint8_t *next_buf = NULL;
+    uint16_t next_addr = 0;
+    uint16_t next_count = 0;
+
+    vsf_protect_t orig = vsf_protect_int();
+        if (m_i2c_ptr->request.count != 0) {
+            has_next = true;
+            is_err = ((irq_mask & ~(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_TX)) != 0);
+            disable_tx = ((is_err || (irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX))
+                       && !(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX));
+            next_cmd = m_i2c_ptr->request.cmd;
+            next_buf = m_i2c_ptr->request.buffer_ptr;
+            next_addr = m_i2c_ptr->request.address;
+            next_count = m_i2c_ptr->request.count;
             memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+            if (is_err) {
+                m_i2c_ptr->is_busy = false;
+            }
+        } else {
             m_i2c_ptr->is_busy = false;
+        }
+    vsf_unprotect_int(orig);
+
+    if (has_next) {
+        if (disable_tx) {
+            vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
+        }
+        if (is_err) {
             __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
             return;
         }
 
-        if ((irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)
-         && !(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TX)) {
-            vsf_i2c_irq_disable(m_i2c_ptr->i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
-        }
-
         vsf_err_t result = vsf_i2c_master_request(m_i2c_ptr->i2c_ptr,
-                                                  m_i2c_ptr->request.address,
-                                                  m_i2c_ptr->request.cmd,
-                                                  m_i2c_ptr->request.count,
-                                                  m_i2c_ptr->request.buffer_ptr);
-        memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+                                                  next_addr,
+                                                  next_cmd,
+                                                  next_count,
+                                                  next_buf);
         if (result != VSF_ERR_NONE) {
-            m_i2c_ptr->is_busy = false;
+            orig = vsf_protect_int();
+                m_i2c_ptr->is_busy = false;
+            vsf_unprotect_int(orig);
         }
     } else {
-        m_i2c_ptr->is_busy = false;
         __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
     }
 }
@@ -213,20 +233,25 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
     VSF_HAL_ASSERT(NULL != real_i2c_ptr);
     VSF_HAL_ASSERT(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
 
-    if (m_i2c_ptr->is_busy || vsf_i2c_status(real_i2c_ptr).use_as__vsf_peripheral_status_t.is_busy) {
-        return VSF_ERR_BUSY;
-    }
-
     bool is_start = cmd & VSF_I2C_CMD_START;
     bool is_stop = cmd & VSF_I2C_CMD_STOP;
     bool is_read = (cmd & VSF_I2C_CMD_RW_MASK) == VSF_I2C_CMD_READ;
 
+    vsf_protect_t orig = vsf_protect_int();
+    if (m_i2c_ptr->is_busy || vsf_i2c_status(real_i2c_ptr).use_as__vsf_peripheral_status_t.is_busy) {
+        vsf_unprotect_int(orig);
+        return VSF_ERR_BUSY;
+    }
+
     if (m_i2c_ptr->request.count == 0) {
         if (is_start && is_stop) {
             m_i2c_ptr->is_busy = true;
+            vsf_unprotect_int(orig);
             vsf_err_t result = vsf_i2c_master_request(real_i2c_ptr, address, cmd, count, buffer_ptr);
             if (result != VSF_ERR_NONE) {
-                m_i2c_ptr->is_busy = false;
+                orig = vsf_protect_int();
+                    m_i2c_ptr->is_busy = false;
+                vsf_unprotect_int(orig);
             }
             return result;
         } else if (is_start && (count > 0) && (count <= dimof(m_i2c_ptr->buffer))) {
@@ -235,6 +260,7 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
             m_i2c_ptr->request.count = count;
             m_i2c_ptr->request.address = address;
             m_i2c_ptr->request.buffer_ptr = m_i2c_ptr->buffer;
+            vsf_unprotect_int(orig);
 
             __i2c_cpl_isr_handler((void *)m_i2c_ptr, real_i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
             return VSF_ERR_NONE;
@@ -244,18 +270,24 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
             vsf_i2c_cmd_t first_cmd = m_i2c_ptr->request.cmd;
             uint8_t first_count = m_i2c_ptr->request.count;
             uint8_t* first_buffer_ptr = m_i2c_ptr->request.buffer_ptr;
-            VSF_HAL_ASSERT(address == m_i2c_ptr->request.address);
+            uint16_t first_addr = m_i2c_ptr->request.address;
 
             m_i2c_ptr->request.cmd = cmd;
             m_i2c_ptr->request.count = count;
             m_i2c_ptr->request.address = address;
             m_i2c_ptr->request.buffer_ptr = buffer_ptr;
             m_i2c_ptr->is_busy = true;
+            vsf_unprotect_int(orig);
+
+            VSF_HAL_ASSERT(address == first_addr);
+            (void)first_addr;
 
             vsf_err_t result = vsf_i2c_master_request(real_i2c_ptr, address, first_cmd, first_count, first_buffer_ptr);
             if (result != VSF_ERR_NONE) {
-                m_i2c_ptr->is_busy = false;
-                memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+                orig = vsf_protect_int();
+                    m_i2c_ptr->is_busy = false;
+                    memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+                vsf_unprotect_int(orig);
                 return result;
             }
 
@@ -267,6 +299,7 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
         }
     }
 
+    vsf_unprotect_int(orig);
     return VSF_ERR_NOT_SUPPORT;
 }
 
