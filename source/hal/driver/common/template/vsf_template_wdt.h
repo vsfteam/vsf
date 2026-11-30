@@ -483,12 +483,14 @@ extern fsm_rt_t vsf_wdt_enable(vsf_wdt_t *wdt_ptr);
  * \~english
  * @brief Disable a WDT instance.
  * @param[in] wdt_ptr: a pointer to structure @ref vsf_wdt_t
- * @return fsm_rt_t: FSM_RT_CPL if WDT was disabled, fsm_rt_on_going if WDT is still disabling
+ * @return fsm_rt_t: fsm_rt_cpl if WDT was disabled, fsm_rt_on_going if WDT is still disabling,
+ *                   fsm_rt_err if disabling is not supported (capability.support_disable == 0)
  *
  * \~chinese
  * @brief 禁用一个 WDT 实例
  * @param[in] wdt_ptr: 指向结构体 @ref vsf_wdt_t 的指针
- * @return fsm_rt_t: 如果 WDT 实例已禁用返回 FSM_RT_CPL，如果 WDT 实例正在禁用过程中返回 fsm_rt_on_going
+ * @return fsm_rt_t: 如果 WDT 实例已禁用返回 fsm_rt_cpl，如果正在禁用返回 fsm_rt_on_going，
+ *                   如果硬件不支持禁用（capability.support_disable == 0）返回 fsm_rt_err
  */
 extern fsm_rt_t vsf_wdt_disable(vsf_wdt_t *wdt_ptr);
 

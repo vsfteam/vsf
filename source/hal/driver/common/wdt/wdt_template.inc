@@ -60,14 +60,17 @@
 #   ifndef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_NONE
 #       define  VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_NONE               1
 #   endif
-#   ifndef VSF_WDT_CFG_CAPABILITY_support_reset_cpu
-#       define  VSF_WDT_CFG_CAPABILITY_support_reset_cpu                1
+#   ifndef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_CPU
+#       define  VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_CPU                1
 #   endif
 #   ifndef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_SOC
 #       define  VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_SOC                1
 #   endif
 #   ifndef VSF_WDT_CFG_CAPABILITY_SUPPORT_DISABLE
 #       define  VSF_WDT_CFG_CAPABILITY_SUPPORT_DISABLE                  1
+#   endif
+#   ifndef VSF_WDT_CFG_CAPABILITY_SUPPORT_MIN_TIMEOUT
+#       define  VSF_WDT_CFG_CAPABILITY_SUPPORT_MIN_TIMEOUT              0
 #   endif
 #   ifndef VSF_WDT_CFG_CAPABILITY_MAX_TIMEOUT_MS
 #       define  VSF_WDT_CFG_CAPABILITY_MAX_TIMEOUT_MS                   (1000 * 1000)
@@ -83,9 +86,10 @@ vsf_wdt_capability_t vsf_real_wdt_capability(vsf_real_wdt_t *wdt_ptr)
     vsf_wdt_capability_t wdt_capability = {
         .support_early_wakeup   = VSF_WDT_CFG_CAPABILITY_SUPPORT_EARLY_WAKEUP,
         .support_reset_none     = VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_NONE,
-        .support_reset_cpu     = VSF_WDT_CFG_CAPABILITY_support_reset_cpu,
+        .support_reset_cpu      = VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_CPU,
         .support_reset_soc      = VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_SOC,
         .support_disable        = VSF_WDT_CFG_CAPABILITY_SUPPORT_DISABLE,
+        .support_min_timeout    = VSF_WDT_CFG_CAPABILITY_SUPPORT_MIN_TIMEOUT,
         .max_timeout_ms         = VSF_WDT_CFG_CAPABILITY_MAX_TIMEOUT_MS,
     };
 
@@ -129,9 +133,10 @@ vsf_err_t vsf_real_wdt_get_configuration(vsf_real_wdt_t *wdt_ptr, vsf_wdt_cfg_t 
 #undef VSF_WDT_CFG_REIMPLEMENT_API_GET_CONFIGURATION
 #undef VSF_WDT_CFG_CAPABILITY_SUPPORT_EARLY_WAKEUP
 #undef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_NONE
-#undef VSF_WDT_CFG_CAPABILITY_support_reset_cpu
+#undef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_CPU
 #undef VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_SOC
 #undef VSF_WDT_CFG_CAPABILITY_SUPPORT_DISABLE
+#undef VSF_WDT_CFG_CAPABILITY_SUPPORT_MIN_TIMEOUT
 #undef VSF_WDT_CFG_CAPABILITY_MAX_TIMEOUT_MS
 
 #undef vsf_real_wdt_t

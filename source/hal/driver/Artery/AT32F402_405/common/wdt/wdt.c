@@ -208,11 +208,7 @@ fsm_rt_t VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_disable)(
     VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_t) *wdt_ptr
 ) {
     VSF_HAL_ASSERT(wdt_ptr != NULL);
-
-    // WDT cannot be disabled once enabled in hardware
-    // We just mark it as disabled in software
-    wdt_ptr->enabled = false;
-    return fsm_rt_cpl;
+    return fsm_rt_err;
 }
 
 void VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_feed)(

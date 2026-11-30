@@ -123,9 +123,7 @@ fsm_rt_t VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_disable)(
     VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_t) *wdt_ptr
 ) {
     VSF_HAL_ASSERT(wdt_ptr != NULL);
-    /* RP2040 WDT cannot be disabled once enabled without chip reset.
-     * Return fsm_rt_cpl anyway; capability reports support_disable=0. */
-    return fsm_rt_cpl;
+    return fsm_rt_err;
 }
 
 void VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_feed)(

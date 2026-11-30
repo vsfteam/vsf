@@ -146,9 +146,10 @@ static void VSF_MCONNECT(__, VSF_WDT_CFG_IMP_PREFIX, _wdt_irqhandler)(
  *          Default implementation will use macros below to initialize capability structure:
  *              VSF_WDT_CFG_CAPABILITY_SUPPORT_EARLY_WAKEUP
  *              VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_NONE
- *              VSF_WDT_CFG_CAPABILITY_support_reset_cpu
+ *              VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_CPU
  *              VSF_WDT_CFG_CAPABILITY_SUPPORT_RESET_SOC
  *              VSF_WDT_CFG_CAPABILITY_SUPPORT_DISABLE
+ *              VSF_WDT_CFG_CAPABILITY_SUPPORT_MIN_TIMEOUT
  *              VSF_WDT_CFG_CAPABILITY_MAX_TIMEOUT_MS
  *      VSF_WDT_CFG_REIMPLEMENT_API_GET_CONFIGURATION for wdt_get_configuration.
  *          Default implementation will assert(false) to indicate the feature is not implemented.
@@ -162,9 +163,10 @@ vsf_wdt_capability_t VSF_MCONNECT(VSF_WDT_CFG_IMP_PREFIX, _wdt_capability)(
     return (vsf_wdt_capability_t) {
         .support_early_wakeup = 1,
         .support_reset_none   = 1,
-        .support_reset_cpu   = 1,
+        .support_reset_cpu    = 1,
         .support_reset_soc    = 1,
         .support_disable      = 1,
+        .support_min_timeout  = 0,
         .max_timeout_ms       = 100 * 1000,
     };
 }
