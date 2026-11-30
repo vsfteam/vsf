@@ -329,8 +329,6 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
 
     node_ptr = (__vsf_pool_node_t *)buffer_ptr;
     do {
-        __vsf_pool_add_item((vsf_pool_t *)this_ptr, (uintptr_t)node_ptr);
-
     #if VSF_POOL_CFG_SUPPORT_USER_ITEM_INIT == ENABLED
     #   if VSF_POOL_CFG_SUPPORT_USER_OBJECT == ENABLED
         if (item_init_fn != NULL) {
@@ -338,10 +336,11 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
         }
     #   else
         if (item_init_fn != NULL) {
-            (*item_init_fn)(NULL, (uintptr_t)node_ptr, item_size);
+            (*item_init_fn)((uintptr_t)NULL, (uintptr_t)node_ptr, item_size);
         }
     #   endif
     #endif
+        __vsf_pool_add_item((vsf_pool_t *)this_ptr, (uintptr_t)node_ptr);
         node_ptr = (__vsf_pool_node_t *)((uintptr_t)node_ptr + item_size);
         buffer_size -= item_size;
     } while (buffer_size >= item_size);
