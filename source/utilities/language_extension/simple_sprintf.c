@@ -55,6 +55,16 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 
 #define EMIT(__C)       if (++realsize <= size) { *curpos++ = (__C); }
+#define __EMIT_SUB(__RADIX, __REMAIN)                                           \
+    do {                                                                        \
+        if ((__RADIX) > 0) {                                                    \
+            if ((__REMAIN) > 1) {                                               \
+                size_t __avail = (__REMAIN) - 1;                                \
+                curpos += ((size_t)(__RADIX) < __avail) ? (size_t)(__RADIX) : __avail;\
+            }                                                                   \
+            realsize += (__RADIX);                                              \
+        }                                                                       \
+    } while (0)
 
 /*============================ TYPES =========================================*/
 
@@ -112,6 +122,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
             unsigned has_prefix     : 1;
             unsigned align_left     : 1;
             unsigned has_plus_minus : 1;
+            unsigned has_space      : 1;
             unsigned is_upper       : 1;
             unsigned is_signed      : 1;
             unsigned is_plus        : 1;
@@ -135,7 +146,6 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
     // reserve for '\0' terminator
     if (size > 0) { size--; }
     while (*format != '\0') {
-    next_char:
         ch = *format++;
         switch (ch) {
         case '%':
@@ -146,21 +156,26 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
             case '0':   flags.has_prefix0 = 1;      format++;   goto next_flag;
             case '-':   flags.align_left = 1;       format++;   goto next_flag;
             case '+':   flags.has_plus_minus = 1;   format++;   goto next_flag;
-            case ' ':                               format++;   goto next_flag;
+            case ' ':   flags.has_space = 1;        format++;   goto next_flag;
             case '#':   flags.has_prefix = 1;       format++;   goto next_flag;
             case '%':
                 EMIT('%');
                 format++;
-                goto next_char;
+                continue;
             default:
                 break;
             }
 
             if ('*' == *format) {
                 width = va_arg(ap, int);
+                if (width < 0) {
+                    unsigned int uw = 0U - (unsigned int)width;
+                    flags.align_left = 1;
+                    width = (int)(uw > 0x7FFFFFFFU ? 0x7FFFFFFFU : uw);
+                }
                 format++;
             } else {
-                width = strtoull(format, &format_tmp, 0);
+                width = strtoull(format, &format_tmp, 10);
                 format = format_tmp;
             }
             if ('.' == *format) {
@@ -169,7 +184,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     precision = va_arg(ap, int);
                     format++;
                 } else {
-                    precision = strtoull(format, &format_tmp, 0);
+                    precision = strtoull(format, &format_tmp, 10);
                     format = format_tmp;
                 }
             } else {
@@ -207,31 +222,28 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
             case 'u':
                 flags.is_signed = 0;
                 radix = 10;
-                goto print_integer_prepare;
+                goto print_integer;
             case 'i':
             case 'd':
                 flags.is_signed = 1;
                 radix = 10;
-            print_integer_prepare:
-                if (!width && precision) {
-                    width = precision;
-                    flags.has_prefix0 = 1;
-                }
                 goto print_integer;
             case 'b':
                 flags.is_signed = 0;
                 radix = 2;
-                goto print_integer_prepare;
+                goto print_integer;
             case 'o':
                 flags.is_signed = 0;
                 radix = 8;
-                goto print_integer_prepare;
+                goto print_integer;
             case 'P':
                 flags.is_upper = 1;
             case 'p':
                 arg.val = (unsigned long long)va_arg(ap, void *);
-                int remain_width = size - realsize + 1;
-                VSF_UNUSED_PARAM(remain_width);
+                size_t remain_size = ((curpos != NULL) && ((size_t)realsize < size)) ? (size - (size_t)realsize + 1) : 0;
+                char *sub_curpos = (remain_size > 0) ? curpos : NULL;
+                VSF_UNUSED_PARAM(remain_size);
+                VSF_UNUSED_PARAM(sub_curpos);
 #if VSF_SIMPLE_SPRINTF_SUPPORT_IPMAC == ENABLED
                 // use width as size, containing 1-byte NULL terminator
                 if (format[0] == 'M') {
@@ -239,74 +251,62 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     format++;
                     if (format[0] == 'R') {
                         format++;
-                        radix = snprintf(curpos, remain_width, "%02X:%02X:%02X:%02X:%02X:%02X",
+                        radix = snprintf(sub_curpos, remain_size, "%02X:%02X:%02X:%02X:%02X:%02X",
                             arg.pu8[5], arg.pu8[4], arg.pu8[3], arg.pu8[2], arg.pu8[1], arg.pu8[0]);
                     } else if (format[0] == 'F') {
                         format++;
-                        radix = snprintf(curpos, remain_width, "%02X-%02X-%02X-%02X-%02X-%02X",
+                        radix = snprintf(sub_curpos, remain_size, "%02X-%02X-%02X-%02X-%02X-%02X",
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3], arg.pu8[4], arg.pu8[5]);
                     } else {
-                        radix = snprintf(curpos, remain_width, "%02X:%02X:%02X:%02X:%02X:%02X",
+                        radix = snprintf(sub_curpos, remain_size, "%02X:%02X:%02X:%02X:%02X:%02X",
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3], arg.pu8[4], arg.pu8[5]);
                     }
-                    realsize += radix;
-                    // even if curpos overflows, realsize will protect it
-                    curpos += radix;
+                    __EMIT_SUB(radix, remain_size);
                     break;
                 } else if (format[0] == 'm') {
                     format++;
                     if (format[0] == 'R') {
                         format++;
-                        radix = snprintf(curpos, remain_width, "%02X%02X%02X%02X%02X%02X",
+                        radix = snprintf(sub_curpos, remain_size, "%02X%02X%02X%02X%02X%02X",
                             arg.pu8[5], arg.pu8[4], arg.pu8[3], arg.pu8[2], arg.pu8[1], arg.pu8[0]);
                     } else {
-                        radix = snprintf(curpos, remain_width, "%02X%02X%02X%02X%02X%02X",
+                        radix = snprintf(sub_curpos, remain_size, "%02X%02X%02X%02X%02X%02X",
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3], arg.pu8[4], arg.pu8[5]);
                     }
-                    realsize += radix;
-                    // even if curpos overflows, realsize will protect it
-                    curpos += radix;
+                    __EMIT_SUB(radix, remain_size);
                     break;
                 } else if (format[0] == 'I') {
                     if (format[1] == '4') {
                         // %pI4 : printf IPv4, x.x.x.x
                         format += 2;
-                        radix = snprintf(curpos, remain_width, "%d.%d.%d.%d",
+                        radix = snprintf(sub_curpos, remain_size, "%d.%d.%d.%d",
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3]);
-                        realsize += radix;
-                        // even if curpos overflows, realsize will protect it
-                        curpos += radix;
+                        __EMIT_SUB(radix, remain_size);
                         break;
                     } else if (format[1] == '6') {
                         // %pI6 : printf IPv6, xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
                         format += 2;
-                        radix = snprintf(curpos, remain_width, "%04X:%04X:%04X:%04X:%04X:%04X:%04X:%04X",
+                        radix = snprintf(sub_curpos, remain_size, "%04X:%04X:%04X:%04X:%04X:%04X:%04X:%04X",
                             arg.pu16[0], arg.pu16[1], arg.pu16[2], arg.pu16[3],
                             arg.pu16[4], arg.pu16[5], arg.pu16[6], arg.pu16[7]);
-                        realsize += radix;
-                        // even if curpos overflows, realsize will protect it
-                        curpos += radix;
+                        __EMIT_SUB(radix, remain_size);
                         break;
                     }
                 } else if (format[0] == 'i') {
                     if (format[1] == '4') {
                         // %pI4 : printf IPv4, x.x.x.x
                         format += 2;
-                        radix = snprintf(curpos, remain_width, "%03d.%03d.%03d.%03d",
+                        radix = snprintf(sub_curpos, remain_size, "%03d.%03d.%03d.%03d",
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3]);
-                        realsize += radix;
-                        // even if curpos overflows, realsize will protect it
-                        curpos += radix;
+                        __EMIT_SUB(radix, remain_size);
                         break;
                     } else if (format[1] == '6') {
                         // %pI6 : printf IPv6, xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
                         format += 2;
-                        radix = snprintf(curpos, remain_width, "%04X%04X%04X%04X%04X%04X%04X%04X",
+                        radix = snprintf(sub_curpos, remain_size, "%04X%04X%04X%04X%04X%04X%04X%04X",
                             arg.pu16[0], arg.pu16[1], arg.pu16[2], arg.pu16[3],
                             arg.pu16[4], arg.pu16[5], arg.pu16[6], arg.pu16[7]);
-                        realsize += radix;
-                        // even if curpos overflows, realsize will protect it
-                        curpos += radix;
+                        __EMIT_SUB(radix, remain_size);
                         break;
                     }
                 }
@@ -329,16 +329,13 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     }
 
                     for (int i = 0; i < width; i++) {
-                        if (remain_width < 0) { remain_width = 0; }
-                        radix = snprintf(curpos, remain_width, "%02X", arg.pu8[i]);
-                        remain_width -= radix;
-                        realsize += radix;
-                        // even if curpos overflows, realsize will protect it
-                        curpos += radix;
+                        remain_size = ((curpos != NULL) && ((size_t)realsize < size)) ? (size - (size_t)realsize + 1) : 0;
+                        sub_curpos = (remain_size > 0) ? curpos : NULL;
+                        radix = snprintf(sub_curpos, remain_size, "%02X", arg.pu8[i]);
+                        __EMIT_SUB(radix, remain_size);
                         if ((div != '\0') && (width - i > 1)) {
                             EMIT(div);
-                            remain_width--;
-                         }
+                        }
                     }
                     break;
                 }
@@ -367,31 +364,30 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     }
 
                     if (is_big_endian) {
-                        radix = snprintf(curpos, remain_width, uuid_format,
+                        radix = snprintf(sub_curpos, remain_size, uuid_format,
                             arg.pu8[0], arg.pu8[1], arg.pu8[2], arg.pu8[3], arg.pu8[4], arg.pu8[5], arg.pu8[6], arg.pu8[7],
                             arg.pu8[8], arg.pu8[9], arg.pu8[10], arg.pu8[11], arg.pu8[12], arg.pu8[13], arg.pu8[14], arg.pu8[15]);
-                        realsize += radix;
-                        curpos += radix;
                     } else {
-                        radix = snprintf(curpos, remain_width, uuid_format,
+                        radix = snprintf(sub_curpos, remain_size, uuid_format,
                             arg.pu8[3], arg.pu8[2], arg.pu8[1], arg.pu8[0], arg.pu8[5], arg.pu8[4], arg.pu8[7], arg.pu8[6],
                             arg.pu8[8], arg.pu8[9], arg.pu8[10], arg.pu8[11], arg.pu8[12], arg.pu8[13], arg.pu8[14], arg.pu8[15]);
-                        realsize += radix;
-                        curpos += radix;
                     }
+                    __EMIT_SUB(radix, remain_size);
                     break;
                 }
 #endif
                 flags.is_signed = 0;
+                flags.has_prefix = 0;
                 radix = 16;
                 width = 0;
+                precision = -1;
                 goto print_integer_do;
             case 'X':
                 flags.is_upper = 1;
             case 'x':
                 flags.is_signed = 0;
                 radix = 16;
-                goto print_integer_prepare;
+                goto print_integer;
 
             // TODO: support %llx etc
             print_integer:
@@ -412,18 +408,15 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     case rank_longlong: arg.val = (unsigned long long)va_arg(ap, unsigned long long);                           break;
                     }
                 }
-                if (flags.has_prefix) {
-                    EMIT('0');
-                    EMIT(flags.is_upper ? 'X' : 'x');
-                }
-
             print_integer_do: {
-                    char integer_buf[32];
+                    char integer_buf[65];
                     int pos = sizeof(integer_buf) - 1;
                     int cur_integer;
+                    int int_prec = flags.float_state ? -1 : precision;
+                    bool is_zero_val = (arg.val == 0);
 
                     if (flags.is_signed && ((signed long long)arg.val < 0)) {
-                        arg.val = (unsigned long long)(-(signed long long)arg.val);
+                        arg.val = 0ULL - arg.val;
                     } else {
                         flags.is_plus = 1;
                     }
@@ -433,29 +426,65 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                             arg.val /= radix;
                             integer_buf[pos--] = (cur_integer < 10) ? '0' + cur_integer : (flags.is_upper ? 'A' : 'a') + (cur_integer - 10);
                         }
-                    } else {
+                    } else if (int_prec != 0) {
                         integer_buf[pos--] = '0';
                     }
 
-                    if (!flags.is_plus) {
-                        flags.has_plus_minus = 1;
-                    }
-                    actual_width = sizeof(integer_buf) - pos++ - 1 + (flags.has_plus_minus ? 1 : 0);
-                    width -= actual_width;
-                    if (!flags.align_left) {
-                        while (width-- > 0) {
-                            EMIT(flags.has_prefix0 ? '0' : ' ');
+                    int num_digits = (int)sizeof(integer_buf) - 1 - pos;
+                    pos++;
+
+                    int prec_zeros = (int_prec > num_digits) ? (int_prec - num_digits) : 0;
+                    char sign_char = '\0';
+                    if (flags.is_signed) {
+                        if (!flags.is_plus) {
+                            sign_char = '-';
+                        } else if (flags.has_plus_minus) {
+                            sign_char = '+';
+                        } else if (flags.has_space) {
+                            sign_char = ' ';
                         }
                     }
-                    if (flags.has_plus_minus) {
-                        EMIT(flags.is_plus ? '+' : '-');
-                        actual_width--;
+
+                    int prefix_len = 0;
+                    if (flags.has_prefix && !flags.float_state) {
+                        if ((radix == 16) && !is_zero_val) {
+                            prefix_len = 2;
+                        } else if ((radix == 8) && (prec_zeros == 0) && ((num_digits == 0) || (integer_buf[pos] != '0'))) {
+                            prefix_len = 1;
+                        }
                     }
-                    while (actual_width-- > 0) {
+
+                    actual_width = num_digits + prec_zeros + (sign_char != '\0' ? 1 : 0) + prefix_len;
+                    int pad = (width > actual_width) ? (width - actual_width) : 0;
+                    bool use_zero = flags.has_prefix0 && !flags.align_left && (int_prec < 0);
+
+                    if (!flags.align_left && !use_zero) {
+                        while (pad-- > 0) {
+                            EMIT(' ');
+                        }
+                    }
+                    if (sign_char != '\0') {
+                        EMIT(sign_char);
+                    }
+                    if (prefix_len == 2) {
+                        EMIT('0');
+                        EMIT(flags.is_upper ? 'X' : 'x');
+                    } else if (prefix_len == 1) {
+                        EMIT('0');
+                    }
+                    if (use_zero) {
+                        while (pad-- > 0) {
+                            EMIT('0');
+                        }
+                    }
+                    while (prec_zeros-- > 0) {
+                        EMIT('0');
+                    }
+                    while (num_digits-- > 0) {
                         EMIT(integer_buf[pos++]);
                     }
                     if (flags.align_left) {
-                        while (width-- > 0) {
+                        while (pad-- > 0) {
                             EMIT(' ');
                         }
                     }
@@ -696,9 +725,21 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                 goto print_exp;
 #endif
             case 'c':
-            case 'C':
-                arg.ch = va_arg(ap, int);
-                EMIT(arg.ch);
+            case 'C': {
+                    arg.ch = va_arg(ap, int);
+                    int pad = (width > 1) ? (width - 1) : 0;
+                    if (!flags.align_left) {
+                        while (pad-- > 0) {
+                            EMIT(' ');
+                        }
+                    }
+                    EMIT(arg.ch);
+                    if (flags.align_left) {
+                        while (pad-- > 0) {
+                            EMIT(' ');
+                        }
+                    }
+                }
                 break;
             case 's':
             case 'S':
@@ -707,25 +748,24 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     goto end;
                 }
 
-                actual_width = strlen(arg.str);
-                if (width < actual_width) {
-                    width = actual_width;
+                actual_width = 0;
+                while (((precision < 0) || (actual_width < precision)) && (arg.str[actual_width] != '\0')) {
+                    actual_width++;
                 }
-                if ((precision >= 0) && (width > precision)) {
-                    width = precision;
-                }
-                if (!flags.align_left) {
-                    while (actual_width < width) {
-                        width--;
-                        EMIT(' ');
+                {
+                    int pad = (width > actual_width) ? (width - actual_width) : 0;
+                    if (!flags.align_left) {
+                        while (pad-- > 0) {
+                            EMIT(' ');
+                        }
                     }
-                }
-                while ((*arg.str != '\0') && (width-- > 0)) {
-                    EMIT(*arg.str++);
-                }
-                if (flags.align_left) {
-                    while (width-- > 0) {
-                        EMIT(' ');
+                    while (actual_width-- > 0) {
+                        EMIT(*arg.str++);
+                    }
+                    if (flags.align_left) {
+                        while (pad-- > 0) {
+                            EMIT(' ');
+                        }
                     }
                 }
                 break;
