@@ -457,17 +457,4 @@ bool vsf_arch_low_level_init(void)
     }
     return true;
 }
-
-/*----------------------------------------------------------------------------
-  cache maintenance (contract in vsf_arch_abstraction.h): host CPUs keep RAM
-  coherent with their caches and do not self-modify fetched code through a
-  non-coherent path, so the range ops are correctly no-ops here.
-----------------------------------------------------------------------------*/
-uint32_t vsf_arch_dcache_line_size(void) { return 0U; }
-void vsf_arch_dcache_clean(uintptr_t addr, uint32_t size) { (void)addr; (void)size; }
-void vsf_arch_dcache_invalidate(uintptr_t addr, uint32_t size) { (void)addr; (void)size; }
-void vsf_arch_dcache_clean_and_invalidate(uintptr_t addr, uint32_t size) { (void)addr; (void)size; }
-void vsf_arch_icache_invalidate(uintptr_t addr, uint32_t size) { (void)addr; (void)size; }
-void vsf_arch_code_sync(uintptr_t addr, uint32_t size) { (void)addr; (void)size; }
-
 /* EOF */

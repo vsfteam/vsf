@@ -1086,6 +1086,50 @@ bool vsf_arch_init(void)
     return true;
 }
 
+/*----------------------------------------------------------------------------
+ * cache maintenance defaults (contract in vsf_arch_abstraction.h): no-op is
+ * the correct semantic for cache-less or hardware-coherent targets. Arches
+ * whose caches generic code can reach MUST provide strong overrides -
+ * cortex-m already does (cortex_m_generic.c); a silent no-op on a
+ * write-back cached target lets fetches read stale bytes (SF32LB58X
+ * applet IBUSERR, 2026-12-01).
+ */
+VSF_CAL_WEAK(vsf_arch_dcache_line_size)
+uint32_t vsf_arch_dcache_line_size(void)
+{
+    return 0U;
+}
+
+VSF_CAL_WEAK(vsf_arch_dcache_clean)
+void vsf_arch_dcache_clean(uintptr_t addr, uint32_t size)
+{
+    (void)addr; (void)size;
+}
+
+VSF_CAL_WEAK(vsf_arch_dcache_invalidate)
+void vsf_arch_dcache_invalidate(uintptr_t addr, uint32_t size)
+{
+    (void)addr; (void)size;
+}
+
+VSF_CAL_WEAK(vsf_arch_dcache_clean_and_invalidate)
+void vsf_arch_dcache_clean_and_invalidate(uintptr_t addr, uint32_t size)
+{
+    (void)addr; (void)size;
+}
+
+VSF_CAL_WEAK(vsf_arch_icache_invalidate)
+void vsf_arch_icache_invalidate(uintptr_t addr, uint32_t size)
+{
+    (void)addr; (void)size;
+}
+
+VSF_CAL_WEAK(vsf_arch_code_sync)
+void vsf_arch_code_sync(uintptr_t addr, uint32_t size)
+{
+    (void)addr; (void)size;
+}
+
 #if VSF_APPLET_USE_ARCH == ENABLED && !defined(__VSF_APPLET__)
 __VSF_VPLT_DECORATOR__ vsf_arch_vplt_t vsf_arch_vplt = {
     VSF_APPLET_VPLT_INFO(vsf_arch_vplt_t, 0, 0, true),
