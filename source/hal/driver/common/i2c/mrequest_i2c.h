@@ -87,6 +87,7 @@ vsf_class(vsf_mrequest_i2c_t) {
             uint16_t address;
             uint16_t count;
         } request;
+        bool is_busy;
     )
 };
 

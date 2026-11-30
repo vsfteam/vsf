@@ -77,6 +77,7 @@ static void __i2c_next_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq
         VSF_HAL_ASSERT(result == VSF_ERR_NONE);
         (void) result;
     } else {
+        m_i2c_ptr->is_busy = false;
         __i2c_cpl_isr_handler(target_ptr, i2c_ptr, irq_mask);
     }
 }
@@ -89,6 +90,8 @@ vsf_err_t vsf_mrequest_i2c_init(vsf_mrequest_i2c_t *m_i2c_ptr, vsf_i2c_cfg_t *cf
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
     m_i2c_ptr->cfg = *cfg_ptr;
+    m_i2c_ptr->is_busy = false;
+    memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
 
     vsf_i2c_cfg_t cfg = *cfg_ptr;
     cfg.isr.handler_fn = __i2c_next_handler;
@@ -103,6 +106,8 @@ void vsf_mrequest_i2c_fini(vsf_mrequest_i2c_t *m_i2c_ptr)
     vsf_i2c_t * real_i2c_ptr = m_i2c_ptr->i2c_ptr;
     VSF_HAL_ASSERT(NULL != real_i2c_ptr);
 
+    m_i2c_ptr->is_busy = false;
+    memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
     vsf_i2c_fini(real_i2c_ptr);
 }
 
@@ -138,7 +143,12 @@ fsm_rt_t vsf_mrequest_i2c_disable(vsf_mrequest_i2c_t *m_i2c_ptr)
     vsf_i2c_t * real_i2c_ptr = m_i2c_ptr->i2c_ptr;
     VSF_HAL_ASSERT(NULL != real_i2c_ptr);
 
-    return fsm_rt_cpl != vsf_i2c_disable(real_i2c_ptr);
+    fsm_rt_t rt = vsf_i2c_disable(real_i2c_ptr);
+    if (fsm_rt_cpl == rt) {
+        m_i2c_ptr->is_busy = false;
+        memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+    }
+    return fsm_rt_cpl != rt;
 }
 
 void vsf_mrequest_i2c_irq_enable(vsf_mrequest_i2c_t *m_i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
@@ -196,14 +206,23 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
     VSF_HAL_ASSERT(NULL != real_i2c_ptr);
     VSF_HAL_ASSERT(m_i2c_ptr->irq_mask & VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
 
+    if (m_i2c_ptr->is_busy || vsf_i2c_status(real_i2c_ptr).use_as__vsf_peripheral_status_t.is_busy) {
+        return VSF_ERR_BUSY;
+    }
+
     bool is_start = cmd & VSF_I2C_CMD_START;
     bool is_stop = cmd & VSF_I2C_CMD_STOP;
     bool is_read = (cmd & VSF_I2C_CMD_RW_MASK) == VSF_I2C_CMD_READ;
 
-    if (m_i2c_ptr->request.count == 0) {                                // buffer is empty
-        if (is_start && is_stop) {                                      // auto start/stop
-            return vsf_i2c_master_request(real_i2c_ptr, address, cmd, count, buffer_ptr);
-        } else if (is_start && count <= dimof(m_i2c_ptr->buffer)) {     // only start in request: wait next request
+    if (m_i2c_ptr->request.count == 0) {
+        if (is_start && is_stop) {
+            m_i2c_ptr->is_busy = true;
+            vsf_err_t result = vsf_i2c_master_request(real_i2c_ptr, address, cmd, count, buffer_ptr);
+            if (result != VSF_ERR_NONE) {
+                m_i2c_ptr->is_busy = false;
+            }
+            return result;
+        } else if (is_start && count <= dimof(m_i2c_ptr->buffer)) {
             memcpy(m_i2c_ptr->buffer, buffer_ptr, count);
             m_i2c_ptr->request.cmd = cmd;
             m_i2c_ptr->request.count = count;
@@ -214,8 +233,6 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
             return VSF_ERR_NONE;
         }
     } else {
-        // write: maybe with restart, must have stop
-        // read : must have restart, must have stop
         if ((!is_read && is_stop) || ((is_read && is_start && is_stop) )) {
             vsf_i2c_cmd_t first_cmd = m_i2c_ptr->request.cmd;
             uint8_t first_count = m_i2c_ptr->request.count;
@@ -226,8 +243,14 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
             m_i2c_ptr->request.count = count;
             m_i2c_ptr->request.address = address;
             m_i2c_ptr->request.buffer_ptr = buffer_ptr;
+            m_i2c_ptr->is_busy = true;
 
             vsf_err_t result = vsf_i2c_master_request(real_i2c_ptr, address, first_cmd, first_count, first_buffer_ptr);
+            if (result != VSF_ERR_NONE) {
+                m_i2c_ptr->is_busy = false;
+                memset(&m_i2c_ptr->request, 0, sizeof(m_i2c_ptr->request));
+                return result;
+            }
 
             if (!is_read) {
                 vsf_i2c_irq_enable(real_i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TX);
