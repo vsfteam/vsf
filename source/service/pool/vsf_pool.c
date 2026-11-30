@@ -140,36 +140,36 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
     memset(obj_ptr, 0, sizeof(vsf_pool_t));
 
 #if defined(__VSF_POOL_USE_DEFAULT_ATOM_ACCESS)
-    if (NULL == cfg_ptr) {
+    if ((NULL == cfg_ptr) || (NULL == cfg_ptr->region_ptr)) {
         vsf_this.region_ptr = (vsf_protect_region_t *)&vsf_protect_region_int;
     } else {
-        if (NULL == cfg_ptr->region_ptr) {
-            vsf_this.region_ptr = (vsf_protect_region_t *)&vsf_protect_region_int;
-        } else {
-            vsf_this.region_ptr = cfg_ptr->region_ptr;
-        }
+        vsf_this.region_ptr = cfg_ptr->region_ptr;
     }
-#else
-#   if VSF_POOL_CFG_SUPPORT_USER_OBJECT == ENABLED
-    if (NULL != cfg_ptr) {
-        vsf_this.target_ptr = cfg_ptr->target_ptr;
-    }
-#   endif
 #endif
 
-#if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
+#if VSF_POOL_CFG_SUPPORT_USER_OBJECT == ENABLED
+    if (cfg_ptr != NULL) {
+        vsf_this.target_ptr = cfg_ptr->target_ptr;
+    }
+#endif
+
+#if     VSF_POOL_CFG_STATISTIC_MODE == ENABLED                                  \
+    ||  VSF_POOL_CFG_FEED_ON_HEAP   == ENABLED
     vsf_this.statistic.item_size = item_size;
     if (0 == align) {
         align = sizeof(uint_fast8_t);
     }
     vsf_this.statistic.u15_align = align;
-    if (NULL != cfg_ptr) {
+#endif
+
+#if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
+    if (cfg_ptr != NULL) {
         vsf_this.item_init_fn = cfg_ptr->item_init_fn;
     }
 #endif
 
 #if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
-    if (NULL != cfg_ptr) {
+    if (cfg_ptr != NULL) {
         vsf_this.statistic.pool_name = cfg_ptr->pool_name_str;
     }
     //! add pool to the pool list
