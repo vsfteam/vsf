@@ -72,14 +72,12 @@ static void __rng_on_ready_handler(void *param, uint32_t *buffer, uint32_t num)
     vsf_multiplexer_rng_t * const multiplexer = m_rng_ptr->multiplexer;
     VSF_HAL_ASSERT(NULL != multiplexer);
 
-    // Snapshot the completing consumer's callback before slot is released.
-    // This is needed because the same m_rng may be re-submitted by another
-    // consumer (or by the user callback itself) once req_m_rng is cleared.
-    vsf_rng_on_ready_callback_t *user_cb = m_rng_ptr->request.on_ready_cb;
-    void *user_param = m_rng_ptr->request.param;
-
+    vsf_rng_on_ready_callback_t *user_cb;
+    void *user_param;
     vsf_multiplex_rng_t *next_m_rng;
     vsf_protect_t state = vsf_multiplex_rng_protect();
+        user_cb = m_rng_ptr->request.on_ready_cb;
+        user_param = m_rng_ptr->request.param;
         vsf_slist_queue_dequeue(vsf_multiplex_rng_t, slist_node,
                                 &multiplexer->waiting_queue, next_m_rng);
         multiplexer->req_m_rng = next_m_rng;
@@ -171,24 +169,25 @@ vsf_err_t vsf_multiplex_rng_generate_request(vsf_multiplex_rng_t *m_rng_ptr,
     VSF_HAL_ASSERT(NULL != multiplexer);
     VSF_HAL_ASSERT(multiplexer->init_mask & (1 << m_rng_ptr->id));
 
-    m_rng_ptr->request.buffer = buffer;
-    m_rng_ptr->request.num = num;
-    m_rng_ptr->request.param = param;
-    m_rng_ptr->request.on_ready_cb = on_ready_cb;
-
-    vsf_err_t result = VSF_ERR_NONE;
     bool need_start = false;
     vsf_protect_t state = vsf_multiplex_rng_protect();
         if ((multiplexer->req_m_rng == m_rng_ptr)
          || vsf_slist_queue_is_in(vsf_multiplex_rng_t, slist_node,
                                   &multiplexer->waiting_queue, m_rng_ptr)) {
-            // The previous request from this consumer is not yet complete.
+            vsf_multiplex_rng_unprotect(state);
             VSF_HAL_ASSERT(0);
-            result = VSF_ERR_FAIL;
-        } else if (multiplexer->req_m_rng == NULL) {            // hardware idle
+            return VSF_ERR_FAIL;
+        }
+
+        m_rng_ptr->request.buffer = buffer;
+        m_rng_ptr->request.num = num;
+        m_rng_ptr->request.param = param;
+        m_rng_ptr->request.on_ready_cb = on_ready_cb;
+
+        if (multiplexer->req_m_rng == NULL) {
             multiplexer->req_m_rng = m_rng_ptr;
             need_start = true;
-        } else {                                                // hardware busy
+        } else {
             vsf_slist_queue_enqueue(vsf_multiplex_rng_t, slist_node,
                                     &multiplexer->waiting_queue, m_rng_ptr);
         }
@@ -198,7 +197,7 @@ vsf_err_t vsf_multiplex_rng_generate_request(vsf_multiplex_rng_t *m_rng_ptr,
         __m_rng_start_request(m_rng_ptr);
     }
 
-    return result;
+    return VSF_ERR_NONE;
 }
 
 vsf_err_t vsf_multiplex_rng_ctrl(vsf_multiplex_rng_t *m_rng_ptr, vsf_rng_ctrl_t ctrl, void *param)
