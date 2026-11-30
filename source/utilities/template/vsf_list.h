@@ -191,13 +191,11 @@ extern "C" {
             *__item_ptr = (__host_type *)(__list_ptr)->head,                    \
             *_ = __item_ptr,                                                    \
             *next = __item_ptr                                                  \
-                ?   (__host_type *)                                             \
-                        ((__host_type *)((__list_ptr)->head))->__member.next    \
+                ?   (__host_type *)(__item_ptr->__member.next)                  \
                 :   NULL;                                                       \
             __item_ptr != NULL;             /* loop condition */                \
             _ = __item_ptr = next, next = __item_ptr                            \
-                ?   (__host_type *)                                             \
-                       ((__host_type *)((__list_ptr)->head))->__member.next     \
+                ?   (__host_type *)(__item_ptr->__member.next)                  \
                 :   NULL)                   /* prepare for next iteration */
 
 #define __vsf_slist_discard_head(__host_type, __member, __list_ptr)             \
@@ -368,7 +366,7 @@ extern "C" {
     do {                                                                        \
         vsf_dlist_node_t *__vsf_list_tmp_name(node_nxt) = (__node_ptr)->next;   \
         if (__vsf_list_tmp_name(node_nxt) != NULL) {                            \
-            __vsf_dlist_remove(__host_type, __member, __list_ptr,               \
+            __vsf_dlist_remove_imp((__list_ptr),                                \
                     __vsf_list_tmp_name(node_nxt));                             \
             __vsf_dlist_ref(__host_type, __member,                              \
                     __vsf_list_tmp_name(node_nxt), (__item_ref_ptr));           \
@@ -382,7 +380,7 @@ extern "C" {
     do {                                                                        \
         vsf_dlist_node_t *__vsf_list_tmp_name(node_prv) = (__node_ptr)->prev;   \
         if (__vsf_list_tmp_name(node_prv) != NULL) {                            \
-            __vsf_dlist_remove(__host_type, __member, __list_ptr,               \
+            __vsf_dlist_remove_imp((__list_ptr),                                \
                     __vsf_list_tmp_name(node_prv));                             \
             __vsf_dlist_ref(__host_type, __member,                              \
                     __vsf_list_tmp_name(node_prv), (__item_ref_ptr));           \
@@ -575,7 +573,7 @@ extern "C" {
 
 //! \name stack / stack-like operations using list
 //! @{
-#define vsf_slist_stack_init(__list_ptr)    vsf_slist_init_node(__list_ptr)
+#define vsf_slist_stack_init(__list_ptr)    vsf_slist_init(__list_ptr)
 
 #define vsf_slist_stack_pop(__host_type,    /* the type of the host type */     \
                             __member,       /* the member name of the list */   \
