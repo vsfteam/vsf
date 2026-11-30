@@ -116,7 +116,10 @@ extern vsf_err_t vsf_hw_fb_layer_config(vsf_hw_fb_t *fb, int layer,
         void *initial_pixel_buffer);
 extern vsf_err_t vsf_hw_fb_layer_enable(vsf_hw_fb_t *fb, int layer);
 extern vsf_err_t vsf_hw_fb_layer_disable(vsf_hw_fb_t *fb, int layer);
-extern vsf_err_t vsf_hw_fb_layer_present(vsf_hw_fb_t *fb, int layer, void *pixel_buffer);
+typedef void (*vsf_hw_fb_present_done_t)(void *param, vsf_err_t err);
+
+extern vsf_err_t vsf_hw_fb_layer_present(vsf_hw_fb_t *fb, int layer, void *pixel_buffer,
+        vsf_hw_fb_present_done_t on_done, void *param);
 
 #ifdef __cplusplus
 }

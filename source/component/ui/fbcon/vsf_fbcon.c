@@ -5,6 +5,7 @@
 #define __VSF_FBCON_CLASS_IMPLEMENT
 #define __VSF_DISP_CLASS_INHERIT__
 #define __VSF_SIMPLE_STREAM_CLASS_INHERIT__
+#define __VSF_EDA_CLASS_INHERIT__
 
 #include "component/ui/disp/vsf_disp.h"
 #include "service/simple_stream/vsf_simple_stream.h"
@@ -140,10 +141,16 @@ static void __vsf_fbcon_render_cell(vsf_fbcon_t *fbcon, void *buf, int row, int 
  * Internal: mark a row dirty                                                 *
  *----------------------------------------------------------------------------*/
 
+static uint64_t __vsf_fbcon_all_rows(vsf_fbcon_t *fbcon)
+{
+    return fbcon->rows >= VSF_FBCON_MAX_ROWS
+         ? ~(uint64_t)0 : (((uint64_t)1 << fbcon->rows) - 1);
+}
+
 static inline void __vsf_fbcon_mark_dirty(vsf_fbcon_t *fbcon, int row)
 {
     if (row >= 0 && row < fbcon->rows) {
-        fbcon->dirty_rows |= (1u << row);
+        fbcon->dirty_rows |= (uint64_t)1 << row;
     }
 }
 
@@ -169,7 +176,7 @@ static void __vsf_fbcon_scroll_up(vsf_fbcon_t *fbcon)
     }
 
     // All rows are now dirty
-    fbcon->dirty_rows = (fbcon->rows >= 32) ? 0xFFFFFFFFu : ((1u << fbcon->rows) - 1);
+    fbcon->dirty_rows = __vsf_fbcon_all_rows(fbcon);
 }
 
 /*----------------------------------------------------------------------------*
@@ -403,21 +410,21 @@ static void __vsf_fbcon_process_char(vsf_fbcon_t *fbcon, uint8_t ch)
  *                                                                            *
  * try_kick drains the stream and starts a flush. on_disp_ready continues     *
  * pending rows, re-drains, and releases refresh_busy when done.              *
- * FB displays render all dirty rows into the back buffer and present once;   *
- * their completion enters on_disp_ready directly because present has no      *
- * completion callback. Other displays keep an async one-row refresh chain.   *
- * Synchronous non-FB drivers recurse at most once per dirty row.             *
+ * FB displays synchronize stale rows, render all dirty rows into the back    *
+ * buffer and present once. Drivers with present completion support notify an *
+ * fbcon EDA when the frame is done; other drivers retain the immediate-ready *
+ * behavior. Non-FB displays keep an async one-row refresh chain.             *
  *----------------------------------------------------------------------------*/
 
 static void __vsf_fbcon_flush_next_row(vsf_fbcon_t *fbcon)
 {
-    uint32_t mask = fbcon->dirty_rows;
+    uint64_t mask = fbcon->dirty_rows;
     int row = 0;
-    while (!(mask & 1u)) {
+    while (!(mask & 1)) {
         mask >>= 1;
         row++;
     }
-    fbcon->dirty_rows &= ~(1u << row);
+    fbcon->dirty_rows &= ~((uint64_t)1 << row);
 
     for (int col = 0; col < fbcon->cols; col++) {
         __vsf_fbcon_render_cell(fbcon, fbcon->line_buf, row, col);
@@ -432,36 +439,256 @@ static void __vsf_fbcon_flush_next_row(vsf_fbcon_t *fbcon)
 }
 
 #if VSF_DISP_USE_FB == ENABLED
-static void __vsf_fbcon_flush_fb(vsf_fbcon_t *fbcon)
+static uint_fast8_t __vsf_fbcon_get_fb_idx(vsf_fbcon_t *fbcon, void *buffer)
+{
+    for (uint_fast8_t i = 0; i < fbcon->fb_num; i++) {
+        if (vk_disp_fb_get_buffer(fbcon->disp, i) == buffer) {
+            return i;
+        }
+    }
+    return fbcon->fb_num;
+}
+
+static void __vsf_fbcon_commit_fb(vsf_fbcon_t *fbcon)
+{
+    uint64_t rows = fbcon->present_rows;
+    fbcon->dirty_rows &= ~rows;
+    for (uint_fast8_t i = 0; i < fbcon->fb_num; i++) {
+        if (i == fbcon->present_fb_idx) {
+            fbcon->fb_dirty_rows[i] = 0;
+            fbcon->fb_full_sync[i] = false;
+        } else {
+            fbcon->fb_dirty_rows[i] |= rows;
+        }
+    }
+    fbcon->present_rows = 0;
+}
+
+static vsf_err_t __vsf_fbcon_copy_rect(vsf_fbcon_t *fbcon,
+        const vk_disp_fb_gpu_rect_t *dst_rect, const vk_disp_fb_gpu_rect_t *src_rect,
+        vk_disp_fb_gpu_done_t on_done, void *param)
 {
     vk_disp_t *disp = fbcon->disp;
-    uint32_t all_rows = (fbcon->rows >= VSF_FBCON_MAX_ROWS)
-                      ? 0xFFFFFFFFu : ((1u << fbcon->rows) - 1);
-    bool full_frame = (fbcon->dirty_rows == all_rows)
-                   && (fbcon->cols * VSF_FBCON_CFG_FONT_WIDTH == disp->param.width)
-                   && (fbcon->rows * VSF_FBCON_CFG_FONT_HEIGHT == disp->param.height);
-    void *back_buffer = vk_disp_fb_get_back_buffer(disp);
+    vk_disp_fb_gpu_surface_t dst = {
+        .data = vk_disp_fb_get_back_buffer(disp),
+        .width = disp->param.width,
+        .height = disp->param.height,
+        .pitch = vsf_disp_get_pitch(disp),
+        .color_format = disp->param.color,
+    };
+    vk_disp_fb_gpu_surface_t src = dst;
+    src.data = vk_disp_fb_get_front_buffer(disp);
+    return vk_disp_fb_gpu_copy_rect(disp, &dst, &src, dst_rect, src_rect,
+            on_done, param);
+}
 
-    if (!full_frame) {
-        memcpy(back_buffer, vk_disp_fb_get_front_buffer(disp),
-               vsf_disp_get_frame_size(disp));
+static void __vsf_fbcon_render_present(vsf_fbcon_t *fbcon);
+
+#   if VSF_USE_KERNEL == ENABLED
+static void __vsf_fbcon_sync_done(void *param, vsf_err_t err);
+static void __vsf_fbcon_sync_next(vsf_fbcon_t *fbcon)
+{
+    if (!fbcon->sync_full && (fbcon->sync_rows == 0)) {
+        __vsf_fbcon_render_present(fbcon);
+        return;
     }
 
+    vk_disp_fb_gpu_rect_t src_rect, dst_rect;
+    if (fbcon->sync_full) {
+        src_rect = (vk_disp_fb_gpu_rect_t){ .x = 0, .y = 0,
+            .w = fbcon->disp->param.width, .h = fbcon->disp->param.height };
+        dst_rect = src_rect;
+    } else {
+        while ((fbcon->sync_rows != 0)
+                && !(fbcon->sync_rows & ((uint64_t)1 << fbcon->sync_row))) {
+            fbcon->sync_row++;
+        }
+        if (fbcon->sync_rows == 0) {
+            __vsf_fbcon_render_present(fbcon);
+            return;
+        }
+        uint32_t y = fbcon->sync_row * VSF_FBCON_CFG_FONT_HEIGHT;
+        src_rect = (vk_disp_fb_gpu_rect_t){ .x = 0, .y = y,
+            .w = fbcon->disp->param.width, .h = VSF_FBCON_CFG_FONT_HEIGHT };
+        dst_rect = src_rect;
+    }
+
+    fbcon->sync_pending = true;
+    fbcon->sync_err = VSF_ERR_NONE;
+    vsf_err_t err = __vsf_fbcon_copy_rect(fbcon, &dst_rect, &src_rect,
+            __vsf_fbcon_sync_done, fbcon);
+    if (err != VSF_ERR_NONE) {
+        fbcon->sync_pending = false;
+        fbcon->sync_rows = 0;
+        fbcon->sync_full = false;
+        fbcon->refresh_busy = false;
+    }
+}
+
+static void __vsf_fbcon_present_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
+{
+    vsf_fbcon_t *fbcon = vsf_container_of(eda, vsf_fbcon_t, present_eda);
+    if (evt != VSF_EVT_USER) {
+        return;
+    }
+    if (fbcon->sync_pending) {
+        fbcon->sync_pending = false;
+        if (fbcon->sync_err != VSF_ERR_NONE) {
+            fbcon->sync_rows = 0;
+            fbcon->sync_full = false;
+            fbcon->refresh_busy = false;
+            return;
+        }
+        if (fbcon->sync_full) {
+            fbcon->fb_full_sync[fbcon->sync_fb_idx] = false;
+            fbcon->sync_full = false;
+        } else {
+            fbcon->sync_rows &= ~((uint64_t)1 << fbcon->sync_row);
+        }
+        __vsf_fbcon_sync_next(fbcon);
+        return;
+    }
+    if (fbcon->present_err == VSF_ERR_NONE) {
+        __vsf_fbcon_commit_fb(fbcon);
+        __vsf_fbcon_on_disp_ready(fbcon->disp);
+    } else {
+        fbcon->present_rows = 0;
+        fbcon->refresh_busy = false;
+    }
+}
+
+static void __vsf_fbcon_present_done(void *param, vsf_err_t err)
+{
+    vsf_fbcon_t *fbcon = param;
+    if (fbcon->use_present_done) {
+        fbcon->present_err = err;
+        (void)vsf_eda_post_evt(&fbcon->present_eda, VSF_EVT_USER);
+    }
+}
+
+static void __vsf_fbcon_sync_done(void *param, vsf_err_t err)
+{
+    vsf_fbcon_t *fbcon = param;
+    if (fbcon->use_sync_done) {
+        fbcon->sync_err = err;
+        (void)vsf_eda_post_evt(&fbcon->present_eda, VSF_EVT_USER);
+    }
+}
+#   endif
+
+static void __vsf_fbcon_sync_inline_done(void *param, vsf_err_t err)
+{
+    *(vsf_err_t *)param = err;
+}
+
+static vsf_err_t __vsf_fbcon_copy_inline(vsf_fbcon_t *fbcon,
+        const vk_disp_fb_gpu_rect_t *dst_rect, const vk_disp_fb_gpu_rect_t *src_rect)
+{
+    vsf_err_t err = VSF_ERR_FAIL;
+    vsf_err_t submit_err = __vsf_fbcon_copy_rect(fbcon, dst_rect, src_rect,
+            __vsf_fbcon_sync_inline_done, &err);
+    return submit_err == VSF_ERR_NONE ? err : submit_err;
+}
+
+static void __vsf_fbcon_render_present(vsf_fbcon_t *fbcon)
+{
+    vk_disp_t *disp = fbcon->disp;
+    uint64_t batch = fbcon->dirty_rows;
+    void *back_buffer = vk_disp_fb_get_back_buffer(disp);
     uint_fast32_t pitch = vsf_disp_get_pitch(disp);
+    uint_fast32_t row_size = pitch * VSF_FBCON_CFG_FONT_HEIGHT;
+
     for (int row = 0; row < fbcon->rows; row++) {
-        if (!(fbcon->dirty_rows & (1u << row))) {
+        if (!(batch & ((uint64_t)1 << row))) {
             continue;
         }
-        fbcon->dirty_rows &= ~(1u << row);
-        void *row_buffer = (uint8_t *)back_buffer
-                         + row * VSF_FBCON_CFG_FONT_HEIGHT * pitch;
+        void *row_buffer = (uint8_t *)back_buffer + row * row_size;
         for (int col = 0; col < fbcon->cols; col++) {
             __vsf_fbcon_render_cell(fbcon, row_buffer, row, col);
         }
     }
 
-    vk_disp_fb_set_front_buffer(disp, -1);
+    fbcon->present_rows = batch;
+    fbcon->present_fb_idx = fbcon->sync_fb_idx;
+#   if VSF_USE_KERNEL == ENABLED
+    if (fbcon->use_present_done) {
+        fbcon->present_err = VSF_ERR_NONE;
+        void *buffer = vk_disp_fb_set_front_buffer(disp, -1,
+                __vsf_fbcon_present_done, fbcon);
+        if (buffer != NULL) {
+            return;
+        }
+        fbcon->present_rows = 0;
+        fbcon->refresh_busy = false;
+        return;
+    }
+#   endif
+    if (vk_disp_fb_set_front_buffer(disp, -1) == NULL) {
+        fbcon->present_rows = 0;
+        fbcon->refresh_busy = false;
+        return;
+    }
+    __vsf_fbcon_commit_fb(fbcon);
     __vsf_fbcon_on_disp_ready(disp);
+}
+
+static void __vsf_fbcon_flush_fb(vsf_fbcon_t *fbcon)
+{
+    vk_disp_t *disp = fbcon->disp;
+    uint64_t batch = fbcon->dirty_rows;
+    bool full_frame = (batch == __vsf_fbcon_all_rows(fbcon))
+                   && (fbcon->cols * VSF_FBCON_CFG_FONT_WIDTH == disp->param.width)
+                   && (fbcon->rows * VSF_FBCON_CFG_FONT_HEIGHT == disp->param.height);
+    void *back_buffer = vk_disp_fb_get_back_buffer(disp);
+    uint_fast8_t back_idx = __vsf_fbcon_get_fb_idx(fbcon, back_buffer);
+    if (back_idx >= fbcon->fb_num) {
+        fbcon->refresh_busy = false;
+        return;
+    }
+    fbcon->sync_fb_idx = back_idx;
+
+    if (!full_frame) {
+        bool need_full = fbcon->fb_full_sync[back_idx];
+        uint64_t copy_rows = need_full ? 0 : (fbcon->fb_dirty_rows[back_idx] & ~batch);
+        if (need_full || (copy_rows != 0)) {
+#   if VSF_USE_KERNEL == ENABLED
+            if (fbcon->use_sync_done) {
+                fbcon->sync_full = need_full;
+                fbcon->sync_rows = copy_rows;
+                fbcon->sync_row = 0;
+                fbcon->sync_pending = false;
+                __vsf_fbcon_sync_next(fbcon);
+                return;
+            }
+#   endif
+            vk_disp_fb_gpu_rect_t src_rect, dst_rect;
+            if (need_full) {
+                src_rect = (vk_disp_fb_gpu_rect_t){ .x = 0, .y = 0,
+                    .w = disp->param.width, .h = disp->param.height };
+                dst_rect = src_rect;
+                if (__vsf_fbcon_copy_inline(fbcon, &dst_rect, &src_rect) != VSF_ERR_NONE) {
+                    fbcon->refresh_busy = false;
+                    return;
+                }
+                fbcon->fb_full_sync[back_idx] = false;
+            } else {
+                for (int row = 0; row < fbcon->rows; row++) {
+                    if (!(copy_rows & ((uint64_t)1 << row))) {
+                        continue;
+                    }
+                    src_rect = (vk_disp_fb_gpu_rect_t){ .x = 0,
+                        .y = row * VSF_FBCON_CFG_FONT_HEIGHT,
+                        .w = disp->param.width, .h = VSF_FBCON_CFG_FONT_HEIGHT };
+                    dst_rect = src_rect;
+                    if (__vsf_fbcon_copy_inline(fbcon, &dst_rect, &src_rect) != VSF_ERR_NONE) {
+                        fbcon->refresh_busy = false;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    __vsf_fbcon_render_present(fbcon);
 }
 #endif
 
@@ -514,8 +741,12 @@ static void __vsf_fbcon_on_disp_ready(vk_disp_t *disp)
         return;
     }
     if (!fbcon->disp_ready) {
-        // First notification: vk_disp_init completed.
+        // First notification: vk_disp_init completed. During init the caller is
+        // still selecting the async completion EDA from the now-ready driver.
         fbcon->disp_ready = true;
+        if (fbcon->init_pending) {
+            return;
+        }
         fbcon->refresh_busy = false;
         __vsf_fbcon_try_kick(fbcon);
         return;
@@ -562,10 +793,38 @@ void vsf_fbcon_resume(vsf_fbcon_t *fbcon)
 
     if (fbcon->paused) {
         fbcon->paused = false;
-        fbcon->dirty_rows = (fbcon->rows >= VSF_FBCON_MAX_ROWS)
-                          ? 0xFFFFFFFFu : ((1u << fbcon->rows) - 1);
+        fbcon->dirty_rows = __vsf_fbcon_all_rows(fbcon);
+#if VSF_DISP_USE_FB == ENABLED
+        if (fbcon->is_disp_fb) {
+            for (uint_fast8_t i = 0; i < fbcon->fb_num; i++) {
+                fbcon->fb_full_sync[i] = true;
+            }
+        }
+#endif
         __vsf_fbcon_try_kick(fbcon);
     }
+}
+
+static void __vsf_fbcon_free_buffers(vsf_fbcon_t *fbcon)
+{
+    if (fbcon->line_buf != NULL) {
+        vsf_heap_free(fbcon->line_buf);
+        fbcon->line_buf = NULL;
+    }
+    if (fbcon->char_grid != NULL) {
+        vsf_heap_free(fbcon->char_grid);
+        fbcon->char_grid = NULL;
+    }
+#if VSF_DISP_USE_FB == ENABLED
+    if (fbcon->fb_dirty_rows != NULL) {
+        vsf_heap_free(fbcon->fb_dirty_rows);
+        fbcon->fb_dirty_rows = NULL;
+    }
+    if (fbcon->fb_full_sync != NULL) {
+        vsf_heap_free(fbcon->fb_full_sync);
+        fbcon->fb_full_sync = NULL;
+    }
+#endif
 }
 
 vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
@@ -579,12 +838,28 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
 
     // Initialize private state
     fbcon->disp_ready = false;
+    fbcon->init_pending = true;
     fbcon->paused = false;
     fbcon->refresh_busy = false;
     fbcon->dirty_rows = 0;
     fbcon->line_buf = NULL;
 #if VSF_DISP_USE_FB == ENABLED
     fbcon->is_disp_fb = vk_disp_fb_is_supported(disp);
+    fbcon->fb_dirty_rows = NULL;
+    fbcon->fb_full_sync = NULL;
+    fbcon->fb_num = 0;
+    fbcon->present_fb_idx = 0;
+    fbcon->present_rows = 0;
+    fbcon->sync_rows = 0;
+    fbcon->sync_fb_idx = 0;
+    fbcon->sync_row = 0;
+    fbcon->sync_full = false;
+    fbcon->use_present_done = false;
+#   if VSF_USE_KERNEL == ENABLED
+    fbcon->sync_err = VSF_ERR_NONE;
+    fbcon->sync_pending = false;
+    fbcon->use_sync_done = false;
+#   endif
 #else
     fbcon->is_disp_fb = false;
 #endif
@@ -599,8 +874,8 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
         fbcon->rows = VSF_FBCON_MAX_ROWS;
     }
 
-    fbcon->cur_fg = 7;      // default: light gray
-    fbcon->cur_bg = 0;      // default: black
+    fbcon->cur_fg = 7;      // default fg: light gray
+    fbcon->cur_bg = 0;      // default bg: black
     fbcon->cur_bold = false;
     fbcon->cur_reverse = false;
 
@@ -612,7 +887,7 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
                              * vsf_disp_get_pixel_bytesize(disp);
         fbcon->line_buf = vsf_heap_malloc(line_buf_size);
         if (fbcon->line_buf == NULL) {
-            return VSF_ERR_FAIL;
+            goto fail;
         }
         memset(fbcon->line_buf, 0, line_buf_size);
     }
@@ -621,11 +896,7 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
     size_t grid_size = (size_t)fbcon->rows * fbcon->cols * sizeof(vsf_fbcon_cell_t);
     fbcon->char_grid = vsf_heap_malloc(grid_size);
     if (fbcon->char_grid == NULL) {
-        if (fbcon->line_buf != NULL) {
-            vsf_heap_free(fbcon->line_buf);
-            fbcon->line_buf = NULL;
-        }
-        return VSF_ERR_FAIL;
+        goto fail;
     }
 
     vsf_fbcon_cell_t *cells = (vsf_fbcon_cell_t *)fbcon->char_grid;
@@ -634,8 +905,25 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
         cells[i].fg = fbcon->cur_fg;
         cells[i].bg = fbcon->cur_bg;
     }
-    fbcon->dirty_rows = (fbcon->rows >= VSF_FBCON_MAX_ROWS)
-                      ? 0xFFFFFFFFu : ((1u << fbcon->rows) - 1);
+    fbcon->dirty_rows = __vsf_fbcon_all_rows(fbcon);
+
+#if VSF_DISP_USE_FB == ENABLED
+    if (fbcon->is_disp_fb) {
+        fbcon->fb_num = vk_disp_fb_get_buffer_num(disp);
+        if (fbcon->fb_num == 0) {
+            goto fail;
+        }
+        fbcon->fb_dirty_rows = vsf_heap_malloc(fbcon->fb_num * sizeof(*fbcon->fb_dirty_rows));
+        fbcon->fb_full_sync = vsf_heap_malloc(fbcon->fb_num * sizeof(*fbcon->fb_full_sync));
+        if ((fbcon->fb_dirty_rows == NULL) || (fbcon->fb_full_sync == NULL)) {
+            goto fail;
+        }
+        for (uint_fast8_t i = 0; i < fbcon->fb_num; i++) {
+            fbcon->fb_dirty_rows[i] = fbcon->dirty_rows;
+            fbcon->fb_full_sync[i] = true;
+        }
+    }
+#endif
 
     // Subscribe to incoming byte stream
     stream->rx.param = fbcon;
@@ -647,16 +935,37 @@ vsf_err_t vsf_fbcon_init(vsf_fbcon_t *fbcon)
     disp->ui_on_ready = __vsf_fbcon_on_disp_ready;
     if (vk_disp_init(disp) != VSF_ERR_NONE) {
         vsf_stream_disconnect_rx(stream);
-        vsf_heap_free(fbcon->char_grid);
-        if (fbcon->line_buf != NULL) {
-            vsf_heap_free(fbcon->line_buf);
-        }
-        fbcon->char_grid = NULL;
-        fbcon->line_buf = NULL;
-        return VSF_ERR_FAIL;
+        goto fail;
     }
 
+#if VSF_DISP_USE_FB == ENABLED && VSF_USE_KERNEL == ENABLED
+    if (fbcon->is_disp_fb) {
+        uint32_t capability = vk_disp_fb_get_capability(disp);
+        if (capability & (VK_DISP_FB_CAP_PRESENT_DONE | VK_DISP_FB_CAP_GPU_COPY)) {
+            fbcon->present_eda.fn.evthandler = __vsf_fbcon_present_evthandler;
+            if (vsf_eda_init(&fbcon->present_eda) != VSF_ERR_NONE) {
+                vsf_stream_disconnect_rx(stream);
+                goto fail;
+            }
+            fbcon->use_present_done = !!(capability & VK_DISP_FB_CAP_PRESENT_DONE);
+            fbcon->use_sync_done = !!(capability & VK_DISP_FB_CAP_GPU_COPY);
+        }
+    }
+#endif
+    fbcon->init_pending = false;
+    __vsf_fbcon_try_kick(fbcon);
     return VSF_ERR_NONE;
+
+fail:
+#if VSF_DISP_USE_FB == ENABLED && VSF_USE_KERNEL == ENABLED
+    if (fbcon->use_present_done || fbcon->use_sync_done) {
+        fbcon->use_present_done = false;
+        fbcon->use_sync_done = false;
+        vsf_eda_fini(&fbcon->present_eda);
+    }
+#endif
+    __vsf_fbcon_free_buffers(fbcon);
+    return VSF_ERR_FAIL;
 }
 
 void vsf_fbcon_fini(vsf_fbcon_t *fbcon)
@@ -666,14 +975,14 @@ void vsf_fbcon_fini(vsf_fbcon_t *fbcon)
     if (fbcon->stream != NULL) {
         vsf_stream_disconnect_rx(fbcon->stream);
     }
-    if (fbcon->line_buf != NULL) {
-        vsf_heap_free(fbcon->line_buf);
-        fbcon->line_buf = NULL;
+#if VSF_DISP_USE_FB == ENABLED && VSF_USE_KERNEL == ENABLED
+    if (fbcon->use_present_done || fbcon->use_sync_done) {
+        fbcon->use_present_done = false;
+        fbcon->use_sync_done = false;
+        vsf_eda_fini(&fbcon->present_eda);
     }
-    if (fbcon->char_grid != NULL) {
-        vsf_heap_free(fbcon->char_grid);
-        fbcon->char_grid = NULL;
-    }
+#endif
+    __vsf_fbcon_free_buffers(fbcon);
 }
 
 #endif  // VSF_USE_UI && VSF_USE_FBCON

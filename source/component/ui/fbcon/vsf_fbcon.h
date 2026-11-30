@@ -35,8 +35,8 @@ extern "C" {
 #   define VSF_FBCON_CFG_TAB_WIDTH          8
 #endif
 
-// Maximum rows supported by the dirty-row bitmask (uint32_t)
-#define VSF_FBCON_MAX_ROWS                  32
+// Maximum rows supported by the dirty-row bitmask (uint64_t)
+#define VSF_FBCON_MAX_ROWS                  64
 
 /*============================ TYPES =========================================*/
 
@@ -44,8 +44,8 @@ extern "C" {
  * vsf_fbcon_t - callback-driven framebuffer console
  *
  * fbcon renders incoming byte stream data to a display panel using a built-in
- * 8x16 bitmap font.  It owns no task/thread; rendering is driven purely by
- * stream rx events and display ready callbacks.
+ * 8x16 bitmap font. It owns no thread; rendering is driven by stream rx
+ * events and display ready callbacks.
  *
  * Memory-efficient design:
  *   - FB displays render all dirty rows directly into the back buffer and
@@ -73,10 +73,31 @@ vsf_class(vsf_fbcon_t) {
     )
     private_member(
         bool disp_ready;
+        bool init_pending;
         bool paused;
         bool is_disp_fb;
         volatile bool refresh_busy;
-        uint32_t dirty_rows;        // bitmask of rows that need refresh
+        uint64_t dirty_rows;        // bitmask of rows that need refresh
+
+#if VSF_DISP_USE_FB == ENABLED
+        uint64_t *fb_dirty_rows;    // stale rows in each framebuffer
+        bool *fb_full_sync;         // framebuffer needs a full front-buffer sync
+        uint64_t present_rows;
+        uint64_t sync_rows;
+        uint8_t fb_num;
+        uint8_t present_fb_idx;
+        uint8_t sync_fb_idx;
+        uint8_t sync_row;
+        bool sync_full;
+        volatile bool use_present_done;
+#   if VSF_USE_KERNEL == ENABLED
+        vsf_eda_t present_eda;
+        volatile vsf_err_t present_err;
+        volatile vsf_err_t sync_err;
+        volatile bool sync_pending;
+        bool use_sync_done;
+#   endif
+#endif
 
         void *line_buf;             // one-text-row buffer for non-FB displays
 
@@ -98,8 +119,8 @@ vsf_class(vsf_fbcon_t) {
 
         struct {
             uint8_t ch;
-            uint8_t fg;             // palette index
-            uint8_t bg;             // palette index
+            uint8_t fg;             // palette index (0-15)
+            uint8_t bg;             // palette index (0-15)
         } *char_grid;
     )
 };
@@ -131,8 +152,8 @@ extern void vsf_fbcon_resume(vsf_fbcon_t *fbcon);
  * vsf_fbcon_fini - finalize and release fbcon resources
  * @param fbcon     pointer to a previously initialized vsf_fbcon_t instance.
  *
- * Disconnects the stream rx subscription, frees the internal pixel buffer
- * and character grid.  The caller-owned disp and stream are NOT touched.
+ * Disconnects the stream rx subscription, stops the present-completion EDA and
+ * frees internal buffers. The caller-owned disp and stream are NOT deinitialized.
  */
 extern void vsf_fbcon_fini(vsf_fbcon_t *fbcon);
 
