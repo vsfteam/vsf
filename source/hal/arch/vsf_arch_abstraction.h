@@ -529,6 +529,31 @@ extern void put_unaligned_be##__bitlen(uint_fast##__bitlen##_t, void *);
 
 /*============================ PROTOTYPES ====================================*/
 
+// cache maintenance, implemented per arch (no-op where the arch keeps memory
+// coherent or has no cache). Naming follows the ARM architecture manual:
+// clean = write back dirty lines, invalidate = discard lines. Do not rename
+// to flush: NuttX and Zephyr attach different meanings to that word.
+//
+// contract:
+// - addr/size need no alignment; operations round outward to the cache line,
+//   which for invalidate also discards dirty bytes of line-sharing
+//   neighbours - callers must not have pending CPU writes sharing lines with
+//   an invalidate range (DMA destinations only).
+// - vsf_arch_dcache_line_size returns 0 on caches-less targets; the value is
+//   a silicon invariant.
+// - vsf_arch_dcache_clean may substitute a whole-cache writeback when the
+//   range covers the cache; invalidate never does (it would discard dirty
+//   lines outside the range).
+// - vsf_arch_code_sync is for ranges written by the CPU that are about to be
+//   fetched as instructions (loaded images, patched code): clean D-cache +
+//   invalidate I-cache + barriers.
+extern uint32_t vsf_arch_dcache_line_size(void);
+extern void vsf_arch_dcache_clean(uintptr_t addr, uint32_t size);
+extern void vsf_arch_dcache_invalidate(uintptr_t addr, uint32_t size);
+extern void vsf_arch_dcache_clean_and_invalidate(uintptr_t addr, uint32_t size);
+extern void vsf_arch_icache_invalidate(uintptr_t addr, uint32_t size);
+extern void vsf_arch_code_sync(uintptr_t addr, uint32_t size);
+
 #if VSF_ARCH_PROVIDE_HEAP == ENABLED
 extern void * vsf_arch_heap_malloc(uint_fast32_t size, uint_fast32_t alignment);
 extern void * vsf_arch_heap_realloc(void *buffer, uint_fast32_t size);

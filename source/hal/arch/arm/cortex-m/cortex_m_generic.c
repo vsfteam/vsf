@@ -817,4 +817,155 @@ __VSF_VPLT_DECORATOR__ vsf_arch_abi_vplt_t vsf_arch_abi_vplt = {
 };
 #endif
 
+/*----------------------------------------------------------------------------
+  data/i-cache maintenance (contract in vsf_arch_abstraction.h)
+----------------------------------------------------------------------------*/
+
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
+// D-cache geometry is a silicon invariant; probe once. CSSELR is stateful
+// (CCSIDR reports the geometry of the currently selected cache), so select
+// the D-cache explicitly before reading. A first probe racing between a
+// thread and an ISR recomputes identical values and stores idempotently.
+static uint32_t __vsf_arch_dcache_line, __vsf_arch_dcache_size;
+
+static void __vsf_arch_dcache_probe(void)
+{
+    if (0U == __vsf_arch_dcache_line) {
+        SCB->CSSELR = 0U;
+        __DSB();
+        uint32_t ccsidr = SCB->CCSIDR;
+        // geometry from ARMv7-M/8-M CCSIDR: line = (LINESIZE + 1) * 4 bytes
+        uint32_t line = 1U << ((ccsidr & 0x7U) + 2U);
+        uint32_t assoc = ((ccsidr >> 3U) & 0x3FFU) + 1U;
+        uint32_t sets = ((ccsidr >> 13U) & 0x7FFFU) + 1U;
+        __vsf_arch_dcache_size = (sets * assoc) * line;
+        __vsf_arch_dcache_line = line;              // commits the probe
+    }
+}
+
+// tight per-line loop: the generic CMSIS inline loop builds an extra
+// subtraction per line with GCC 10, measurable on full-frame buffers
+static void __vsf_arch_cache_range(uintptr_t addr, uint32_t size,
+        volatile uint32_t *reg, uint32_t line)
+{
+    uint32_t cur = (uint32_t)addr & ~(line - 1U);
+    uint32_t end = (((uint32_t)addr + size) + line - 1U) & ~(line - 1U);
+    __DSB();
+    do {
+        *reg = cur;
+        cur += line;
+    } while (cur < end);
+    __DSB();
+    __ISB();
+}
+#endif
+
+uint32_t vsf_arch_dcache_line_size(void)
+{
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
+    __vsf_arch_dcache_probe();
+    return __vsf_arch_dcache_line;
+#else
+    return 0U;
+#endif
+}
+
+void vsf_arch_dcache_clean(uintptr_t addr, uint32_t size)
+{
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
+    if (0U == size) {
+        return;
+    }
+    __vsf_arch_dcache_probe();
+    if (size >= __vsf_arch_dcache_size) {
+        // the range covers the whole cache: one sweep is cheaper than
+        // per-line maintenance of up to cache/line register writes
+        // (NuttX/vendor practice). writeback only, nothing is discarded
+        __DSB();
+        SCB_CleanDCache();
+        __DSB();
+        return;
+    }
+    __vsf_arch_cache_range(addr, size, &SCB->DCCMVAC, __vsf_arch_dcache_line);
+#else
+    (void)addr; (void)size;
+#endif
+}
+
+void vsf_arch_dcache_invalidate(uintptr_t addr, uint32_t size)
+{
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
+    if (0U == size) {
+        return;
+    }
+    __vsf_arch_dcache_probe();
+    // never substitute a whole-cache invalidate for big ranges: it would
+    // also discard dirty lines outside the range (silent data loss).
+    // per-line ops on absent lines are no-ops, the sweep cost is correct
+    __vsf_arch_cache_range(addr, size, &SCB->DCIMVAC, __vsf_arch_dcache_line);
+#else
+    (void)addr; (void)size;
+#endif
+}
+
+void vsf_arch_dcache_clean_and_invalidate(uintptr_t addr, uint32_t size)
+{
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
+    if (0U == size) {
+        return;
+    }
+    __vsf_arch_dcache_probe();
+    if (size >= __vsf_arch_dcache_size) {
+        // clean-all first writes back every dirty line, so the full
+        // discard afterwards loses nothing
+        __DSB();
+        SCB_CleanInvalidateDCache();
+        __DSB();
+        return;
+    }
+    __vsf_arch_cache_range(addr, size, &SCB->DCCIMVAC, __vsf_arch_dcache_line);
+#else
+    (void)addr; (void)size;
+#endif
+}
+
+#if defined(__ICACHE_PRESENT) && (__ICACHE_PRESENT == 1)
+static uint32_t __vsf_arch_icache_line;
+
+static uint32_t __vsf_arch_icache_line_get(void)
+{
+    if (0U == __vsf_arch_icache_line) {
+        SCB->CSSELR = 1U;
+        __DSB();
+        __vsf_arch_icache_line = 1U << ((SCB->CCSIDR & 0x7U) + 2U);
+        SCB->CSSELR = 0U;               // restore D-cache selection
+        __DSB();
+    }
+    return __vsf_arch_icache_line;
+}
+#endif
+
+void vsf_arch_icache_invalidate(uintptr_t addr, uint32_t size)
+{
+#if defined(__ICACHE_PRESENT) && (__ICACHE_PRESENT == 1)
+    if (0U == size) {
+        return;
+    }
+    __vsf_arch_cache_range(addr, size, &SCB->ICIMVAU, __vsf_arch_icache_line_get());
+#else
+    (void)addr; (void)size;
+#endif
+}
+
+void vsf_arch_code_sync(uintptr_t addr, uint32_t size)
+{
+    if (0U == size) {
+        return;
+    }
+    vsf_arch_dcache_clean(addr, size);
+    vsf_arch_icache_invalidate(addr, size);
+    __DSB();
+    __ISB();
+}
+
 /* EOF */
