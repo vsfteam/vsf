@@ -94,6 +94,24 @@ vsf_err_t vsf_gpio_irq_distributor_pin_config(vsf_gpio_irq_distributor_t *gpio_i
     VSF_HAL_ASSERT(pin_mask != 0);
     VSF_HAL_ASSERT(irq_cfg_ptr != NULL);
 
+    if ((gpio_irq_distributor_ptr->prio != vsf_arch_prio_invalid)
+     && (gpio_irq_distributor_ptr->prio != irq_cfg_ptr->prio)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
+
+    if (gpio_irq_distributor_ptr->prio == vsf_arch_prio_invalid) {
+        vsf_gpio_exti_irq_cfg_t exti_irq_cfg = {
+            .handler_fn = __gpio_irq_distributor_handler,
+            .target_ptr = gpio_irq_distributor_ptr,
+            .prio = irq_cfg_ptr->prio,
+        };
+        vsf_err_t err = vsf_gpio_exti_irq_config(gpio_irq_distributor_ptr->gpio, &exti_irq_cfg);
+        if (err != VSF_ERR_NONE) {
+            return err;
+        }
+        gpio_irq_distributor_ptr->prio = irq_cfg_ptr->prio;
+    }
+
     __vsf_gpio_irq_mask_t pending_pin_mask = {
         .value = pin_mask,
     };
@@ -103,20 +121,7 @@ vsf_err_t vsf_gpio_irq_distributor_pin_config(vsf_gpio_irq_distributor_t *gpio_i
         gpio_irq_distributor_ptr->exti_irq[pin].target_ptr = irq_cfg_ptr->target_ptr;
     }
 
-    if (gpio_irq_distributor_ptr->prio == vsf_arch_prio_invalid) {
-        gpio_irq_distributor_ptr->prio = irq_cfg_ptr->prio;
-
-        vsf_gpio_exti_irq_cfg_t exti_irq_cfg = {
-            .handler_fn = __gpio_irq_distributor_handler,
-            .target_ptr = gpio_irq_distributor_ptr,
-            .prio = gpio_irq_distributor_ptr->prio,
-        };
-        return vsf_gpio_exti_irq_config(gpio_irq_distributor_ptr->gpio, &exti_irq_cfg);
-    } else if (gpio_irq_distributor_ptr->prio == irq_cfg_ptr->prio) {
-        return VSF_ERR_NONE;
-    } else {
-        return VSF_ERR_INVALID_PARAMETER;
-    }
+    return VSF_ERR_NONE;
 }
 
 vsf_err_t vsf_exti_gpio_config_pin(vsf_exti_gpio_t *exti_gpio_ptr, vsf_gpio_pin_mask_t pin_mask,
