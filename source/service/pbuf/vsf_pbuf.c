@@ -194,14 +194,16 @@ int_fast32_t vsf_pbuf_buffer_write( vsf_pbuf_t *obj_ptr,
     class_internal(obj_ptr, this_ptr, vsf_pbuf_t);
     int_fast32_t nWrittenSize = -1;
     do {
-        if (0 == s32_size) {
+        if (s32_size <= 0) {
             break;
         } else if (this.is_no_write) {
+            break;
+        } else if (offsite >= this.u24_block_size) {
             break;
         }
         
         uint_fast32_t u32_max_size = this.u24_block_size - offsite;
-        s32_size = vsf_min(s32_size, u32_max_size);
+        s32_size = vsf_min((uint_fast32_t)s32_size, u32_max_size);
 
 #if VSF_PBUF_CFG_INDIRECT_RW_SUPPORT == ENABLED
         if (this.is_no_direct_access) {
@@ -247,16 +249,18 @@ int_fast32_t vsf_pbuf_buffer_read( vsf_pbuf_t *obj_ptr,
     //vsf_mem_t result = {.s32_size = -1,};
     int_fast32_t nReadSize = -1;
     do {
-        if (0 == s32_size) {
+        if (s32_size <= 0) {
             break;
         } else if (this.is_no_read) {
+            break;
+        } else if (u32_offset >= this.u24_block_size) {
             break;
         }
         
         uint_fast32_t max_size = this.u24_block_size - u32_offset;
 #if VSF_PBUF_CFG_INDIRECT_RW_SUPPORT == ENABLED
         if (this.is_no_direct_access) {
-            s32_size = vsf_min(s32_size, max_size);
+            s32_size = vsf_min((uint_fast32_t)s32_size, max_size);
             
             const vsf_pbuf_adapter_t *
                 adapter_ptr = __vsf_get_adapter_interface(obj_ptr);
@@ -283,7 +287,7 @@ int_fast32_t vsf_pbuf_buffer_read( vsf_pbuf_t *obj_ptr,
         //if (s32_size <= max_size) {
         //    pbuffer = (uint8_t *)vsf_pbuf_buffer_get(obj_ptr) + u32_offset;
         //} else {
-            s32_size = vsf_min(s32_size, max_size);
+            s32_size = vsf_min((uint_fast32_t)s32_size, max_size);
             memcpy(psrc, this.buffer_ptr + u32_offset, s32_size);
             //pbuffer = psrc;
         //}
