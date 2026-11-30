@@ -229,7 +229,7 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
                 m_i2c_ptr->is_busy = false;
             }
             return result;
-        } else if (is_start && count <= dimof(m_i2c_ptr->buffer)) {
+        } else if (is_start && (count > 0) && (count <= dimof(m_i2c_ptr->buffer))) {
             memcpy(m_i2c_ptr->buffer, buffer_ptr, count);
             m_i2c_ptr->request.cmd = cmd;
             m_i2c_ptr->request.count = count;
