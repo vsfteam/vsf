@@ -93,6 +93,21 @@
 /*============================ PROTOTYPES ====================================*/
 /*============================ IMPLEMENTATION ================================*/
 
+static void __vsf_hw_pwm_timer_isr_handler(void *target_ptr,
+                                           vsf_timer_t *timer_ptr,
+                                           vsf_timer_irq_mask_t irq_mask)
+{
+    vsf_hw_pwm_t *hw_pwm_ptr = (vsf_hw_pwm_t *)target_ptr;
+    (void)timer_ptr;
+
+    if ((irq_mask & VSF_TIMER_IRQ_MASK_OVERFLOW) &&
+        (hw_pwm_ptr->cfg.isr.handler_fn != NULL)) {
+        hw_pwm_ptr->cfg.isr.handler_fn(hw_pwm_ptr->cfg.isr.target_ptr,
+                                       (vsf_pwm_t *)hw_pwm_ptr,
+                                       VSF_PWM_IRQ_MASK_WRAP);
+    }
+}
+
 vsf_err_t vsf_hw_pwm_init(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != hw_pwm_ptr);
@@ -109,6 +124,11 @@ vsf_err_t vsf_hw_pwm_init(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_cfg_t *cfg_ptr)
     vsf_timer_cfg_t timer_cfg = {
         .min_freq = cfg_ptr->min_freq,
         .period   = 0,
+        .isr      = {
+            .handler_fn = (cfg_ptr->isr.handler_fn != NULL) ? __vsf_hw_pwm_timer_isr_handler : NULL,
+            .target_ptr = hw_pwm_ptr,
+            .prio       = cfg_ptr->isr.prio,
+        },
     };
 
     return vsf_timer_init(hw_pwm_ptr->timer, &timer_cfg);
@@ -278,6 +298,41 @@ vsf_err_t vsf_hw_pwm_ctrl(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_ctrl_t ctrl,
     return VSF_ERR_NOT_SUPPORT;
 }
 
+void vsf_hw_pwm_irq_enable(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr);
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr->timer);
+
+    if (irq_mask & VSF_PWM_IRQ_MASK_WRAP) {
+        vsf_timer_irq_enable(hw_pwm_ptr->timer, VSF_TIMER_IRQ_MASK_OVERFLOW);
+    }
+}
+
+void vsf_hw_pwm_irq_disable(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr);
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr->timer);
+
+    if (irq_mask & VSF_PWM_IRQ_MASK_WRAP) {
+        vsf_timer_irq_disable(hw_pwm_ptr->timer, VSF_TIMER_IRQ_MASK_OVERFLOW);
+    }
+}
+
+vsf_pwm_irq_mask_t vsf_hw_pwm_irq_clear(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr);
+    VSF_HAL_ASSERT(NULL != hw_pwm_ptr->timer);
+
+    vsf_pwm_irq_mask_t cleared = (vsf_pwm_irq_mask_t)0;
+    if (irq_mask & VSF_PWM_IRQ_MASK_WRAP) {
+        if (vsf_timer_irq_clear(hw_pwm_ptr->timer, VSF_TIMER_IRQ_MASK_OVERFLOW) &
+            VSF_TIMER_IRQ_MASK_OVERFLOW) {
+            cleared = VSF_PWM_IRQ_MASK_WRAP;
+        }
+    }
+    return cleared;
+}
+
 /*============================ INSTANTIATION =================================*/
 
 /*
@@ -299,6 +354,9 @@ vsf_err_t vsf_hw_pwm_ctrl(vsf_hw_pwm_t *hw_pwm_ptr, vsf_pwm_ctrl_t ctrl,
 #define VSF_PWM_CFG_REIMPLEMENT_API_CAPABILITY          ENABLED
 #define VSF_PWM_CFG_REIMPLEMENT_API_CTRL                ENABLED
 #define VSF_PWM_CFG_REIMPLEMENT_API_GET_CONFIGURATION   ENABLED
+#define VSF_PWM_CFG_REIMPLEMENT_API_IRQ_ENABLE          ENABLED
+#define VSF_PWM_CFG_REIMPLEMENT_API_IRQ_DISABLE         ENABLED
+#define VSF_PWM_CFG_REIMPLEMENT_API_IRQ_CLEAR           ENABLED
 
 #include "hal/driver/common/pwm/pwm_template.inc"
 
