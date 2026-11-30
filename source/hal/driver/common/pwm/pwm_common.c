@@ -48,7 +48,7 @@ void vsf_pwm_fini(vsf_pwm_t *pwm_ptr)
 {
     VSF_HAL_ASSERT(pwm_ptr != NULL);
     VSF_HAL_ASSERT(pwm_ptr->op != NULL);
-    VSF_HAL_ASSERT(pwm_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(pwm_ptr->op->fini != NULL);
 
     pwm_ptr->op->fini(pwm_ptr);
 }
@@ -150,8 +150,11 @@ vsf_pwm_irq_mask_t vsf_pwm_irq_clear(vsf_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_
 vsf_err_t vsf_pwm_set_ns(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_ns, uint32_t pulse_ns)
 {
     uint32_t freq = vsf_pwm_get_freq(pwm_ptr);
-    uint32_t period_tick = 1000000000ull * period_ns / freq;
-    uint32_t pulse_tick  = 1000000000ull * pulse_ns  / freq;
+    if (0 == freq) {
+        return VSF_ERR_FAIL;
+    }
+    uint32_t period_tick = (uint32_t)((uint64_t)period_ns * freq / 1000000000ull);
+    uint32_t pulse_tick  = (uint32_t)((uint64_t)pulse_ns  * freq / 1000000000ull);
 
     return vsf_pwm_set(pwm_ptr, channel, period_tick, pulse_tick);
 }
@@ -159,8 +162,11 @@ vsf_err_t vsf_pwm_set_ns(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_ns
 vsf_err_t vsf_pwm_set_us(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_us, uint32_t pulse_us)
 {
     uint32_t freq = vsf_pwm_get_freq(pwm_ptr);
-    uint32_t period_tick = 1000000ull * period_us / freq;
-    uint32_t pulse_tick  = 1000000ull * pulse_us  / freq;
+    if (0 == freq) {
+        return VSF_ERR_FAIL;
+    }
+    uint32_t period_tick = (uint32_t)((uint64_t)period_us * freq / 1000000ull);
+    uint32_t pulse_tick  = (uint32_t)((uint64_t)pulse_us  * freq / 1000000ull);
 
     return vsf_pwm_set(pwm_ptr, channel, period_tick, pulse_tick);
 }
@@ -168,8 +174,11 @@ vsf_err_t vsf_pwm_set_us(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_us
 vsf_err_t vsf_pwm_set_ms(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_ms, uint32_t pulse_ms)
 {
     uint32_t freq = vsf_pwm_get_freq(pwm_ptr);
-    uint32_t period_tick = 1000000ull * period_ms / freq;
-    uint32_t pulse_tick  = 1000000ull * pulse_ms  / freq;
+    if (0 == freq) {
+        return VSF_ERR_FAIL;
+    }
+    uint32_t period_tick = (uint32_t)((uint64_t)period_ms * freq / 1000ull);
+    uint32_t pulse_tick  = (uint32_t)((uint64_t)pulse_ms  * freq / 1000ull);
 
     return vsf_pwm_set(pwm_ptr, channel, period_tick, pulse_tick);
 }
