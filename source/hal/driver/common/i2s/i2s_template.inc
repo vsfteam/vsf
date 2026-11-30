@@ -86,8 +86,8 @@ vsf_i2s_capability_t vsf_real_i2s_capability(vsf_real_i2s_t *i2s_ptr)
 {
     vsf_i2s_capability_t i2s_capability = {
         .i2s_capability = {
-            .is_src_supported       = VSF_I2S_CFG_CAPABILITY_IS_SRC_SUPPORTED
-            .is_dbuffer_supported   = VSF_I2S_CFG_CAPABILITY_IS_DBUFFER_SUPPORTED
+            .is_src_supported       = VSF_I2S_CFG_CAPABILITY_IS_SRC_SUPPORTED,
+            .is_dbuffer_supported   = VSF_I2S_CFG_CAPABILITY_IS_DBUFFER_SUPPORTED,
         }
     };
 
@@ -100,7 +100,6 @@ vsf_err_t vsf_real_i2s_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t 
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
-    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -110,7 +109,6 @@ vsf_err_t vsf_real_i2s_tx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
-    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -120,7 +118,6 @@ vsf_err_t vsf_real_i2s_rx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
-    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -129,9 +126,6 @@ vsf_err_t vsf_real_i2s_rx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
-
-    // Default implementation: not supported, trigger assertion
-    VSF_HAL_ASSERT(0);
 
     return VSF_ERR_NOT_SUPPORT;
 }
@@ -165,6 +159,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 #ifdef VSF_I2S_CFG_IMP_REMAP_PREFIX
 #   define vsf_imp_i2s_t                        VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_t)
 #   define vsf_imp_i2s_init                     VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_init)
+#   define vsf_imp_i2s_fini                     VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_fini)
 #   define vsf_imp_i2s_enable                   VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_enable)
 #   define vsf_imp_i2s_disable                  VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_disable)
 #   define vsf_imp_i2s_status                   VSF_MCONNECT(VSF_I2S_CFG_IMP_PREFIX, _i2s_status)
@@ -182,6 +177,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 
 #   define vsf_remap_i2s_t                      VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_t)
 #   define vsf_remap_i2s_init                   VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_init)
+#   define vsf_remap_i2s_fini                   VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_fini)
 #   define vsf_remap_i2s_enable                 VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_enable)
 #   define vsf_remap_i2s_disable                VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_disable)
 #   define vsf_remap_i2s_status                 VSF_MCONNECT(VSF_I2S_CFG_IMP_REMAP_PREFIX, _i2s_status)
@@ -201,81 +197,86 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
         vsf_err_t vsf_imp_i2s_init(vsf_imp_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)          \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_init(i2s_ptr, cfg_ptr);                                    \
+            return vsf_remap_i2s_init((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr);                 \
+        }                                                                                   \
+        void vsf_imp_i2s_fini(vsf_imp_i2s_t *i2s_ptr)                                       \
+        {                                                                                   \
+            VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
+            vsf_remap_i2s_fini((vsf_remap_i2s_t *)i2s_ptr);                                 \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_tx_init(vsf_imp_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)       \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_tx_init(i2s_ptr, cfg_ptr);                                 \
+            return vsf_remap_i2s_tx_init((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr);              \
         }                                                                                   \
         void vsf_imp_i2s_tx_fini(vsf_imp_i2s_t *i2s_ptr)                                    \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            vsf_remap_i2s_tx_fini(i2s_ptr);                                                 \
+            vsf_remap_i2s_tx_fini((vsf_remap_i2s_t *)i2s_ptr);                              \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_tx_get_configuration(vsf_imp_i2s_t *i2s_ptr,                  \
                                                    vsf_i2s_cfg_t *cfg_ptr)                  \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
             VSF_HAL_ASSERT(cfg_ptr != NULL);                                                \
-            return vsf_remap_i2s_tx_get_configuration(i2s_ptr, cfg_ptr);                    \
+            return vsf_remap_i2s_tx_get_configuration((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr); \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_tx_start(vsf_imp_i2s_t *i2s_ptr)                              \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_tx_start(i2s_ptr);                                         \
+            return vsf_remap_i2s_tx_start((vsf_remap_i2s_t *)i2s_ptr);                      \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_rx_init(vsf_imp_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)       \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_rx_init(i2s_ptr, cfg_ptr);                                 \
+            return vsf_remap_i2s_rx_init((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr);              \
         }                                                                                   \
         void vsf_imp_i2s_rx_fini(vsf_imp_i2s_t *i2s_ptr)                                    \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            vsf_remap_i2s_rx_fini(i2s_ptr);                                                 \
+            vsf_remap_i2s_rx_fini((vsf_remap_i2s_t *)i2s_ptr);                              \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_rx_get_configuration(vsf_imp_i2s_t *i2s_ptr,                  \
                                                    vsf_i2s_cfg_t *cfg_ptr)                  \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
             VSF_HAL_ASSERT(cfg_ptr != NULL);                                                \
-            return vsf_remap_i2s_rx_get_configuration(i2s_ptr, cfg_ptr);                    \
+            return vsf_remap_i2s_rx_get_configuration((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr); \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_rx_start(vsf_imp_i2s_t *i2s_ptr)                              \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_rx_start(i2s_ptr);                                         \
+            return vsf_remap_i2s_rx_start((vsf_remap_i2s_t *)i2s_ptr);                      \
         }                                                                                   \
         fsm_rt_t vsf_imp_i2s_enable(vsf_imp_i2s_t *i2s_ptr)                                 \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_enable(i2s_ptr);                                           \
+            return vsf_remap_i2s_enable((vsf_remap_i2s_t *)i2s_ptr);                        \
         }                                                                                   \
         fsm_rt_t vsf_imp_i2s_disable(vsf_imp_i2s_t *i2s_ptr)                                \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_disable(i2s_ptr);                                          \
+            return vsf_remap_i2s_disable((vsf_remap_i2s_t *)i2s_ptr);                       \
         }                                                                                   \
         vsf_i2s_status_t vsf_imp_i2s_status(vsf_imp_i2s_t *i2s_ptr)                         \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_status(i2s_ptr);                                           \
+            return vsf_remap_i2s_status((vsf_remap_i2s_t *)i2s_ptr);                        \
         }                                                                                   \
         vsf_i2s_capability_t vsf_imp_i2s_capability(vsf_imp_i2s_t *i2s_ptr)                 \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_capability(i2s_ptr);                                       \
+            return vsf_remap_i2s_capability((vsf_remap_i2s_t *)i2s_ptr);                    \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_get_configuration(vsf_imp_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr) \
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_get_configuration(i2s_ptr, cfg_ptr);                       \
+            return vsf_remap_i2s_get_configuration((vsf_remap_i2s_t *)i2s_ptr, cfg_ptr);    \
         }                                                                                   \
         vsf_err_t vsf_imp_i2s_ctrl(vsf_imp_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *param)\
         {                                                                                   \
             VSF_HAL_ASSERT(i2s_ptr != NULL);                                                \
-            return vsf_remap_i2s_ctrl(i2s_ptr, ctrl, param);                                \
+            return vsf_remap_i2s_ctrl((vsf_remap_i2s_t *)i2s_ptr, ctrl, param);             \
         }
 #endif
 
@@ -319,6 +320,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 
 #undef vsf_imp_i2s_t
 #undef vsf_imp_i2s_init
+#undef vsf_imp_i2s_fini
 #undef vsf_imp_i2s_enable
 #undef vsf_imp_i2s_disable
 #undef vsf_imp_i2s_status
@@ -336,6 +338,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 
 #undef vsf_remap_i2s_t
 #undef vsf_remap_i2s_init
+#undef vsf_remap_i2s_fini
 #undef vsf_remap_i2s_enable
 #undef vsf_remap_i2s_disable
 #undef vsf_remap_i2s_status

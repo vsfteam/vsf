@@ -43,6 +43,15 @@ vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
     return i2s_ptr->op->init(i2s_ptr, cfg_ptr);
 }
 
+void vsf_i2s_fini(vsf_i2s_t *i2s_ptr)
+{
+    VSF_HAL_ASSERT(i2s_ptr != NULL);
+    VSF_HAL_ASSERT(i2s_ptr->op != NULL);
+    VSF_HAL_ASSERT(i2s_ptr->op->fini != NULL);
+
+    i2s_ptr->op->fini(i2s_ptr);
+}
+
 vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
