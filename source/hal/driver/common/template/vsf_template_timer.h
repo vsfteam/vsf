@@ -525,13 +525,13 @@ typedef enum vsf_timer_irq_mask_t {
     VSF_TIMER_IRQ_MASK_CHANNEL_0_PWM            = (0x01 << 3),
 
     // We can define more channel irq mask here
-    VSF_TIMER_IRQ_MASK_CHANNEL_1_INPUT_CAPTURE = (0x01 << 3),
+    VSF_TIMER_IRQ_MASK_CHANNEL_1_INPUT_CAPTURE = (0x01 << 4),
     #define VSF_TIMER_IRQ_MASK_CHANNEL_1_INPUT_CAPTURE  VSF_TIMER_IRQ_MASK_CHANNEL_1_INPUT_CAPTURE
-    VSF_TIMER_IRQ_MASK_CHANNEL_1_OUTPUT_COMPARE = (0x01 << 4),
+    VSF_TIMER_IRQ_MASK_CHANNEL_1_OUTPUT_COMPARE = (0x01 << 5),
     #define VSF_TIMER_IRQ_MASK_CHANNEL_1_OUTPUT_COMPARE  VSF_TIMER_IRQ_MASK_CHANNEL_1_OUTPUT_COMPARE
-    VSF_TIMER_IRQ_MASK_CHANNEL_2_INPUT_CAPTURE = (0x01 << 5),
+    VSF_TIMER_IRQ_MASK_CHANNEL_2_INPUT_CAPTURE = (0x01 << 6),
     #define VSF_TIMER_IRQ_MASK_CHANNEL_2_INPUT_CAPTURE  VSF_TIMER_IRQ_MASK_CHANNEL_2_INPUT_CAPTURE
-    VSF_TIMER_IRQ_MASK_CHANNEL_2_OUTPUT_COMPARE = (0x01 << 6),
+    VSF_TIMER_IRQ_MASK_CHANNEL_2_OUTPUT_COMPARE = (0x01 << 7),
     #define VSF_TIMER_IRQ_MASK_CHANNEL_2_OUTPUT_COMPARE  VSF_TIMER_IRQ_MASK_CHANNEL_2_OUTPUT_COMPARE
     */
 } vsf_timer_irq_mask_t;
@@ -1102,8 +1102,9 @@ extern vsf_err_t vsf_timer_channel_stop(vsf_timer_t *timer_ptr, uint8_t channel)
        transfer round has completed. The request keeps running (each buffer element is
        consumed/produced on every overflow) until vsf_timer_channel_request_stop is called.
  @note Progress is signaled through the ISR callback registered in cfg.isr via
-       VSF_TIMER_IRQ_MASK_CHANNEL_REQUEST_COMPLETE and
-       VSF_TIMER_IRQ_MASK_CHANNEL_REQUEST_HALF_COMPLETE.
+       driver-defined channel request interrupt masks (default vsf_timer_irq_mask_t
+       only defines VSF_TIMER_IRQ_MASK_OVERFLOW; drivers supporting channel requests
+       define additional masks via VSF_TIMER_CFG_REIMPLEMENT_TYPE_IRQ_MASK).
  @note request_ptr and its buffers must remain valid until the request is stopped.
 
  \~chinese
@@ -1123,8 +1124,9 @@ extern vsf_err_t vsf_timer_channel_stop(vsf_timer_t *timer_ptr, uint8_t channel)
  @note 这是一个异步、持续型请求。它仅启动请求后立即返回；返回 VSF_ERR_NONE 只表示请求已被接受，
        并不代表一轮传输已经完成。请求会持续运行（每次溢出消耗/产生一个缓冲区元素），
        直到调用 vsf_timer_channel_request_stop 为止。
- @note 进度通过在 cfg.isr 中注册的回调经 VSF_TIMER_IRQ_MASK_CHANNEL_REQUEST_COMPLETE 和
-       VSF_TIMER_IRQ_MASK_CHANNEL_REQUEST_HALF_COMPLETE 中断通知。
+ @note 进度通过在 cfg.isr 中注册的回调经驱动自定义的通道请求中断掩码通知
+       （默认 vsf_timer_irq_mask_t 仅定义 VSF_TIMER_IRQ_MASK_OVERFLOW；
+       支持通道请求的驱动通过 VSF_TIMER_CFG_REIMPLEMENT_TYPE_IRQ_MASK 重定义扩展掩码）。
  @note request_ptr 及其缓冲区在请求被停止之前必须保持有效。
  */
 extern vsf_err_t vsf_timer_channel_request_start(vsf_timer_t *timer_ptr, uint8_t channel, vsf_timer_channel_request_t *request_ptr);
