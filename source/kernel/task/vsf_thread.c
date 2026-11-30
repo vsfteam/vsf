@@ -167,7 +167,9 @@ static vsf_evt_t __vsf_thread_wait(vsf_thread_t *pthis, vsf_thread_cb_t *cb)
 #   if VSF_KERNEL_THREAD_USE_HOST == ENABLED
 #       if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED
     while (true) {
-        __vsf_thread_check_signal(pthis);
+        if (pthis->sig_enable) {
+            __vsf_thread_check_signal(pthis);
+        }
 #       endif
         __vsf_kernel_host_request_send(cb->rep);
         __vsf_kernel_host_request_pend(&cb->req);
@@ -175,6 +177,12 @@ static vsf_evt_t __vsf_thread_wait(vsf_thread_t *pthis, vsf_thread_cb_t *cb)
 #       if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED
         if (curevt != VSF_EVT_SIGNAL) {
             break;
+        }
+        if (!pthis->sig_enable) {
+            // signal handling is disabled: record the signal and keep waiting
+            pthis->sig_pending |= (VSF_KERNEL_CFG_THREAD_SIGNAL_MASK_T)1
+                << (int)(uintptr_t)vsf_eda_get_cur_msg();
+            continue;
         }
         if (pthis->sighandler != NULL) {
             pthis->sighandler(pthis, (int)(uintptr_t)vsf_eda_get_cur_msg());
@@ -191,7 +199,9 @@ static vsf_evt_t __vsf_thread_wait(vsf_thread_t *pthis, vsf_thread_cb_t *cb)
     cb->pos = &pos;
 #       if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED
     while (true) {
-        __vsf_thread_check_signal(pthis);
+        if (pthis->sig_enable) {
+            __vsf_thread_check_signal(pthis);
+        }
 #       endif
         curevt = setjmp(*(cb->pos));
 
@@ -209,7 +219,12 @@ static vsf_evt_t __vsf_thread_wait(vsf_thread_t *pthis, vsf_thread_cb_t *cb)
 #       endif
         }
 #       if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED
-        else {
+        else if (!pthis->sig_enable && (VSF_EVT_SIGNAL == curevt)) {
+            // signal handling is disabled: record the signal and keep waiting
+            pthis->sig_pending |= (VSF_KERNEL_CFG_THREAD_SIGNAL_MASK_T)1
+                << (int)(uintptr_t)vsf_eda_get_cur_msg();
+            continue;
+        } else {
             break;
         }
     }
@@ -518,6 +533,7 @@ vsf_err_t vsf_thread_start( vsf_thread_t *pthis,
 #endif
 #if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED && VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL == ENABLED
     pthis->sig_pending = 0;
+    pthis->sig_enable = true;
 #endif
 
     vsf_err_t err;
@@ -816,13 +832,27 @@ void vsf_thread_signal(vsf_thread_t *thread, int sig)
     //  then record the signal, and it will be handled later
     if (    (evtq->cur.eda == &thread->use_as__vsf_eda_t)
         ||  vsf_slist_queue_is_empty(&thread->evt_list)
-        ||  (frame->next != NULL)) {
+        ||  (frame->next != NULL)
+        ||  !thread->sig_enable) {
         thread->sig_pending |= 1ULL << sig;
     } else {
         vsf_eda_post_evt_msg((vsf_eda_t *)thread, VSF_EVT_SIGNAL, (void *)(uintptr_t)sig);
     }
     vsf_unprotect_int(orig);
 #   endif
+}
+#endif
+
+#if VSF_KERNEL_CFG_THREAD_SIGNAL == ENABLED && VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL == ENABLED
+VSF_CAL_SECTION(".text.vsf.kernel.vsf_thread_signal_ctrl")
+bool vsf_thread_signal_ctrl(vsf_thread_t *thread, bool enable)
+{
+    VSF_KERNEL_ASSERT(thread != NULL);
+    vsf_protect_t orig = vsf_protect_int();
+    bool orig_enable = thread->sig_enable;
+    thread->sig_enable = enable;
+    vsf_unprotect_int(orig);
+    return orig_enable;
 }
 #endif
 

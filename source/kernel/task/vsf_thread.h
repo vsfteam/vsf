@@ -1077,6 +1077,9 @@ def_class( vsf_thread_t,
         // set sig_pending if current thread is in subcall,
         //  sighandler will be called if sig_pending is set and subcall returns.
         VSF_KERNEL_CFG_THREAD_SIGNAL_MASK_T sig_pending;
+        // false: signals to the thread are only recorded in sig_pending and
+        //  not handled, see vsf_thread_signal_ctrl()
+        bool sig_enable;
     )
 #endif
 )
@@ -1146,6 +1149,9 @@ def_class(vsf_thread_t,
         // set sig_pending if current thread is in subcall,
         //  sighandler will be called if sig_pending is set and subcall returns.
         VSF_KERNEL_CFG_THREAD_SIGNAL_MASK_T sig_pending;
+        // false: signals to the thread are only recorded in sig_pending and
+        //  not handled, see vsf_thread_signal_ctrl()
+        bool sig_enable;
     )
 #endif
 )
@@ -1552,6 +1558,40 @@ VSF_CAL_SECTION(".text.vsf.kernel.vsf_thread_signal")
  * @note 必须在任务上下文中调用，禁止在中断上下文中调用（如有对应的 _isr API，中断里请使用它）。
  */
 extern void vsf_thread_signal(vsf_thread_t *thread, int sig);
+
+#   if VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL == ENABLED
+VSF_CAL_SECTION(".text.vsf.kernel.vsf_thread_signal_ctrl")
+/**
+ * \~english
+ * @brief Set whether a thread handles its signals, and return the previous state
+ * @param[in] thread: a pointer to structure @ref vsf_thread_t
+ * @param[in] enable: true to handle signals, false to only record them
+ * @return bool: the signal state before this call, to be passed to a later
+ *        vsf_thread_signal_ctrl() to restore it
+ *
+ * @note Only available when VSF_KERNEL_CFG_THREAD_SIGNAL is ENABLED.
+ * @note While disabled, vsf_thread_signal() only records the signal, the
+ *        sighandler is not called when the thread enters a wait, and a
+ *        VSF_EVT_SIGNAL event reaching a wait is recorded too. So a wait for a
+ *        known completion event is not disturbed by signals.
+ * @note Recorded signals are handled when the thread enters a wait after the
+ *        state is set back to true. This function does not handle them.
+ * @note Must be called in task context, NOT in interrupt context.
+ * \~chinese
+ * @brief 设置线程是否处理信号，并返回之前的状态
+ * @param[in] thread: 指向结构体 @ref vsf_thread_t 的指针
+ * @param[in] enable: true 表示处理信号，false 表示只记录信号
+ * @return bool: 调用前的信号状态，可在之后传给 vsf_thread_signal_ctrl() 恢复
+ *
+ * @note 仅在 VSF_KERNEL_CFG_THREAD_SIGNAL 为 ENABLED 时可用。
+ * @note 禁用期间，vsf_thread_signal() 只记录信号；线程进入等待时不调用
+ *       sighandler；到达等待的 VSF_EVT_SIGNAL 事件也会被记录。因此等待一个
+ *       已知的完成事件时不会被信号打断。
+ * @note 记录的信号在线程恢复为 true 之后进入等待时处理，本函数不处理它们。
+ * @note 必须在任务上下文中调用，禁止在中断上下文中调用。
+ */
+extern bool vsf_thread_signal_ctrl(vsf_thread_t *thread, bool enable);
+#   endif
 #endif
 
 #if VSF_KERNEL_CFG_SUPPORT_SYNC == ENABLED
