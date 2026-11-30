@@ -251,9 +251,7 @@ uintptr_t vsf_pool_alloc(vsf_pool_t *obj_ptr)
                                 &vsf_this.free_list,
                                 node_ptr);
             vsf_this.free_cnt--;
-#if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
             vsf_this.used_cnt++;
-#endif
         }
 #if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
         else if (!vsf_this.statistic.is_no_feed_on_heap) {
@@ -268,7 +266,7 @@ uintptr_t vsf_pool_alloc(vsf_pool_t *obj_ptr)
                     }
                 #else
                     if (vsf_this.item_init_fn != NULL) {
-                        (*(vsf_this.item_init_fn))(NULL, (uintptr_t)node_ptr, vsf_this.item_size);
+                        (*(vsf_this.item_init_fn))((uintptr_t)NULL, (uintptr_t)node_ptr, vsf_this.statistic.item_size);
                     }
                 #endif
                     vsf_this.used_cnt++;
