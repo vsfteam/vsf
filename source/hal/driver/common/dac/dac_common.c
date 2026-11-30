@@ -48,7 +48,7 @@ void vsf_dac_fini(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
     VSF_HAL_ASSERT(dac_ptr->op != NULL);
-    VSF_HAL_ASSERT(dac_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(dac_ptr->op->fini != NULL);
 
     dac_ptr->op->fini(dac_ptr);
 }

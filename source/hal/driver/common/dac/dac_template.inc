@@ -26,11 +26,13 @@
 #   define vsf_real_dac_capability             VSF_MCONNECT(VSF_DAC_CFG_IMP_DEVICE_PREFIX, _capability)
 #   define vsf_real_dac_ctrl                   VSF_MCONNECT(VSF_DAC_CFG_IMP_DEVICE_PREFIX, _ctrl)
 #   define vsf_real_dac_get_configuration      VSF_MCONNECT(VSF_DAC_CFG_IMP_DEVICE_PREFIX, _get_configuration)
+#   define vsf_real_dac_irq_clear              VSF_MCONNECT(VSF_DAC_CFG_IMP_DEVICE_PREFIX, _irq_clear)
 #else
 #   define vsf_real_dac_t                      VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_t)
 #   define vsf_real_dac_capability             VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_capability)
 #   define vsf_real_dac_ctrl                   VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_ctrl)
 #   define vsf_real_dac_get_configuration      VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_get_configuration)
+#   define vsf_real_dac_irq_clear              VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_clear)
 #endif
 
 #ifndef VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY
@@ -45,6 +47,10 @@
 #   define VSF_DAC_CFG_REIMPLEMENT_API_GET_CONFIGURATION        DISABLED
 #endif
 
+#ifndef VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR
+#   define VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR                DISABLED
+#endif
+
 #ifdef VSF_DAC_CFG_IMP_REMAP_PREFIX
 #   undef VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY
 #   define VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY               ENABLED
@@ -52,6 +58,8 @@
 #   define VSF_DAC_CFG_REIMPLEMENT_API_CTRL                     ENABLED
 #   undef VSF_DAC_CFG_REIMPLEMENT_API_GET_CONFIGURATION
 #   define VSF_DAC_CFG_REIMPLEMENT_API_GET_CONFIGURATION        ENABLED
+#   undef VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR
+#   define VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR                ENABLED
 #endif
 
 #if VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
@@ -91,9 +99,6 @@ vsf_err_t vsf_real_dac_ctrl(vsf_real_dac_t *dac_ptr, vsf_dac_ctrl_t ctrl, void *
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
 
-    // Default implementation: not supported, trigger assertion
-    VSF_HAL_ASSERT(0);
-
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -104,10 +109,16 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
     VSF_HAL_ASSERT(NULL != dac_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
-    // Default implementation: not supported, trigger assertion
-    VSF_HAL_ASSERT(0);
-
     return VSF_ERR_NOT_SUPPORT;
+}
+#endif
+
+#if VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR == DISABLED
+vsf_dac_irq_mask_t vsf_real_dac_irq_clear(vsf_real_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(NULL != dac_ptr);
+
+    return 0;
 }
 #endif
 
@@ -122,6 +133,7 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
 #undef VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY
 #undef VSF_DAC_CFG_REIMPLEMENT_API_CTRL
 #undef VSF_DAC_CFG_REIMPLEMENT_API_GET_CONFIGURATION
+#undef VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR
 #undef VSF_DAC_CFG_CAPABILITY_IRQ_MASK
 #undef VSF_DAC_CFG_CAPABILITY_MAX_RESOLUTION_BITS
 #undef VSF_DAC_CFG_CAPABILITY_MIN_RESOLUTION_BITS
@@ -131,47 +143,48 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
 #undef vsf_real_dac_capability
 #undef vsf_real_dac_ctrl
 #undef vsf_real_dac_get_configuration
+#undef vsf_real_dac_irq_clear
 
 /*============================ MACROS ========================================*/
 
 #ifdef VSF_DAC_CFG_IMP_REMAP_PREFIX
 #   define vsf_imp_dac_t                                    VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_t)
-#   define vsf_imp_dac_init(__DAC)                          VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_init)
-#   define vsf_imp_dac_fini(__DAC)                          VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_fini)
-#   define vsf_imp_dac_enable(__DAC)                        VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_enable)
-#   define vsf_imp_dac_disable(__DAC)                       VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_disable)
-#   define vsf_imp_dac_status(__DAC)                        VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_status)
-#   define vsf_imp_dac_capability(__DAC)                    VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_capability)
-#   define vsf_imp_dac_irq_enable(__DAC, ...)               VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_enable)
-#   define vsf_imp_dac_irq_disable(__DAC, ...)              VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_disable)
-#   define vsf_imp_dac_irq_clear(__DAC, ...)                VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_clear)
-#   define vsf_imp_dac_channel_request_once(__DAC, ...)     VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_request_once)
-#   define vsf_imp_dac_channel_config(__DAC, ...)           VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_config)
-#   define vsf_imp_dac_channel_request(__DAC, ...)          VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_request)
+#   define vsf_imp_dac_init                                 VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_init)
+#   define vsf_imp_dac_fini                                 VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_fini)
+#   define vsf_imp_dac_enable                               VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_enable)
+#   define vsf_imp_dac_disable                              VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_disable)
+#   define vsf_imp_dac_status                               VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_status)
+#   define vsf_imp_dac_capability                           VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_capability)
+#   define vsf_imp_dac_irq_enable                           VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_enable)
+#   define vsf_imp_dac_irq_disable                          VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_disable)
+#   define vsf_imp_dac_irq_clear                            VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_irq_clear)
+#   define vsf_imp_dac_channel_request_once                 VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_request_once)
+#   define vsf_imp_dac_channel_config                       VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_config)
+#   define vsf_imp_dac_channel_request                      VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_channel_request)
 #   define vsf_imp_dac_get_configuration                    VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_get_configuration)
 #   define vsf_imp_dac_ctrl                                 VSF_MCONNECT(VSF_DAC_CFG_IMP_PREFIX, _dac_ctrl)
 
 #   define vsf_remap_dac_t                                  VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_t)
-#   define vsf_remap_dac_init(__DAC)                        VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_init)
-#   define vsf_remap_dac_fini(__DAC)                        VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_fini)
-#   define vsf_remap_dac_enable(__DAC)                      VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_enable)
-#   define vsf_remap_dac_disable(__DAC)                     VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_disable)
-#   define vsf_remap_dac_status(__DAC)                      VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_status)
-#   define vsf_remap_dac_capability(__DAC)                  VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_capability)
-#   define vsf_remap_dac_irq_enable(__DAC, ...)             VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_enable)
-#   define vsf_remap_dac_irq_disable(__DAC, ...)            VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_disable)
-#   define vsf_remap_dac_irq_clear(__DAC, ...)              VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_clear)
-#   define vsf_remap_dac_channel_request_once(__DAC, ...)   VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_request_once)
-#   define vsf_remap_dac_channel_config(__DAC, ...)         VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_config)
-#   define vsf_remap_dac_channel_request(__DAC, ...)        VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_request)
+#   define vsf_remap_dac_init                               VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_init)
+#   define vsf_remap_dac_fini                               VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_fini)
+#   define vsf_remap_dac_enable                             VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_enable)
+#   define vsf_remap_dac_disable                            VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_disable)
+#   define vsf_remap_dac_status                             VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_status)
+#   define vsf_remap_dac_capability                         VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_capability)
+#   define vsf_remap_dac_irq_enable                         VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_enable)
+#   define vsf_remap_dac_irq_disable                        VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_disable)
+#   define vsf_remap_dac_irq_clear                          VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_irq_clear)
+#   define vsf_remap_dac_channel_request_once               VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_request_once)
+#   define vsf_remap_dac_channel_config                     VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_config)
+#   define vsf_remap_dac_channel_request                    VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_channel_request)
 #   define vsf_remap_dac_get_configuration                  VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_get_configuration)
 #   define vsf_remap_dac_ctrl                               VSF_MCONNECT(VSF_DAC_CFG_IMP_REMAP_PREFIX, _dac_ctrl)
 
-#   define VSF_DAC_CFG_IMP_REMAP_FUNCTIONS                                                                            \
-        vsf_err_t vsf_imp_dac_init(vsf_imp_dac_t *dac)                                                  \
+#   define VSF_DAC_CFG_IMP_REMAP_FUNCTIONS                                                              \
+        vsf_err_t vsf_imp_dac_init(vsf_imp_dac_t *dac, vsf_dac_cfg_t *cfg)                              \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
-            return vsf_remap_dac_init((vsf_remap_dac_t *)dac);                                          \
+            return vsf_remap_dac_init((vsf_remap_dac_t *)dac, cfg);                                     \
         }                                                                                               \
                                                                                                         \
         void vsf_imp_dac_fini(vsf_imp_dac_t *dac)                                                       \
@@ -180,13 +193,13 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
             vsf_remap_dac_fini((vsf_remap_dac_t *)dac);                                                 \
         }                                                                                               \
                                                                                                         \
-        vsf_remap_dac_status_t vsf_imp_dac_status(vsf_imp_dac_t *dac)                                   \
+        vsf_dac_status_t vsf_imp_dac_status(vsf_imp_dac_t *dac)                                         \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             return vsf_remap_dac_status((vsf_remap_dac_t *)dac);                                        \
         }                                                                                               \
                                                                                                         \
-        vsf_remap_dac_capability_t vsf_imp_dac_capability(vsf_imp_dac_t *dac)                           \
+        vsf_dac_capability_t vsf_imp_dac_capability(vsf_imp_dac_t *dac)                                 \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             return vsf_remap_dac_capability((vsf_remap_dac_t *)dac);                                    \
@@ -204,33 +217,33 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
             return vsf_remap_dac_disable((vsf_remap_dac_t *)dac);                                       \
         }                                                                                               \
                                                                                                         \
-        void vsf_imp_dac_irq_enable(vsf_imp_dac_t *dac, vsf_remap_dac_irq_mask_t irq_mask)              \
+        void vsf_imp_dac_irq_enable(vsf_imp_dac_t *dac, vsf_dac_irq_mask_t irq_mask)                    \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             vsf_remap_dac_irq_enable((vsf_remap_dac_t *)dac, irq_mask);                                 \
         }                                                                                               \
                                                                                                         \
-        void vsf_imp_dac_irq_disable(vsf_imp_dac_t *dac, vsf_remap_dac_irq_mask_t irq_mask)             \
+        void vsf_imp_dac_irq_disable(vsf_imp_dac_t *dac, vsf_dac_irq_mask_t irq_mask)                   \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             vsf_remap_dac_irq_disable((vsf_remap_dac_t *)dac, irq_mask);                                \
         }                                                                                               \
                                                                                                         \
-        vsf_dac_irq_mask_t vsf_imp_dac_irq_clear(vsf_imp_dac_t *dac, vsf_remap_dac_irq_mask_t irq_mask) \
+        vsf_dac_irq_mask_t vsf_imp_dac_irq_clear(vsf_imp_dac_t *dac, vsf_dac_irq_mask_t irq_mask)       \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             return vsf_remap_dac_irq_clear((vsf_remap_dac_t *)dac, irq_mask);                           \
         }                                                                                               \
                                                                                                         \
         vsf_err_t vsf_imp_dac_channel_request_once(vsf_imp_dac_t *dac,                                  \
-                vsf_remap_dac_channel_cfg_t *channel_cfg, uint_fast16_t value)                          \
+                vsf_dac_channel_cfg_t *channel_cfg, uint_fast16_t value)                                \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             return vsf_remap_dac_channel_request_once((vsf_remap_dac_t *)dac, channel_cfg, value);      \
         }                                                                                               \
                                                                                                         \
         vsf_err_t vsf_imp_dac_channel_config(vsf_imp_dac_t *dac,                                        \
-                vsf_remap_dac_channel_cfg_t *channel_cfgs, uint_fast8_t channel_cfgs_cnt)               \
+                vsf_dac_channel_cfg_t *channel_cfgs, uint_fast8_t channel_cfgs_cnt)                     \
         {                                                                                               \
             VSF_HAL_ASSERT(dac != NULL);                                                                \
             return vsf_remap_dac_channel_config((vsf_remap_dac_t *)dac, channel_cfgs, channel_cfgs_cnt);\
@@ -287,6 +300,7 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
 #undef VSF_DAC_CFG_IMP_DEVICE_PREFIX
 #undef VSF_DAC_CFG_IMP_DEVICE_UPCASE_PREFIX
 #undef VSF_DAC_CFG_IMP_LV0
+#undef VSF_DAC_CFG_IMP_REMAP_PREFIX
 #undef VSF_DAC_CFG_IMP_RENAME_DEVICE_PREFIX
 #undef VSF_DAC_CFG_IMP_REMAP_FUNCTIONS
 #undef VSF_DAC_CFG_IMP_HAS_OP
