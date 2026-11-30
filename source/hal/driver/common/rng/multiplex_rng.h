@@ -80,6 +80,7 @@ vsf_class(vsf_multiplexer_rng_t) {
 
         vsf_multiplex_rng_t *req_m_rng;
         vsf_rng_multiplex_mask_t init_mask;
+        bool is_busy;
     )
 };
 
