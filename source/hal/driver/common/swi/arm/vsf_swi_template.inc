@@ -34,8 +34,12 @@ Please read the "vsf_swi_template.h" header file for usage
 #define __MCU_SWI(__N, __VALUE)                                                 \
     VSF_CAL_ROOT VSF_CAL_ISR(SWI##__N##_IRQHandler)                             \
     {                                                                           \
-        if (__mcu_common.swi[__N].handler != NULL) {                            \
-            __mcu_common.swi[__N].handler(__mcu_common.swi[__N].param);         \
+        vsf_protect_t orig = vsf_protect_int();                                 \
+        vsf_swi_handler_t *handler = __mcu_common.swi[__N].handler;             \
+        void *param = __mcu_common.swi[__N].param;                              \
+        vsf_unprotect_int(orig);                                                \
+        if (handler != NULL) {                                                  \
+            handler(param);                                                     \
         }                                                                       \
     }
 
@@ -87,6 +91,8 @@ static VSF_CAL_ALWAYS_INLINE vsf_err_t __vsf_drv_swi_init(uint_fast8_t idx,
                                                 void *param)
 {
     if (idx < __VSF_DEV_SWI_NUM) {
+        vsf_protect_t orig = vsf_protect_int();
+        NVIC_DisableIRQ(__mcu_soft_irq[idx]);
         if (handler != NULL) {
             __mcu_common.swi[idx].handler = handler;
             __mcu_common.swi[idx].param = param;
@@ -94,8 +100,10 @@ static VSF_CAL_ALWAYS_INLINE vsf_err_t __vsf_drv_swi_init(uint_fast8_t idx,
             NVIC_SetPriority(__mcu_soft_irq[idx], priority);
             NVIC_EnableIRQ(__mcu_soft_irq[idx]);
         } else {
-            NVIC_DisableIRQ(__mcu_soft_irq[idx]);
+            __mcu_common.swi[idx].handler = NULL;
+            __mcu_common.swi[idx].param = NULL;
         }
+        vsf_unprotect_int(orig);
         return VSF_ERR_NONE;
     }
     VSF_HAL_ASSERT(false);
