@@ -2139,6 +2139,7 @@ vsf_class(vsf_bmpevt_t) {
 
     private_member(
         vsf_dlist_t             pending_list;
+        vsf_eda_t               *eda_polling;
         uint32_t                value;
         uint32_t                cancelled_value;
     )
@@ -2146,12 +2147,12 @@ vsf_class(vsf_bmpevt_t) {
     private_member(
         union {
             struct {
-                uint8_t         adapter_count   : 5;
-                uint8_t         is_cancelling   : 1;
-                uint8_t         is_polling      : 1;
-                uint8_t         is_to_repoll    : 1;
+                uint16_t        adapter_count   : 6;
+                uint16_t        is_cancelling   : 1;
+                uint16_t        is_polling      : 1;
+                uint16_t        is_to_repoll    : 1;
             } bits;
-            uint8_t             flag;
+            uint16_t            flag;
         } state;
     )
 };
