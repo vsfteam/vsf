@@ -1202,6 +1202,7 @@ extern vsf_err_t vsf_sdio_ctrl(vsf_sdio_t *sdio_ptr, vsf_sdio_ctrl_t ctrl, void 
 #if VSF_SDIO_CFG_FUNCTION_RENAME == ENABLED
 #   define __vsf_sdio_t                             VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_t)
 #   define vsf_sdio_init(__SDIO, ...)               VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_init)               ((__vsf_sdio_t *)(__SDIO), ##__VA_ARGS__)
+#   define vsf_sdio_fini(__SDIO)                    VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_fini)               ((__vsf_sdio_t *)(__SDIO))
 #   define vsf_sdio_get_configuration(__SDIO, ...)  VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_get_configuration)  ((__vsf_sdio_t *)(__SDIO), ##__VA_ARGS__)
 #   define vsf_sdio_enable(__SDIO)                  VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_enable)             ((__vsf_sdio_t *)(__SDIO))
 #   define vsf_sdio_disable(__SDIO)                 VSF_MCONNECT(VSF_SDIO_CFG_PREFIX, _sdio_disable)            ((__vsf_sdio_t *)(__SDIO))
