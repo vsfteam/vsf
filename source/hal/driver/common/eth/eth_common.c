@@ -40,6 +40,7 @@ vsf_err_t vsf_eth_init(vsf_eth_t *eth_ptr, vsf_eth_cfg_t *cfg_ptr)
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(cfg_ptr != NULL);
 
     return eth_ptr->op->init(eth_ptr, cfg_ptr);
 }
@@ -104,6 +105,7 @@ vsf_err_t vsf_eth_send_request(vsf_eth_t *eth_ptr, vsf_eth_send_buf_desc_t *buf_
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->send_request != NULL);
+    VSF_HAL_ASSERT(buf_ptr != NULL);
 
     return eth_ptr->op->send_request(eth_ptr, buf_ptr);
 }
@@ -113,6 +115,7 @@ vsf_err_t vsf_eth_recv_request(vsf_eth_t *eth_ptr, vsf_eth_recv_buf_desc_t *buf_
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->recv_request != NULL);
+    VSF_HAL_ASSERT(buf_ptr != NULL);
 
     return eth_ptr->op->recv_request(eth_ptr, buf_ptr);
 }
@@ -122,6 +125,7 @@ vsf_err_t vsf_eth_send_sg_request(vsf_eth_t *eth_ptr, vsf_eth_send_sg_buf_desc_t
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->send_sg_request != NULL);
+    VSF_HAL_ASSERT(buf_ptr != NULL);
 
     return eth_ptr->op->send_sg_request(eth_ptr, buf_ptr, sg_count);
 }
@@ -131,6 +135,7 @@ vsf_err_t vsf_eth_recv_sg_request(vsf_eth_t *eth_ptr, vsf_eth_recv_sg_buf_desc_t
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->recv_sg_request != NULL);
+    VSF_HAL_ASSERT(buf_ptr != NULL);
 
     return eth_ptr->op->recv_sg_request(eth_ptr, buf_ptr, sg_count);
 }
@@ -177,6 +182,7 @@ vsf_err_t vsf_eth_phy_read_reg(vsf_eth_t *eth_ptr, uint16_t reg_addr, uint32_t *
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->phy_read_reg != NULL);
+    VSF_HAL_ASSERT(value_ptr != NULL);
 
     return eth_ptr->op->phy_read_reg(eth_ptr, reg_addr, value_ptr);
 }
@@ -204,6 +210,7 @@ vsf_err_t vsf_eth_phy_get_link_status(vsf_eth_t *eth_ptr, vsf_eth_phy_mode_t *ph
     VSF_HAL_ASSERT(eth_ptr != NULL);
     VSF_HAL_ASSERT(eth_ptr->op != NULL);
     VSF_HAL_ASSERT(eth_ptr->op->phy_get_link_status != NULL);
+    VSF_HAL_ASSERT(phy_mode_ptr != NULL);
 
     return eth_ptr->op->phy_get_link_status(eth_ptr, phy_mode_ptr);
 }

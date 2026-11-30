@@ -24,10 +24,12 @@
 #   define vsf_real_eth_t                      VSF_MCONNECT(VSF_ETH_CFG_IMP_DEVICE_PREFIX, _t)
 #   define vsf_real_eth_capability             VSF_MCONNECT(VSF_ETH_CFG_IMP_DEVICE_PREFIX, _capability)
 #   define vsf_real_eth_get_configuration      VSF_MCONNECT(VSF_ETH_CFG_IMP_DEVICE_PREFIX, _get_configuration)
+#   define vsf_real_eth_irq_clear              VSF_MCONNECT(VSF_ETH_CFG_IMP_DEVICE_PREFIX, _irq_clear)
 #else
 #   define vsf_real_eth_t                      VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_t)
 #   define vsf_real_eth_capability             VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_capability)
 #   define vsf_real_eth_get_configuration      VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_get_configuration)
+#   define vsf_real_eth_irq_clear              VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_irq_clear)
 #endif
 
 #ifndef VSF_ETH_CFG_REIMPLEMENT_API_CAPABILITY
@@ -36,6 +38,10 @@
 
 #ifndef VSF_ETH_CFG_REIMPLEMENT_API_GET_CONFIGURATION
 #   define VSF_ETH_CFG_REIMPLEMENT_API_GET_CONFIGURATION        DISABLED
+#endif
+
+#ifndef VSF_ETH_CFG_REIMPLEMENT_API_IRQ_CLEAR
+#   define VSF_ETH_CFG_REIMPLEMENT_API_IRQ_CLEAR                DISABLED
 #endif
 
 #ifdef VSF_ETH_CFG_IMP_REMAP_PREFIX
@@ -70,9 +76,6 @@ vsf_err_t vsf_real_eth_get_configuration(vsf_real_eth_t *eth_ptr, vsf_eth_cfg_t 
     VSF_HAL_ASSERT(NULL != eth_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
-    // Default implementation: not supported, trigger assertion
-    VSF_HAL_ASSERT(0);
-
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -81,9 +84,6 @@ vsf_err_t vsf_real_eth_get_configuration(vsf_real_eth_t *eth_ptr, vsf_eth_cfg_t 
 vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != eth_ptr);
-
-    // Default implementation: not supported, trigger assertion
-    VSF_HAL_ASSERT(0);
 
     return 0;
 }
@@ -126,6 +126,9 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #   define vsf_imp_eth_fini                 VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_fini)
 #   define vsf_imp_eth_enable               VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_enable)
 #   define vsf_imp_eth_disable              VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_disable)
+#   define vsf_imp_eth_irq_enable           VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_irq_enable)
+#   define vsf_imp_eth_irq_disable          VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_irq_disable)
+#   define vsf_imp_eth_irq_clear            VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_irq_clear)
 #   define vsf_imp_eth_capability           VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_capability)
 #   define vsf_imp_eth_status               VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_status)
 #   define vsf_imp_eth_send_request         VSF_MCONNECT(VSF_ETH_CFG_IMP_PREFIX, _eth_send_request)
@@ -144,6 +147,9 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #   define vsf_remap_eth_fini               VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_fini)
 #   define vsf_remap_eth_enable             VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_enable)
 #   define vsf_remap_eth_disable            VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_disable)
+#   define vsf_remap_eth_irq_enable         VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_irq_enable)
+#   define vsf_remap_eth_irq_disable        VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_irq_disable)
+#   define vsf_remap_eth_irq_clear          VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_irq_clear)
 #   define vsf_remap_eth_capability         VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_capability)
 #   define vsf_remap_eth_status             VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_status)
 #   define vsf_remap_eth_send_request       VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_send_request)
@@ -157,102 +163,111 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #   define vsf_remap_eth_phy_get_link_status VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_phy_get_link_status)
 #   define vsf_remap_eth_get_configuration  VSF_MCONNECT(VSF_ETH_CFG_IMP_REMAP_PREFIX, _eth_get_configuration)
 
-#   define VSF_ETH_CFG_IMP_REMAP_FUNCTIONS                                          \
-        vsf_err_t vsf_imp_eth_init(vsf_imp_eth_t *eth_ptr, vsf_eth_cfg_t *cfg_ptr)  \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_init(eth_ptr, cfg_ptr);                            \
-        }                                                                           \
-        void vsf_imp_eth_fini(vsf_imp_eth_t *eth_ptr)                               \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            vsf_remap_eth_fini(eth_ptr);                                            \
-        }                                                                           \
-        fsm_rt_t vsf_imp_eth_enable(vsf_imp_eth_t *eth_ptr)                         \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_enable(eth_ptr);                                   \
-        }                                                                           \
-        fsm_rt_t vsf_imp_eth_disable(vsf_imp_eth_t *eth_ptr)                        \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_disable(eth_ptr);                                  \
-        }                                                                           \
-        vsf_eth_status_t vsf_imp_eth_status(vsf_imp_eth_t *eth_ptr)                 \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_status(eth_ptr);                                   \
-        }                                                                           \
-        vsf_eth_capability_t vsf_imp_eth_capability(vsf_imp_eth_t *eth_ptr)         \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_capability(eth_ptr);                               \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_send_request(vsf_imp_eth_t *eth_ptr,                  \
-            vsf_eth_send_buf_desc_t *buf_ptr)                                       \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_send_request(eth_ptr, buf_ptr);                    \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_recv_request(vsf_imp_eth_t *eth_ptr,                  \
-            vsf_eth_recv_buf_desc_t *buf_ptr)                                       \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_recv_request(eth_ptr, buf_ptr);                    \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_send_sg_request(vsf_imp_eth_t *eth_ptr,               \
-            vsf_eth_send_sg_buf_desc_t *buf_ptr, uint32_t sg_count)                 \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_send_sg_request(eth_ptr, buf_ptr, sg_count);       \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_recv_sg_request(vsf_imp_eth_t *eth_ptr,               \
-            vsf_eth_recv_sg_buf_desc_t *buf_ptr, uint32_t sg_count)                 \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_recv_sg_request(eth_ptr, buf_ptr, sg_count);       \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_ctrl(vsf_imp_eth_t *eth_ptr,                          \
-            vsf_eth_ctrl_t ctrl, void *param)                                       \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_ctrl(eth_ptr, ctrl, param);                        \
-        }                                                                           \
-        vsf_eth_capability_t vsf_imp_eth_capability(vsf_imp_eth_t *eth_ptr)         \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_capability(eth_ptr);                               \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_phy_read_reg(vsf_imp_eth_t *eth_ptr,                  \
-            uint16_t reg_addr, uint32_t *value_ptr)                                 \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_phy_read_reg(eth_ptr, reg_addr, value_ptr);        \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_phy_write_reg(vsf_imp_eth_t *eth_ptr,                 \
-            uint16_t reg_addr, uint32_t value)                                      \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_phy_write_reg(eth_ptr, reg_addr, value);           \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_phy_set_mode(vsf_imp_eth_t *eth_ptr,            \
-            vsf_eth_mode_t mode)                                                    \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_phy_set_mode(eth_ptr, mode);                 \
-        }                                                                           \
-        vsf_err_t vsf_imp_eth_phy_get_link_status(vsf_imp_eth_t *eth_ptr,           \
-            vsf_eth_mode_t * phy_mode_ptr)                                          \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_phy_get_link_status(eth_ptr, phy_mode_ptr);        \
-        }                                                                           \
-                                                                                    \
-        vsf_err_t vsf_imp_eth_get_configuration(vsf_imp_eth_t *eth_ptr,             \
-                                                vsf_eth_cfg_t *cfg_ptr)             \
-        {                                                                           \
-            VSF_HAL_ASSERT(eth_ptr != NULL);                                        \
-            return vsf_remap_eth_get_configuration(eth_ptr, cfg_ptr);               \
+#   define VSF_ETH_CFG_IMP_REMAP_FUNCTIONS                                                              \
+        vsf_err_t vsf_imp_eth_init(vsf_imp_eth_t *eth_ptr, vsf_eth_cfg_t *cfg_ptr)                      \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_init((vsf_remap_eth_t *)eth_ptr, cfg_ptr);                             \
+        }                                                                                               \
+        void vsf_imp_eth_fini(vsf_imp_eth_t *eth_ptr)                                                   \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            vsf_remap_eth_fini((vsf_remap_eth_t *)eth_ptr);                                             \
+        }                                                                                               \
+        fsm_rt_t vsf_imp_eth_enable(vsf_imp_eth_t *eth_ptr)                                             \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_enable((vsf_remap_eth_t *)eth_ptr);                                    \
+        }                                                                                               \
+        fsm_rt_t vsf_imp_eth_disable(vsf_imp_eth_t *eth_ptr)                                            \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_disable((vsf_remap_eth_t *)eth_ptr);                                   \
+        }                                                                                               \
+        void vsf_imp_eth_irq_enable(vsf_imp_eth_t *eth_ptr, vsf_eth_irq_mask_t irq_mask)                \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            vsf_remap_eth_irq_enable((vsf_remap_eth_t *)eth_ptr, irq_mask);                             \
+        }                                                                                               \
+        void vsf_imp_eth_irq_disable(vsf_imp_eth_t *eth_ptr, vsf_eth_irq_mask_t irq_mask)               \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            vsf_remap_eth_irq_disable((vsf_remap_eth_t *)eth_ptr, irq_mask);                            \
+        }                                                                                               \
+        vsf_eth_irq_mask_t vsf_imp_eth_irq_clear(vsf_imp_eth_t *eth_ptr, vsf_eth_irq_mask_t irq_mask)   \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_irq_clear((vsf_remap_eth_t *)eth_ptr, irq_mask);                       \
+        }                                                                                               \
+        vsf_eth_status_t vsf_imp_eth_status(vsf_imp_eth_t *eth_ptr)                                     \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_status((vsf_remap_eth_t *)eth_ptr);                                    \
+        }                                                                                               \
+        vsf_eth_capability_t vsf_imp_eth_capability(vsf_imp_eth_t *eth_ptr)                             \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_capability((vsf_remap_eth_t *)eth_ptr);                                \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_send_request(vsf_imp_eth_t *eth_ptr,                                      \
+            vsf_eth_send_buf_desc_t *buf_ptr)                                                           \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_send_request((vsf_remap_eth_t *)eth_ptr, buf_ptr);                     \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_recv_request(vsf_imp_eth_t *eth_ptr,                                      \
+            vsf_eth_recv_buf_desc_t *buf_ptr)                                                           \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_recv_request((vsf_remap_eth_t *)eth_ptr, buf_ptr);                     \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_send_sg_request(vsf_imp_eth_t *eth_ptr,                                   \
+            vsf_eth_send_sg_buf_desc_t *buf_ptr, uint32_t sg_count)                                     \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_send_sg_request((vsf_remap_eth_t *)eth_ptr, buf_ptr, sg_count);        \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_recv_sg_request(vsf_imp_eth_t *eth_ptr,                                   \
+            vsf_eth_recv_sg_buf_desc_t *buf_ptr, uint32_t sg_count)                                     \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_recv_sg_request((vsf_remap_eth_t *)eth_ptr, buf_ptr, sg_count);        \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_ctrl(vsf_imp_eth_t *eth_ptr,                                              \
+            vsf_eth_ctrl_t ctrl, void *param)                                                           \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_ctrl((vsf_remap_eth_t *)eth_ptr, ctrl, param);                         \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_phy_read_reg(vsf_imp_eth_t *eth_ptr,                                      \
+            uint16_t reg_addr, uint32_t *value_ptr)                                                     \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_phy_read_reg((vsf_remap_eth_t *)eth_ptr, reg_addr, value_ptr);         \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_phy_write_reg(vsf_imp_eth_t *eth_ptr,                                     \
+            uint16_t reg_addr, uint32_t value)                                                          \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_phy_write_reg((vsf_remap_eth_t *)eth_ptr, reg_addr, value);            \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_phy_set_mode(vsf_imp_eth_t *eth_ptr,                                      \
+            vsf_eth_phy_mode_t mode)                                                                    \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_phy_set_mode((vsf_remap_eth_t *)eth_ptr, mode);                        \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_phy_get_link_status(vsf_imp_eth_t *eth_ptr,                               \
+            vsf_eth_phy_mode_t *phy_mode_ptr)                                                           \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_phy_get_link_status((vsf_remap_eth_t *)eth_ptr, phy_mode_ptr);         \
+        }                                                                                               \
+        vsf_err_t vsf_imp_eth_get_configuration(vsf_imp_eth_t *eth_ptr,                                 \
+                                                vsf_eth_cfg_t *cfg_ptr)                                 \
+        {                                                                                               \
+            VSF_HAL_ASSERT(eth_ptr != NULL);                                                            \
+            return vsf_remap_eth_get_configuration((vsf_remap_eth_t *)eth_ptr, cfg_ptr);                \
         }
 #endif
 
@@ -285,6 +300,7 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #undef VSF_ETH_CFG_IMP_DEVICE_PREFIX
 #undef VSF_ETH_CFG_IMP_DEVICE_UPCASE_PREFIX
 #undef VSF_ETH_CFG_IMP_LV0
+#undef VSF_ETH_CFG_IMP_REMAP_PREFIX
 #undef VSF_ETH_CFG_IMP_REMAP_FUNCTIONS
 #undef VSF_ETH_CFG_IMP_RENAME_DEVICE_PREFIX
 #undef VSF_ETH_CFG_IMP_HAS_OP
@@ -295,6 +311,9 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #undef vsf_imp_eth_fini
 #undef vsf_imp_eth_enable
 #undef vsf_imp_eth_disable
+#undef vsf_imp_eth_irq_enable
+#undef vsf_imp_eth_irq_disable
+#undef vsf_imp_eth_irq_clear
 #undef vsf_imp_eth_status
 #undef vsf_imp_eth_capability
 #undef vsf_imp_eth_send_request
@@ -313,6 +332,9 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 #undef vsf_remap_eth_fini
 #undef vsf_remap_eth_enable
 #undef vsf_remap_eth_disable
+#undef vsf_remap_eth_irq_enable
+#undef vsf_remap_eth_irq_disable
+#undef vsf_remap_eth_irq_clear
 #undef vsf_remap_eth_status
 #undef vsf_remap_eth_capability
 #undef vsf_remap_eth_send_request
