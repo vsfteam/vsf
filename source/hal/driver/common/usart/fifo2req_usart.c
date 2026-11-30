@@ -80,6 +80,7 @@ static void __vsf_fifo2req_usart_isr_handler(void * target_ptr,
     vsf_usart_isr_t isr;
 
     vsf_protect_t state = vsf_fifo2req_usart_protect();
+        current_irq_mask &= fifo2req_ptr->irq_mask;
         if (irq_mask & VSF_USART_IRQ_MASK_RX) {
             if (fifo2req_ptr->rx_active) {
                 if (__vsf_fifo2req_usart_process(&fifo2req_ptr->rx, usart_ptr, vsf_usart_rxfifo_read)) {
@@ -152,6 +153,8 @@ vsf_err_t vsf_fifo2req_usart_init(vsf_fifo2req_usart_t * fifo2req_usart_ptr,
             fifo2req_usart_ptr->isr = orig_isr;
             return VSF_ERR_NOT_SUPPORT;
         }
+        memset(&fifo2req_usart_ptr->rx, 0, sizeof(fifo2req_usart_ptr->rx));
+        memset(&fifo2req_usart_ptr->tx, 0, sizeof(fifo2req_usart_ptr->tx));
         fifo2req_usart_ptr->rx_active = false;
         fifo2req_usart_ptr->tx_active = false;
         fifo2req_usart_ptr->irq_mask = 0;
@@ -165,6 +168,14 @@ void vsf_fifo2req_usart_fini(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
     VSF_HAL_ASSERT(fifo2req_usart_ptr->usart != NULL);
+
+    vsf_protect_t state = vsf_fifo2req_usart_protect();
+        fifo2req_usart_ptr->rx_active = false;
+        fifo2req_usart_ptr->tx_active = false;
+        fifo2req_usart_ptr->irq_mask = 0;
+        memset(&fifo2req_usart_ptr->rx, 0, sizeof(fifo2req_usart_ptr->rx));
+        memset(&fifo2req_usart_ptr->tx, 0, sizeof(fifo2req_usart_ptr->tx));
+    vsf_fifo2req_usart_unprotect(state);
 
     vsf_usart_fini(fifo2req_usart_ptr->usart);
 }
@@ -235,6 +246,12 @@ void vsf_fifo2req_usart_irq_disable(vsf_fifo2req_usart_t *fifo2req_usart_ptr, vs
 
     vsf_protect_t state = vsf_fifo2req_usart_protect();
         fifo2req_usart_ptr->irq_mask &= ~irq_mask;
+        if (fifo2req_usart_ptr->rx_active) {
+            others_irq_mask &= ~VSF_USART_IRQ_MASK_RX;
+        }
+        if (fifo2req_usart_ptr->tx_active) {
+            others_irq_mask &= ~VSF_USART_IRQ_MASK_TX;
+        }
         if (others_irq_mask) {
             vsf_usart_irq_disable(fifo2req_usart_ptr->usart, others_irq_mask);
         }
