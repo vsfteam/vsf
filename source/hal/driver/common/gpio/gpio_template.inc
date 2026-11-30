@@ -31,10 +31,6 @@
 #   define VSF_GPIO_CFG_REIMPLEMENT_API_SET_INPUT                   DISABLED
 #endif
 
-#ifndef VSF_GPIO_CFG_REIMPLEMENT_API_SET_INPUT
-#   define VSF_GPIO_CFG_REIMPLEMENT_API_SET_INPUT                   DISABLED
-#endif
-
 #ifndef VSF_GPIO_CFG_REIMPLEMENT_API_SET_OUTPUT
 #   define VSF_GPIO_CFG_REIMPLEMENT_API_SET_OUTPUT                  DISABLED
 #endif
@@ -251,7 +247,7 @@ void vsf_real_gpio_switch_direction(vsf_real_gpio_t *gpio_ptr, vsf_gpio_pin_mask
     VSF_HAL_ASSERT(NULL != gpio_ptr);
     VSF_HAL_ASSERT(0 != pin_mask);
 
-    uint32_t ret = ~vsf_real_gpio_get_direction(gpio_ptr, pin_mask);
+    vsf_gpio_pin_mask_t ret = ~vsf_real_gpio_get_direction(gpio_ptr, pin_mask);
     vsf_real_gpio_set_direction(gpio_ptr, pin_mask, ret);
 }
 #endif
