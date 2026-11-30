@@ -40,6 +40,7 @@ vsf_err_t vsf_flash_init(vsf_flash_t *flash_ptr, vsf_flash_cfg_t *cfg_ptr)
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
     VSF_HAL_ASSERT(flash_ptr->op->init != NULL);
+    VSF_HAL_ASSERT(cfg_ptr != NULL);
 
     return flash_ptr->op->init(flash_ptr, cfg_ptr);
 }
@@ -116,7 +117,7 @@ vsf_flash_capability_t vsf_flash_capability(vsf_flash_t *flash_ptr)
     return flash_ptr->op->capability(flash_ptr);
 }
 
-vsf_err_t vsf_flash_erase_one_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset)
+vsf_err_t vsf_flash_erase_one_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
@@ -125,7 +126,7 @@ vsf_err_t vsf_flash_erase_one_sector(vsf_flash_t *flash_ptr, uint_fast32_t offse
     return flash_ptr->op->erase_one_sector(flash_ptr, offset);
 }
 
-vsf_err_t vsf_flash_erase_multi_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset, uint_fast32_t size)
+vsf_err_t vsf_flash_erase_multi_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset, vsf_flash_size_t size)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
@@ -143,38 +144,42 @@ vsf_err_t vsf_flash_erase_all(vsf_flash_t *flash_ptr)
     return flash_ptr->op->erase_all(flash_ptr);
 }
 
-vsf_err_t vsf_flash_write_one_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset, uint8_t* buffer, uint_fast32_t size)
+vsf_err_t vsf_flash_write_one_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset, uint8_t* buffer, vsf_flash_size_t size)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
     VSF_HAL_ASSERT(flash_ptr->op->write_one_sector != NULL);
+    VSF_HAL_ASSERT(buffer != NULL);
 
     return flash_ptr->op->write_one_sector(flash_ptr, offset, buffer, size);
 }
 
-vsf_err_t vsf_flash_write_multi_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset, uint8_t* buffer, uint_fast32_t size)
+vsf_err_t vsf_flash_write_multi_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset, uint8_t* buffer, vsf_flash_size_t size)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
     VSF_HAL_ASSERT(flash_ptr->op->write_multi_sector != NULL);
+    VSF_HAL_ASSERT(buffer != NULL);
 
     return flash_ptr->op->write_multi_sector(flash_ptr, offset, buffer, size);
 }
 
-vsf_err_t vsf_flash_read_one_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset, uint8_t* buffer, uint_fast32_t size)
+vsf_err_t vsf_flash_read_one_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset, uint8_t* buffer, vsf_flash_size_t size)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
     VSF_HAL_ASSERT(flash_ptr->op->read_one_sector != NULL);
+    VSF_HAL_ASSERT(buffer != NULL);
 
     return flash_ptr->op->read_one_sector(flash_ptr, offset, buffer, size);
 }
 
-vsf_err_t vsf_flash_read_multi_sector(vsf_flash_t *flash_ptr, uint_fast32_t offset, uint8_t* buffer, uint_fast32_t size)
+vsf_err_t vsf_flash_read_multi_sector(vsf_flash_t *flash_ptr, vsf_flash_size_t offset, uint8_t* buffer, vsf_flash_size_t size)
 {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(flash_ptr->op != NULL);
     VSF_HAL_ASSERT(flash_ptr->op->read_multi_sector != NULL);
+    VSF_HAL_ASSERT(buffer != NULL);
 
     return flash_ptr->op->read_multi_sector(flash_ptr, offset, buffer, size);
 }
