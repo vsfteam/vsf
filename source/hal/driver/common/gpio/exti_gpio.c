@@ -330,12 +330,13 @@ vsf_err_t vsf_exti_gpio_config_mode(vsf_exti_gpio_t *exti_gpio_ptr,
     while (pending_pin_mask.value != 0) {
         uint_fast8_t pin = __vsf_gpio_irq_get_next_pin(&pending_pin_mask);
         vsf_gpio_cfg_t cfg;
-        vsf_err_t err = vsf_gpio_get_pin_configuration(gpio_ptr, pin, &cfg);
-        if (err != VSF_ERR_NONE) {
-            return err;
-        }
-        cfg.mode = (cfg.mode & ~(vsf_gpio_mode_t)VSF_GPIO_EXTI_MODE_MASK) | new_exti_mode;
-        err = vsf_gpio_port_config_pins(gpio_ptr, (vsf_gpio_pin_mask_t)1 << pin, &cfg);
+        vsf_protect_t orig = vsf_protect_int();
+            vsf_err_t err = vsf_gpio_get_pin_configuration(gpio_ptr, pin, &cfg);
+            if (err == VSF_ERR_NONE) {
+                cfg.mode = (cfg.mode & ~(vsf_gpio_mode_t)VSF_GPIO_EXTI_MODE_MASK) | new_exti_mode;
+                err = vsf_gpio_port_config_pins(gpio_ptr, (vsf_gpio_pin_mask_t)1 << pin, &cfg);
+            }
+        vsf_unprotect_int(orig);
         if (err != VSF_ERR_NONE) {
             return err;
         }
