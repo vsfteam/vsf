@@ -40,6 +40,11 @@ extern "C" {
 #endif
 
 /*============================ MACROS ========================================*/
+
+#ifndef VSF_SDIO_PROBE_CFG_MAX_RETRY
+#   define VSF_SDIO_PROBE_CFG_MAX_RETRY             1000
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -67,6 +72,7 @@ vsf_class(vsf_sdio_probe_t) {
         uint32_t                    rca;
         uint32_t                    r1_expected_card_status_mask;
         uint32_t                    r1_expected_card_status;
+        uint16_t                    retry_cnt;
     )
 };
 
