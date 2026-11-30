@@ -269,7 +269,7 @@ uintptr_t vsf_pool_alloc(vsf_pool_t *obj_ptr)
             vsf_this.used_cnt++;
         }
 #if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
-        else if (!vsf_this.statistic.is_no_feed_on_heap) {
+        else if (!vsf_this.statistic.is_no_feed_on_heap && (vsf_this.used_cnt < UINT16_MAX)) {
             bool retry = false;
             do {
                 //! feed on heap
@@ -325,6 +325,9 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
 {
     __vsf_pool_node_t *node_ptr;
     class_internal(obj_ptr, this_ptr, vsf_pool_t);
+    uint32_t item_cnt;
+    vsf_protect_t orig;
+    bool can_add;
 
 
     VSF_SERVICE_ASSERT(     (this_ptr != NULL)
@@ -333,6 +336,15 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
     /* Allowing multiple-layers of Pool management */
     if (    (item_size < sizeof(__vsf_pool_node_t))
         ||  (buffer_size < item_size)) {
+        return false;
+    }
+
+    item_cnt = buffer_size / item_size;
+    orig = VSF_POOL_LOCK();
+        can_add =   (item_cnt <= UINT16_MAX)
+                &&  (((uint32_t)vsf_this.free_cnt + (uint32_t)vsf_this.used_cnt) <= (UINT16_MAX - item_cnt));
+    VSF_POOL_UNLOCK();
+    if (!can_add) {
         return false;
     }
 
