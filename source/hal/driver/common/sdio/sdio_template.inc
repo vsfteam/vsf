@@ -89,6 +89,7 @@ vsf_err_t vsf_real_sdio_get_configuration(vsf_real_sdio_t *sdio_ptr, vsf_sdio_cf
     VSF_HAL_ASSERT(NULL != sdio_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -98,6 +99,7 @@ vsf_err_t vsf_real_sdio_ctrl(vsf_real_sdio_t *sdio_ptr, vsf_sdio_ctrl_t ctrl, vo
 {
     VSF_HAL_ASSERT(NULL != sdio_ptr);
 
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -107,6 +109,7 @@ vsf_sdio_irq_mask_t vsf_real_sdio_irq_clear(vsf_real_sdio_t *sdio_ptr, vsf_sdio_
 {
     VSF_HAL_ASSERT(NULL != sdio_ptr);
 
+    VSF_HAL_ASSERT(0);
     return 0;
 }
 #endif
