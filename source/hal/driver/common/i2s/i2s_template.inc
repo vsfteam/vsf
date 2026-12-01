@@ -100,6 +100,7 @@ vsf_err_t vsf_real_i2s_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t 
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
+    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -109,6 +110,7 @@ vsf_err_t vsf_real_i2s_tx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
+    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -118,6 +120,7 @@ vsf_err_t vsf_real_i2s_rx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
+    VSF_HAL_ASSERT(0); // Default implementation: not supported, trigger assertion
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -127,6 +130,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
 
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
