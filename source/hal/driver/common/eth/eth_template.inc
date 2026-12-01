@@ -87,6 +87,7 @@ vsf_eth_irq_mask_t vsf_real_eth_irq_clear(vsf_real_eth_t *eth_ptr, vsf_eth_irq_m
 {
     VSF_HAL_ASSERT(NULL != eth_ptr);
 
+    VSF_HAL_ASSERT(0);
     return 0;
 }
 #endif

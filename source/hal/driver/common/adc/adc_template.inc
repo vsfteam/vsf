@@ -117,6 +117,7 @@ vsf_adc_irq_mask_t vsf_real_adc_irq_clear(vsf_real_adc_t *adc_ptr, vsf_adc_irq_m
 {
     VSF_HAL_ASSERT(NULL != adc_ptr);
 
+    VSF_HAL_ASSERT(0);
     return 0;
 }
 #endif

@@ -154,6 +154,7 @@ vsf_flash_irq_mask_t vsf_real_flash_irq_clear(vsf_real_flash_t *flash_ptr, vsf_f
 {
     VSF_HAL_ASSERT(NULL != flash_ptr);
 
+    VSF_HAL_ASSERT(0);
     return 0;
 }
 #endif
