@@ -287,7 +287,7 @@ vsf_err_t vsf_mrequest_i2c_master_request(vsf_mrequest_i2c_t *m_i2c_ptr,
     }
 
     if (m_i2c_ptr->request.count == 0) {
-        if (is_start && is_stop) {
+        if ((is_start && is_stop) || (is_start && (count == 0))) {
             m_i2c_ptr->is_busy = true;
             vsf_unprotect_int(orig);
             vsf_err_t result = vsf_i2c_master_request(real_i2c_ptr, address, cmd, count, buffer_ptr);
