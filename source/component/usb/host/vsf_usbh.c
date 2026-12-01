@@ -338,6 +338,19 @@ vk_usbh_dev_t * vk_usbh_new_device(vk_usbh_t *usbh, enum usb_device_speed_t spee
     return dev_new;
 }
 
+static void __vk_usbh_clean_interfaces(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
+{
+    if (dev->ifs != NULL) {
+        vk_usbh_ifs_t *ifs = dev->ifs;
+        for (uint_fast8_t i = 0; i < dev->num_of_ifs; i++, ifs++) {
+            vk_usbh_remove_interface(usbh, dev, ifs);
+        }
+        vsf_usbh_free(dev->ifs);
+        dev->ifs = NULL;
+    }
+    dev->num_of_ifs = 0;
+}
+
 static void __vk_usbh_clean_device(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
 {
     VSF_USB_ASSERT((usbh != NULL) && (dev != NULL));
@@ -345,10 +358,7 @@ static void __vk_usbh_clean_device(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
     if (usbh->drv->free_device != NULL) {
         usbh->drv->free_device(&usbh->use_as__vk_usbh_hcd_t, &dev->use_as__vk_usbh_hcd_dev_t);
     }
-    if (dev->ifs != NULL) {
-        vsf_usbh_free(dev->ifs);
-        dev->ifs = NULL;
-    }
+    __vk_usbh_clean_interfaces(usbh, dev);
 }
 
 enum usb_device_speed_t vk_usbh_get_dev_speed(vk_usbh_dev_t *dev)
@@ -1199,6 +1209,12 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         break;
     case VSF_EVT_MESSAGE:
         if (vk_usbh_urb_get_status(urb) != URB_OK) {
+            __vk_usbh_clean_interfaces(usbh, dev);
+            __vk_usbh_reset_parser(parser);
+            if (parser->desc_device != NULL) {
+                vsf_usbh_free(parser->desc_device);
+                parser->desc_device = NULL;
+            }
             // TODO: add retry cnt?
             parser->is_to_retry = true;
             parser->probe_state = VSF_USBH_PROBE_WAIT_DEVICE_RESET;
@@ -1255,6 +1271,7 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             parser->desc_config = vk_usbh_urb_take_buffer(urb);
 
             if (__vk_usbh_parse_config(usbh, parser) < 0) {
+                __vk_usbh_clean_interfaces(usbh, dev);
                 __vk_usbh_reset_parser(parser);
                 dev->cur_config++;
                 goto parse_next_config;
