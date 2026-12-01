@@ -76,6 +76,8 @@ vsf_err_t vsf_real_eth_get_configuration(vsf_real_eth_t *eth_ptr, vsf_eth_cfg_t 
     VSF_HAL_ASSERT(NULL != eth_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif

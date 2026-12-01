@@ -99,6 +99,8 @@ vsf_err_t vsf_real_dac_ctrl(vsf_real_dac_t *dac_ptr, vsf_dac_ctrl_t ctrl, void *
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -109,6 +111,8 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
     VSF_HAL_ASSERT(NULL != dac_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
