@@ -137,6 +137,7 @@ extern "C" {
 /*============================ TYPES =========================================*/
 
 typedef uint64_t vsf_systimer_tick_t;
+typedef int64_t vsf_systimer_tick_signed_t;
 
 #if /*__MPU_PRESENT && */__ARM_ARCH == 7
 typedef enum vsf_arch_mpu_feature_t {
