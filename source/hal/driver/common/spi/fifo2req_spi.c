@@ -41,6 +41,17 @@
 #define vsf_fifo2req_spi_protect                    vsf_protect(VSF_FIFO2REQ_SPI_PROTECT_LEVEL)
 #define vsf_fifo2req_spi_unprotect                  vsf_unprotect(VSF_FIFO2REQ_SPI_PROTECT_LEVEL)
 
+#ifndef VSF_FIFO2REQ_SPI_CFG_ISR_PROTECT_EN
+#   define VSF_FIFO2REQ_SPI_CFG_ISR_PROTECT_EN      ENABLED
+#endif
+#if VSF_FIFO2REQ_SPI_CFG_ISR_PROTECT_EN == ENABLED
+#   define vsf_fifo2req_spi_isr_protect             vsf_fifo2req_spi_protect
+#   define vsf_fifo2req_spi_isr_unprotect           vsf_fifo2req_spi_unprotect
+#else
+#   define vsf_fifo2req_spi_isr_protect()           ((vsf_protect_t)0)
+#   define vsf_fifo2req_spi_isr_unprotect(__state)  ((void)(__state))
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
@@ -58,7 +69,7 @@ static void __vsf_fifo2req_spi_isr_handler(void * target_ptr, vsf_spi_t *spi_ptr
     vsf_spi_irq_mask_t current_irq_mask = (irq_mask & ~(VSF_SPI_IRQ_MASK_RX | VSF_SPI_IRQ_MASK_TX));
     vsf_spi_isr_t isr;
 
-    vsf_protect_t state = vsf_fifo2req_spi_protect();
+    vsf_protect_t state = vsf_fifo2req_spi_isr_protect();
         if (irq_mask & VSF_SPI_IRQ_MASK_RX) {
             irq_mask &= ~VSF_SPI_IRQ_MASK_RX;
             if (fifo2req_spi_ptr->in.cnt > 0) {
@@ -103,7 +114,7 @@ static void __vsf_fifo2req_spi_isr_handler(void * target_ptr, vsf_spi_t *spi_ptr
 
         current_irq_mask &= fifo2req_spi_ptr->irq_mask;
         isr = fifo2req_spi_ptr->isr;
-    vsf_fifo2req_spi_unprotect(state);
+    vsf_fifo2req_spi_isr_unprotect(state);
 
     if (current_irq_mask & VSF_SPI_IRQ_ALL_BITS_MASK) {
         if (isr.handler_fn != NULL) {
