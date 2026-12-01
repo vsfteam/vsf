@@ -122,6 +122,8 @@ vsf_dac_irq_mask_t vsf_real_dac_irq_clear(vsf_real_dac_t *dac_ptr, vsf_dac_irq_m
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return 0;
 }
 #endif
