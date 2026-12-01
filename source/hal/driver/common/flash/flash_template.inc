@@ -132,6 +132,8 @@ vsf_err_t vsf_real_flash_get_configuration(vsf_real_flash_t *flash_ptr, vsf_flas
     VSF_HAL_ASSERT(NULL != flash_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -141,6 +143,8 @@ vsf_err_t vsf_real_flash_ctrl(vsf_real_flash_t *flash_ptr, vsf_flash_ctrl_t ctrl
 {
     VSF_HAL_ASSERT(NULL != flash_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif

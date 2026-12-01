@@ -95,6 +95,8 @@ vsf_err_t vsf_real_adc_get_configuration(vsf_real_adc_t *adc_ptr, vsf_adc_cfg_t 
     VSF_HAL_ASSERT(NULL != adc_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
@@ -104,6 +106,8 @@ vsf_err_t vsf_real_adc_ctrl(vsf_real_adc_t *adc_ptr, vsf_adc_ctrl_t ctrl, void *
 {
     VSF_HAL_ASSERT(NULL != adc_ptr);
 
+    // Default implementation: not supported, trigger assertion
+    VSF_HAL_ASSERT(0);
     return VSF_ERR_NOT_SUPPORT;
 }
 #endif
