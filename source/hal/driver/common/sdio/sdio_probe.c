@@ -31,6 +31,22 @@
 #include "./sdio_probe.h"
 
 /*============================ MACROS ========================================*/
+#ifndef VSF_SDIO_PROBE_CFG_PROTECT_LEVEL
+#   define VSF_SDIO_PROBE_CFG_PROTECT_LEVEL         interrupt
+#endif
+#define __vsf_sdio_probe_protect                    vsf_protect(VSF_SDIO_PROBE_CFG_PROTECT_LEVEL)
+#define __vsf_sdio_probe_unprotect                  vsf_unprotect(VSF_SDIO_PROBE_CFG_PROTECT_LEVEL)
+
+#ifndef VSF_SDIO_PROBE_CFG_ISR_PROTECT_EN
+#   define VSF_SDIO_PROBE_CFG_ISR_PROTECT_EN        ENABLED
+#endif
+#if VSF_SDIO_PROBE_CFG_ISR_PROTECT_EN == ENABLED
+#   define __vsf_sdio_probe_isr_protect             __vsf_sdio_probe_protect
+#   define __vsf_sdio_probe_isr_unprotect           __vsf_sdio_probe_unprotect
+#else
+#   define __vsf_sdio_probe_isr_protect()           ((vsf_protect_t)0)
+#   define __vsf_sdio_probe_isr_unprotect(__orig)   ((void)(__orig))
+#endif
 
 #define SDIO_SEND_IF_COND_CHECK_PATTERN          0xAA
 
@@ -102,7 +118,7 @@ vsf_err_t vsf_sdio_probe_start(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe)
     vsf_sdio_set_bus_width(sdio, 1);
     vsf_sdio_irq_enable(sdio, SDIO_IRQ_MASK_HOST_RESP_DONE);
 
-    vsf_protect_t orig = vsf_protect_int();
+    vsf_protect_t orig = __vsf_sdio_probe_protect();
     probe->high_capacity = false;
     probe->delay_ms = 0;
     probe->version = 0;
@@ -123,7 +139,7 @@ vsf_err_t vsf_sdio_probe_start(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe)
         .arg    = 0,
         .op     = MMC_GO_IDLE_STATE_OP,
     });
-    vsf_unprotect_int(orig);
+    __vsf_sdio_probe_unprotect(orig);
     return err;
 }
 
@@ -131,7 +147,7 @@ vsf_err_t vsf_sdio_probe_irqhandler(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe,
         vsf_sdio_irq_mask_t irq_mask, vsf_sdio_reqsts_t status,
         uint32_t resp[4])
 {
-    vsf_protect_t orig = vsf_protect_int();
+    vsf_protect_t orig = __vsf_sdio_probe_isr_protect();
     vsf_err_t ret = VSF_ERR_NOT_READY;
 
     if ((probe->delay_ms == 0) && !(irq_mask & SDIO_IRQ_MASK_HOST_RESP_DONE)) {
@@ -368,7 +384,7 @@ vsf_err_t vsf_sdio_probe_irqhandler(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe,
         ret = VSF_ERR_FAIL;
     }
 exit:
-    vsf_unprotect_int(orig);
+    __vsf_sdio_probe_isr_unprotect(orig);
     return ret;
 }
 
