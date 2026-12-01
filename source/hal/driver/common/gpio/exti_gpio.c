@@ -28,6 +28,22 @@
 #include "exti_gpio.h"
 
 /*============================ MACROS ========================================*/
+#ifndef VSF_EXTI_GPIO_CFG_PROTECT_LEVEL
+#   define VSF_EXTI_GPIO_CFG_PROTECT_LEVEL          interrupt
+#endif
+#define __vsf_exti_gpio_protect                     vsf_protect(VSF_EXTI_GPIO_CFG_PROTECT_LEVEL)
+#define __vsf_exti_gpio_unprotect                   vsf_unprotect(VSF_EXTI_GPIO_CFG_PROTECT_LEVEL)
+
+#ifndef VSF_EXTI_GPIO_CFG_ISR_PROTECT_EN
+#   define VSF_EXTI_GPIO_CFG_ISR_PROTECT_EN         ENABLED
+#endif
+#if VSF_EXTI_GPIO_CFG_ISR_PROTECT_EN == ENABLED
+#   define __vsf_exti_gpio_isr_protect              __vsf_exti_gpio_protect
+#   define __vsf_exti_gpio_isr_unprotect            __vsf_exti_gpio_unprotect
+#else
+#   define __vsf_exti_gpio_isr_protect()            ((vsf_protect_t)0)
+#   define __vsf_exti_gpio_isr_unprotect(__orig)    ((void)(__orig))
+#endif
 
 #ifdef VSF_GPIO_EXTI_GPIO_EXTI_CFG_CALL_PREFIX
 #   undef VSF_GPIO_EXTI_CFG_IMP_PREFIX
@@ -75,10 +91,10 @@ static void __gpio_irq_distributor_handler(void *target_ptr, vsf_gpio_t *gpio_pt
     };
     while (pending_pin_mask.value != 0) {
         uint_fast8_t pin = __vsf_gpio_irq_get_next_pin(&pending_pin_mask);
-        vsf_protect_t orig = vsf_protect_int();
+        vsf_protect_t orig = __vsf_exti_gpio_protect();
             vsf_gpio_exti_isr_handler_t *handler_fn = gpio_irq_distributor_ptr->exti_irq[pin].handler_fn;
             void *handler_target = gpio_irq_distributor_ptr->exti_irq[pin].target_ptr;
-        vsf_unprotect_int(orig);
+        __vsf_exti_gpio_unprotect(orig);
         if (handler_fn != NULL) {
             handler_fn(
                 handler_target,
@@ -98,10 +114,10 @@ vsf_err_t vsf_gpio_irq_distributor_pin_config(vsf_gpio_irq_distributor_t *gpio_i
     VSF_HAL_ASSERT(pin_mask != 0);
     VSF_HAL_ASSERT(irq_cfg_ptr != NULL);
 
-    vsf_protect_t orig = vsf_protect_int();
+    vsf_protect_t orig = __vsf_exti_gpio_protect();
         if ((gpio_irq_distributor_ptr->prio != vsf_arch_prio_invalid)
          && (gpio_irq_distributor_ptr->prio != irq_cfg_ptr->prio)) {
-            vsf_unprotect_int(orig);
+            __vsf_exti_gpio_unprotect(orig);
             return VSF_ERR_INVALID_PARAMETER;
         }
 
@@ -113,7 +129,7 @@ vsf_err_t vsf_gpio_irq_distributor_pin_config(vsf_gpio_irq_distributor_t *gpio_i
             };
             vsf_err_t err = vsf_gpio_exti_irq_config(gpio_irq_distributor_ptr->gpio, &exti_irq_cfg);
             if (err != VSF_ERR_NONE) {
-                vsf_unprotect_int(orig);
+                __vsf_exti_gpio_unprotect(orig);
                 return err;
             }
             gpio_irq_distributor_ptr->prio = irq_cfg_ptr->prio;
@@ -127,7 +143,7 @@ vsf_err_t vsf_gpio_irq_distributor_pin_config(vsf_gpio_irq_distributor_t *gpio_i
             gpio_irq_distributor_ptr->exti_irq[pin].handler_fn = irq_cfg_ptr->handler_fn;
             gpio_irq_distributor_ptr->exti_irq[pin].target_ptr = irq_cfg_ptr->target_ptr;
         }
-    vsf_unprotect_int(orig);
+    __vsf_exti_gpio_unprotect(orig);
 
     return VSF_ERR_NONE;
 }
@@ -330,13 +346,13 @@ vsf_err_t vsf_exti_gpio_config_mode(vsf_exti_gpio_t *exti_gpio_ptr,
     while (pending_pin_mask.value != 0) {
         uint_fast8_t pin = __vsf_gpio_irq_get_next_pin(&pending_pin_mask);
         vsf_gpio_cfg_t cfg;
-        vsf_protect_t orig = vsf_protect_int();
+        vsf_protect_t orig = __vsf_exti_gpio_protect();
             vsf_err_t err = vsf_gpio_get_pin_configuration(gpio_ptr, pin, &cfg);
             if (err == VSF_ERR_NONE) {
                 cfg.mode = (cfg.mode & ~(vsf_gpio_mode_t)VSF_GPIO_EXTI_MODE_MASK) | new_exti_mode;
                 err = vsf_gpio_port_config_pins(gpio_ptr, (vsf_gpio_pin_mask_t)1 << pin, &cfg);
             }
-        vsf_unprotect_int(orig);
+        __vsf_exti_gpio_unprotect(orig);
         if (err != VSF_ERR_NONE) {
             return err;
         }
