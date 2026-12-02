@@ -1,0 +1,151 @@
+name: vsf host c tests
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/**'
+      - '.github/workflows/host-c-tests.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/**'
+      - '.github/workflows/host-c-tests.yml'
+  workflow_dispatch:
+    inputs:
+      module:
+        description: 'Suite module filter (all, hal, ...)'
+        required: false
+        default: 'all'
+
+jobs:
+  host-c-asan:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [clang, gcc]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang gcc ninja-build cmake
+
+      - name: Run registered host C suites (ASan + UBSan)
+        run: |
+          python3 test/run_host_suites.py \
+            --mode asan \
+            --module "${{ inputs.module || 'all' }}" \
+            --compiler "${{ matrix.compiler }}" \
+            --jobs $(nproc)
+
+  host-c-tsan:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang ninja-build cmake
+
+      - name: Run multi-threaded TSan suites
+        run: |
+          python3 test/run_host_suites.py \
+            --mode tsan \
+            --module "${{ inputs.module || 'all' }}" \
+            --compiler clang \
+            --jobs $(nproc)
+
+  host-c-coverage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build tools and llvm-cov
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang llvm ninja-build cmake
+
+      - name: Run host C suites with LLVM coverage
+        run: |
+          python3 test/run_host_suites.py \
+            --mode coverage \
+            --module "${{ inputs.module || 'all' }}" \
+            --compiler clang \
+            --jobs $(nproc) \
+            --summary-out "$GITHUB_STEP_SUMMARY" \
+            --badge-json build/badges/coverage.json
+
+      - name: Publish coverage badge to badges branch (master only)
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push' && hashFiles('build/badges/coverage.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/badges_wt
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            git fetch origin badges
+            git worktree add /tmp/badges_wt origin/badges
+            git -C /tmp/badges_wt checkout -B badges origin/badges
+          else
+            git worktree add --orphan -b badges /tmp/badges_wt
+          fi
+          cp build/badges/coverage.json /tmp/badges_wt/coverage.json
+          git -C /tmp/badges_wt add coverage.json
+          if ! git -C /tmp/badges_wt diff --cached --quiet; then
+            git -C /tmp/badges_wt commit -m "chore(badges): update coverage badge"
+            git -C /tmp/badges_wt push origin badges
+          fi
+
+  host-c-static-analysis:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install cppcheck and clang-tidy
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang clang-tidy cppcheck ninja-build cmake
+
+      - name: Run cppcheck and clang-tidy on registered suites
+        run: |
+          python3 test/run_host_suites.py \
+            --mode static-analysis \
+            --module "${{ inputs.module || 'all' }}" \
+            --compiler clang \
+            --summary-out "$GITHUB_STEP_SUMMARY"
+
+  host-c-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Run registered host C suites (Windows Clang)
+        shell: pwsh
+        run: |
+          python test/run_host_suites.py `
+            --mode windows `
+            --module "${{ inputs.module || 'all' }}" `
+            --compiler clang `
+            --jobs 4

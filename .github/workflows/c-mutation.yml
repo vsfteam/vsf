@@ -1,0 +1,62 @@
+name: vsf c mutation testing
+
+on:
+  schedule:
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+    inputs:
+      module:
+        description: 'Suite module filter (all, hal, ...)'
+        required: false
+        default: 'all'
+      max_per_file:
+        description: 'Max C mutants per source file (0 = all)'
+        required: false
+        default: '20'
+
+jobs:
+  c-mutation:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang ninja-build cmake
+
+      - name: Run repo-wide C source mutation testing
+        run: |
+          python3 test/run_host_suites.py \
+            --mode mutate \
+            --module "${{ inputs.module || 'all' }}" \
+            --compiler clang \
+            --jobs $(nproc) \
+            --max-mutants-per-file "${{ inputs.max_per_file || '20' }}" \
+            --summary-out "$GITHUB_STEP_SUMMARY" \
+            --badge-json build/badges/mutation.json
+
+      - name: Publish mutation badge to badges branch (master only)
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && hashFiles('build/badges/mutation.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/badges_wt
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            git fetch origin badges
+            git worktree add /tmp/badges_wt origin/badges
+            git -C /tmp/badges_wt checkout -B badges origin/badges
+          else
+            git worktree add --orphan -b badges /tmp/badges_wt
+          fi
+          cp build/badges/mutation.json /tmp/badges_wt/mutation.json
+          git -C /tmp/badges_wt add mutation.json
+          if ! git -C /tmp/badges_wt diff --cached --quiet; then
+            git -C /tmp/badges_wt commit -m "chore(badges): update mutation badge"
+            git -C /tmp/badges_wt push origin badges
+          fi

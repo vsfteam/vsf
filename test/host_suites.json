@@ -1,0 +1,49 @@
+{
+  "suites": [
+    {
+      "name": "hal_common_regression",
+      "module": "hal",
+      "source_dir": "test/hal/common_regression",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "test_*",
+      "coverage_sources": [
+        "source/hal/driver/common/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [
+        "source/hal/driver/common/i2c/mrequest_i2c.c",
+        "source/hal/driver/common/i2c/multiplex_i2c.c",
+        "source/hal/driver/common/spi/fifo2req_spi.c",
+        "source/hal/driver/common/spi/multiplex_spi.c",
+        "source/hal/driver/common/usart/fifo2req_usart.c",
+        "source/hal/driver/common/gpio/exti_gpio.c"
+      ]
+    },
+    {
+      "name": "hal_driver_common",
+      "module": "hal",
+      "source_dir": "test/hal/driver/common",
+      "ctest_exclude_asan": "_tsan$",
+      "tsan_targets": [
+        "vsf_exti_gpio_tsan",
+        "vsf_mrequest_i2c_tsan"
+      ],
+      "tsan_regex": "_tsan$",
+      "coverage_bins_glob": "vsf_*_diff",
+      "coverage_sources": [
+        "source/hal/driver/common/"
+      ],
+      "static_analysis_sources": [
+        "source/hal/driver/common/i2c/mrequest_i2c.c",
+        "source/hal/driver/common/i2c/multiplex_i2c.c",
+        "source/hal/driver/common/spi/fifo2req_spi.c",
+        "source/hal/driver/common/spi/multiplex_spi.c",
+        "source/hal/driver/common/usart/fifo2req_usart.c",
+        "source/hal/driver/common/gpio/exti_gpio.c"
+      ],
+      "mutation_sources": []
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+name: vsf spec quint full (mutations & apalache)
+
+on:
+  schedule:
+    - cron: '0 20 * * 0'
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: 'Manifest YAML path under test/spec_regress/'
+        required: false
+        default: 'test/spec_regress/hal.yml'
+      with_apalache:
+        description: 'Also run Apalache SMT unbounded inductive invariant proofs'
+        required: false
+        default: 'true'
+
+jobs:
+  quint-tlc-full:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 21 (for TLC)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Quint
+        run: npm install -g @informalsystems/quint@0.35.0
+
+      - name: Run full TLC verification (all positive + Quint model mutations)
+        run: |
+          MANIFEST="${{ inputs.manifest || 'test/spec_regress/hal.yml' }}"
+          python3 test/spec_regress/spec_regress.py "$MANIFEST" \
+            --repo-root . \
+            --log-dir build/spec_regress_tlc \
+            --summary-out build/tlc_summary.md \
+            --timeout 900
+          cat build/tlc_summary.md >> $GITHUB_STEP_SUMMARY
+
+  quint-apalache-inductive:
+    if: github.event_name == 'schedule' || inputs.with_apalache == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 21 (for Apalache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Quint
+        run: npm install -g @informalsystems/quint@0.35.0
+
+      - name: Run Apalache SMT unbounded inductive proofs
+        run: |
+          MANIFEST="${{ inputs.manifest || 'test/spec_regress/hal.yml' }}"
+          python3 test/spec_regress/spec_regress.py "$MANIFEST" \
+            --repo-root . \
+            --with-apalache \
+            --only '*inductive*,*apalache*' \
+            --log-dir build/spec_regress_apalache \
+            --summary-out build/apalache_summary.md \
+            --timeout 900
+          if [ -f build/apalache_summary.md ]; then
+            cat build/apalache_summary.md >> $GITHUB_STEP_SUMMARY
+          fi
