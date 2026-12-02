@@ -1,0 +1,92 @@
+name: vsf spec quint smoke
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'source/hal/**'
+      - 'test/quint/**'
+      - 'test/spec_regress/**'
+      - 'test/hal/driver/common/**'
+      - '.github/workflows/spec-quint-smoke.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/hal/**'
+      - 'test/quint/**'
+      - 'test/spec_regress/**'
+      - 'test/hal/driver/common/**'
+      - '.github/workflows/spec-quint-smoke.yml'
+  workflow_dispatch:
+
+jobs:
+  quint-smoke-and-replay:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install C build tools (for ITF C replay)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang ninja-build cmake
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 21 (for TLC)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Quint
+        run: npm install -g @informalsystems/quint@0.35.0
+
+      - name: Typecheck all Quint specs under test/quint/
+        run: |
+          set -e
+          count=0
+          for f in $(find test/quint -name '*.qnt' | sort); do
+            echo "Typechecking $f"
+            quint typecheck "$f"
+            count=$((count + 1))
+          done
+          echo "Typechecked $count Quint spec files successfully."
+
+      - name: Validate spec_regress manifests
+        run: |
+          for m in test/spec_regress/*.yml; do
+            echo "Validating $m"
+            python3 test/spec_regress/spec_regress.py "$m" --repo-root . --list > /dev/null
+          done
+
+      - name: Run PR TLC smoke (positive + representative mutations)
+        run: |
+          python3 test/spec_regress/spec_regress.py test/spec_regress/hal.yml \
+            --repo-root . \
+            --log-dir build/spec_regress_logs \
+            --timeout 180 \
+            --only hal_i2c_abstract_bus,hal_spi_abstract_bus,hal_adc_conc_protected,hal_dac_conc_protected,hal_i2s_conc_protected,hal_flash_conc_fixed,hal_eth_conc_fixed,hal_dma_conc_fixed,hal_pwm_conc_fixed,hal_gpio_conc_fixed,hal_f2r_usart_conc_fixed,hal_f2r_spi_conc_fixed,hal_exti_gpio_conc_fixed,hal_mreq_i2c_conc_fixed,hal_i2c_mut1_spurious_stop,hal_i2c_mut2_dual_cpl_err
+
+      - name: Build C driver ITF replay harness (ASan + UBSan)
+        run: |
+          cmake -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DVSF_HAL_TEST_SANITIZERS=ON \
+            -S test/hal/driver/common \
+            -B build/itf_replay
+          cmake --build build/itf_replay --target vsf_mrequest_i2c_itf_replay -j $(nproc)
+
+      - name: Replay Quint ITF traces against real C driver
+        run: |
+          python3 test/spec_regress/itf_replay.py \
+            --spec test/quint/hal/i2c/mrequest_i2c.qnt \
+            --main mrequest_i2c_fixed \
+            --replay-bin build/itf_replay/vsf_mrequest_i2c_itf_replay \
+            --traces 10 \
+            --max-steps 80

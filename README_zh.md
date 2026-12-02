@@ -1,16 +1,13 @@
 # VSF -- Versaloon Software Framework
 
-[![GitHub](https://img.shields.io/github/license/vsfteam/vsf.svg)](https://github.com/vsfteam/vsf/blob/master/LICENSE)
+[![License](https://img.shields.io/github/license/vsfteam/vsf.svg)](https://github.com/vsfteam/vsf/blob/master/LICENSE)
 
-[![windows-build](https://github.com/vsfteam/vsf/actions/workflows/windows-build.yml/badge.svg)](https://github.com/vsfteam/vsf/actions/workflows/windows-build.yml)
-[![cmake-native-build](https://github.com/vsfteam/vsf/actions/workflows/cmake-native-build.yml/badge.svg)](https://github.com/vsfteam/vsf/actions/workflows/cmake-native-build.yml)
-[![cmake-arm-cross-build](https://github.com/vsfteam/vsf/actions/workflows/cmake-arm-cross-build.yml/badge.svg)](https://github.com/vsfteam/vsf/actions/workflows/cmake-arm-cross-build.yml)
-
-[![vsf.linux windows build](https://github.com/vsf-linux/vsf.linux/actions/workflows/windows-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/windows-build.yml)
-[![cmake-arm-cross-build](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-arm-cross-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-arm-cross-build.yml)
-[![cmake-native-build](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-native-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-native-build.yml)
-
-[![vsf.demo build](https://github.com/vsfteam/vsf.demo/actions/workflows/build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsfteam/vsf.demo/actions/workflows/build.yml)
+| 类别 | 状态 |
+| :--- | :--- |
+| **构建** | [![Windows](https://github.com/vsfteam/vsf/actions/workflows/windows-build.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/windows-build.yml) [![Linux Native](https://github.com/vsfteam/vsf/actions/workflows/cmake-native-build.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/cmake-native-build.yml) [![ARM Cross](https://github.com/vsfteam/vsf/actions/workflows/cmake-arm-cross-build.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/cmake-arm-cross-build.yml) [![HAL Template](https://github.com/vsfteam/vsf/actions/workflows/cmake-hal-template-build.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/cmake-hal-template-build.yml) |
+| **验证** | [![Host C Tests](https://github.com/vsfteam/vsf/actions/workflows/host-c-tests.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/host-c-tests.yml) [![Quint Smoke & Replay](https://github.com/vsfteam/vsf/actions/workflows/spec-quint-smoke.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/spec-quint-smoke.yml) [![Quint Full & Apalache](https://github.com/vsfteam/vsf/actions/workflows/spec-quint-full.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/spec-quint-full.yml) [![C Mutation](https://github.com/vsfteam/vsf/actions/workflows/c-mutation.yml/badge.svg?branch=master)](https://github.com/vsfteam/vsf/actions/workflows/c-mutation.yml) |
+| **质量** | [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vsfteam/vsf/badges/coverage.json)](https://github.com/vsfteam/vsf/actions/workflows/host-c-tests.yml) [![Mutation Score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vsfteam/vsf/badges/mutation.json)](https://github.com/vsfteam/vsf/actions/workflows/c-mutation.yml) |
+| **生态** | [![vsf.linux Win](https://github.com/vsf-linux/vsf.linux/actions/workflows/windows-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/windows-build.yml) [![vsf.linux ARM](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-arm-cross-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-arm-cross-build.yml) [![vsf.linux Native](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-native-build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsf-linux/vsf.linux/actions/workflows/cmake-native-build.yml) [![vsf.demo](https://github.com/vsfteam/vsf.demo/actions/workflows/build.yml/badge.svg?branch=vsf-sync)](https://github.com/vsfteam/vsf.demo/actions/workflows/build.yml) |
 
 [English](README.md) |
 
