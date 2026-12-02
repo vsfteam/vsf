@@ -1147,13 +1147,16 @@ extern vsf_err_t vsf_dma_channel_start(vsf_dma_t *dma_ptr, uint8_t channel, vsf_
  @brief Cancel the transmission of a specific DMA channel
  @param[in] dma_ptr: a pointer to structure @ref vsf_dma_t
  @param[in] channel: channel number
- @return vsf_err_t: VSF_ERR_NONE if the cancel request was successful, otherwise returns error code
+ @return vsf_err_t: VSF_ERR_NONE if the cancel request was successful (including when idle), otherwise returns error code
+ @note Cancels synchronously. When VSF_ERR_NONE is returned, the channel has stopped accessing
+       buffers without a completion callback and buffers may be safely released; calling while idle returns VSF_ERR_NONE.
 
  \~chinese
  @brief DMA 取消特定通道的传输
  @param[in] dma_ptr: 指向结构体 @ref vsf_dma_t 的指针
  @param[in] channel: 通道序号
- @return vsf_err_t: 如果传输取消成功返回 VSF_ERR_NONE，否则返回错误码
+ @return vsf_err_t: 如果传输取消成功（含空闲时调用）返回 VSF_ERR_NONE，否则返回错误码
+ @note 同步取消。返回 VSF_ERR_NONE 时通道已停止访问缓冲区且不会触发完成回调，缓冲区可安全释放；空闲时调用同样返回 VSF_ERR_NONE。
  */
 extern vsf_err_t vsf_dma_channel_cancel(vsf_dma_t *dma_ptr, uint8_t channel);
 

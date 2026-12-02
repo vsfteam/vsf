@@ -243,11 +243,29 @@ static int test_irq_disable_active(void)
     return 0;
 }
 
+static int test_cancel_idle_idempotent(void)
+{
+    mock_usart_t hw; vsf_fifo2req_usart_t f2r; ucb_ctx_t ctx;
+    setup_f2r_u(&hw, &f2r, &ctx);
+    vsf_usart_irq_enable(&f2r.use_as__vsf_usart_t, VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_TX_CPL);
+
+    vsf_err_t er = vsf_usart_cancel_rx(&f2r.use_as__vsf_usart_t);
+    vsf_err_t et = vsf_usart_cancel_tx(&f2r.use_as__vsf_usart_t);
+    if (er != VSF_ERR_NONE || et != VSF_ERR_NONE || ctx.rx_cpl_cnt != 0 || ctx.tx_cpl_cnt != 0) {
+        fprintf(stderr, "FAIL f2r_usart_cancel_idle_idempotent: er=%d et=%d rx=%d tx=%d\n",
+                (int)er, (int)et, ctx.rx_cpl_cnt, ctx.tx_cpl_cnt);
+        return 1;
+    }
+    printf("PASS f2r_usart_cancel_idle_idempotent\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
         return test_cancel_resurrect() | test_spurious_irq() | test_init_rollback() |
-               test_protect_active() | test_fini_reinit_clean() | test_irq_disable_active();
+               test_protect_active() | test_fini_reinit_clean() | test_irq_disable_active() |
+               test_cancel_idle_idempotent();
     }
     if (strcmp(argv[1], "cancel_resurrect") == 0) return test_cancel_resurrect();
     if (strcmp(argv[1], "spurious_irq") == 0) return test_spurious_irq();
@@ -255,5 +273,6 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "protect_active") == 0) return test_protect_active();
     if (strcmp(argv[1], "fini_reinit_clean") == 0) return test_fini_reinit_clean();
     if (strcmp(argv[1], "irq_disable_active") == 0) return test_irq_disable_active();
+    if (strcmp(argv[1], "cancel_idle_idempotent") == 0) return test_cancel_idle_idempotent();
     return 2;
 }

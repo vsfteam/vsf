@@ -32,6 +32,9 @@ extern "C" {
 /**
  * \~english
  * @brief Enable multi-class support by default for maximum availability.
+ * @note May be called while transfers are in progress; poll until FSM_RT_CPL is returned.
+ *       Once FSM_RT_CPL is returned, ongoing transfers are aborted without completion callbacks
+ *       and transfer buffers may be safely released.
  *
  * \~chinese
  * @brief 默认启用多类支持，以获得最大可用性。
@@ -872,6 +875,8 @@ extern fsm_rt_t vsf_eth_enable(vsf_eth_t *eth_ptr);
  * @brief 禁用一个 ETH 实例
  * @param[in] eth_ptr: 指向结构体 @ref vsf_eth_t 的指针
  * @return fsm_rt_t: 如果 ETH 实例已禁用返回 FSM_RT_CPL，如果 ETH 实例正在禁用过程中返回 fsm_rt_on_going
+ * @note 允许在传输进行中调用；返回 fsm_rt_on_going 时需继续调用直至返回 FSM_RT_CPL。
+ *       返回 FSM_RT_CPL 后，在途传输已中止且不触发完成回调，缓冲区可安全释放。
  */
 extern fsm_rt_t vsf_eth_disable(vsf_eth_t *eth_ptr);
 

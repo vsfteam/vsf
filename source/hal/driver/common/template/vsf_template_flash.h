@@ -33,6 +33,9 @@ extern "C" {
 /**
  * \~english
  * @brief Enable multi-class support by default for maximum availability.
+ * @note May be called while transfers are in progress; poll until fsm_rt_cpl is returned.
+ *       Once fsm_rt_cpl is returned, ongoing transfers are aborted without completion callbacks
+ *       and transfer buffers may be safely released.
  *
  * \~chinese
  * @brief 默认启用多类支持，以获得最大可用性。
@@ -499,6 +502,8 @@ extern fsm_rt_t vsf_flash_enable(vsf_flash_t *flash_ptr);
  @brief 禁用一个 FLASH 实例
  @param[in] flash_ptr: 指向结构体 @ref vsf_flash_t 的指针
  @return fsm_rt_t: 如果 FLASH 实例已禁用返回 fsm_rt_cpl，如果 FLASH 实例正在禁用过程中返回 fsm_rt_on_going
+ * @note 允许在传输进行中调用；返回 fsm_rt_on_going 时需继续调用直至返回 fsm_rt_cpl。
+ *       返回 fsm_rt_cpl 后，在途传输已中止且不触发完成回调，缓冲区可安全释放。
  */
 extern fsm_rt_t vsf_flash_disable(vsf_flash_t *flash_ptr);
 

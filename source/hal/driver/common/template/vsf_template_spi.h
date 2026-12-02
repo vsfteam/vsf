@@ -32,6 +32,9 @@ extern "C" {
 /**
  * \~english
  * @brief Enable multi-class support by default for maximum availability.
+ * @note May be called while transfers are in progress; poll until fsm_rt_cpl is returned.
+ *       Once fsm_rt_cpl is returned, ongoing transfers are aborted without completion callbacks
+ *       and transfer buffers may be safely released.
  *
  * \~chinese
  * @brief 默认启用多类支持，以获得最大可用性。
@@ -1205,12 +1208,12 @@ extern fsm_rt_t vsf_spi_enable(vsf_spi_t *spi_ptr);
  * @brief Disable a SPI instance from operation
  * @param[in,out] spi_ptr: Pointer to SPI instance structure @ref vsf_spi_t
  * @return fsm_rt_t: fsm_rt_cpl if SPI was disabled immediately, fsm_rt_on_going if disabling is in progress
- * @note Any ongoing transfers should be completed or cancelled before disabling
  * \~chinese
  * @brief 禁用 SPI 实例
  * @param[in,out] spi_ptr: 指向结构体 @ref vsf_spi_t 的指针
  * @return fsm_rt_t: 如果 SPI 立即禁用则返回 fsm_rt_cpl，如果禁用正在进行中则返回 fsm_rt_on_going
- * @note 在禁用前应完成或取消所有正在进行的传输
+ * @note 允许在传输进行中调用；返回 fsm_rt_on_going 时需继续调用直至返回 fsm_rt_cpl。
+ *       返回 fsm_rt_cpl 后，在途传输已中止且不触发完成回调，缓冲区可安全释放。
  */
 extern fsm_rt_t vsf_spi_disable(vsf_spi_t *spi_ptr);
 
@@ -1442,13 +1445,16 @@ extern vsf_err_t vsf_spi_request_transfer(vsf_spi_t *spi_ptr, void *out_buffer_p
  * \~english
  * @brief Cancel an ongoing SPI transfer operation
  * @param[in,out] spi_ptr: Pointer to SPI instance structure @ref vsf_spi_t
- * @return vsf_err_t: VSF_ERR_NONE if cancellation was successful, or error code
- * @note SPI hardware may not be able to cancel immediately if busy
+ * @return vsf_err_t: VSF_ERR_NONE if cancellation was successful (including when idle), or error code
+ * @note Cancels synchronously. When VSF_ERR_NONE is returned, the transfer is stopped without
+ *       a completion callback and transfer buffers may be safely released; calling while idle
+ *       returns VSF_ERR_NONE. Use vsf_spi_get_transferred_count() to get the transferred count.
  * \~chinese
  * @brief 取消正在进行的 SPI 传输操作
  * @param[in,out] spi_ptr: 指向 SPI 实例结构体 @ref vsf_spi_t 的指针
- * @return vsf_err_t: 如果成功取消则返回 VSF_ERR_NONE，否则返回错误码
- * @note 如果硬件忙，可能无法立即取消传输
+ * @return vsf_err_t: 如果成功取消（含空闲时调用）则返回 VSF_ERR_NONE，否则返回错误码
+ * @note 同步取消。返回 VSF_ERR_NONE 时传输已停止且不会触发完成回调，缓冲区可安全释放；
+ *       空闲时调用同样返回 VSF_ERR_NONE。取消前已传输数量可通过 vsf_spi_get_transferred_count() 获取。
  */
 extern vsf_err_t vsf_spi_cancel_transfer(vsf_spi_t *spi_ptr);
 

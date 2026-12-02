@@ -385,12 +385,31 @@ static int test_init_rollback(void)
     return 0;
 }
 
+static int test_cancel_idle_idempotent(void)
+{
+    mock_spi_t hw;
+    vsf_fifo2req_spi_t f2r;
+    cb_ctx_t ctx;
+    setup_f2r(&hw, &f2r, &ctx);
+
+    vsf_err_t e1 = vsf_spi_cancel_transfer(&f2r.use_as__vsf_spi_t);
+    vsf_err_t e2 = vsf_spi_cancel_transfer(&f2r.use_as__vsf_spi_t);
+    if (e1 != VSF_ERR_NONE || e2 != VSF_ERR_NONE || ctx.tx_cpl_cnt != 0 || ctx.cpl_cnt != 0) {
+        fprintf(stderr, "FAIL fifo2req_spi_cancel_idle_idempotent: e1=%d e2=%d tx=%d cpl=%d\n",
+                (int)e1, (int)e2, ctx.tx_cpl_cnt, ctx.cpl_cnt);
+        return 1;
+    }
+    printf("PASS fifo2req_spi_cancel_idle_idempotent\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
         return test_dup_tx_cpl() | test_cancel_resurrect() | test_count_preserved() |
                test_cancel_reuse() | test_capability() | test_fini_reinit_clean() |
-               test_err_irq_passthrough() | test_irq_mutual_excl() | test_init_rollback();
+               test_err_irq_passthrough() | test_irq_mutual_excl() | test_init_rollback() |
+               test_cancel_idle_idempotent();
     }
     if (strcmp(argv[1], "dup_tx_cpl") == 0) return test_dup_tx_cpl();
     if (strcmp(argv[1], "cancel_resurrect") == 0) return test_cancel_resurrect();
@@ -401,5 +420,6 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "err_irq_passthrough") == 0) return test_err_irq_passthrough();
     if (strcmp(argv[1], "irq_mutual_excl") == 0) return test_irq_mutual_excl();
     if (strcmp(argv[1], "init_rollback") == 0) return test_init_rollback();
+    if (strcmp(argv[1], "cancel_idle_idempotent") == 0) return test_cancel_idle_idempotent();
     return 2;
 }

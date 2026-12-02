@@ -32,6 +32,9 @@ extern "C" {
 /**
  * \~english
  * @brief Enable multi-class support by default for maximum availability.
+ * @note May be called while transfers are in progress; poll until fsm_rt_cpl is returned.
+ *       Once fsm_rt_cpl is returned, ongoing transfers are aborted without completion callbacks
+ *       and transfer buffers may be safely released.
  * \~chinese
  * @brief 默认启用多类支持以获得最大可用性。
  */
@@ -1216,6 +1219,8 @@ extern fsm_rt_t vsf_usart_enable(vsf_usart_t *usart_ptr);
  * @brief 禁用一个 USART 实例
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
  * @return fsm_rt_t: 如果 USART 实例已禁用返回 fsm_rt_cpl，如果 USART 实例正在禁用过程中返回 fsm_rt_on_going
+ * @note 允许在传输进行中调用；返回 fsm_rt_on_going 时需继续调用直至返回 fsm_rt_cpl。
+ *       返回 fsm_rt_cpl 后，在途传输已中止且不触发完成回调，缓冲区可安全释放。
  */
 extern fsm_rt_t vsf_usart_disable(vsf_usart_t *usart_ptr);
 
@@ -1425,16 +1430,16 @@ extern vsf_err_t vsf_usart_request_tx(vsf_usart_t *usart_ptr, void *buffer_ptr, 
  * @brief Cancel an ongoing USART receive operation
  * @param[in] usart_ptr: a pointer to structure @ref vsf_usart_t
  * @return vsf_err_t: VSF_ERR_NONE if the receive operation was successfully cancelled, otherwise returns error code
- * @note Aborts a transfer previously started by vsf_usart_request_rx. After cancellation
- *       the receive buffer may be safely released; use vsf_usart_get_rx_count() to obtain
- *       the number of bytes received before the cancel.
+ * @note Cancels synchronously. When VSF_ERR_NONE is returned, the receive transfer is stopped
+ *       without an RX_CPL callback and the receive buffer may be safely released; calling while
+ *       idle returns VSF_ERR_NONE. Use vsf_usart_get_rx_count() to get the bytes received before cancel.
  *
  * \~chinese
  * @brief 取消正在进行的 USART 接收操作
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
- * @return vsf_err_t: 如果成功取消接收操作则返回 VSF_ERR_NONE，否则返回错误码
- * @note 用于中止先前由 vsf_usart_request_rx 启动的传输。取消后接收缓冲区即可安全释放；
- *       可使用 vsf_usart_get_rx_count() 获取取消前已接收的字节数。
+ * @return vsf_err_t: 如果成功取消接收操作（含空闲时调用）则返回 VSF_ERR_NONE，否则返回错误码
+ * @note 同步取消。返回 VSF_ERR_NONE 时接收已停止且不会触发 RX_CPL 回调，接收缓冲区可安全释放；
+ *       空闲时调用同样返回 VSF_ERR_NONE。取消前已接收字节数可通过 vsf_usart_get_rx_count() 获取。
  */
 extern vsf_err_t vsf_usart_cancel_rx(vsf_usart_t *usart_ptr);
 
@@ -1443,16 +1448,16 @@ extern vsf_err_t vsf_usart_cancel_rx(vsf_usart_t *usart_ptr);
  * @brief Cancel an ongoing USART transmit operation
  * @param[in] usart_ptr: a pointer to structure @ref vsf_usart_t
  * @return vsf_err_t: VSF_ERR_NONE if the transmit operation was successfully cancelled, otherwise returns error code
- * @note Aborts a transfer previously started by vsf_usart_request_tx. After cancellation
- *       the transmit buffer may be safely released; use vsf_usart_get_tx_count() to obtain
- *       the number of bytes transmitted before the cancel.
+ * @note Cancels synchronously. When VSF_ERR_NONE is returned, the transmit transfer is stopped
+ *       without a TX_CPL callback and the transmit buffer may be safely released; calling while
+ *       idle returns VSF_ERR_NONE. Use vsf_usart_get_tx_count() to get the bytes transmitted before cancel.
  *
  * \~chinese
  * @brief 取消正在进行的 USART 发送操作
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
- * @return vsf_err_t: 如果成功取消发送操作则返回 VSF_ERR_NONE，否则返回错误码
- * @note 用于中止先前由 vsf_usart_request_tx 启动的传输。取消后发送缓冲区即可安全释放；
- *       可使用 vsf_usart_get_tx_count() 获取取消前已发送的字节数。
+ * @return vsf_err_t: 如果成功取消发送操作（含空闲时调用）则返回 VSF_ERR_NONE，否则返回错误码
+ * @note 同步取消。返回 VSF_ERR_NONE 时发送已停止且不会触发 TX_CPL 回调，发送缓冲区可安全释放；
+ *       空闲时调用同样返回 VSF_ERR_NONE。取消前已发送字节数可通过 vsf_usart_get_tx_count() 获取。
  */
 extern vsf_err_t vsf_usart_cancel_tx(vsf_usart_t *usart_ptr);
 
