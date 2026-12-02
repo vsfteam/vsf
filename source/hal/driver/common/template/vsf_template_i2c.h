@@ -32,6 +32,9 @@ extern "C" {
 /**
  * \~english
  * @brief Enable multi-class support by default for maximum availability.
+ * @note May be called while transfers are in progress; poll until fsm_rt_cpl is returned.
+ *       Once fsm_rt_cpl is returned, ongoing transfers are aborted without completion callbacks
+ *       and transfer buffers may be safely released.
  * \~chinese
  * @brief 默认启用多类支持，以获得最大可用性。
  */
@@ -1158,6 +1161,8 @@ extern fsm_rt_t vsf_i2c_enable(vsf_i2c_t *i2c_ptr);
  *
  * @note 这与 vsf_i2c_fini() 的区别在于，禁用函数不会释放 I2C 实例的资源。之后可以使用 vsf_i2c_enable() 重新启用 I2C 实例
  *       而不需要调用 vsf_i2c_init()
+ * @note 允许在传输进行中调用；返回 fsm_rt_on_going 时需继续调用直至返回 fsm_rt_cpl。
+ *       返回 fsm_rt_cpl 后，在途传输已中止且不触发完成回调，缓冲区可安全释放。
  */
 extern fsm_rt_t vsf_i2c_disable(vsf_i2c_t *i2c_ptr);
 

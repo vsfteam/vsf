@@ -89,6 +89,7 @@ add_test(NAME fifo2req_spi_fini_reinit_clean COMMAND test_fifo2req_spi fini_rein
 add_test(NAME fifo2req_spi_err_irq_passthrough COMMAND test_fifo2req_spi err_irq_passthrough)
 add_test(NAME fifo2req_spi_irq_mutual_excl COMMAND test_fifo2req_spi irq_mutual_excl)
 add_test(NAME fifo2req_spi_init_rollback COMMAND test_fifo2req_spi init_rollback)
+add_test(NAME fifo2req_spi_cancel_idle_idempotent COMMAND test_fifo2req_spi cancel_idle_idempotent)
 
 add_executable(test_multiplex_spi test_multiplex_spi.c ${COMMON_SOURCES})
 target_include_directories(test_multiplex_spi PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${VSF_ROOT}/source")
@@ -150,6 +151,7 @@ add_test(NAME f2r_usart_init_rollback COMMAND test_fifo2req_usart init_rollback)
 add_test(NAME f2r_usart_protect_active COMMAND test_fifo2req_usart protect_active)
 add_test(NAME f2r_usart_fini_reinit_clean COMMAND test_fifo2req_usart fini_reinit_clean)
 add_test(NAME f2r_usart_irq_disable_active COMMAND test_fifo2req_usart irq_disable_active)
+add_test(NAME f2r_usart_cancel_idle_idempotent COMMAND test_fifo2req_usart cancel_idle_idempotent)
 
 add_executable(test_adc test_adc.c ${COMMON_SOURCES})
 target_include_directories(test_adc PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${VSF_ROOT}/source")
