@@ -1,0 +1,3 @@
+#ifndef __SIMPLE_SPRINTF_DRIVER_H__
+#define __SIMPLE_SPRINTF_DRIVER_H__
+#endif

@@ -1,0 +1,3 @@
+#ifndef LINUX_FS_DIFF_DRIVER_H
+#define LINUX_FS_DIFF_DRIVER_H
+#endif

@@ -1,0 +1,364 @@
+repo: vsf
+entries:
+  - id: vsf_list_base_safety
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §链表（vsf_list）"
+  - id: vsf_list_base_drain
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDrain
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §链表（vsf_list） 五条判据"
+  - id: vsf_list_bad_dremove
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_dremove
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_bad_slink
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_slink
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_bad_dadd
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_dadd
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_m_foreach
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_foreach
+    init: init
+    step: step
+    invariants: [invForeachNoDup]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_stack_init
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_stack_init
+    init: init
+    step: step
+    invariants: [invInitEffect]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_rm_after
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_rm_after
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_alias
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_alias
+    init: init
+    step: step
+    invariants: [invRet]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_w_foreach
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessForeachWalk)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_foreach_resume
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessForeachResume)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_qcycle
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessQueueCycle)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_rmafter
+    repo: vsf
+    file: test/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessRemoveAfter)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_simple_sprintf_base
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_cur_pct
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_cur_pct
+    init: init
+    step: step
+    invariants: [invNoFmtOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_cur_zero_sign
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_cur_zero_sign
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_cur_p_trunc
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_cur_p_trunc
+    init: init
+    step: step
+    invariants: [invNoBufOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_cur_str_wp
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_cur_str_wp
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_m_no_nul_reserve
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_no_nul_reserve
+    init: init
+    step: step
+    invariants: [invNoBufOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_m_trunc_ret
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_trunc_ret
+    init: init
+    step: step
+    invariants: [invRetExact]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_m_skip_nul
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_skip_nul
+    init: init
+    step: step
+    invariants: [invNulTerminated]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sprintf_m_null_deref
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_null_deref
+    init: init
+    step: step
+    invariants: [invNoNullDeref]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sprintf"
+  - id: vsf_simple_sscanf_base
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_init_skip
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_init_skip
+    init: init
+    step: step
+    invariants: [invValsRef]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_i_base10
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_i_base10
+    init: init
+    step: step
+    invariants: [invValsRef]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_no_eof_fail
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_no_eof_fail
+    init: init
+    step: step
+    invariants: [invNoBadWrite]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_s_oob
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_s_oob
+    init: init
+    step: step
+    invariants: [invNoInputOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_lone_pct
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_lone_pct
+    init: init
+    step: step
+    invariants: [invNoFmtOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sscanf_m_star_todo
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_star_todo
+    init: init
+    step: step
+    invariants: [invRetRef]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §simple_sscanf"
+  - id: vsf_simple_sprintf_m_int_wrong_digit
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_int_wrong_digit
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_simple_sprintf"
+  - id: vsf_simple_sprintf_m_subfmt_wrong_char
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sprintf.qnt
+    main: vsf_simple_sprintf_m_subfmt_wrong_char
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_simple_sprintf"
+  - id: vsf_simple_sscanf_m_int_wrong_val
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_int_wrong_val
+    init: init
+    step: step
+    invariants: [invValsRef]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_simple_sscanf"
+  - id: vsf_simple_sscanf_m_str_swap_chars
+    repo: vsf
+    file: test/quint/utilities/language_extension/vsf_simple_sscanf.qnt
+    main: vsf_simple_sscanf_m_str_swap_chars
+    init: init
+    step: step
+    invariants: [invValsRef]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_simple_sscanf"
+  - id: vsf_bitmap_safety
+    repo: vsf
+    file: test/quint/utilities/template/vsf_bitmap.qnt
+    main: vsf_bitmap
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_bitmap"
+  - id: vsf_bitmap_live
+    repo: vsf
+    file: test/quint/utilities/template/vsf_bitmap.qnt
+    main: vsf_bitmap_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDrainClear
+    backend: tlc
+    expect: pass
+    source: "vsf_bitmap"
+  - id: vsf_bitmap_m_clear_range_noop
+    repo: vsf
+    file: test/quint/utilities/template/vsf_bitmap.qnt
+    main: vsf_bitmap_m_clear_range_noop
+    init: init
+    step: step
+    invariants: [invWordRefEquiv]
+    backend: tlc
+    expect: violation
+    source: "vsf_bitmap"

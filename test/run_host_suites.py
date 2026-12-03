@@ -53,6 +53,8 @@ def main():
     ap.add_argument("--mode", required=True,
                     choices=["asan", "tsan", "windows", "coverage", "static-analysis", "mutate"])
     ap.add_argument("--module", default="all", help="Filter by module name (default: all)")
+    ap.add_argument("--suite", default="", help="Comma-separated suite name(s) to run (default: all)")
+    ap.add_argument("--test", default="", help="Optional CTest -R regex to run specific test(s)")
     ap.add_argument("--compiler", default="clang")
     ap.add_argument("--build-root", default="build/host_ci")
     ap.add_argument("--jobs", type=int, default=4)
@@ -67,8 +69,13 @@ def main():
     suites = cfg.get("suites", [])
     if args.module != "all":
         suites = [s for s in suites if s.get("module") == args.module]
+    if args.suite:
+        wanted = {x.strip() for x in args.suite.split(",") if x.strip()}
+        suites = [s for s in suites if s.get("name") in wanted]
+    if args.mode == "windows":
+        suites = [s for s in suites if not s.get("linux_only", False)]
     if not suites:
-        print(f"No suites matched module={args.module}", file=sys.stderr)
+        print(f"No suites matched module={args.module} suite={args.suite}", file=sys.stderr)
         return 1
 
     if args.mode == "asan":
@@ -80,6 +87,8 @@ def main():
             ct = ["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", "30", "-j", str(args.jobs)]
             if s.get("ctest_exclude_asan"):
                 ct += ["-E", s["ctest_exclude_asan"]]
+            if args.test:
+                ct += ["-R", args.test]
             run_cmd(ct)
 
     elif args.mode == "windows":
@@ -88,7 +97,10 @@ def main():
             run_cmd(["cmake", "-G", "Ninja", f"-DCMAKE_C_COMPILER={args.compiler}",
                      "-S", s["source_dir"], "-B", bdir])
             run_cmd(["cmake", "--build", bdir, "-j", str(args.jobs)])
-            run_cmd(["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", "30", "-j", str(args.jobs)])
+            ct = ["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", "30", "-j", str(args.jobs)]
+            if args.test:
+                ct += ["-R", args.test]
+            run_cmd(ct)
 
     elif args.mode == "tsan":
         for s in suites:
@@ -173,7 +185,7 @@ def main():
                 "--suppress=constParameterPointer",
                 "--suppress=constVariablePointer",
                 "-D__CPU_X64__", "-D__LINUX__", "-DVSF_DRIVER_HEADER=\"common_reg_driver.h\"",
-                "-I", "source", "-I", "test/hal/common_regression",
+                "-I", "source", "-I", "test/spec_regress/hal/driver/common/regression",
                 *sa_srcs,
             ], text=True, capture_output=True)
             cc_out = (cc.stdout + cc.stderr).strip()

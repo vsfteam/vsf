@@ -1,0 +1,6 @@
+#ifndef __VSF_HEADER_ONLY_SHOW_ARCH_INFO__
+#ifndef VSF_AUDIO_DIFF_DRIVER_H
+#define VSF_AUDIO_DIFF_DRIVER_H
+
+#endif
+#endif

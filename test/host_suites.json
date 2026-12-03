@@ -3,7 +3,7 @@
     {
       "name": "hal_common_regression",
       "module": "hal",
-      "source_dir": "test/hal/common_regression",
+      "source_dir": "test/spec_regress/hal/driver/common/regression",
       "ctest_exclude_asan": "",
       "tsan_targets": [],
       "tsan_regex": "",
@@ -24,7 +24,7 @@
     {
       "name": "hal_driver_common",
       "module": "hal",
-      "source_dir": "test/hal/driver/common",
+      "source_dir": "test/spec_regress/hal/driver/common",
       "ctest_exclude_asan": "_tsan$",
       "tsan_targets": [
         "vsf_exti_gpio_tsan",
@@ -43,6 +43,942 @@
         "source/hal/driver/common/usart/fifo2req_usart.c",
         "source/hal/driver/common/gpio/exti_gpio.c"
       ],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_eda_regression",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/eda_regression",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_heap_fit",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/heap/heap_fit",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/heap/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_heap_regression",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/heap/heap_regression",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/heap/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_stream_mech",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/simple_stream/stream_mech",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/simple_stream/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "utilities_list_regression",
+      "module": "utilities",
+      "source_dir": "test/spec_regress/utilities/template/list_regression",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/utilities/template/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "utilities_slist_alias",
+      "module": "utilities",
+      "source_dir": "test/spec_regress/utilities/template/slist_alias",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/utilities/template/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_pool_regression",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/pool/pool_regression",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/pool/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_audio_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/av/audio/audio_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/av/audio/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_crc_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/crypto/hash/crc/crc_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/crypto/hash/crc/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_fs_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/fs/fs_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/fs/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "component_input_gamepad_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/input/input_gamepad_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/input/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_input_hid_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/input/input_hid_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/input/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_mal_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/mal/mal_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/mal/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "component_scsi_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/scsi/scsi_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/scsi/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "component_tcpip_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/tcpip/netdrv/tcpip_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/tcpip/netdrv/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_disp_fb_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/ui/disp/disp_fb_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/ui/disp/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_menusys_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/ui/menusys/menusys_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/ui/menusys/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_tgui_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/ui/tgui/tgui_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/ui/tgui/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_cdcacm_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/CDC/usbd_cdcacm_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/CDC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_dfu_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/DFU/usbd_dfu_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/DFU/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/usbd_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_hid_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/HID/usbd_hid_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/HID/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_msc_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/MSC/usbd_msc_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/MSC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_uac_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/UAC/usbd_uac_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/UAC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbd_uvc_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/device/class/UVC/usbd_uvc_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/device/class/UVC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbip_dcd_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/driver/dcd/usbip_dcd/usbip_dcd_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/driver/dcd/usbip_dcd/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_dwcotg_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/driver/otg/dwcotg/dwcotg_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/driver/otg/dwcotg/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "component_musb_dcd_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/driver/otg/musb/fdrc/musb_dcd_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/driver/otg/musb/fdrc/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_bthci_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/BTHCI/usbh_bthci_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/BTHCI/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/usbh_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_ds4_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/HID/usbh_ds4_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/HID/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_enum_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/usbh_enum_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_gamepad_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/HID/usbh_gamepad_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/HID/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_hid_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/HID/usbh_hid_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/HID/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_hub_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/HUB/usbh_hub_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/HUB/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_libusb_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/libusb/usbh_libusb_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/libusb/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_msc_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/MSC/usbh_msc_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/MSC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_uac_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/UAC/usbh_uac_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/UAC/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_usbh_xb1_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/usb/host/class/XB1/usbh_xb1_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/usb/host/class/XB1/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "component_wifi_diff",
+      "module": "component",
+      "source_dir": "test/spec_regress/component/wifi/wifi_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/component/wifi/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_bmpevt_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/bmpevt_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_eda_queue_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/eda_queue_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_evtq_array_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/evtq_array_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_simple_shell_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/shell/simple/simple_shell_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/shell/simple/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_task_fsm_pt_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/task/task_fsm_pt_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/task/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "kernel_thread_signal_diff",
+      "module": "kernel",
+      "source_dir": "test/spec_regress/kernel/task/thread_signal_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/kernel/task/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_distbus_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/distbus/distbus_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/distbus/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_dynarr_dynstack_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/dynarr/dynarr_dynstack_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/dynarr/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_fifo_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/fifo/fifo_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/fifo/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_heap_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/heap/heap_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/heap/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_json_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/json/json_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/json/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "service_elf_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/loader/elf/elf_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/loader/elf/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_pbuf_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/pbuf/pbuf_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/pbuf/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_pool_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/pool/pool_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/pool/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_pbuf_stream_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/stream/pbuf_stream_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/stream/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "service_trace_diff",
+      "module": "service",
+      "source_dir": "test/spec_regress/service/trace/trace_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/service/trace/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "shell_linux_core_devs_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/kernel/core/linux_core_devs_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/kernel/core/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "shell_linux_fs_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/kernel/fs/linux_fs_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/kernel/fs/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "shell_linux_socket_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/kernel/socket/linux_socket_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/kernel/socket/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "shell_linux_stdlib_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/lib/glibc/linux_stdlib_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/lib/glibc/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "shell_linux_crypto_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/kernel/core/crypto/linux_crypto_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/kernel/core/crypto/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "shell_linux_proc_sig_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/linux_proc_sig_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "shell_linux_pthread_diff",
+      "module": "shell",
+      "source_dir": "test/spec_regress/shell/sys/linux/lib/glibc/linux_pthread_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/shell/sys/linux/lib/glibc/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "utilities_simple_sprintf_diff",
+      "module": "utilities",
+      "source_dir": "test/spec_regress/utilities/language_extension/simple_sprintf_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/utilities/language_extension/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": []
+    },
+    {
+      "name": "utilities_simple_sscanf_diff",
+      "module": "utilities",
+      "source_dir": "test/spec_regress/utilities/language_extension/simple_sscanf_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/utilities/language_extension/"
+      ],
+      "static_analysis_sources": [],
+      "mutation_sources": [],
+      "linux_only": true
+    },
+    {
+      "name": "utilities_bitmap_diff",
+      "module": "utilities",
+      "source_dir": "test/spec_regress/utilities/template/bitmap_diff",
+      "ctest_exclude_asan": "",
+      "tsan_targets": [],
+      "tsan_regex": "",
+      "coverage_bins_glob": "vsf_*",
+      "coverage_sources": [
+        "source/utilities/template/"
+      ],
+      "static_analysis_sources": [],
       "mutation_sources": []
     }
   ]

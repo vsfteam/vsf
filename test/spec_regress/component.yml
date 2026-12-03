@@ -1,0 +1,3411 @@
+repo: vsf
+entries:
+  - id: vsf_usbh_base
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh
+    init: init
+    step: step
+    invariants: [invLifecycle]
+    temporal: propEverySubmissionTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USB 主机检查"
+  - id: vsf_usbh_no_disconnect_gate
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_no_disconnect_gate
+    init: init
+    step: step
+    invariants: [invNoResubmitAfterClose]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_free_early
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_free_early
+    init: init
+    step: step
+    invariants: [invNoAccessAfterRelease]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_double_terminal
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_double_terminal
+    init: init
+    step: step
+    invariants: [invTerminalOwnership]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_completion_handled
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh
+    init: init
+    step: step
+    invariants: [invLifecycle]
+    temporal: propEveryCompletionHandled
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USB 主机检查"
+  - id: vsf_usbh_drop_queued_notify
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_drop_queued_notify
+    init: init
+    step: step
+    invariants: [invNotificationAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_drop_queued_notify_liveness
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_drop_queued_notify
+    init: init
+    step: step
+    invariants: [invTerminalOwnership]
+    temporal: propEveryCompletionHandled
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_duplicate_callback
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_duplicate_callback
+    init: init
+    step: step
+    invariants: [invDeliveryAtMostOnce]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_usbh_wrong_callback_gen
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_wrong_callback_gen
+    init: init
+    step: step
+    invariants: [invDeliveryGeneration]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USB 反例"
+  - id: vsf_crc_fixed_w4
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_fixed_w4
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §Hash / CRC"
+  - id: vsf_crc_fixed_w8
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_fixed_w8
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §Hash / CRC"
+  - id: vsf_crc_cur32_w8
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_cur32_w8
+    init: init
+    step: step
+    invariants: [invRefEq]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 现行 C 缺陷 1"
+  - id: vsf_crc_cur64_w8
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_cur64_w8
+    init: init
+    step: step
+    invariants: [invNoSignedShiftUb]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 现行 C 缺陷 2"
+  - id: vsf_crc_m_wrong_shift
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_m_wrong_shift
+    init: init
+    step: step
+    invariants: [invRefEq]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 变异"
+  - id: vsf_crc_m_no_xor_poly
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_m_no_xor_poly
+    init: init
+    step: step
+    invariants: [invRefEq]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 变异"
+  - id: vsf_crc_m_no_final_mask
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_m_no_final_mask
+    init: init
+    step: step
+    invariants: [invRange]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 变异"
+  - id: vsf_crc_w8_witness_multi
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_fixed_w8
+    init: init
+    step: step
+    invariants: [invNoMultiChunkWitness]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 见证"
+  - id: vsf_crc_w8_witness_zero
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_fixed_w8
+    init: init
+    step: step
+    invariants: [invNoZeroLenWitness]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 见证"
+  - id: vsf_crc_m_zero_xor
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_m_zero_xor
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 变异"
+  - id: vsf_crc_m_wrong_next_init
+    repo: vsf
+    file: test/quint/component/crypto/hash/crc/vsf_crc.qnt
+    main: vsf_crc_m_wrong_next_init
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Hash / CRC 变异"
+  - id: vsf_usbd_dfu_base
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propLiveness
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBD DFU 1.1 状态机检查"
+  - id: vsf_usbd_dfu_inductive
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: initDomain
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBD DFU 1.1 归纳证明"
+  - id: vsf_usbd_dfu_m_stale_getstatus
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_stale_getstatus
+    init: init
+    step: step
+    invariants: [invGetStatusRespMatchesState]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBD DFU 变异反例"
+  - id: vsf_usbd_dfu_m_abort_keep_block
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_abort_keep_block
+    init: init
+    step: step
+    invariants: [invIdleCountersZero]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBD DFU 变异反例"
+  - id: vsf_usbd_dfu_m_dnload_no_len_check
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_dnload_no_len_check
+    init: init
+    step: step
+    invariants: [invTransferBounds]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBD DFU 变异反例"
+  - id: vsf_usbd_dfu_m_manifest_to_dnload_idle
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_manifest_to_dnload_idle
+    init: init
+    step: step
+    invariants: [invStateConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBD DFU 变异反例"
+  - id: vsf_usbd_dfu_m_stall_no_error
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_stall_no_error
+    init: init
+    step: step
+    invariants: [invErrorStatusConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBD DFU 变异反例"
+  - id: vsf_usbd_hid_base
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_inductive
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_live_in_progress
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    temporal: propInReportProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_live_out_progress
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    temporal: propOutReportProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_live_ctrl_term
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    temporal: propCtrlRequestTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_get_idle_type
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_get_idle_type
+    init: init
+    step: step
+    invariants: [invCtrlSpec]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_set_proto_len
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_set_proto_len
+    init: init
+    step: step
+    invariants: [invCtrlSpec]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_no_wrap_scan
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_no_wrap_scan
+    init: init
+    step: step
+    invariants: [invWorkConserving]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_idle_wrap
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_idle_wrap
+    init: init
+    step: step
+    invariants: [invIdleNoWrap]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_out_stall
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_out_stall
+    init: init
+    step: step
+    invariants: [invOutConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_ctrl_flag_race
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_ctrl_flag_race
+    init: init
+    step: step
+    invariants: [invOutConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_hid_mut_reset_dirty
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_reset_dirty
+    init: init
+    step: step
+    invariants: [invResetClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt"
+  - id: vsf_usbd_base
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_ind_closure
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: initDomain
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_live_ctrl
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_liveness
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propCtrlTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_live_ep
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_liveness
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEpTransTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_live_wakeup
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_liveness
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propWakeupCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_reset_keeps_trans
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_reset_keeps_trans
+    init: init
+    step: step
+    invariants: [invResetClearsTrans]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_set_addr_when_configured
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_set_addr_when_configured
+    init: init
+    step: step
+    invariants: [invSetAddrGuard]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_setup_no_abort_ep0
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_setup_no_abort_ep0
+    init: init
+    step: step
+    invariants: [invNoTransCycle]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_ep_get_status_rejects_in
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_ep_get_status_rejects_in
+    init: init
+    step: step
+    invariants: [invEpGetStatusIn]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_missing_zlp
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_missing_zlp
+    init: init
+    step: step
+    invariants: [invZlpExact]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_m_clear_halt_unmapped
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_clear_halt_unmapped
+    init: init
+    step: step
+    invariants: [invClearHaltMapped]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd"
+  - id: vsf_usbd_uac_safety
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_inductive
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_liveness_ctrl
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: init
+    step: step
+    temporal: propCtrlTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_liveness_iso
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: init
+    step: step
+    temporal: propIsoTransferProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_liveness_in_stream
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: init
+    step: step
+    temporal: propInStreamDataProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_liveness_out_stream
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac
+    init: init
+    step: step
+    temporal: propOutStreamDataProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_mut_uac2_onset_invert
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_uac2_onset_invert
+    init: init
+    step: step
+    invariants: [invCtrlOnSet]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_mut_uac2_set_range
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_uac2_set_range
+    init: init
+    step: step
+    invariants: [invCtrlConstRange]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_mut_disconnect_inflight
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_disconnect_inflight
+    init: init
+    step: step
+    invariants: [invStreamSafety]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_mut_reset_dirty
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_reset_dirty
+    init: init
+    step: step
+    invariants: [invResetClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_uac_mut_ep_submit_leak
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_ep_submit_leak
+    init: init
+    step: step
+    invariants: [invSubmitConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"
+  - id: vsf_usbd_cdcacm_base
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_inductive
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_liveness_tx
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    temporal: propTxProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_liveness_rx
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    temporal: propRxProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_liveness_ctrl
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    temporal: propCtrlRequestTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_reset_dirty
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_reset_dirty
+    init: init
+    step: step
+    invariants: [invResetClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_ctrl_line_no_rollback
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_ctrl_line_no_rollback
+    init: init
+    step: step
+    invariants: [invNoCorruptOnFail]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_line_coding_inplace
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_line_coding_inplace
+    init: init
+    step: step
+    invariants: [invNoCorruptOnFail]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_dir_unchecked
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_dir_unchecked
+    init: init
+    step: step
+    invariants: [invCtrlSpec]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_encap_zlp_truncate
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_encap_zlp_truncate
+    init: init
+    step: step
+    invariants: [invEncapZlp]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_connect_unbound
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_connect_unbound
+    init: init
+    step: step
+    invariants: [invStreamConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_usbd_cdcacm"
+  - id: vsf_usbh_hid_base
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_inductive
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_inductive_count
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: initInductive
+    step: stutter
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_live_probe
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    temporal: propProbeCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_live_transfer
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    temporal: propTransferCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_live_in_poll
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    temporal: propInPollingDeliverOrStop
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_uaf_on_free
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_uaf_on_free
+    init: init
+    step: step
+    invariants: [invNoUseAfterFree]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_crit_leak
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_crit_leak
+    init: init
+    step: step
+    invariants: [invEp0CritClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_wrong_windex
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_wrong_windex
+    init: init
+    step: step
+    invariants: [invCtrlSpec]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_resubmit_on_cancel
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_resubmit_on_cancel
+    init: init
+    step: step
+    invariants: [invNoResubmitOnErrorOrClose]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_oom_submit
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_oom_submit
+    init: init
+    step: step
+    invariants: [invBufferValid]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_hid_mut_stale_desc_zero
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_stale_desc_zero
+    init: init
+    step: step
+    invariants: [invDescBufClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt"
+  - id: vsf_usbh_ds4_safety
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_inductive
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_inductive_count
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: initInductive
+    step: stutter
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_liveness_probe
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    temporal: propProbeCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_liveness_out
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    temporal: propOutCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_liveness_in
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    temporal: propInReportProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_liveness_disconnect
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    temporal: propDisconnectReclaims
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_unknown_report_id
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_unknown_report_id
+    init: init
+    step: step
+    invariants: [invNoBadReportId]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_resubmit_on_cancel
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_resubmit_on_cancel
+    init: init
+    step: step
+    invariants: [invNoResubmitOnErrorOrCancel]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_out_fail_deadlock
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_out_fail_deadlock
+    init: init
+    step: step
+    invariants: [invOutIdleMatchesUrb]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_concurrent_out_race
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_concurrent_out_race
+    init: init
+    step: step
+    invariants: [invNoOutRace]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_unpaired_on_free
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_unpaired_on_free
+    init: init
+    step: step
+    invariants: [invOnNewFreePaired]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_set_idle_crit_leak
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_set_idle_crit_leak
+    init: init
+    step: step
+    invariants: [invEp0CritClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_probe_null_deref
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_probe_null_deref
+    init: init
+    step: step
+    invariants: [invNoProbeNullDeref]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_usbh_ds4_mut_gyro_neg_lshift
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_gyro_neg_lshift
+    init: init
+    step: step
+    invariants: [invNoGyroUb]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt"
+  - id: vsf_musb_hcd_base
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propSubmittedUrbResolves
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §MUSB FDRC HCD 检查"
+  - id: vsf_musb_hcd_reset_liveness
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propResetResolves
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §MUSB FDRC HCD 检查"
+  - id: vsf_musb_hcd_m1_uaf_on_cancel
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m1_uaf_on_cancel
+    init: init
+    step: step
+    invariants: [invNoDanglingUrb]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_musb_hcd_m2_ep_mask_leak
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m2_ep_mask_leak
+    init: init
+    step: step
+    invariants: [invEpMaskExact]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_musb_hcd_m3_wrong_fifo_dir
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m3_wrong_fifo_dir
+    init: init
+    step: step
+    invariants: [invFifoDirMatchesHostMode]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_musb_hcd_m4_double_free_disconn
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m4_double_free_disconn
+    init: init
+    step: step
+    invariants: [invNoDoubleFree]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_musb_hcd_m5_rx_overflow
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m5_rx_overflow
+    init: init
+    step: step
+    invariants: [invActualLenBounded]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_musb_hcd_m6_reset_hang
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m6_reset_hang
+    init: init
+    step: step
+    temporal: propResetResolves
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §MUSB FDRC HCD 反例"
+  - id: vsf_usbh_gamepad_hid_base
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID (XB360/NSPro)"
+  - id: vsf_usbh_gamepad_hid_inductive
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID (XB360/NSPro)"
+  - id: vsf_usbh_gamepad_hid_mut_nspro_short_pkt
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_nspro_short_pkt
+    init: init
+    step: step
+    invariants: [invNoShortPacketRead]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 变异反例"
+  - id: vsf_usbh_gamepad_hid_mut_out_race
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_out_race
+    init: init
+    step: step
+    invariants: [invOutConcurrencySafe]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 变异反例"
+  - id: vsf_usbh_gamepad_hid_mut_resubmit_on_err
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_resubmit_on_err
+    init: init
+    step: step
+    invariants: [invNoResubmitOnError]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 变异反例"
+  - id: vsf_usbh_gamepad_hid_mut_xb360_ep0_leak
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_xb360_ep0_leak
+    init: init
+    step: step
+    invariants: [invEp0ResourcesClean]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 变异反例"
+  - id: vsf_usbh_gamepad_hid_mut_nspro_bad_handshake
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_nspro_bad_handshake
+    init: init
+    step: step
+    invariants: [invHandshakeOrder]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 变异反例"
+  - id: vsf_usbh_gamepad_hid_live_handshake_or_abort
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    temporal: propHandshakeOrAbort
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID 活性"
+  - id: vsf_usbh_gamepad_hid_live_out_completes
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    temporal: propOutCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID 活性"
+  - id: vsf_usbh_gamepad_hid_live_in_deliver_or_stop
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    temporal: propInDeliverOrStop
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID 活性"
+  - id: vsf_usbh_gamepad_hid_live_disconnect_reclaims
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    temporal: propDisconnectReclaims
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §USBH Gamepad HID 活性"
+  - id: vsf_usbh_gamepad_hid_wit_xb360_report_ok
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessXb360ReportOk]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_handshake_ready
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproHandshakeReady]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_handshake_timeout
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproHandshakeTimeout]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_usbh_gamepad_hid_wit_out_feedback_done
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessOutFeedbackDone]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_usbh_gamepad_hid_wit_disconnect_inflight
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessDisconnectInFlight]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_usbh_gamepad_hid_wit_short_packet_dropped
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessShortPacketDropped]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §USBH Gamepad HID 可达性"
+  - id: vsf_musb_dcd_base
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propLiveness
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_ind_domain
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: initDomain
+    step: stutter
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_ind_closure
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: initDomain
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_m1_sentstall
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_sentstall_clears_sendstall
+    init: init
+    step: step
+    invariants: [invEpnStallContract]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_m2_rx_no_pktrdy
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_rx_isr_no_pktrdy_check
+    init: init
+    step: step
+    invariants: [invRxOutNotifyValid]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_m3_ep0_reentrant
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep0_in_reentrant_overwrite
+    init: init
+    step: step
+    invariants: [invEp0Consistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_m4_fifo_reset
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_fifo_no_reset_reclaim
+    init: init
+    step: step
+    invariants: [invFifoAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_musb_dcd_m5_clearstall_mask
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_clear_stall_stale_mask
+    init: init
+    step: step
+    invariants: [invEpnTransferConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_musb_dcd"
+  - id: vsf_audio_safety
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_inductive
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_liveness_init
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    temporal: propInitTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_liveness_start
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    temporal: propStartTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_liveness_stop
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    temporal: propStopTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_liveness_ctrl
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    temporal: propCtrlTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_liveness_cb
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    temporal: propCallbackProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_mut_idx_oob
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_idx_oob
+    init: init
+    step: step
+    invariants: [invBoundsSafety]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_mut_start_leak
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_start_leak
+    init: init
+    step: step
+    invariants: [invStreamBinding]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_mut_dup_start
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_dup_start
+    init: init
+    step: step
+    invariants: [invReentrancyGuard]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_mut_stop_timer_race
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_stop_timer_race
+    init: init
+    step: step
+    invariants: [invCallbackSafety]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_audio_mut_ctrl_uninit
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_ctrl_uninit
+    init: init
+    step: step
+    invariants: [invControlConsistency]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/av/audio/vsf_audio.qnt"
+  - id: vsf_usbh_enum_base
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_inductive
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_liveness
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    temporal: propEnumTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_m_addr_exhaust_oob
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_addr_exhaust_oob
+    init: init
+    step: step
+    invariants: [invResourceAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_m_mid_disconnect_addr_leak
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_mid_disconnect_addr_leak
+    init: init
+    step: step
+    invariants: [invAddrBitmapBijection]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_m_unbounded_retry
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_unbounded_retry
+    init: init
+    step: step
+    invariants: [invResourceAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_m_set_cfg_fail_no_rollback
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_set_cfg_fail_no_rollback
+    init: init
+    step: step
+    invariants: [invResourceAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_usbh_enum_m_malformed_desc_accept
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_malformed_desc_accept
+    init: init
+    step: step
+    invariants: [invResourceAccounting]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/usb/host/vsf_usbh_enum.qnt"
+  - id: vsf_mal_base
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_inductive
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: initInductive
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_live_init
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propInitTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_live_fini
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propFiniTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_live_read
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propReadTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_live_write
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propWriteTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_live_erase
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEraseTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_mut_addr_overflow
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_addr_overflow
+    init: init
+    step: step
+    invariants: [invBoundsSafety]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_mut_reentry
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_reentry
+    init: init
+    step: step
+    invariants: [invSingleInflight]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_mut_erase_stale_cache
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_erase_stale_cache
+    init: init
+    step: step
+    invariants: [invCacheCoherence]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_mut_fini_no_flush_clear
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_fini_no_flush_clear
+    init: init
+    step: step
+    invariants: [invCacheLifecycle]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_mut_evict_no_writeback
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_evict_no_writeback
+    init: init
+    step: step
+    invariants: [invCacheCoherence]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_wit_evict
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessCacheEvictWriteback]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_wit_cross_read
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessCrossBlockRead]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_wit_erase_hit
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessEraseInvalidatesCache]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_wit_fini_flush
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessFiniFlush]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_mal_wit_erase_all
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessZeroEraseAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/component/mal/vsf_mal.qnt"
+  - id: vsf_input_hid_safety
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_inductive
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: initInductive
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_liveness_parse
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    temporal: propParseCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_liveness_dispatch
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    temporal: propDispatchCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_liveness_free
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    temporal: propFreeCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_witness_push_pop
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [noWitnessPushPopRestored]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_witness_report_id_delta
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [noWitnessReportIdDeltaDispatch]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_witness_gamepad_delta
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [noWitnessGamepadDeltaDispatch]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_witness_parse_fail_rollback
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [noWitnessParseFailCleanRollback]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_witness_disconnect_free
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid
+    init: init
+    step: step
+    invariants: [noWitnessDisconnectCleanFree]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_trunc_oob
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_trunc_oob
+    init: init
+    step: step
+    invariants: [invNoParseOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_push_pop_noop
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_push_pop_noop
+    init: init
+    step: step
+    invariants: [invPushPopSound]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_coll_underflow
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_coll_underflow
+    init: init
+    step: step
+    invariants: [invCollectionSound]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_report_id_len
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_report_id_len
+    init: init
+    step: step
+    invariants: [invNoInputOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_short_buf_oob
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_short_buf_oob
+    init: init
+    step: step
+    invariants: [invNoInputOob]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_free_on_parse_fail
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_free_on_parse_fail
+    init: init
+    step: step
+    invariants: [invLifecycleSound]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_input_hid_mut_dup_notifier
+    repo: vsf
+    file: test/quint/component/input/vsf_input_hid.qnt
+    main: vsf_input_hid_mut_dup_notifier
+    init: init
+    step: step
+    invariants: [invNotifierSound]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_input_hid"
+  - id: vsf_usbd_m_ignore_ep0_in_reject
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_ignore_ep0_in_reject
+    init: init
+    step: step
+    invariants: [invEp0StartFailTerminates]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_m_ignore_ep0_out_reject
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_ignore_ep0_out_reject
+    init: init
+    step: step
+    invariants: [invEp0StartFailTerminates]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_m_set_cfg_no_rollback
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_set_cfg_no_rollback
+    init: init
+    step: step
+    invariants: [invCfgFailRollback]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_m_defer_ep_init_to_status
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_defer_ep_init_to_status
+    init: init
+    step: step
+    invariants: [invSetCfgStagedWindow]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_m_early_publish_configured
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_early_publish_configured
+    init: init
+    step: step
+    invariants: [invSetCfgStagedWindow]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbh_hid_mut_stuck_second_poll
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid_mut_stuck_second_poll
+    init: init
+    step: step
+    temporal: propInPollingDeliverOrStop
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_hid"
+  - id: vsf_usbh_hid_wit_two_consecutive_polls
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    invariants: [noWitnessTwoConsecutivePollsDone]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_hid"
+  - id: vsf_usbh_hid_wit_disconnect_second_poll_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_hid.qnt
+    main: vsf_usbh_hid
+    init: init
+    step: step
+    invariants: [noWitnessDisconnectSecondPollDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_hid"
+  - id: vsf_usbh_ds4_mut_stuck_second_poll
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_stuck_second_poll
+    init: init
+    step: step
+    temporal: propInReportProgress
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_wit_two_consecutive_polls
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessTwoConsecutivePollsDone]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_wit_disconnect_second_poll_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessDisconnectSecondPollDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_gamepad_hid_mut_xb360_stuck_second_poll
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_xb360_stuck_second_poll
+    init: init
+    step: step
+    temporal: propInDeliverOrStop
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_mut_nspro_stuck_second_poll
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_nspro_stuck_second_poll
+    init: init
+    step: step
+    temporal: propInDeliverOrStop
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_xb360_two_polls
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessXb360TwoConsecutivePollsDone]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_two_polls
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproTwoConsecutivePollsDone]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_disconnect_second_poll_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessDisconnectSecondPollDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_input_gamepad_safety
+    repo: vsf
+    file: test/quint/component/input/vsf_input_gamepad.qnt
+    main: vsf_input_gamepad
+    init: init
+    step: step
+    invariants: [Safety]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_input_gamepad"
+  - id: vsf_input_gamepad_witness_two_changed
+    repo: vsf
+    file: test/quint/component/input/vsf_input_gamepad.qnt
+    main: vsf_input_gamepad
+    init: init
+    step: step
+    invariants: [noWitnessTwoChanged]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_input_gamepad"
+  - id: vsf_input_gamepad_witness_identical
+    repo: vsf
+    file: test/quint/component/input/vsf_input_gamepad.qnt
+    main: vsf_input_gamepad
+    init: init
+    step: step
+    invariants: [noWitnessIdenticalReports]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_input_gamepad"
+  - id: vsf_input_gamepad_m_drop_changed_field
+    repo: vsf
+    file: test/quint/component/input/vsf_input_gamepad.qnt
+    main: vsf_input_gamepad_m_drop_changed_field
+    init: init
+    step: step
+    invariants: [invFieldCoverage]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_input_gamepad"
+  - id: vsf_input_gamepad_m_early_dummy
+    repo: vsf
+    file: test/quint/component/input/vsf_input_gamepad.qnt
+    main: vsf_input_gamepad_m_early_dummy
+    init: init
+    step: step
+    invariants: [invBatchOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_input_gamepad"
+  - id: vsf_usbd_uac_mut_partial_publish_full
+    repo: vsf
+    file: test/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt
+    main: vsf_usbd_uac_mut_partial_publish_full
+    init: init
+    step: step
+    invariants: [invIsoActualCommit]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_uac"
+  - id: vsf_audio_witness_stale_rx
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessStaleStreamEventIgnored]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_mut_stop_keep_rx
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_stop_keep_rx
+    init: init
+    step: step
+    invariants: [invRxEventAttribution]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_mal_mut_read_mask_backend_result
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_read_mask_backend_result
+    init: init
+    step: step
+    invariants: [invReadCompletion]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_read_short
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessReadShort]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_read_err
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessReadError]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_read_cross_short
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessReadCrossShort]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_usbd_hid_mut_in_reject_drop
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_in_reject_drop
+    init: init
+    step: step
+    invariants: [invBackendSync]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_HID"
+  - id: vsf_usbd_hid_mut_out_reject_arm
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid_mut_out_reject_arm
+    init: init
+    step: step
+    invariants: [invBackendSync]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_HID"
+  - id: vsf_usbd_dfu_m_reject_stuck_wait_safety
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_reject_stuck_wait
+    init: init
+    step: step
+    invariants: [invBackendStartContract]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_DFU"
+  - id: vsf_usbd_dfu_m_reject_stuck_wait_liveness
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_reject_stuck_wait
+    init: init
+    step: step
+    temporal: propLiveness
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_DFU"
+  - id: vsf_usbd_dfu_m_complete_by_type_only
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu_m_complete_by_type_only
+    init: init
+    step: step
+    invariants: [invOpGenAccounting]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_DFU"
+  - id: vsf_musb_hcd_m7_ep0_ignore_short_in
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m7_ep0_ignore_short_in
+    init: init
+    step: step
+    invariants: [invEp0ShortTerminatesData]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_m8_cancel_msg_drop_inv
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m8_cancel_msg_drop
+    init: init
+    step: step
+    invariants: [invPendingFreeTracked]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_m8_cancel_msg_drop_liveness
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m8_cancel_msg_drop
+    init: init
+    step: step
+    temporal: propSubmittedUrbResolves
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_audio_witness_dual_running
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessDualStreamRunning]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_witness_stop_one_keep_other
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessStopOneKeepOther]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_mut_misroute_stop
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_misroute_stop
+    init: init
+    step: step
+    invariants: [invIndexIsolation]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_mut_misroute_ctrl
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_misroute_ctrl
+    init: init
+    step: step
+    invariants: [invIndexIsolation]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_witness_drv_published_init_cb
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessDrvPublishedInitCb]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_mut_init_pre_only
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_init_pre_only
+    init: init
+    step: step
+    invariants: [invStreamIndexIntegrity]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_witness_ctrl_rejected
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessCtrlRejected]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_witness_ctrl_done_err
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio
+    init: init
+    step: step
+    invariants: [notWitnessCtrlDoneErr]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_audio_mut_ctrl_no_return
+    repo: vsf
+    file: test/quint/component/av/audio/vsf_audio.qnt
+    main: vsf_audio_mut_ctrl_no_return
+    init: init
+    step: step
+    temporal: propCtrlTerminates
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_audio"
+  - id: vsf_usbh_gamepad_hid_live_nspro_silent_terminates
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    temporal: propNsproSilentHandshakeTerminates
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_silent_handshake
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproSilentHandshake]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_silent_timeout
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproSilentTimeout]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_wit_nspro_silent_app_cancel
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_hid
+    init: init
+    step: step
+    invariants: [noWitnessNsproSilentAppCancel]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_mut_nspro_no_deadline
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_nspro_no_deadline
+    init: init
+    step: step
+    temporal: propNsproSilentHandshakeTerminates
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_gamepad_hid_mut_nspro_no_timeout
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_gamepad_hid.qnt
+    main: vsf_usbh_gamepad_mut_nspro_no_timeout
+    init: init
+    step: step
+    temporal: propNsproSilentHandshakeTerminates
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_gamepad_hid"
+  - id: vsf_usbh_ds4_wit_sensor_zero
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessSensorZero]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_wit_sensor_pos_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessSensorPosDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_wit_sensor_neg_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessSensorNegDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_wit_sensor_mixed_distinct
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4
+    init: init
+    step: step
+    invariants: [noWitnessSensorMixedDistinct]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_mut_gyro_axis_swap
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_gyro_axis_swap
+    init: init
+    step: step
+    invariants: [invSensorAxesMatch]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_usbh_ds4_mut_gyro_scale_wrong
+    repo: vsf
+    file: test/quint/component/usb/host/class/HID/vsf_usbh_ds4.qnt
+    main: vsf_usbh_ds4_mut_gyro_scale_wrong
+    init: init
+    step: step
+    invariants: [invSensorValuesMatch]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_ds4"
+  - id: vsf_musb_dcd_m6_ep0_swap_status_setup
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep0_swap_status_setup
+    init: init
+    step: step
+    invariants: [invEp0IsrOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_usbd_m_swap_in_packets
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_swap_in_packets
+    init: init
+    step: step
+    invariants: [invPacketBytes]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_m_wrong_offset_pkt
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd_m_wrong_offset_pkt
+    init: init
+    step: step
+    invariants: [invPacketBytes]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_cdcacm_mut_connect_both_unidir
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_connect_both_unidir
+    init: init
+    step: step
+    invariants: [invDirBinding]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_cross_dir_dep
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_cross_dir_dep
+    init: init
+    step: step
+    invariants: [invDirBinding]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_mut_dup_start_on_reconfig
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm_mut_dup_start_on_reconfig
+    init: init
+    step: step
+    invariants: [invDirBinding]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_w_tx_only
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    invariants: ["not(witnessTxOnlyConnect)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_w_rx_only
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    invariants: ["not(witnessRxOnlyConnect)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_w_both
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    invariants: ["not(witnessBothConnect)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_usbd_cdcacm_w_reconfig_nodup
+    repo: vsf
+    file: test/quint/component/usb/device/class/CDC/vsf_usbd_cdcacm.qnt
+    main: vsf_usbd_cdcacm
+    init: init
+    step: step
+    invariants: ["not(witnessReconfigNoDup)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_cdcacm"
+  - id: vsf_mal_mut_fini_clean_leak
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_fini_clean_leak
+    init: init
+    step: step
+    invariants: [invCacheLifecycle]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_mut_wb_ignore_erase_err
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_wb_ignore_erase_err
+    init: init
+    step: step
+    invariants: [invWritebackCompletion]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_mut_wb_ignore_write_err
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_wb_ignore_write_err
+    init: init
+    step: step
+    invariants: [invWritebackCompletion]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_mut_wb_mask_short_write
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_wb_mask_short_write
+    init: init
+    step: step
+    invariants: [invWritebackCompletion]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_mut_erase_early_invalidate
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal_mut_erase_early_invalidate
+    init: init
+    step: step
+    invariants: [invCacheCoherence]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_fini_clean
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessFiniClean]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_wb_erase_err
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessWritebackEraseErr]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_wb_write_err
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessWritebackWriteErr]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_wb_write_short
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessWritebackWriteShort]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_mal_wit_erase_fail_keep
+    repo: vsf
+    file: test/quint/component/mal/vsf_mal.qnt
+    main: vsf_mal
+    init: init
+    step: step
+    invariants: [notWitnessEraseFailKeepsCache]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_mal"
+  - id: vsf_usbh_post_msg_fail_witness
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh
+    init: init
+    step: step
+    invariants: [invNoPostMsgFailedWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh"
+  - id: vsf_usbh_post_msg_fail_silent
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_post_msg_fail_silent
+    init: init
+    step: step
+    invariants: [invNotificationAccounting]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh"
+  - id: vsf_usbh_post_msg_fail_silent_liveness
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh.qnt
+    main: vsf_usbh_post_msg_fail_silent
+    init: init
+    step: step
+    invariants: [invTerminalOwnership]
+    temporal: propEveryCompletionHandled
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh"
+  - id: vsf_musb_hcd_connected_progress
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propConnectedUrbProgress
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_wit_ep0_normal_complete
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd
+    init: init
+    step: step
+    invariants: [noWitnessConnectedEp0NormalComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_wit_epn_normal_complete
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd
+    init: init
+    step: step
+    invariants: [noWitnessConnectedEpNNormalComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_m9_urb_data_stall_safety
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m9_urb_data_stall
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_m9_urb_data_stall_submitted
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m9_urb_data_stall
+    init: init
+    step: step
+    temporal: propSubmittedUrbResolves
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_hcd_m9_urb_data_stall_connected
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_hcd.qnt
+    main: vsf_musb_hcd_m9_urb_data_stall
+    init: init
+    step: step
+    temporal: propConnectedUrbProgress
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_hcd"
+  - id: vsf_musb_dcd_ep0_progress
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEp0Progress
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_epn_progress
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEpnProgress
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_wit_ep0_normal_complete
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp0ControlInComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_wit_ep1_in_normal_complete
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp1InComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_wit_ep1_out_normal_complete
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp1OutComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m7_ep0_status_stall_safety
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep0_status_stall
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m7_ep0_status_stall_liveness
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep0_status_stall
+    init: init
+    step: step
+    temporal: propEp0Progress
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m8_ep1_in_stall_safety
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep1_in_stall
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m8_ep1_in_stall_liveness
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep1_in_stall
+    init: init
+    step: step
+    temporal: propEpnProgress
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m9_ep1_out_stall_safety
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep1_out_stall
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m9_ep1_out_stall_liveness
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_ep1_out_stall
+    init: init
+    step: step
+    temporal: propEpnProgress
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_usbh_enum_m_fixed_max_ifs_probe
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_fixed_max_ifs_probe
+    init: init
+    step: step
+    invariants: [invIfsMatchAccounting]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_usbh_enum_m_set_cfg_miss_one_disconnect
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum_m_set_cfg_miss_one_disconnect
+    init: init
+    step: step
+    invariants: [invInterfaceLedger]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_usbd_dfu_w_dnload_busy
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: init
+    step: step
+    invariants: ["not(witnessDnloadBusy)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_dfu"
+  - id: vsf_usbd_dfu_w_manifest_tolerant
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: init
+    step: step
+    invariants: ["not(witnessManifestTolerantIdle)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_dfu"
+  - id: vsf_usbd_dfu_w_backend_reject
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: init
+    step: step
+    invariants: ["not(witnessBackendReject)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_dfu"
+  - id: vsf_usbd_dfu_w_two_ops_stale_drain
+    repo: vsf
+    file: test/quint/component/usb/device/class/DFU/vsf_usbd_dfu.qnt
+    main: vsf_usbd_dfu
+    init: init
+    step: step
+    invariants: ["not(witnessTwoOpsStaleDrain)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_dfu"
+  - id: vsf_usbd_hid_w_in_sent
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    invariants: ["not(witnessInSent)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_hid"
+  - id: vsf_usbd_hid_w_out_processed
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    invariants: ["not(witnessOutProcessed)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_hid"
+  - id: vsf_usbd_hid_w_out_rejected
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    invariants: ["not(witnessOutRejected)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_hid"
+  - id: vsf_usbd_hid_w_out_zlp_rearmed
+    repo: vsf
+    file: test/quint/component/usb/device/class/HID/vsf_usbd_hid.qnt
+    main: vsf_usbd_hid
+    init: init
+    step: step
+    invariants: ["not(witnessOutZlpRearmed)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd_hid"
+  - id: vsf_usbd_w_set_cfg_pre_status
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: init
+    step: step
+    invariants: ["not(witnessSetCfgPreStatus)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_w_set_cfg_rollback
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: init
+    step: step
+    invariants: ["not(witnessSetCfgRollback)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_w_ctrl_zlp
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: init
+    step: step
+    invariants: ["not(witnessCtrlZlp)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbd_w_ep_in_zlp
+    repo: vsf
+    file: test/quint/component/usb/device/vsf_usbd.qnt
+    main: vsf_usbd
+    init: init
+    step: step
+    invariants: ["not(witnessEpInZlp)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbd"
+  - id: vsf_usbh_enum_w_multi_cfg_fallback
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    invariants: ["not(witnessMultiCfgFallback)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_usbh_enum_w_set_cfg_submit_reject
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    invariants: ["not(witnessSetCfgSubmitReject)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_usbh_enum_w_rebound_after_retry
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    invariants: ["not(witnessReboundAfterRetry)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_usbh_enum_w_mid_enum_disconnect
+    repo: vsf
+    file: test/quint/component/usb/host/vsf_usbh_enum.qnt
+    main: vsf_usbh_enum
+    init: init
+    step: step
+    invariants: ["not(witnessMidEnumDisconnect)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_usbh_enum"
+  - id: vsf_musb_dcd_wit_ep0_post_reset_gen
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp0PostResetGenComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_wit_ep1_in_post_reset_gen
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp1InPostResetGenComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_wit_ep1_out_post_reset_gen
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd
+    init: init
+    step: step
+    invariants: [noWitnessEp1OutPostResetGenComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_musb_dcd_m10_stale_gen_after_reset
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/musb/fdrc/vsf_musb_dcd.qnt
+    main: vsf_musb_dcd_m_stale_gen_after_reset
+    init: init
+    step: step
+    invariants: [invEpGenAttribution]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_musb_dcd"
+  - id: vsf_usbh_hub_safety
+    repo: vsf
+    file: test/quint/component/usb/host/class/HUB/vsf_usbh_hub.qnt
+    main: vsf_usbh_hub
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_hub"
+  - id: vsf_usbh_hub_mut_getdev_null_deref
+    repo: vsf
+    file: test/quint/component/usb/host/class/HUB/vsf_usbh_hub.qnt
+    main: vsf_usbh_hub_mut_getdev_null_deref
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_hub"
+  - id: vsf_usbh_bthci_safety
+    repo: vsf
+    file: test/quint/component/usb/host/class/BTHCI/vsf_usbh_bthci.qnt
+    main: vsf_usbh_bthci
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_bthci"
+  - id: vsf_usbh_bthci_mut_probe_free_null_dev
+    repo: vsf
+    file: test/quint/component/usb/host/class/BTHCI/vsf_usbh_bthci.qnt
+    main: vsf_usbh_bthci_mut_probe_free_null_dev
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_bthci"
+  - id: vsf_usbh_uac_safety
+    repo: vsf
+    file: test/quint/component/usb/host/class/UAC/vsf_usbh_uac.qnt
+    main: vsf_usbh_uac
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_uac"
+  - id: vsf_usbh_uac_mut_probe_total_len_underflow
+    repo: vsf
+    file: test/quint/component/usb/host/class/UAC/vsf_usbh_uac.qnt
+    main: vsf_usbh_uac_mut_probe_total_len_underflow
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_uac"
+  - id: vsf_usbd_msc_base
+    repo: vsf
+    file: test/quint/component/usb/device/class/MSC/vsf_usbd_msc.qnt
+    main: vsf_usbd_msc
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbd_msc"
+  - id: vsf_usbd_msc_mut_init_before_validate
+    repo: vsf
+    file: test/quint/component/usb/device/class/MSC/vsf_usbd_msc.qnt
+    main: vsf_usbd_msc_mut_init_before_validate
+    init: init
+    step: step
+    invariants: [invLunValidatedBeforeInit]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbd_msc"
+  - id: vsf_usbh_msc_base
+    repo: vsf
+    file: test/quint/component/usb/host/class/MSC/vsf_usbh_msc.qnt
+    main: vsf_usbh_msc
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_msc"
+  - id: vsf_usbh_msc_mut_disconnect_leak_msc
+    repo: vsf
+    file: test/quint/component/usb/host/class/MSC/vsf_usbh_msc.qnt
+    main: vsf_usbh_msc_mut_disconnect_leak_msc
+    init: init
+    step: step
+    invariants: [invDisconnectClean]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_msc"
+  - id: vsf_dwcotg_base
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/dwcotg/vsf_dwcotg.qnt
+    main: vsf_dwcotg
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_dwcotg"
+  - id: vsf_dwcotg_mut_pio_unaligned_overrun
+    repo: vsf
+    file: test/quint/component/usb/driver/otg/dwcotg/vsf_dwcotg.qnt
+    main: vsf_dwcotg_mut_pio_unaligned_overrun
+    init: init
+    step: step
+    invariants: [invNoBufferOverrun]
+    backend: tlc
+    expect: violation
+    source: "vsf_dwcotg"
+  - id: vsf_usbip_dcd_base
+    repo: vsf
+    file: test/quint/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.qnt
+    main: vsf_usbip_dcd
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbip_dcd"
+  - id: vsf_usbip_dcd_mut_ep_oob
+    repo: vsf
+    file: test/quint/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.qnt
+    main: vsf_usbip_dcd_mut_ep_oob
+    init: init
+    step: step
+    invariants: [invEpBoundsValid]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbip_dcd"
+  - id: vsf_usbd_uvc_contract
+    repo: vsf
+    file: test/quint/component/usb/device/class/UVC/vsf_usbd_uvc.qnt
+    main: vsf_usbd_uvc
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbd_uvc"
+  - id: vsf_usbd_uvc_mut_size4_ptr
+    repo: vsf
+    file: test/quint/component/usb/device/class/UVC/vsf_usbd_uvc.qnt
+    main: vsf_usbd_uvc_mut_size4_ptr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbd_uvc"
+  - id: vsf_usbh_xb1_contract
+    repo: vsf
+    file: test/quint/component/usb/host/class/XB1/vsf_usbh_xb1.qnt
+    main: vsf_usbh_xb1
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_xb1"
+  - id: vsf_usbh_xb1_mut_short_oob
+    repo: vsf
+    file: test/quint/component/usb/host/class/XB1/vsf_usbh_xb1.qnt
+    main: vsf_usbh_xb1_mut_short_oob
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_xb1"
+  - id: vsf_usbh_libusb_contract
+    repo: vsf
+    file: test/quint/component/usb/host/class/libusb/vsf_usbh_libusb.qnt
+    main: vsf_usbh_libusb
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_usbh_libusb"
+  - id: vsf_usbh_libusb_mut_hcd_free_leak
+    repo: vsf
+    file: test/quint/component/usb/host/class/libusb/vsf_usbh_libusb.qnt
+    main: vsf_usbh_libusb_mut_hcd_free_leak
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbh_libusb"
+  - id: vsf_fs_base
+    repo: vsf
+    file: test/quint/component/fs/vsf_fs.qnt
+    main: vsf_fs
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_fs"
+  - id: vsf_fs_mut_double_unlink_uaf
+    repo: vsf
+    file: test/quint/component/fs/vsf_fs.qnt
+    main: vsf_fs_mut_double_unlink_uaf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_fs"
+  - id: vsf_scsi_base
+    repo: vsf
+    file: test/quint/component/scsi/vsf_scsi.qnt
+    main: vsf_scsi
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_scsi"
+  - id: vsf_scsi_mut_cdb16_len_overlap
+    repo: vsf
+    file: test/quint/component/scsi/vsf_scsi.qnt
+    main: vsf_scsi_mut_cdb16_len_overlap
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_scsi"
+  - id: vsf_tcpip_inv
+    repo: vsf
+    file: test/quint/component/tcpip/netdrv/vsf_tcpip.qnt
+    main: vsf_tcpip
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_tcpip"
+  - id: vsf_tcpip_mut_tx_err_double_free
+    repo: vsf
+    file: test/quint/component/tcpip/netdrv/vsf_tcpip.qnt
+    main: vsf_tcpip_mut_tx_err_double_free
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_tcpip"
+  - id: vsf_wifi_inv
+    repo: vsf
+    file: test/quint/component/wifi/vsf_wifi.qnt
+    main: vsf_wifi
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_wifi"
+  - id: vsf_wifi_mut_eapol_kdl_oob
+    repo: vsf
+    file: test/quint/component/wifi/vsf_wifi.qnt
+    main: vsf_wifi_mut_eapol_kdl_oob
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_wifi"
+  - id: vsf_disp_fb_inv
+    repo: vsf
+    file: test/quint/component/ui/disp/vsf_disp_fb.qnt
+    main: vsf_disp_fb
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_disp_fb"
+  - id: vsf_disp_fb_mut_clip_right_drop
+    repo: vsf
+    file: test/quint/component/ui/disp/vsf_disp_fb.qnt
+    main: vsf_disp_fb_mut_clip_right_drop
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_disp_fb"
+  - id: vsf_tgui_inv
+    repo: vsf
+    file: test/quint/component/ui/tgui/vsf_tgui.qnt
+    main: vsf_tgui
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_tgui"
+  - id: vsf_tgui_mut_depose_dangling_focus
+    repo: vsf
+    file: test/quint/component/ui/tgui/vsf_tgui.qnt
+    main: vsf_tgui_mut_depose_dangling_focus
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_tgui"
+  - id: vsf_menusys_inv
+    repo: vsf
+    file: test/quint/component/ui/menusys/vsf_menusys.qnt
+    main: vsf_menusys
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_menusys"
+  - id: vsf_menusys_mut_stack_off_by_one
+    repo: vsf
+    file: test/quint/component/ui/menusys/vsf_menusys.qnt
+    main: vsf_menusys_mut_stack_off_by_one
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_menusys"
