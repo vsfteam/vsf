@@ -1,0 +1,166 @@
+repo: vsf
+entries:
+  - id: vsf_eda_sync_sem_safety
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_mutex_safety
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_trigger_safety
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_trigger
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_sem_liveness_full
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllResolved
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §SYNC 现行 C 反例（超时静默丢失）"
+  - id: vsf_eda_sync_m_double_wake
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_double_wake
+    invariants: [invSingleWake]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_sem_overrun
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_overrun
+    invariants: [invCount]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_non_owner_release
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_non_owner_release
+    invariants: [invCount]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_fini_pending
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_fini_pending
+    invariants: [invNoEvtAfterFini]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_sem_multi_handout_witness
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem
+    init: init
+    step: step
+    invariants: [invNoMultiWaiterHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_multi_handout_witness
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex
+    init: init
+    step: step
+    invariants: [invNoMultiWaiterHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_sem_lifo
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_lifo
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_mutex_fifo
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_fifo
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_sem_fixed_timer_rearm
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_fixed
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllResolved
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §SYNC 修复记录（VSF spec fixed 档）"
+  - id: vsf_eda_sync_mutex_dynprio_safety
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_dynprio_enq_witness
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invNoDynPrioEnqWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_dynprio_handout_witness
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invNoDynPrioHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_mutex_base_prio_only
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_base_prio_only
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"

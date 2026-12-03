@@ -1,0 +1,133 @@
+repo: vsf
+entries:
+  - id: vsf_list_base_safety
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §链表（vsf_list）"
+  - id: vsf_list_base_drain
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDrain
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §链表（vsf_list） 五条判据"
+  - id: vsf_list_bad_dremove
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_dremove
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_bad_slink
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_slink
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_bad_dadd
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_bad_dadd
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 违约环境档"
+  - id: vsf_list_m_foreach
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_foreach
+    init: init
+    step: step
+    invariants: [invForeachNoDup]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_stack_init
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_stack_init
+    init: init
+    step: step
+    invariants: [invInitEffect]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_rm_after
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_rm_after
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_m_alias
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list_m_alias
+    init: init
+    step: step
+    invariants: [invRet]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 检查"
+  - id: vsf_list_w_foreach
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessForeachWalk)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_foreach_resume
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessForeachResume)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_qcycle
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessQueueCycle)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 见证"
+  - id: vsf_list_w_rmafter
+    repo: vsf
+    file: test/spec/quint/utilities/template/vsf_list.qnt
+    main: vsf_list
+    init: init
+    step: step
+    invariants: ["not(witnessRemoveAfter)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §链表（vsf_list） 见证"
