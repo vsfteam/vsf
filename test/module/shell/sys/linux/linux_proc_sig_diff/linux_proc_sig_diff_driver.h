@@ -1,0 +1,3 @@
+#ifndef __LINUX_PROC_SIG_DIFF_DRIVER_H__
+#define __LINUX_PROC_SIG_DIFF_DRIVER_H__
+#endif

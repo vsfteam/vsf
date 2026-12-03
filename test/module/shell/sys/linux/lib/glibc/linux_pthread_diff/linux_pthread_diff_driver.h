@@ -1,0 +1,3 @@
+#ifndef __LINUX_PTHREAD_DIFF_DRIVER_H__
+#define __LINUX_PTHREAD_DIFF_DRIVER_H__
+#endif

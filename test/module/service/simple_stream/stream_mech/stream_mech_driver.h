@@ -1,0 +1,3 @@
+#ifndef VSF_STREAM_MECH_DRIVER_H
+#define VSF_STREAM_MECH_DRIVER_H
+#endif

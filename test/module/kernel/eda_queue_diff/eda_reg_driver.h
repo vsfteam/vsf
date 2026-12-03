@@ -1,0 +1,3 @@
+#ifndef VSF_EDA_QUEUE_DIFF_DRIVER_H
+#define VSF_EDA_QUEUE_DIFF_DRIVER_H
+#endif
