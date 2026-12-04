@@ -2137,6 +2137,15 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_lookup, vk_file_lookup,
             goto __fail_and_exit;
         }
         vsf_local.dparser->filename = (char *)&vsf_local.dparser[1];
+        if (name != NULL) {
+            // lookup-by-name must scan from the dir start: reset the cursor
+            // before cur_sector is computed from it below, or the scan starts
+            // at the readdir cursor and misses entry sets behind it
+            vsf_local.fatfs_file_pos_save = dir->cur;
+            dir->cur.cluster = dir->first_cluster;
+            dir->cur.sector_offset_in_cluster = 0;
+            dir->cur.offset_in_sector = 0;
+        }
         if (!dir->cur.cluster) {
             if ((fsinfo->type != VSF_FAT_12) && (fsinfo->type != VSF_FAT_16)) {
                 VSF_FS_ASSERT(false);
@@ -2149,12 +2158,6 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_lookup, vk_file_lookup,
         }
         vsf_local.cur_sector += dir->cur.sector_offset_in_cluster;
         vsf_local.dparser->zero_before_first_call = 0;
-        if (name != NULL) {
-            vsf_local.fatfs_file_pos_save = dir->cur;
-            dir->cur.cluster = dir->first_cluster;
-            dir->cur.sector_offset_in_cluster = 0;
-            dir->cur.offset_in_sector = 0;
-        }
         vsf_local.state = LOOKUP_STATE_READ_SECTOR;
 
         // fall through
