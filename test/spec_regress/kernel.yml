@@ -1,0 +1,1162 @@
+repo: vsf
+entries:
+  - id: vsf_eda_evtq_base
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_live
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_liveness
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllDelivered
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_ind
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invAll
+    invariants: [invAll]
+    backend: apalache
+    expect: pass
+    source: "test/quint/README.md §EDA 五条判据"
+  - id: vsf_eda_evtq_no_ready
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_no_ready
+    init: init
+    step: step
+    invariants: [invRdyConsistent]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_pick_tail
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_pick_tail
+    init: init
+    step: step
+    invariants: [invPickOrder]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_requeue_head
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_requeue_head
+    init: init
+    step: step
+    invariants: [invRdyEqRef]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_evt_lifo
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_evt_lifo
+    init: init
+    step: step
+    invariants: [invConservation]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_isr_unprotected
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_isr_unprotected
+    init: init
+    step: step
+    invariants: [invRdyConsistent]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_timer_no_cancel
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_timer_no_cancel
+    init: init
+    step: step
+    invariants: [invRdyConsistent]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §EDA 调度与事件队列"
+  - id: vsf_eda_evtq_low_exec_preempted
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_evtq.qnt
+    main: vsf_eda_evtq_low_exec_preempted
+    init: init
+    step: step
+    invariants: [invPreemptOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_evtq"
+  - id: vsf_eda_sync_sem_safety
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_mutex_safety
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_trigger_safety
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_trigger
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_sem_liveness_full
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllResolved
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §SYNC 现行 C 反例（超时静默丢失）"
+  - id: vsf_eda_sync_m_double_wake
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_double_wake
+    invariants: [invSingleWake]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_sem_overrun
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_overrun
+    invariants: [invCount]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_non_owner_release
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_non_owner_release
+    invariants: [invCount]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_m_fini_pending
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_fini_pending
+    invariants: [invNoEvtAfterFini]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §SYNC 检查"
+  - id: vsf_eda_sync_sem_multi_handout_witness
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem
+    init: init
+    step: step
+    invariants: [invNoMultiWaiterHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_multi_handout_witness
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex
+    init: init
+    step: step
+    invariants: [invNoMultiWaiterHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_sem_lifo
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_lifo
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_mutex_fifo
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_fifo
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_callback_timer_no_isr
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_no_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllFired
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §回调定时器 检查"
+  - id: vsf_callback_timer_full
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §回调定时器 现行 C 缺陷（ISR add 后 remove 的虚假回调）"
+  - id: vsf_callback_timer_m_fire_keeps_due
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_m_fire_keeps_due
+    invariants: [invConservation]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §回调定时器 检查"
+  - id: vsf_callback_timer_m_addreq_lost
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_m_addreq_lost
+    init: init
+    step: step
+    temporal: propAllFired
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §回调定时器 检查"
+  - id: vsf_callback_timer_m_drain_eats
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_m_drain_eats
+    init: init
+    step: step
+    temporal: propAllFired
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §回调定时器 检查"
+  - id: vsf_eda_sync_sem_fixed_timer_rearm
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_sem_fixed
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllResolved
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §SYNC 修复记录（VSF spec fixed 档）"
+  - id: vsf_callback_timer_fixed_isr_remove
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_fixed
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllFired
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §回调定时器 修复记录（VSF spec / VSF spec fixed 档）"
+  - id: vsf_callback_timer_m_cancel_unaccounted
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_m_cancel_unaccounted
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_callback_timer"
+  - id: vsf_callback_timer_m_cancel_unaccounted_live
+    repo: vsf
+    file: test/quint/kernel/vsf_callback_timer.qnt
+    main: vsf_callback_timer_m_cancel_unaccounted
+    init: init
+    step: step
+    temporal: propAllFired
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_callback_timer"
+  - id: vsf_thread_nf_safety
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §线程"
+  - id: vsf_thread_nf_live
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllProgress
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §线程 五条判据"
+  - id: vsf_thread_full_stale_pend
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 现行 C 反例"
+  - id: vsf_thread_m_fifo_tail
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_fifo_tail
+    init: init
+    step: step
+    invariants: [invDeliverOrder]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 检查"
+  - id: vsf_thread_m_pos_stale
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_pos_stale
+    init: init
+    step: step
+    invariants: [invPhase]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 检查"
+  - id: vsf_thread_m_exit_leak
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_exit_leak
+    init: init
+    step: step
+    invariants: [invPhase]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 检查"
+  - id: vsf_thread_m_delay_noarm
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_delay_noarm
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllProgress
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 检查"
+  - id: vsf_thread_nf_init_dispatch
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propInitDispatch
+    backend: tlc
+    expect: pass
+    source: "VSF spec"
+  - id: vsf_thread_nf_timed_wait
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propTimedWaitFinish
+    backend: tlc
+    expect: pass
+    source: "VSF spec"
+  - id: vsf_thread_nf_timeout_unpend
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propTimeoutUnpend
+    backend: tlc
+    expect: pass
+    source: "VSF spec"
+  - id: vsf_thread_m_no_init_dispatch
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_no_init_dispatch
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propInitDispatch
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+  - id: vsf_thread_m_no_timer_deliver_wait
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_no_timer_deliver
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propTimedWaitFinish
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+  - id: vsf_thread_m_no_timer_deliver_unpend
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_m_no_timer_deliver
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propTimeoutUnpend
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+  - id: vsf_thread_w_earlywake
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: ["not(witnessEarlyWake)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_stalepend
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread
+    init: init
+    step: step
+    invariants: ["not(witnessStalePend)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_overrun
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: ["not(witnessOverrun)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_dead
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: ["not(witnessDead)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_fini
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: ["not(witnessFini)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_got
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    invariants: ["not(witnessGot)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_w_rejected
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread
+    init: init
+    step: step
+    invariants: ["not(witnessRejected)"]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §线程 见证"
+  - id: vsf_thread_ind
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_noforeign
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invAll
+    invariants: [invAll]
+    backend: apalache
+    expect: pass
+    source: "test/quint/README.md §线程 五条判据"
+  - id: vsf_kernel_e2e_live
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEndToEndCompletes
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §Kernel 多任务形态端到端"
+  - id: vsf_kernel_e2e_m_frame_leak
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_frame_leak
+    init: init
+    step: step
+    invariants: [invFrameConserve]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Kernel 多任务形态端到端 变异"
+  - id: vsf_kernel_e2e_m_prio_invert
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_prio_invert
+    init: init
+    step: step
+    invariants: [invPreemptOrder]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Kernel 多任务形态端到端 变异"
+  - id: vsf_kernel_e2e_m_sync_double_grant
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_sync_double_grant
+    init: init
+    step: step
+    invariants: [invSyncConserve]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Kernel 多任务形态端到端 变异"
+  - id: vsf_kernel_e2e_m_bmpevt_spurious
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_bmpevt_spurious
+    init: init
+    step: step
+    invariants: [invBmpevtWakeValid]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §Kernel 多任务形态端到端 变异"
+  - id: vsf_eda_bmpevt_clean
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_clean
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_adapter
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_adapter
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_live
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllResolved
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m1_cancel_and
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m1_cancel_and
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m2_next_after_remove
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m2_next_after_remove
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m3_timeout0_cancel
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m3_timeout0_cancel
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m4_late_poll_freeze
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m4_late_poll_freeze
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m5_autoreset_race
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m5_autoreset_race
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_queue_live
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_eda_queue_ind_closure
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue
+    init: initDomain
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_eda_queue_m_overwrite
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue_m_overwrite
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_eda_queue_m_early_isr
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue_m_early_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_eda_queue_m_lost_rx
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue_m_lost_rx
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_eda_queue_m_isr_notify_fail
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_queue.qnt
+    main: vsf_eda_queue_m_isr_notify_fail
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_queue"
+  - id: vsf_task_fsm_pt_base
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_liveness
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_liveness
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllTerminated
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_leak_on_fini
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_leak_on_fini
+    init: init
+    step: step
+    invariants: [invFrameConservation]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_bad_ret_reset
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_bad_ret_reset
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_oor_no_rollback
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_oor_no_rollback
+    init: init
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_pop_no_restore_feat
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_pop_no_restore_feat
+    init: init
+    step: step
+    invariants: [invFeatureRestore]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_pt_yield_fallthrough
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_pt_yield_fallthrough
+    init: init
+    step: step
+    invariants: [invPtStepOnce]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_task_fsm_pt_m_ensure_frame_uaf
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_ensure_frame_uaf
+    init: init
+    step: step
+    invariants: [invNoDanglingHandler]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §task/fsm 与 pt"
+  - id: vsf_eda_bmpevt_live_per_req
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propPerRequestTerminates
+    backend: tlc
+    expect: pass
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m6_hang_single_req
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m6_hang_single_req
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propPerRequestTerminates
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_m7_adapter_count_trunc
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_m7_adapter_count_trunc
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "test/quint/README.md §vsf_eda_bmpevt"
+  - id: vsf_eda_sync_mutex_dynprio_safety
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_dynprio_enq_witness
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invNoDynPrioEnqWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_mutex_dynprio_handout_witness
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_dynprio
+    init: init
+    step: step
+    invariants: [invNoDynPrioHandoutWitness]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_eda_sync_m_mutex_base_prio_only
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_sync.qnt
+    main: vsf_eda_sync_mutex_base_prio_only
+    init: init
+    step: step
+    invariants: [invWaitOrder]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_sync"
+  - id: vsf_task_fsm_pt_m_block_parent_resume_safety
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_block_parent_resume
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_task_fsm_pt_m_block_parent_resume_live
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_block_parent_resume
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllTerminated
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_task_fsm_pt_m_drop_sub_return_safety
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_drop_sub_return
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_task_fsm_pt_m_drop_sub_return_live
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_m_drop_sub_return
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAllTerminated
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_task_fsm_pt_w_short_single
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_liveness
+    init: init
+    step: step
+    invariants: [notWitnessShortSingleComplete]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_task_fsm_pt_w_short_subcall
+    repo: vsf
+    file: test/quint/kernel/task/vsf_task_fsm_pt.qnt
+    main: vsf_task_fsm_pt_liveness
+    init: init
+    step: step
+    invariants: [notWitnessShortSubcallRecover]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_task_fsm_pt"
+  - id: vsf_kernel_e2e_ack_live
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: [invAll, invAckDelivery]
+    temporal: propAckCompletesEda
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_m_ack_drop_conserve
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_ack_drop
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_m_ack_drop_delivery
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_ack_drop
+    init: init
+    step: step
+    invariants: [invAckDelivery]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_m_ack_drop_live
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_ack_drop
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propEndToEndCompletes
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_m_ack_drop_ack_live
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e_m_ack_drop
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propAckCompletesEda
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_w_before_ack
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: [notWitnessBeforeAck]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_w_ack_in_flight
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: [notWitnessAckInFlight]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_w_after_ack
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: [notWitnessAfterAck]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_w_all_done
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: ["not(witnessAllDone)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_kernel_e2e_w_preempt
+    repo: vsf
+    file: test/quint/kernel/vsf_kernel_e2e.qnt
+    main: vsf_kernel_e2e
+    init: init
+    step: step
+    invariants: ["not(witnessPreempt)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_kernel_e2e"
+  - id: vsf_eda_bmpevt_w_and_match
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_clean
+    init: init
+    step: step
+    invariants: ["not(witnessAndMatch)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_w_timeout_race
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_clean
+    init: init
+    step: step
+    invariants: ["not(witnessTimeoutRace)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_bmpevt"
+  - id: vsf_eda_bmpevt_w_adapter_isr
+    repo: vsf
+    file: test/quint/kernel/vsf_eda_bmpevt.qnt
+    main: vsf_eda_bmpevt_adapter
+    init: init
+    step: step
+    invariants: ["not(witnessAdapterIsr)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_eda_bmpevt"
+  - id: vsf_evtq_array_safety
+    repo: vsf
+    file: test/quint/kernel/vsf_evtq_array.qnt
+    main: vsf_evtq_array
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_evtq_array"
+  - id: vsf_evtq_array_live
+    repo: vsf
+    file: test/quint/kernel/vsf_evtq_array.qnt
+    main: vsf_evtq_array_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDrain
+    backend: tlc
+    expect: pass
+    source: "vsf_evtq_array"
+  - id: vsf_evtq_array_m_clean_leak
+    repo: vsf
+    file: test/quint/kernel/vsf_evtq_array.qnt
+    main: vsf_evtq_array_m_clean_leak
+    init: init
+    step: step
+    invariants: [invEvtCntExact]
+    backend: tlc
+    expect: violation
+    source: "vsf_evtq_array"
+  - id: vsf_thread_signal_safety
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_signal
+    init: init
+    step: step
+    invariants: [invSignalAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_thread_signal_ctrl"
+  - id: vsf_thread_signal_live
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_signal_live
+    init: init
+    step: step
+    invariants: [invSignalAll]
+    temporal: propSignalWake
+    backend: tlc
+    expect: pass
+    source: "vsf_thread_signal_ctrl"
+  - id: vsf_thread_signal_m_inverted_empty
+    repo: vsf
+    file: test/quint/kernel/task/vsf_thread.qnt
+    main: vsf_thread_signal_m_inverted_empty
+    init: init
+    step: step
+    temporal: propSignalWake
+    backend: tlc
+    expect: violation
+    source: "vsf_thread_signal_ctrl"
+  - id: vsf_kernel_simple_shell_inv
+    repo: vsf
+    file: test/quint/kernel/shell/simple/vsf_kernel_simple_shell.qnt
+    main: vsf_kernel_simple_shell
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "kernel/shell/simple"
+  - id: vsf_kernel_simple_shell_live_delay
+    repo: vsf
+    file: test/quint/kernel/shell/simple/vsf_kernel_simple_shell.qnt
+    main: vsf_kernel_simple_shell
+    init: init
+    step: step
+    temporal: propDelayCompletes
+    backend: tlc
+    expect: pass
+    source: "kernel/shell/simple"
+  - id: vsf_kernel_simple_shell_mut_bmpevt_hardcoded_poll_evt
+    repo: vsf
+    file: test/quint/kernel/shell/simple/vsf_kernel_simple_shell.qnt
+    main: vsf_kernel_simple_shell_mut_bmpevt_hardcoded_poll_evt
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "kernel/shell/simple"

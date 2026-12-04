@@ -1,0 +1,3 @@
+#ifndef VSF_EVTQ_ARRAY_DIFF_DRIVER_H
+#define VSF_EVTQ_ARRAY_DIFF_DRIVER_H
+#endif

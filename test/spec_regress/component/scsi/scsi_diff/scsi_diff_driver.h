@@ -1,0 +1,3 @@
+#ifndef VSF_SCSI_DIFF_DRIVER_H
+#define VSF_SCSI_DIFF_DRIVER_H
+#endif

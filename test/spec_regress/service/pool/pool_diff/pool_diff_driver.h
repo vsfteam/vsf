@@ -1,0 +1,3 @@
+#ifndef VSF_POOL_DIFF_DRIVER_H
+#define VSF_POOL_DIFF_DRIVER_H
+#endif
