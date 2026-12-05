@@ -108,12 +108,14 @@ static void __vk_usbip_usbd_transfer_send(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
     if (urb != NULL) {
         uint_fast32_t real_size = vsf_min(urb->req.transfer_length, dcd_ep->transfer.mem.size);
 
-        memcpy(urb->mem.buffer, dcd_ep->transfer.mem.buffer, real_size);
-        dcd_ep->transfer.mem.buffer += real_size;
-        dcd_ep->transfer.mem.size -= real_size;
-        urb->mem.buffer += real_size;
-        urb->mem.size -= real_size;
-        urb->rep.actual_length += real_size;
+        if (real_size > 0) {
+            memcpy(urb->mem.buffer, dcd_ep->transfer.mem.buffer, real_size);
+            dcd_ep->transfer.mem.buffer += real_size;
+            dcd_ep->transfer.mem.size -= real_size;
+            urb->mem.buffer += real_size;
+            urb->mem.size -= real_size;
+            urb->rep.actual_length += real_size;
+        }
 
         if ((!urb->mem.size || __vk_usbip_usbd_is_short(dcd_ep, real_size)) && (urb->req.ep != 0)) {
             vsf_dlist_remove(vk_usbip_urb_t, urb_node_ep, &dcd_ep->urb_list, urb);
@@ -132,12 +134,14 @@ static void __vk_usbip_usbd_transfer_recv(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
     if (urb != NULL) {
         uint_fast32_t real_size = vsf_min(urb->req.transfer_length, dcd_ep->transfer.mem.size);
 
-        memcpy(dcd_ep->transfer.mem.buffer, urb->mem.buffer, real_size);
-        dcd_ep->transfer.mem.buffer += real_size;
-        dcd_ep->transfer.mem.size -= real_size;
-        urb->mem.buffer += real_size;
-        urb->mem.size -= real_size;
-        urb->rep.actual_length += real_size;
+        if (real_size > 0) {
+            memcpy(dcd_ep->transfer.mem.buffer, urb->mem.buffer, real_size);
+            dcd_ep->transfer.mem.buffer += real_size;
+            dcd_ep->transfer.mem.size -= real_size;
+            urb->mem.buffer += real_size;
+            urb->mem.size -= real_size;
+            urb->rep.actual_length += real_size;
+        }
 
         if ((!urb->mem.size) && (urb->req.ep != 0)) {
             vsf_dlist_remove(vk_usbip_urb_t, urb_node_ep, &dcd_ep->urb_list, urb);

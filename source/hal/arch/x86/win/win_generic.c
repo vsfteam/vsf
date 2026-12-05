@@ -1181,7 +1181,7 @@ void vsf_arch_shutdown(void)
 void vsf_arch_reset(void)
 {
     WCHAR buffer[MAX_PATH];
-    STARTUPINFO si = { 0 };
+    STARTUPINFOW si = { 0 };
     PROCESS_INFORMATION pi = { 0 };
 
     GetModuleFileNameW(NULL, (LPWSTR)&buffer, dimof(buffer));

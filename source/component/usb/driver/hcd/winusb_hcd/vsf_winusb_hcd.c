@@ -429,7 +429,7 @@ static void __vk_winusb_hcd_dev_detect_thread(void *arg)
     WNDCLASS wc = {
         .hInstance = (HINSTANCE)GetModuleHandle(NULL),
         .lpfnWndProc = (WNDPROC)__WindowProc,
-        .lpszClassName = L"vsf_winusb_hcd",
+        .lpszClassName = TEXT("vsf_winusb_hcd"),
     };
     if (!RegisterClass(&wc)) {
         VSF_USB_ASSERT(false);
