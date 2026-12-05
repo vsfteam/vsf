@@ -15,7 +15,9 @@ vsf_add_compile_definitions(
     __CPU_ARM__
 )
 
-if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
+if(CMAKE_C_COMPILER_ID STREQUAL "ARMClang")
+    target_compile_options(${VSF_LIB_NAME} INTERFACE -mcpu=cortex-m33 -mthumb)
+elseif(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
     set(CMAKE_C_FLAGS
         "-mcpu=cortex-m33 -mthumb ${CMAKE_C_FLAGS}"
         CACHE INTERNAL "C compiler common flags"
