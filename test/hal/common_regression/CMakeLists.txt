@@ -260,6 +260,30 @@ add_test(NAME flash_one_sector_checks COMMAND test_flash one_sector_checks)
 add_test(NAME flash_common_null_asserts COMMAND test_flash common_null_asserts)
 add_test(NAME flash_default_stubs COMMAND test_flash default_stubs)
 
+add_executable(test_spi_nor_flash
+    test_spi_nor_flash.c
+    common_reg_arch.c
+    "${VSF_ROOT}/source/hal/driver/common/spi/spi_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/gpio/gpio_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/flash/flash_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/flash/spi_nor_flash.c"
+)
+target_include_directories(test_spi_nor_flash PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${VSF_ROOT}/source")
+target_compile_features(test_spi_nor_flash PRIVATE c_std_11)
+target_compile_definitions(test_spi_nor_flash PRIVATE VSF_DRIVER_HEADER="common_reg_driver.h"
+    __CPU_X64__ VSF_HAL_USE_SPI_NOR=ENABLED)
+if(WIN32)
+    target_compile_definitions(test_spi_nor_flash PRIVATE __WIN__)
+else()
+    target_compile_definitions(test_spi_nor_flash PRIVATE __LINUX__)
+endif()
+if(NOT MSVC)
+    target_compile_options(test_spi_nor_flash PRIVATE -fms-extensions -Wno-inconsistent-dllimport)
+endif()
+foreach(case disable geometry range ready submit callback)
+    add_test(NAME spi_nor_flash_${case} COMMAND test_spi_nor_flash ${case})
+endforeach()
+
 add_executable(test_flash_guard test_flash_guard.c)
 target_include_directories(test_flash_guard PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${VSF_ROOT}/source")
 target_compile_features(test_flash_guard PRIVATE c_std_11)
