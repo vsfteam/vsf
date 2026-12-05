@@ -66,7 +66,9 @@ void vk_usbd_dfu_downloaded(vk_usbd_dfu_t *dfu, vsf_err_t result)
     if (VSF_ERR_NONE == result) {
         dfu->addr += dfu->cur_size;
         dfu->block_idx++;
-        dfu->status.bState = DFU_dfuDNLOAD_IDLE;
+        if (dfu->cur_size > 0) {
+            dfu->status.bState = DFU_dfuDNLOAD_IDLE;
+        }
         dfu->status.bStatus = DFU_OK;
     } else {
         dfu->status.bState = DFU_dfuERROR;
@@ -82,6 +84,7 @@ static vsf_err_t __vk_usbd_dfu_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
     dfu->dev = dev;
     dfu->block_idx = 0;
     dfu->addr = 0;
+    memset(&dfu->status, 0, sizeof(dfu->status));
     dfu->status.bState = DFU_dfuIDLE;
     return VSF_ERR_NONE;
 }
