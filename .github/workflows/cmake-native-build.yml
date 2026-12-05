@@ -18,6 +18,8 @@ jobs:
           # Compilers not listed are not necessarily unsupported.
 
           # Ubuntu 22.04
+          # NOTE: the ubuntu-22.04 image is deprecated since 2026-09-17 and will be
+          # unsupported after 2027-04-17, plan to migrate these jobs to ubuntu-26.04.
           {os: ubuntu-22.04, src: linux, cpp: g++-10, c: gcc-10},
           {os: ubuntu-22.04, src: linux, cpp: g++-11, c: gcc-11},
           {os: ubuntu-22.04, src: linux, cpp: g++-12, c: gcc-12},
@@ -33,6 +35,14 @@ jobs:
           {os: ubuntu-24.04, src: linux, cpp: clang++-16, c: clang-16},
           {os: ubuntu-24.04, src: linux, cpp: clang++-17, c: clang-17},
           {os: ubuntu-24.04, src: linux, cpp: clang++-18, c: clang-18},
+
+          # Ubuntu 26.04 (ubuntu-latest since 2026-11)
+          {os: ubuntu-26.04, src: linux, cpp: g++-13, c: gcc-13},
+          {os: ubuntu-26.04, src: linux, cpp: g++-14, c: gcc-14},
+          {os: ubuntu-26.04, src: linux, cpp: g++-15, c: gcc-15},
+          {os: ubuntu-26.04, src: linux, cpp: clang++-20, c: clang-20},
+          {os: ubuntu-26.04, src: linux, cpp: clang++-21, c: clang-21},
+          {os: ubuntu-26.04, src: linux, cpp: clang++-22, c: clang-22},
 
           # MacOS for arm64
           # The job was not started because recent account payments have failed or your spending limit needs to be increased
@@ -78,7 +88,7 @@ jobs:
       with:
         compiler: ${{ matrix.vars.c }}
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true # without recursive
 

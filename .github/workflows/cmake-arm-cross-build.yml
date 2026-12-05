@@ -17,6 +17,8 @@ jobs:
         # all available releases in https://github.com/carlosperate/arm-none-eabi-gcc-action
         cc: [
           'latest',
+          '15.3.Rel2',
+          '15.3.Rel1',
           '15.2.Rel1',
           '14.3.Rel1',
           '13.3.Rel1',
@@ -32,27 +34,29 @@ jobs:
           '4.8-2014-q4',
           '4.7-2014-q2'
         ]
-        os: [ubuntu-latest]
+        # pinned: ubuntu-latest moved to ubuntu-26.04 in 2026-11, the oldest releases
+        # in this matrix are not guaranteed to run on it
+        os: [ubuntu-24.04]
         exclude:
           # vsfteam/vsf: Linking error on arm-none-eabi-gcc-7:
           #   ld: region `FLASH' overflowed by 27580 bytes
           # vsfteam/vsf-all-in-one: Linking error on arm-none-eabi-gcc-5:
           #   ld: region `FLASH' overflowed by 44 bytes
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             cc: 7-2018-q2
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             cc: 5-2016-q3
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             cc: 4.9-2015-q3
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             cc: 4.8-2014-q4
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             cc: 4.7-2014-q2
 
     runs-on: ${{matrix.os}}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true # without recursive
 
@@ -60,7 +64,7 @@ jobs:
       uses: lukka/get-cmake@latest
 
     - name: arm-none-eabi-gcc
-      uses: carlosperate/arm-none-eabi-gcc-action@v1.12.3
+      uses: carlosperate/arm-none-eabi-gcc-action@v1.14.1
       with:
         release: ${{matrix.cc}}
 
