@@ -44,6 +44,14 @@
 #   undef VSF_BTSTACK_CFG_THREAD_REG
 #endif
 
+#ifndef VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD
+#   define VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD DISABLED
+#endif
+
+#if VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD == ENABLED && __VSF_KERNEL_CFG_EVTQ_EN != ENABLED
+#   error VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD requires a kernel event queue
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -54,6 +62,10 @@ typedef struct btstack_vsf_t {
     uintptr_t thread_reg;
 #endif
     vsf_eda_t *eda_pending;
+#if VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD == ENABLED
+    btstack_linked_list_t callbacks;
+    bool callback_event_posted;
+#endif
 } btstack_vsf_t;
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -72,6 +84,19 @@ static void __btstack_run_loop_vsf_trigger_exit(void);
 
 static btstack_vsf_t __btstack_vsf;
 
+#if VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD == ENABLED
+static void __btstack_run_loop_vsf_execute_on_main_thread(btstack_context_callback_registration_t *registration)
+{
+    vsf_interrupt_safe() {
+        btstack_linked_list_add_tail(&__btstack_vsf.callbacks, (btstack_linked_item_t *)registration);
+        if (!__btstack_vsf.callback_event_posted) {
+            __btstack_vsf.callback_event_posted = VSF_ERR_NONE == vsf_eda_post_evt(
+                    &__btstack_vsf.task.use_as__vsf_eda_t, VSF_EVT_USER);
+        }
+    }
+}
+#endif
+
 static const btstack_run_loop_t __btstack_run_loop_vsf = {
     .init = __btstack_run_loop_vsf_init,
     .add_data_source = NULL,
@@ -84,6 +109,9 @@ static const btstack_run_loop_t __btstack_run_loop_vsf = {
     .execute = __btstack_run_loop_vsf_execute,
     .dump_timer = __btstack_run_loop_vsf_dump_timer,
     .get_time_ms = __btstack_run_loop_vsf_get_time_ms,
+#if VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD == ENABLED
+    .execute_on_main_thread = __btstack_run_loop_vsf_execute_on_main_thread,
+#endif
     .trigger_exit = __btstack_run_loop_vsf_trigger_exit,
 };
 
@@ -219,6 +247,32 @@ static void __btstack_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
             __btstaci_run_loop_vsf_update_timer(NULL);
         }
+#if VSF_BTSTACK_CFG_EXECUTE_ON_MAIN_THREAD == ENABLED
+        /* fall through */
+    case VSF_EVT_USER: {
+            int count;
+            vsf_interrupt_safe() {
+                if (evt == VSF_EVT_USER) {
+                    __btstack_vsf.callback_event_posted = false;
+                }
+                count = btstack_linked_list_count(&__btstack_vsf.callbacks);
+            }
+            while (count-- > 0) {
+                btstack_context_callback_registration_t *registration;
+                vsf_interrupt_safe() {
+                    registration = (btstack_context_callback_registration_t *)
+                            btstack_linked_list_pop(&__btstack_vsf.callbacks);
+                }
+#if VSF_BTSTACK_CFG_THREAD_REG == ENABLED
+                uintptr_t orig = vsf_arch_set_thread_reg(__btstack_vsf.thread_reg);
+#endif
+                registration->callback(registration->context);
+#if VSF_BTSTACK_CFG_THREAD_REG == ENABLED
+                vsf_arch_set_thread_reg(orig);
+#endif
+            }
+        }
+#endif
         break;
     }
 }
