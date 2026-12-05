@@ -51,7 +51,7 @@ uint_fast32_t vsf_crc(const vsf_crc_t *crc, uint_fast32_t initial, uint8_t *buff
     uint_fast32_t msb = 1UL << (crc->bitlen - 1);
 
     while (bytesize--) {
-        initial ^= *buff++ << shift;
+        initial ^= (uint_fast32_t)*buff++ << shift;
         for (uint_fast8_t i = 0; i < 8; i++) {
             if (initial & msb) {
                 initial = (initial << 1) ^ crc->poly;
@@ -60,7 +60,7 @@ uint_fast32_t vsf_crc(const vsf_crc_t *crc, uint_fast32_t initial, uint8_t *buff
             }
         }
     }
-    return initial & ((1UL << crc->bitlen) - 1);
+    return initial & (UINT32_MAX >> (32 - crc->bitlen));
 }
 
 #endif
