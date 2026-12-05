@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
+get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOLUTE)
 set(VSF_CPU cortex-m4 CACHE STRING "Cortex-M4 or Cortex-M33 target")
 set_property(CACHE VSF_CPU PROPERTY STRINGS cortex-m4 cortex-m33)
 if(NOT VSF_CPU MATCHES "^cortex-m(4|33)$")
@@ -31,13 +31,13 @@ include("${VSF_ROOT}/script/cmake/targets/arm/__${VSF_CPU_FILE}.cmake")
 add_subdirectory("${VSF_SRC_PATH}/hal/arch/arm" vsf-arm)
 
 add_executable(vsf_cortex_m_compiler
-    main.c
+    "${CMAKE_CURRENT_LIST_DIR}/../../../source/compiler/main.c"
     "${VSF_SRC_PATH}/utilities/template/vsf_list.c"
 )
 set_target_properties(vsf_cortex_m_compiler PROPERTIES SUFFIX ".elf")
 target_link_libraries(vsf_cortex_m_compiler PRIVATE ${VSF_LIB_NAME})
 target_include_directories(vsf_cortex_m_compiler PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}"
+    "${CMAKE_CURRENT_LIST_DIR}/../../../source/compiler"
     "${VSF_SRC_PATH}"
     ${VSF_TARGET_INCLUDE_DIRECTORIES}
 )
@@ -55,7 +55,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "IAR")
 elseif(CMAKE_C_COMPILER_ID STREQUAL "ARMClang")
     target_compile_options(vsf_cortex_m_compiler PRIVATE -ffunction-sections -fms-extensions)
     target_link_options(vsf_cortex_m_compiler PRIVATE
-        "LINKER:--scatter=${CMAKE_CURRENT_LIST_DIR}/linker.sct" LINKER:--entry=vsf_compiler_probe LINKER:--no_scanlib
+        "LINKER:--scatter=${CMAKE_CURRENT_LIST_DIR}/../../mdk/compiler.sct" LINKER:--entry=vsf_compiler_probe LINKER:--no_scanlib
     )
 elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     target_link_options(vsf_cortex_m_compiler PRIVATE -nostdlib LINKER:--entry=vsf_compiler_probe)
