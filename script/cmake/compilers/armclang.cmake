@@ -1,0 +1,18 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+if(DEFINED ENV{ARMCLANG_ROOT})
+    file(TO_CMAKE_PATH "$ENV{ARMCLANG_ROOT}" ARMCLANG_ROOT)
+    set(__vsf_armclang_bin "${ARMCLANG_ROOT}/bin")
+endif()
+
+find_program(CMAKE_C_COMPILER NAMES armclang HINTS "${__vsf_armclang_bin}")
+set(CMAKE_CXX_COMPILER "${CMAKE_C_COMPILER}")
+set(CMAKE_ASM_COMPILER "${CMAKE_C_COMPILER}")
+set(CMAKE_C_COMPILER_TARGET arm-arm-none-eabi)
+set(CMAKE_CXX_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
+set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
+find_program(CMAKE_AR NAMES armar HINTS "${__vsf_armclang_bin}")
+find_program(CMAKE_LINKER NAMES armlink HINTS "${__vsf_armclang_bin}")
+unset(__vsf_armclang_bin)

@@ -42,6 +42,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
         INTERFACE -mabi=aapcs
         INTERFACE ${ARCH_FLAG}
     )
+elseif(CMAKE_C_COMPILER_ID STREQUAL "ARMClang" AND VSF_ARCH_NAME MATCHES "^cortex-m(4|33)$")
+    get_filename_component(ARM_LINKER_NAME "${CMAKE_LINKER}" NAME_WE)
+    if(ARM_LINKER_NAME STREQUAL "armlink")
+        target_link_options(${VSF_LIB_NAME} INTERFACE "LINKER:--cpu=${VSF_ARCH_NAME}")
+    endif()
 endif()
 
 add_subdirectory_existed(${ARCH_SUB})
