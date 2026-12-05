@@ -17,12 +17,13 @@ jobs:
         cc: [
           'latest',
         ]
-        os: [ubuntu-latest]
+        # pinned: ubuntu-latest moved to ubuntu-26.04 in 2026-11
+        os: [ubuntu-24.04]
 
     runs-on: ${{matrix.os}}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true # without recursive
 
@@ -30,7 +31,7 @@ jobs:
       uses: lukka/get-cmake@latest
 
     - name: arm-none-eabi-gcc
-      uses: carlosperate/arm-none-eabi-gcc-action@v1.12.3
+      uses: carlosperate/arm-none-eabi-gcc-action@v1.14.1
       with:
         release: ${{matrix.cc}}
 

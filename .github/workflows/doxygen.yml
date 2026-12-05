@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: update version
         run: |
@@ -33,7 +33,7 @@ jobs:
           doxyfile-path: 'doxygen/vsf_doxygen_zh.conf'
 
       - name: Deploy
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@v4.1.0
         with:
           personal_token: ${{ secrets.VSF_AIO }}
           external_repository: vsfteam/vsfteam.github.io
