@@ -231,7 +231,7 @@ vsf_err_t __vk_usbh_hid_send_report_req_imp(vk_usbh_hid_base_t *hid, uint_fast16
         .bRequestType    =  USB_TYPE_CLASS | USB_RECIP_INTERFACE | USB_DIR_OUT,
         .bRequest        =  0x09,
         .wValue          =  type_id,
-        .wIndex          =  0,
+        .wIndex          =  hid->ifs->no,
         .wLength         =  report_len,
     };
     if (report != NULL) {
@@ -247,7 +247,7 @@ vsf_err_t __vk_usbh_hid_recv_report_req_imp(vk_usbh_hid_base_t *hid, uint_fast16
         .bRequestType    =  USB_TYPE_CLASS | USB_RECIP_INTERFACE | USB_DIR_IN,
         .bRequest        =  0x01,
         .wValue          =  type_id,
-        .wIndex          =  0,
+        .wIndex          =  hid->ifs->no,
         .wLength         =  report_len,
     };
     if (report != NULL) {
