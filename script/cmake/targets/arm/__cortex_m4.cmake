@@ -15,7 +15,7 @@ vsf_add_compile_definitions(
     __CPU_ARM__
 )
 
-if(NOT CMAKE_C_COMPILER_ID STREQUAL "IAR")
+if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
     set(CMAKE_C_FLAGS
         "-mcpu=cortex-m4 -mthumb ${CMAKE_C_FLAGS}"
         CACHE INTERNAL "C compiler common flags"

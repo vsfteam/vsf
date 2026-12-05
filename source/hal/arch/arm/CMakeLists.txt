@@ -32,7 +32,7 @@ if(ARCH_FOR_${VSF_ARCH_NAME})
 endif()
 
 
-if(NOT CMAKE_C_COMPILER_ID STREQUAL "IAR")
+if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
     target_compile_options( ${VSF_LIB_NAME}
         INTERFACE -mabi=aapcs
         INTERFACE ${ARCH_FLAG}
