@@ -5,6 +5,10 @@ endif()
 set(VSF_ARCH_SERIES         arm)
 set(VSF_ARCH_NAME           cortex-m0)
 
+if(NOT DEFINED VSF_ARMLINK_CPU)
+    set(VSF_ARMLINK_CPU Cortex-M0)
+endif()
+
 list(APPEND VSF_TARGET_INCLUDE_DIRECTORIES
     ${ARM_CMSIS_PATH}/CMSIS/Core/Include
     ${ARM_CMSIS_PATH}/CMSIS/DSP/Include
