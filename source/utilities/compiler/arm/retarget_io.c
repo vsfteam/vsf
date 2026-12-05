@@ -365,6 +365,12 @@ int _sys_read (FILEHANDLE fh, uint8_t *buf, uint32_t len, int mode) {
 
   return -1;
 }
+
+VSF_CAL_WEAK(_ttywrch)
+void _ttywrch(int ch)
+{
+    vsf_stderr_putchar(ch);
+}
 #endif      // VSF_LINUX_USE_SIMPLE_LIBC
 
 void _sys_exit(int return_code)

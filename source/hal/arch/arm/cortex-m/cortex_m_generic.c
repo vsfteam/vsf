@@ -85,7 +85,7 @@ bool vsf_arch_low_level_init(void)
 #pragma section = ".text"
     __vsf_cm.text_region.start = (uintptr_t)__section_begin(".text");
     __vsf_cm.text_region.size = (uintptr_t)__section_end(".text") - __vsf_cm.text_region.start;
-#   elif    __IS_COMPILER_ARM_COMPILER_5__
+#   elif    __IS_COMPILER_ARM_COMPILER_5__ || __IS_COMPILER_ARM_COMPILER_6__
     extern const int Image$$ER_ROM1$$Base;
     extern const int Image$$ER_ROM1$$Limit;
     __vsf_cm.text_region.start = (uintptr_t)&Image$$ER_ROM1$$Base;
