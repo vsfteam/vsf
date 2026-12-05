@@ -44,6 +44,15 @@
         "source/hal/driver/common/gpio/exti_gpio.c"
       ],
       "mutation_sources": []
+    },
+    {
+      "name": "crypto_crc",
+      "module": "crypto",
+      "source_dir": "test/crypto/crc",
+      "coverage_bins_glob": "test_crc",
+      "coverage_sources": [
+        "source/component/crypto/hash/crc/vsf_crc.c"
+      ]
     }
   ]
 }
