@@ -1,0 +1,15 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+if(DEFINED ENV{IAR_ROOT})
+    file(TO_CMAKE_PATH "$ENV{IAR_ROOT}" IAR_ROOT)
+    set(__vsf_iar_bin "${IAR_ROOT}/arm/bin")
+endif()
+
+find_program(CMAKE_C_COMPILER NAMES iccarm HINTS "${__vsf_iar_bin}")
+set(CMAKE_CXX_COMPILER "${CMAKE_C_COMPILER}")
+find_program(CMAKE_ASM_COMPILER NAMES iasmarm HINTS "${__vsf_iar_bin}")
+find_program(CMAKE_AR NAMES iarchive HINTS "${__vsf_iar_bin}")
+find_program(CMAKE_LINKER NAMES ilinkarm HINTS "${__vsf_iar_bin}")
+unset(__vsf_iar_bin)
