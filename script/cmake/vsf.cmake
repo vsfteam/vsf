@@ -93,9 +93,9 @@ if(NOT VSF_APPLET)
     # libraries are not always suitable for xip elfloader, because relocate to .text sections will maybe generated.
     #   So do not use libraries in applet mode.
     # libraries MUST be placed at the end
-    vsf_add_libraries(
-        m
-    )
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "ARMClang")
+        vsf_add_libraries(m)
+    endif()
 else()
     if(NOT VSF_USE_LINUX)
         message(WARNING "VSF_APPLET is for vsf.linux, so VSF_USE_LINUX MUST be enabled")
@@ -199,7 +199,7 @@ endif()
             COMMENT "Linking LLVM bitcode files"
             VERBATIM
         )
-    else()
+    elseif(CMAKE_SIZE)
         # none bitcode target, show size
         add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${CMAKE_PROJECT_NAME}>

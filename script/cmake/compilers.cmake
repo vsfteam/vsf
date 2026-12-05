@@ -23,4 +23,7 @@ if(("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang") OR ("${CMAKE_C_COMPILER_ID}" STRE
     foreach(api ${VSF_TARGET_WRAPPER_LIST})
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,--wrap=${api}")
     endforeach()
+elseif(CMAKE_C_COMPILER_ID STREQUAL "ARMClang")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fms-extensions")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fms-extensions")
 endif()
