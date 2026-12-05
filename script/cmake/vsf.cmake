@@ -14,8 +14,12 @@ set(VSF_CMAKE_ROOT "${__vsf_path}/script/cmake")
 
 include(${VSF_CMAKE_ROOT}/extensions.cmake)
 
-set(VSF_LIB_NAME vsf)
-add_library(${VSF_LIB_NAME} INTERFACE)
+if(NOT DEFINED VSF_LIB_NAME)
+    set(VSF_LIB_NAME vsf)
+endif()
+if(NOT TARGET ${VSF_LIB_NAME})
+    add_library(${VSF_LIB_NAME} INTERFACE)
+endif()
 
 function(vsf_add_sources)
     target_sources(${VSF_LIB_NAME} INTERFACE ${ARGN})
@@ -30,8 +34,13 @@ function(vsf_add_libraries)
     target_link_libraries(${VSF_LIB_NAME} INTERFACE ${ARGN})
 endfunction()
 
-add_executable(${CMAKE_PROJECT_NAME} "")
-target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC
+if(NOT DEFINED VSF_TARGET_NAME)
+    set(VSF_TARGET_NAME ${CMAKE_PROJECT_NAME})
+endif()
+if(NOT TARGET ${VSF_TARGET_NAME})
+    add_executable(${VSF_TARGET_NAME} "")
+endif()
+target_link_libraries(${VSF_TARGET_NAME} PUBLIC
     ${VSF_LIB_NAME}
 )
 
@@ -52,24 +61,23 @@ set(VSF_COMMON_INCLUDE_DIRECTORIES
     ${VSF_TARGET_INCLUDE_DIRECTORIES}
 )
 
-target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC
+target_compile_definitions(${VSF_TARGET_NAME} PUBLIC
     ${VSF_TARGET_DEFINITIONS}
     __VSF__
 )
 if(VSF_CPP)
-    target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC
+    target_compile_definitions(${VSF_TARGET_NAME} PUBLIC
         __VSF_CPP__
     )
 endif()
 if(VSF_APPLET)
-    target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC
+    target_compile_definitions(${VSF_TARGET_NAME} PUBLIC
         __VSF_APPLET__
     )
 endif()
-target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC
+target_include_directories(${VSF_TARGET_NAME} PUBLIC
     ${VSF_COMMON_INCLUDE_DIRECTORIES}
 )
-set(VSF_TARGET_NAME ${CMAKE_PROJECT_NAME})
 
 if(NOT VSF_APPLET AND VSF_HOST_SYSTEM)
     set(VSF_HOST_SYSTEM_LIB_NAME vsf_host_${VSF_HOST_SYSTEM})
@@ -151,11 +159,11 @@ else()
 #    )
 
     if(VSF_APPLET_SUFFIX)
-        set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
+        set_target_properties(${VSF_TARGET_NAME} PROPERTIES
             SUFFIX ${VSF_APPLET_SUFFIX}
         )
     else()
-        set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
+        set_target_properties(${VSF_TARGET_NAME} PROPERTIES
             SUFFIX ".elf"
         )
     endif()
@@ -191,21 +199,21 @@ if(LINK_RESULT)
     message(FATAL_ERROR "llvm-link failed with error code: ${LINK_RESULT}")
 endif()
 ]=])
-        add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+        add_custom_command(TARGET ${VSF_TARGET_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E echo "Linking bitcode..."
             COMMAND ${CMAKE_COMMAND}
                 -DLLVM_LINK=${LLVM_LINK}
-                -DOUTPUT=$<TARGET_FILE:${CMAKE_PROJECT_NAME}>
-                -DOBJECTS=$<TARGET_OBJECTS:${CMAKE_PROJECT_NAME}>
-                -DOBJECTS_FILE=${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.bc.files
+                -DOUTPUT=$<TARGET_FILE:${VSF_TARGET_NAME}>
+                -DOBJECTS=$<TARGET_OBJECTS:${VSF_TARGET_NAME}>
+                -DOBJECTS_FILE=${CMAKE_BINARY_DIR}/${VSF_TARGET_NAME}.bc.files
                 -P ${LLVM_LINK_SCRIPT}
             COMMENT "Linking LLVM bitcode files"
             VERBATIM
         )
     elseif(CMAKE_SIZE)
         # none bitcode target, show size
-        add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+        add_custom_command(TARGET ${VSF_TARGET_NAME} POST_BUILD
+            COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${VSF_TARGET_NAME}>
         )
     endif()
 endif()

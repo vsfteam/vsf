@@ -27,6 +27,6 @@ endif()
 # which causes the .o to appear twice on the link line with CMake 4.x
 # (once from OBJECT-library auto-propagation, once from the genex).
 set_target_properties(bs2_default_library PROPERTIES INTERFACE_LINK_LIBRARIES "boot_stage2_headers")
-target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC
+target_link_libraries(${VSF_TARGET_NAME} PUBLIC
     bs2_default_library
 )
