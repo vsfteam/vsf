@@ -29,8 +29,9 @@ cmake --build build/cortex-m4-gcc
 
 For Arm Compiler 6, use `script/cmake/compilers/armclang.cmake`. Set
 `ARMCLANG_ROOT` to the installation directory containing `bin`, or put
-the tools on PATH. The VSF target supplies the CPU to the compiler and
-linker.
+the tools on PATH. A board can set the linker's CPU name in
+`VSF_ARMLINK_CPU` before including the Cortex-M target configuration
+to override its default.
 
 ```sh
 cmake -S example/kernel_test/project/cmake/compiler -B build/cortex-m33-armclang -G Ninja -DVSF_CPU=cortex-m33 \
