@@ -2,12 +2,15 @@ cmake_policy(SET CMP0076 NEW)
 cmake_policy(SET CMP0079 NEW)
 
 if(DEFINED ENV{VSF_PATH})
-    message(STATUS "VSF_PATH: $ENV{VSF_PATH}")
-    set(VSF_SRC_PATH $ENV{VSF_PATH}/source)
+    get_filename_component(__vsf_path "$ENV{VSF_PATH}" ABSOLUTE)
+elseif(VSF_PATH)
+    get_filename_component(__vsf_path "${VSF_PATH}" ABSOLUTE)
 else()
     message(FATAL_ERROR "Please define VSF_PATH")
 endif()
-set(VSF_CMAKE_ROOT $ENV{VSF_PATH}/script/cmake)
+message(STATUS "VSF_PATH: ${__vsf_path}")
+set(VSF_SRC_PATH "${__vsf_path}/source")
+set(VSF_CMAKE_ROOT "${__vsf_path}/script/cmake")
 
 include(${VSF_CMAKE_ROOT}/extensions.cmake)
 
