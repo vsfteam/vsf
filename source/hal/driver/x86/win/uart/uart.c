@@ -24,6 +24,7 @@
 
 // for vsf_trace
 #include "service/vsf_service.h"
+#include "utilities/template/vsf_bitmap.h"
 #include <Windows.h>
 #include <SetupAPI.h>
 
@@ -95,8 +96,9 @@ typedef struct vsf_hostos_usart_t {
     } tx;
 } vsf_hostos_usart_t;
 
+dcl_vsf_bitmap(vsf_hostos_usart_ports, UINT8_MAX + 1);
+
 typedef struct vsf_hostos_usart_port_t {
-    uint32_t                            ports_mask;
     vsf_hostos_usart_t                  * const (*ports)[VSF_HOSTOS_USART_COUNT];
     vsf_fifo2req_usart_t                * const (*fifo2req_ports)[VSF_HOSTOS_USART_COUNT];
 } vsf_hostos_usart_port_t;
@@ -131,9 +133,8 @@ typedef struct vsf_hostos_usart_port_t {
 /*============================ LOCAL VARIABLES ===============================*/
 
 static vsf_hostos_usart_port_t __vsf_hostos_usart_port = {
-    .ports_mask = 0,
     .ports = &vsf_hostos_usarts,
-    .fifo2req_ports = (vsf_fifo2req_usart_t * const (*)[32])&VSF_MCONNECT(VSF_HOSTOS_USART_PREFIX, _usarts),
+    .fifo2req_ports = (vsf_fifo2req_usart_t * const (*)[VSF_HOSTOS_USART_COUNT])&VSF_MCONNECT(VSF_HOSTOS_USART_PREFIX, _usarts),
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -152,6 +153,27 @@ static char *__ansi_to_utf8(const char *ansiStr, int ansiLen) {
     return utf8Str;
 }
 
+static vsf_usart_t *__vsf_hostos_usart_bind_port(uint_fast8_t port_idx)
+{
+    vsf_hostos_usart_t * const (*ports)[VSF_HOSTOS_USART_COUNT] = __vsf_hostos_usart_port.ports;
+    uint_fast8_t free_idx = 0;
+
+    for (uint_fast8_t i = 1; i < VSF_HOSTOS_USART_COUNT; i++) {
+        if ((*ports)[i]->port_idx == port_idx) {
+            return (vsf_usart_t *)(*__vsf_hostos_usart_port.fifo2req_ports)[i];
+        }
+        if ((0 == free_idx) && (0 == (*ports)[i]->port_idx)) {
+            free_idx = i;
+        }
+    }
+    if (0 == free_idx) {
+        return NULL;
+    }
+
+    (*ports)[free_idx]->port_idx = (uint8_t)port_idx;
+    return (vsf_usart_t *)(*__vsf_hostos_usart_port.fifo2req_ports)[free_idx];
+}
+
 uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_t device_num)
 {
     HDEVINFO hDevInfo = SetupDiGetClassDevs(&GUID_DEVINTERFACE_COMPORT, NULL, NULL, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
@@ -168,12 +190,12 @@ uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_
     int port_idx;
     char portName[256];
     char portFriendlyName[256];
-    uint32_t mask = 0;
     uint8_t usart_num = 0;
+    vsf_bitmap(vsf_hostos_usart_ports) present_ports = { 0 };
 
     vsf_hostos_usart_t * const (*ports)[VSF_HOSTOS_USART_COUNT] = __vsf_hostos_usart_port.ports;
 
-    while ((usart_num < device_num) && SetupDiEnumDeviceInfo(hDevInfo, result++, &devInfoData)) {
+    while (SetupDiEnumDeviceInfo(hDevInfo, result++, &devInfoData)) {
         hDevKey = SetupDiOpenDevRegKey(hDevInfo, &devInfoData, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
         if (hDevKey != INVALID_HANDLE_VALUE) {
             dwCount = dimof(portName);
@@ -183,15 +205,14 @@ uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_
 
             port_idx = 0;
             if (    (1 == sscanf(portName, "COM%d", &port_idx))
-                &&  (port_idx != 0) && (port_idx < dimof(*ports))) {
+                &&  (port_idx > 0) && (port_idx <= UINT8_MAX)) {
 
-                mask |= 1 << port_idx;
-                if (0 == (*ports)[port_idx]->port_idx) {
-                     (*ports)[port_idx]->port_idx = port_idx;
-                }
+                vsf_bitmap_set(present_ports, port_idx);
+                vsf_usart_t *instance = __vsf_hostos_usart_bind_port((uint_fast8_t)port_idx);
 
-                if (devices != NULL) {
-                    devices[usart_num].instance = (vsf_usart_t *)(*__vsf_hostos_usart_port.fifo2req_ports)[port_idx];
+                if ((devices != NULL) && (usart_num < device_num) && (NULL != instance)) {
+                    devices[usart_num].instance = instance;
+                    devices[usart_num].port = (uint8_t)port_idx;
 
                     char *name_utf8 = __ansi_to_utf8(portName, sizeof(portName));
                     strncpy(devices[usart_num].name, name_utf8, sizeof(devices[usart_num].name));
@@ -199,7 +220,7 @@ uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_
 
                     name_utf8 = __ansi_to_utf8(portFriendlyName, sizeof(portFriendlyName));
                     strncpy(devices[usart_num].friendly_name, name_utf8, sizeof(devices[usart_num].friendly_name));
-                    __vsf_arch_trace(0, "[hal_win] usart%-2d 0x%p %s\n", port_idx, (*ports)[port_idx], name_utf8);
+                    __vsf_arch_trace(0, "[hal_win] usart%-2d 0x%p %s\n", port_idx, instance, name_utf8);
                     free(name_utf8);
 
                     usart_num++;
@@ -209,20 +230,16 @@ uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_
     }
     SetupDiDestroyDeviceInfoList(hDevInfo);
 
-    uint32_t changed_mask = __vsf_hostos_usart_port.ports_mask ^ mask;
-    while (changed_mask) {
-        port_idx = vsf_ffs32(changed_mask);
-        changed_mask &= ~(1 << port_idx);
-
-        if (!((1 << port_idx) & mask)) {
-             (*ports)[port_idx]->port_idx = 0;
-            if ( (*ports)[port_idx]->handle != INVALID_HANDLE_VALUE) {
-                CloseHandle( (*ports)[port_idx]->handle);
-                 (*ports)[port_idx]->handle = INVALID_HANDLE_VALUE;
+    for (uint_fast8_t i = 1; i < VSF_HOSTOS_USART_COUNT; i++) {
+        uint_fast8_t port = (*ports)[i]->port_idx;
+        if ((0 != port) && !vsf_bitmap_get(present_ports, port)) {
+            (*ports)[i]->port_idx = 0;
+            if ((*ports)[i]->handle != INVALID_HANDLE_VALUE) {
+                CloseHandle((*ports)[i]->handle);
+                (*ports)[i]->handle = INVALID_HANDLE_VALUE;
             }
         }
     }
-    __vsf_hostos_usart_port.ports_mask = mask;
     return usart_num;
 }
 
