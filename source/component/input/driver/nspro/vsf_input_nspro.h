@@ -43,6 +43,7 @@ enum {
 
 extern void vsf_nspro_on_new_dev(void *dev);
 extern void vsf_nspro_on_free_dev(void *dev);
+extern void vsf_nspro_on_report_parsed(vk_input_evt_t *evt);
 extern void vsf_nspro_on_gamepad(vk_gamepad_evt_t *gamepad_evt);
 extern void vsf_nspro_on_sensor(vk_sensor_evt_t *sensor_evt);
 
