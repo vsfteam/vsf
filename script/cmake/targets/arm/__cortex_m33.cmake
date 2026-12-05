@@ -15,15 +15,17 @@ vsf_add_compile_definitions(
     __CPU_ARM__
 )
 
-set(CMAKE_C_FLAGS
-    "-mcpu=cortex-m33 -mthumb ${CMAKE_C_FLAGS}"
-    CACHE INTERNAL "C compiler common flags"
-)
-set(CMAKE_CXX_FLAGS
-    "-mcpu=cortex-m33 -mthumb ${CMAKE_CXX_FLAGS}"
-    CACHE INTERNAL "C++ compiler common flags"
-)
-set(CMAKE_ASM_FLAGS
-    "-mcpu=cortex-m33 -mthumb ${CMAKE_ASM_FLAGS}"
-    CACHE INTERNAL "asm compiler common flags"
-)
+if(NOT CMAKE_C_COMPILER_ID STREQUAL "IAR")
+    set(CMAKE_C_FLAGS
+        "-mcpu=cortex-m33 -mthumb ${CMAKE_C_FLAGS}"
+        CACHE INTERNAL "C compiler common flags"
+    )
+    set(CMAKE_CXX_FLAGS
+        "-mcpu=cortex-m33 -mthumb ${CMAKE_CXX_FLAGS}"
+        CACHE INTERNAL "C++ compiler common flags"
+    )
+    set(CMAKE_ASM_FLAGS
+        "-mcpu=cortex-m33 -mthumb ${CMAKE_ASM_FLAGS}"
+        CACHE INTERNAL "asm compiler common flags"
+    )
+endif()

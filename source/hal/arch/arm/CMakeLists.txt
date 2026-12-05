@@ -32,14 +32,16 @@ if(ARCH_FOR_${VSF_ARCH_NAME})
 endif()
 
 
-target_compile_options( ${VSF_LIB_NAME}
-    INTERFACE -mabi=aapcs
-    INTERFACE ${ARCH_FLAG}
-)
+if(NOT CMAKE_C_COMPILER_ID STREQUAL "IAR")
+    target_compile_options( ${VSF_LIB_NAME}
+        INTERFACE -mabi=aapcs
+        INTERFACE ${ARCH_FLAG}
+    )
 
-target_link_options( ${VSF_LIB_NAME}
-    INTERFACE -mabi=aapcs
-    INTERFACE ${ARCH_FLAG}
-)
+    target_link_options( ${VSF_LIB_NAME}
+        INTERFACE -mabi=aapcs
+        INTERFACE ${ARCH_FLAG}
+    )
+endif()
 
 add_subdirectory_existed(${ARCH_SUB})
