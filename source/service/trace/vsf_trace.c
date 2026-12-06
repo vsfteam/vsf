@@ -388,7 +388,10 @@ void vsf_trace_dump_stack(void)
 
 void vsf_trace_assert(const char *expr, const char *file, int line, const char *func)
 {
-    vsf_trace_error("%s:%d %s -- assertion failed on %s" VSF_TRACE_CFG_LINEEND, file, line, func, NULL == expr ? "unknown" : expr);
+    vsf_trace_error("%s:%d %s -- assertion failed on %s" VSF_TRACE_CFG_LINEEND,
+                    NULL == file ? "?" : file, line,
+                    NULL == func ? "?" : func,
+                    NULL == expr ? "unknown" : expr);
 #if VSF_ARCH_CFG_CALLSTACK_TRACE == ENABLED
     vsf_trace_dump_stack();
 #endif
