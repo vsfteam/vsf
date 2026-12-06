@@ -1,0 +1,103 @@
+cmake_minimum_required(VERSION 3.16)
+project(vsf_host_tests C)
+
+enable_testing()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+option(VSF_HAL_TEST_SANITIZERS "Enable ASan and UBSan on GCC/Clang" OFF)
+option(VSF_HAL_TEST_TSAN "Enable ThreadSanitizer (TSan) for multi-threaded tests" OFF)
+option(VSF_HAL_TEST_COVERAGE "Enable LLVM source-based coverage" OFF)
+
+set(VSF_TEST_MODULE "all" CACHE STRING "Optional module label filter (all, hal, crypto, usb)")
+set(VSF_TEST_JOBS "4" CACHE STRING "Parallel jobs for coverage and mutation targets")
+set(VSF_COVERAGE_BADGE_JSON "" CACHE FILEPATH "Optional Shields.io coverage badge JSON path")
+set(VSF_MUTATE_BADGE_JSON "" CACHE FILEPATH "Optional Shields.io mutation badge JSON path")
+set(VSF_MUTATE_MAX_PER_FILE "20" CACHE STRING "Max mutants per C source file (0 = all)")
+
+get_filename_component(VSF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+
+add_subdirectory(unit/component/crypto/hash/crc)
+add_subdirectory(module/hal/common_regression)
+add_subdirectory(module/hal/driver/common)
+
+if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
+    add_subdirectory(module/hal/arch/x86/win)
+
+    set(VSF_USBIP_AUDIO_VARIANT thread)
+    add_subdirectory(integration/component/usb/usbip_audio usbip_thread)
+
+    set(VSF_USBIP_AUDIO_VARIANT fiber)
+    add_subdirectory(integration/component/usb/usbip_audio usbip_fiber)
+    unset(VSF_USBIP_AUDIO_VARIANT)
+endif()
+
+set(VSF_HAL_CORE_SOURCES
+    source/hal/driver/common/i2c/mrequest_i2c.c
+    source/hal/driver/common/i2c/multiplex_i2c.c
+    source/hal/driver/common/spi/fifo2req_spi.c
+    source/hal/driver/common/spi/multiplex_spi.c
+    source/hal/driver/common/usart/fifo2req_usart.c
+    source/hal/driver/common/gpio/exti_gpio.c
+)
+
+if(VSF_HAL_TEST_COVERAGE)
+    set(_cov_hal_items "")
+    foreach(_t IN LISTS VSF_HAL_COMMON_REG_TARGETS VSF_HAL_DRIVER_DIFF_TARGETS)
+        list(APPEND _cov_hal_items "\"$<TARGET_FILE:${_t}>\"")
+    endforeach()
+    string(JOIN "\n    " _cov_hal_joined ${_cov_hal_items})
+
+    file(GENERATE
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/coverage_config.cmake"
+        CONTENT
+"set(VSF_COV_OBJECTS_hal
+    ${_cov_hal_joined}
+)
+set(VSF_COV_SOURCES_hal
+    \"source/hal/driver/common/\"
+)
+set(VSF_COV_OBJECTS_crypto
+    \"$<TARGET_FILE:test_crc>\"
+)
+set(VSF_COV_SOURCES_crypto
+    \"source/component/crypto/hash/crc/vsf_crc.c\"
+)
+"
+    )
+
+    add_custom_target(coverage
+        COMMAND "${CMAKE_COMMAND}"
+            "-DREPO_ROOT=${VSF_ROOT}"
+            "-DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DCTEST_CMD=${CMAKE_CTEST_COMMAND}"
+            "-DMODULE=${VSF_TEST_MODULE}"
+            "-DJOBS=${VSF_TEST_JOBS}"
+            "-DBADGE_JSON=${VSF_COVERAGE_BADGE_JSON}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/coverage_report.cmake"
+        DEPENDS test_crc ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
+        USES_TERMINAL
+    )
+endif()
+
+add_custom_target(static-analysis
+    COMMAND "${CMAKE_COMMAND}"
+        "-DREPO_ROOT=${VSF_ROOT}"
+        "-DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DMODULE=${VSF_TEST_MODULE}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/static_analysis.cmake"
+    USES_TERMINAL
+)
+
+add_custom_target(mutate
+    COMMAND "${Python3_EXECUTABLE}" "${VSF_ROOT}/test/c_mutate.py"
+        --build-dir "${CMAKE_CURRENT_BINARY_DIR}"
+        --test-label hal
+        --test-exclude-label tsan
+        --max-per-file "${VSF_MUTATE_MAX_PER_FILE}"
+        --jobs "${VSF_TEST_JOBS}"
+        --badge-json "${VSF_MUTATE_BADGE_JSON}"
+        --files ${VSF_HAL_CORE_SOURCES}
+    DEPENDS ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
+    WORKING_DIRECTORY "${VSF_ROOT}"
+    USES_TERMINAL
+)

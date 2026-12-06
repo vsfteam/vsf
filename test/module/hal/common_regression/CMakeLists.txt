@@ -490,3 +490,10 @@ add_test(NAME mreq_i2c_write_cpl_tx_no_leak COMMAND test_mrequest_i2c write_cpl_
 add_test(NAME mreq_i2c_irq_disable_cpl_busy COMMAND test_mrequest_i2c irq_disable_cpl_busy)
 add_test(NAME mreq_i2c_fini_reinit_clean COMMAND test_mrequest_i2c fini_reinit_clean)
 add_test(NAME mreq_i2c_init_rollback COMMAND test_mrequest_i2c init_rollback)
+
+get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
+set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    get_property(_vsf_hal_reg_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    set(VSF_HAL_COMMON_REG_TARGETS "${_vsf_hal_reg_targets}" PARENT_SCOPE)
+endif()
