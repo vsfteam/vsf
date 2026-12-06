@@ -2926,3 +2926,47 @@ entries:
     expect: violation
     source: "HAL spec fifo2req_usart"
 
+  - id: hal_cm_systimer_normal
+    repo: vsf
+    file: test/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_normal
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (current ICSR |= PENDSTCLR bug)"
+
+  - id: hal_cm_systimer_tick
+    repo: vsf
+    file: test/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_tick
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (PR #292 tick mode)"
+
+  - id: hal_cm_systimer_tick_mut_nostart
+    repo: vsf
+    file: test/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_tick_mut_nostart
+    init: init
+    step: step
+    invariants: [invTickModeContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (missing tick-mode start)"
+
+  - id: hal_cm_systimer_none
+    repo: vsf
+    file: test/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_none
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (IMPL_NONE)"
+

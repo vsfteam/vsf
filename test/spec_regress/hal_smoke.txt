@@ -1,0 +1,30 @@
+# PR TLC smoke entry list for test/spec_regress/hal.yml
+# One entry ID (or filter pattern) per line; '#' comments and blank lines are ignored.
+
+# Abstract bus models
+hal_i2c_abstract_bus
+hal_spi_abstract_bus
+
+# Peripheral concurrency models
+hal_adc_conc_protected
+hal_dac_conc_protected
+hal_i2s_conc_protected
+hal_flash_conc_fixed
+hal_eth_conc_fixed
+hal_dma_conc_fixed
+hal_pwm_conc_fixed
+hal_gpio_conc_fixed
+hal_f2r_usart_conc_fixed
+hal_f2r_spi_conc_fixed
+hal_exti_gpio_conc_fixed
+hal_mreq_i2c_conc_fixed
+
+# Representative contract mutations
+hal_i2c_mut1_spurious_stop
+hal_i2c_mut2_dual_cpl_err
+
+# Cortex-M arch systimer models
+hal_cm_systimer_normal
+hal_cm_systimer_tick
+hal_cm_systimer_tick_mut_nostart
+hal_cm_systimer_none
