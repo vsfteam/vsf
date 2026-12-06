@@ -103,7 +103,7 @@ if(NOT VSF_APPLET)
     # libraries are not always suitable for xip elfloader, because relocate to .text sections will maybe generated.
     #   So do not use libraries in applet mode.
     # libraries MUST be placed at the end
-    if(NOT CMAKE_C_COMPILER_ID STREQUAL "ARMClang")
+    if(NOT MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "^(ARMClang|IAR)$")
         vsf_add_libraries(m)
     endif()
 else()
