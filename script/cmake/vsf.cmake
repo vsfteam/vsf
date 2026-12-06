@@ -80,7 +80,7 @@ target_include_directories(${VSF_TARGET_NAME} PUBLIC
 )
 
 if(NOT VSF_APPLET AND VSF_HOST_SYSTEM)
-    set(VSF_HOST_SYSTEM_LIB_NAME vsf_host_${VSF_HOST_SYSTEM})
+    set(VSF_HOST_SYSTEM_LIB_NAME ${VSF_LIB_NAME}_host_${VSF_HOST_SYSTEM})
     add_library(${VSF_HOST_SYSTEM_LIB_NAME} STATIC)
     target_include_directories(${VSF_HOST_SYSTEM_LIB_NAME} PRIVATE
         ${VSF_COMMON_INCLUDE_DIRECTORIES}
@@ -89,10 +89,7 @@ if(NOT VSF_APPLET AND VSF_HOST_SYSTEM)
         ${VSF_TARGET_DEFINITIONS}
     )
 
-    # no idea why can not simply add ${VSF_HOST_SYSTEM_LIB_NAME}
-    vsf_add_libraries(
-        ${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}${VSF_HOST_SYSTEM_LIB_NAME}${CMAKE_STATIC_LIBRARY_SUFFIX}
-    )
+    vsf_add_libraries("$<LINK_ONLY:${VSF_HOST_SYSTEM_LIB_NAME}>")
 endif()
 
 include(${VSF_CMAKE_ROOT}/compilers.cmake)
