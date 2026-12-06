@@ -37,7 +37,9 @@
 #endif
 
 //#define VSF_ARCH_CFG_BACKGROUND_TRACE           ENABLED
-#define VSF_ARCH_CFG_LOW_LANTECY                DISABLED
+#ifndef VSF_ARCH_CFG_LOW_LANTECY
+#   define VSF_ARCH_CFG_LOW_LANTECY             DISABLED
+#endif
 //#define VSF_ARCH_CFG_BACKGROUND_TRACE_FILTER    &__vsf_x86_systimer.use_as__vsf_arch_irq_thread_t
 //#define VSF_ARCH_CFG_BACKGROUND_TRACE_NUM       (32 * 1024)
 //#define VSF_ARCH_CFG_TRACE_IRQ                  ENABLED
@@ -267,6 +269,7 @@ static vsf_arch_background_trace_t __vsf_arch_background_trace;
 #endif
 
 VSF_CAL_NO_INIT static vsf_arch_systimer_ctx_t __vsf_x86_systimer;
+static HANDLE volatile __vsf_arch_win_heap = NULL;
 
 #if VSF_ARCH_PRI_NUM != 1 || VSF_ARCH_SWI_NUM != 0
 
@@ -1548,6 +1551,66 @@ typedef struct vsf_arch_heap_mcb_t {
     uint_fast32_t memory_size;      // total memory size
 } vsf_arch_heap_mcb_t;
 
+static HANDLE __vsf_arch_heap_handle(void)
+{
+    HANDLE heap = __vsf_arch_win_heap;
+    if (NULL == heap) {
+        HANDLE created = HeapCreate(0, 0, 0);
+        VSF_HAL_ASSERT(created != NULL);
+        HANDLE prev = InterlockedCompareExchangePointer((PVOID volatile *)&__vsf_arch_win_heap, created, NULL);
+        if (prev != NULL) {
+            HeapDestroy(created);
+            heap = prev;
+        } else {
+            heap = created;
+        }
+    }
+    return heap;
+}
+
+static bool __vsf_arch_heap_enter(vsf_gint_state_t *orig_out)
+{
+#if VSF_ARCH_PRI_NUM != 1 || VSF_ARCH_SWI_NUM != 0
+    if (NULL == __vsf_x86.cur_thread) {
+        return false;
+    }
+    DWORD tid = GetCurrentThreadId();
+    bool entered = false;
+    __vsf_arch_lock();
+#   if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+        bool is_cpu_foreground = (tid == __vsf_x86.por_thread.thread_id)
+            && (__vsf_x86.cur_thread != NULL)
+            && (VSF_ARCH_IRQ_STATE_FOREGROUND == __vsf_x86.cur_thread->state);
+#   else
+        bool is_cpu_foreground = (__vsf_x86.cur_thread != NULL)
+            && (__vsf_x86.cur_thread->thread_id == tid)
+            && (VSF_ARCH_IRQ_STATE_FOREGROUND == __vsf_x86.cur_thread->state);
+#   endif
+        if (is_cpu_foreground) {
+            *orig_out = __vsf_x86.gint_state;
+            __vsf_x86.gint_state = false;
+            entered = true;
+        }
+    __vsf_arch_unlock();
+    return entered;
+#else
+    VSF_UNUSED_PARAM(orig_out);
+    return false;
+#endif
+}
+
+static void __vsf_arch_heap_leave(bool entered, vsf_gint_state_t orig)
+{
+#if VSF_ARCH_PRI_NUM != 1 || VSF_ARCH_SWI_NUM != 0
+    if (entered && orig) {
+        vsf_set_interrupt(true);
+    }
+#else
+    VSF_UNUSED_PARAM(entered);
+    VSF_UNUSED_PARAM(orig);
+#endif
+}
+
 void * vsf_arch_heap_malloc(uint_fast32_t size, uint_fast32_t alignment)
 {
     void *buffer, *aligned_buffer;
@@ -1558,7 +1621,13 @@ void * vsf_arch_heap_malloc(uint_fast32_t size, uint_fast32_t alignment)
         alignment = 1;
     }
     offset = alignment - 1 + sizeof(vsf_arch_heap_mcb_t);
-    if ((buffer = HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(size + offset))) == NULL) {
+
+    HANDLE heap = __vsf_arch_heap_handle();
+    vsf_gint_state_t orig = false;
+    bool entered = __vsf_arch_heap_enter(&orig);
+    buffer = HeapAlloc(heap, 0, (SIZE_T)(size + offset));
+    if (NULL == buffer) {
+        __vsf_arch_heap_leave(entered, orig);
         return NULL;
     }
 
@@ -1567,7 +1636,8 @@ void * vsf_arch_heap_malloc(uint_fast32_t size, uint_fast32_t alignment)
     mcb->ptr = buffer;
     mcb->alignment = alignment;
     mcb->size = size;
-    mcb->memory_size = HeapSize(GetProcessHeap(), 0, buffer) - (aligned_buffer - buffer);
+    mcb->memory_size = HeapSize(heap, 0, buffer) - (aligned_buffer - buffer);
+    __vsf_arch_heap_leave(entered, orig);
     return aligned_buffer;
 }
 
@@ -1599,7 +1669,11 @@ void * vsf_arch_heap_realloc(void *buffer, uint_fast32_t size)
 void vsf_arch_heap_free(void *buffer)
 {
     vsf_arch_heap_mcb_t *mcb = &((vsf_arch_heap_mcb_t *)buffer)[-1];
-    HeapFree(GetProcessHeap(), 0, mcb->ptr);
+    HANDLE heap = __vsf_arch_heap_handle();
+    vsf_gint_state_t orig = false;
+    bool entered = __vsf_arch_heap_enter(&orig);
+    HeapFree(heap, 0, mcb->ptr);
+    __vsf_arch_heap_leave(entered, orig);
 }
 
 unsigned int vsf_arch_heap_alignment(void)
@@ -1616,7 +1690,11 @@ uint_fast32_t vsf_arch_heap_size(void *buffer)
 void vsf_arch_heap_statistics(vsf_arch_heap_statistics_t *statistics)
 {
     HEAP_SUMMARY summary = { .cb = sizeof(summary) };
-    HeapSummary(GetProcessHeap(), 0, &summary);
+    HANDLE heap = __vsf_arch_heap_handle();
+    vsf_gint_state_t orig = false;
+    bool entered = __vsf_arch_heap_enter(&orig);
+    HeapSummary(heap, 0, &summary);
+    __vsf_arch_heap_leave(entered, orig);
     statistics->all_size = summary.cbMaxReserve;
     statistics->used_size = summary.cbAllocated;
 }
