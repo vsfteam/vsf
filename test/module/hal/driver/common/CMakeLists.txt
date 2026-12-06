@@ -19,8 +19,8 @@ if(VSF_HAL_TEST_COVERAGE AND NOT MSVC)
     add_link_options(-fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
-set(HAL_REG_DIR "${VSF_ROOT}/test/hal/common_regression")
+get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOLUTE)
+set(HAL_REG_DIR "${VSF_ROOT}/test/module/hal/common_regression")
 
 set(HAL_DIFF_COMMON_SOURCES
     "${HAL_REG_DIR}/common_reg_arch.c"

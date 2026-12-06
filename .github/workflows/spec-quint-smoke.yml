@@ -7,7 +7,8 @@ on:
       - 'source/hal/**'
       - 'test/quint/**'
       - 'test/spec_regress/**'
-      - 'test/hal/driver/common/**'
+      - 'test/module/hal/driver/common/**'
+      - 'test/module/hal/common_regression/**'
       - '.github/workflows/spec-quint-smoke.yml'
   pull_request:
     branches: [ master ]
@@ -15,7 +16,8 @@ on:
       - 'source/hal/**'
       - 'test/quint/**'
       - 'test/spec_regress/**'
-      - 'test/hal/driver/common/**'
+      - 'test/module/hal/driver/common/**'
+      - 'test/module/hal/common_regression/**'
       - '.github/workflows/spec-quint-smoke.yml'
   workflow_dispatch:
 
@@ -78,7 +80,7 @@ jobs:
           cmake -G Ninja \
             -DCMAKE_C_COMPILER=clang \
             -DVSF_HAL_TEST_SANITIZERS=ON \
-            -S test/hal/driver/common \
+            -S test/module/hal/driver/common \
             -B build/itf_replay
           cmake --build build/itf_replay --target vsf_mrequest_i2c_itf_replay -j $(nproc)
 

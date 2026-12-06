@@ -173,7 +173,7 @@ def main():
                 "--suppress=constParameterPointer",
                 "--suppress=constVariablePointer",
                 "-D__CPU_X64__", "-D__LINUX__", "-DVSF_DRIVER_HEADER=\"common_reg_driver.h\"",
-                "-I", "source", "-I", "test/hal/common_regression",
+                "-I", "source", "-I", "test/module/hal/common_regression",
                 *sa_srcs,
             ], text=True, capture_output=True)
             cc_out = (cc.stdout + cc.stderr).strip()
