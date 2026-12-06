@@ -8,6 +8,7 @@
 
 module cortex_m_systimer_core {
   const IMPL_MODE: str
+  const CLEAR_RMW: bool
   const TICK_MODE_HAS_START: bool
 
   pure val MAX_RELOAD = 4
@@ -175,15 +176,17 @@ module cortex_m_systimer_core {
 
   // __vsf_systimer_set_target(newReload) (vsf_arch_abstraction.c:659-688)
   // calling vsf_systimer_clear_int_pending_bit() (cortex_m_generic.c:171-174):
-  //   SCB->ICSR |= SCB_ICSR_PENDSTCLR_Msk;
+  //   CLEAR_RMW == false -> SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk   (fixed)
+  //   CLEAR_RMW == true  -> SCB->ICSR |= SCB_ICSR_PENDSTCLR_Msk  (legacy RMW mutation)
   action actSetTarget = {
     nondet newReload = oneOf(Set(2, MAX_RELOAD))
     val pending = pendst
     val elapsed = cvrElapsed + (if (pending) swReload else 0)
     val nextBase = swBase + elapsed
 
-    // C statement at cortex_m_generic.c:173: SCB->ICSR |= SCB_ICSR_PENDSTCLR_Msk
-    val regWrite = bitorIcsr(icsrRead(pendst), ICSR_PENDSTCLR)
+    val regWrite =
+      if (CLEAR_RMW) bitorIcsr(icsrRead(pendst), ICSR_PENDSTCLR)
+      else ICSR_PENDSTCLR
     val setBit = hasBit(regWrite, ICSR_PENDSTSET)
     val clrBit = hasBit(regWrite, ICSR_PENDSTCLR)
     // ARMv7-M B3.2.4: writing 1 to both PENDSTSET and PENDSTCLR is UNPREDICTABLE
@@ -309,6 +312,15 @@ module cortex_m_systimer_core {
 module cm_systimer_normal {
   import cortex_m_systimer_core(
     IMPL_MODE = "normal_timer",
+    CLEAR_RMW = false,
+    TICK_MODE_HAS_START = true
+  ).*
+}
+
+module cm_systimer_normal_mut_icsr_rmw {
+  import cortex_m_systimer_core(
+    IMPL_MODE = "normal_timer",
+    CLEAR_RMW = true,
     TICK_MODE_HAS_START = true
   ).*
 }
@@ -316,6 +328,7 @@ module cm_systimer_normal {
 module cm_systimer_tick {
   import cortex_m_systimer_core(
     IMPL_MODE = "tick_mode",
+    CLEAR_RMW = false,
     TICK_MODE_HAS_START = true
   ).*
 }
@@ -323,6 +336,7 @@ module cm_systimer_tick {
 module cm_systimer_tick_mut_nostart {
   import cortex_m_systimer_core(
     IMPL_MODE = "tick_mode",
+    CLEAR_RMW = false,
     TICK_MODE_HAS_START = false
   ).*
 }
@@ -330,6 +344,7 @@ module cm_systimer_tick_mut_nostart {
 module cm_systimer_none {
   import cortex_m_systimer_core(
     IMPL_MODE = "none",
+    CLEAR_RMW = false,
     TICK_MODE_HAS_START = true
   ).*
 }

@@ -2934,8 +2934,19 @@ entries:
     step: step
     invariants: [invAll]
     backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer"
+
+  - id: hal_cm_systimer_normal_mut_icsr_rmw
+    repo: vsf
+    file: test/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_normal_mut_icsr_rmw
+    init: init
+    step: step
+    invariants: [invNormalTimerExactClock]
+    backend: tlc
     expect: violation
-    source: "HAL arch spec cortex_m_systimer (current ICSR |= PENDSTCLR bug)"
+    source: "HAL arch spec cortex_m_systimer (legacy ICSR |= PENDSTCLR RMW)"
 
   - id: hal_cm_systimer_tick
     repo: vsf
