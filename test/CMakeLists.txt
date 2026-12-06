@@ -17,6 +17,7 @@ set(VSF_MUTATE_MAX_PER_FILE "20" CACHE STRING "Max mutants per C source file (0 
 get_filename_component(VSF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
 add_subdirectory(unit/component/crypto/hash/crc)
+add_subdirectory(unit/service/trace)
 add_subdirectory(module/hal/common_regression)
 add_subdirectory(module/hal/driver/common)
 
@@ -62,6 +63,12 @@ set(VSF_COV_OBJECTS_crypto
 set(VSF_COV_SOURCES_crypto
     \"source/component/crypto/hash/crc/vsf_crc.c\"
 )
+set(VSF_COV_OBJECTS_service
+    \"$<TARGET_FILE:test_trace_assert>\"
+)
+set(VSF_COV_SOURCES_service
+    \"source/service/trace/vsf_trace.c\"
+)
 "
     )
 
@@ -74,7 +81,7 @@ set(VSF_COV_SOURCES_crypto
             "-DJOBS=${VSF_TEST_JOBS}"
             "-DBADGE_JSON=${VSF_COVERAGE_BADGE_JSON}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/coverage_report.cmake"
-        DEPENDS test_crc ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
+        DEPENDS test_crc test_trace_assert ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
         USES_TERMINAL
     )
 endif()
