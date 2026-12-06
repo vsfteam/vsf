@@ -20,7 +20,11 @@
 
 #include "vsf.h"
 #   include "component/test/vsf_test/vsf_test.h"
-#   include "test_params_generated.h"
+#if defined(__has_include)
+#   if __has_include("test_params_generated.h")
+#       include "test_params_generated.h"
+#   endif
+#endif
 
 /*============================ MACROS ========================================*/
 
@@ -49,6 +53,14 @@ typedef struct {
 
 #ifndef VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE
 #   define VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE             115200
+#endif
+
+#ifndef VSF_TEST_USART_TX_FIFO_IRQ_CASE_COUNT
+#   define VSF_TEST_USART_TX_FIFO_IRQ_CASE_COUNT                   1
+#endif
+
+#ifndef VSF_TEST_USART_TX_FIFO_IRQ_PARAMS_INIT
+#   define VSF_TEST_USART_TX_FIFO_IRQ_PARAMS_INIT                  { .idx = 0, .refill_target = 4 }
 #endif
 
 /*============================ PROTOTYPES ====================================*/

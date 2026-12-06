@@ -8,6 +8,7 @@ If priority preemption is working, the scheduler dispatches the highest-priority
 task first regardless of posting order. The host verifies that completion markers
 arrive in priority order (id 0 → 1 → 2 → ...).
 """
+from __future__ import annotations
 
 import re
 

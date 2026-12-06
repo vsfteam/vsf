@@ -104,16 +104,17 @@ void vsf_test_dma_mem2mem_run(const vsf_test_suite_t *suite, const vsf_test_case
                              VSF_TRACE_CFG_LINEEND, (int)err, (unsigned)VSF_TEST_DMA_MEM2MEM_MODE, (unsigned)ch);
 
     /* ---- start transfer ---- */
-    VSF_TEST_TRACE_DEBUG("dma_mem2mem:vsf_dma_channel_start (%u bytes)"
+    uint32_t item_count = VSF_TEST_DMA_MEM2MEM_BUF_SIZE / 4;
+    VSF_TEST_TRACE_DEBUG("dma_mem2mem:vsf_dma_channel_start (%u items / %u bytes)"
                          VSF_TRACE_CFG_LINEEND,
-                         (unsigned)VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
+                         (unsigned)item_count, (unsigned)VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
     err = vsf_dma_channel_start(dma, ch,
                                 (vsf_dma_addr_t)src_buf,
                                 (vsf_dma_addr_t)dst_buf,
-                                VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
+                                item_count);
     VSF_TEST_ASSERT_ERR_NONE(err,
-        "dma_mem2mem:vsf_dma_channel_start failed (err=%d) (ch=%u size=%u)"
-                             VSF_TRACE_CFG_LINEEND, (int)err, (unsigned)ch, (unsigned)VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
+        "dma_mem2mem:vsf_dma_channel_start failed (err=%d) (ch=%u items=%u)"
+                             VSF_TRACE_CFG_LINEEND, (int)err, (unsigned)ch, (unsigned)item_count);
 
     /* ---- poll until transfer completes ---- */
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:polling for completion" VSF_TRACE_CFG_LINEEND);
@@ -129,12 +130,12 @@ void vsf_test_dma_mem2mem_run(const vsf_test_suite_t *suite, const vsf_test_case
     uint32_t transferred = vsf_dma_channel_get_transferred_count(dma, ch);
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:transferred=%u" VSF_TRACE_CFG_LINEEND,
                          (unsigned)transferred);
-    if (transferred != VSF_TEST_DMA_MEM2MEM_BUF_SIZE) {
-        VSF_TEST_TRACE_ERROR("dma_mem2mem:transfer count mismatch (expected=%u actual=%u)"
+    if (transferred != item_count) {
+        VSF_TEST_TRACE_ERROR("dma_mem2mem:transfer count mismatch (expected=%u items actual=%u)"
                              VSF_TRACE_CFG_LINEEND,
-                             (unsigned)VSF_TEST_DMA_MEM2MEM_BUF_SIZE, (unsigned)transferred);
+                             (unsigned)item_count, (unsigned)transferred);
     }
-    VSF_TEST_ASSERT(transferred == VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
+    VSF_TEST_ASSERT(transferred == item_count);
 
     /* ---- verify data ---- */
     bool match = true;

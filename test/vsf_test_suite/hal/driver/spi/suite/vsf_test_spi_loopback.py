@@ -4,17 +4,18 @@ Firmware initializes SPI0, sends a fixed pattern with MOSI-MISO
 looped back, and asserts rx matches tx. Host script just checks
 the test summary.
 """
+from __future__ import annotations
+
+from vsf_bench.capabilities.logic_analyzer import LogicAnalyzer
+from pathlib import Path
 
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 
-
-
 def run(serial: SerialInstrument,
-        la: LogicAnalyzerInstrument | None = None) -> None:
+        adapter: LogicAnalyzer | None = None) -> None:
     serial.expect_test_summary("spi_loopback")
 
-
-def decode(la: LogicAnalyzerInstrument,
+def decode(adapter: LogicAnalyzer, channels: dict, capture_path: Path,
            decode_start_ns: int | None = None,
            decode_end_ns: int | None = None) -> None:
     """Decode SPI signals from LA capture.

@@ -5,6 +5,7 @@ the test framework summary line and asserts all cases passed.
 
 Direction round-trip; no external wiring needed.
 """
+from __future__ import annotations
 
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 

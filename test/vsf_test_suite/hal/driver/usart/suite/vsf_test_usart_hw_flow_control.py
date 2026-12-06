@@ -6,6 +6,7 @@ modes (RTS, CTS, RTS+CTS), enables CTS IRQ, then toggles UARTCR.RTS to
 generate CTS edges. The firmware asserts cts_count >= 1; no host UART
 is needed.
 """
+from __future__ import annotations
 
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 

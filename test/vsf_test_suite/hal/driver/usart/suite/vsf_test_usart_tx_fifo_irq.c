@@ -51,20 +51,19 @@ const struct vsf_test_usart_tx_fifo_irq_s {
 
 static void __tx_fifo_isr(void *target, vsf_usart_t *usart, vsf_usart_irq_mask_t irq_mask)
 {
-    if (!(irq_mask & VSF_USART_IRQ_MASK_TX)) { return; }
     vsf_test_suite_t *suite = target;
     vsf_test_suite_data.usart.usart_tx_fifo_irq.isr_count++;
-    /* Refill in one large request — txfifo_write reports the actual count
-     * written when the FIFO fills, even when get_free_count
-     * returns only 0/1. */
-    while (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining > 0) {
-        uint_fast16_t want = (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining > 64) ? 64 : (uint_fast16_t)vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining;
-        uint_fast16_t wrote = vsf_usart_txfifo_write(usart, (void *)vsf_test_suite_data.usart.usart_tx_fifo_irq.src, want);
-        vsf_test_suite_data.usart.usart_tx_fifo_irq.src       += wrote;
-        vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining -= wrote;
-        if (wrote < want) { break; }  /* FIFO full */
+    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
+        while (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining > 0) {
+            uint_fast16_t want = (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining > 64) ? 64 : (uint_fast16_t)vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining;
+            uint_fast16_t wrote = vsf_usart_txfifo_write(usart, (void *)vsf_test_suite_data.usart.usart_tx_fifo_irq.src, want);
+            vsf_test_suite_data.usart.usart_tx_fifo_irq.src       += wrote;
+            vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining -= wrote;
+            if (wrote < want) { break; }
+        }
     }
-    if (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining == 0) {
+    if (vsf_test_suite_data.usart.usart_tx_fifo_irq.remaining == 0
+        || (irq_mask & VSF_USART_IRQ_MASK_TX_CPL)) {
         vsf_usart_irq_disable(usart, VSF_USART_IRQ_MASK_TX);
         vsf_test_suite_data.usart.usart_tx_fifo_irq.done = true;
     }
@@ -91,7 +90,10 @@ void vsf_test_usart_tx_fifo_irq_run(const vsf_test_suite_t *suite, const vsf_tes
     uint32_t total = (uint32_t)cap.txfifo_depth * p->refill_target;
     static uint8_t buf[VSF_TEST_USART_TX_FIFO_IRQ_BUF_SIZE];
     if (total > sizeof(buf)) { total = sizeof(buf); }
-    for (uint32_t i = 0; i < total; i++) { buf[i] = (uint8_t)('A' + (i % 26)); }
+    static const uint8_t MARKER[] = {0xAA, 0x55, 0xA5, 0x5A};
+    for (uint32_t i = 0; i < total; i++) {
+        buf[i] = (i < sizeof(MARKER)) ? MARKER[i] : (uint8_t)(i & 0xFF);
+    }
 
     /* Per-case state in suite: must be re-initialised before each run. */
     vsf_test_suite_data.usart.usart_tx_fifo_irq.src       = buf;
@@ -99,21 +101,24 @@ void vsf_test_usart_tx_fifo_irq_run(const vsf_test_suite_t *suite, const vsf_tes
     vsf_test_suite_data.usart.usart_tx_fifo_irq.isr_count = 0;
     vsf_test_suite_data.usart.usart_tx_fifo_irq.done      = false;
 
-    VSF_TEST_TRACE_DEBUG("usart_tx_fifo_irq:vsf_usart_init (mode=0x%x baudrate=%lu)" VSF_TRACE_CFG_LINEEND,
+    uint32_t baudrate = (uint32_t)vsf_test_kv_long(tc->kv_params, "baudrate",
+                               VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE);
+    uint32_t custom_mode = (uint32_t)vsf_test_kv_long(tc->kv_params, "custom_mode", 0);
+    VSF_TEST_TRACE_DEBUG("usart_tx_fifo_irq:vsf_usart_init (mode=0x%x baudrate=%lu custom=0x%lx)" VSF_TRACE_CFG_LINEEND,
                          (unsigned)(VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
                                    | VSF_USART_NO_PARITY    | VSF_USART_TX_ENABLE
                                    | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY),
-                         (unsigned long)VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE);
+                         (unsigned long)baudrate, (unsigned long)custom_mode);
     vsf_err_t err = vsf_usart_init(usart, &(vsf_usart_cfg_t){
-        .mode     = VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
+        .mode     = (VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
                   | VSF_USART_NO_PARITY    | VSF_USART_TX_ENABLE
-                  | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY,
-        .baudrate = VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE,
+                  | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY) | custom_mode,
+        .baudrate = baudrate,
         .isr      = { .handler_fn = __tx_fifo_isr, .target_ptr = NULL,
                       .prio       = VSF_TEST_USART_TX_FIFO_IRQ_PRIO },
     });
     VSF_TEST_ASSERT_ERR_NONE(err,
-        "usart_tx_fifo_irq:vsf_usart_init failed (err=%d) (mode=0x%x baudrate=%lu)" VSF_TRACE_CFG_LINEEND, (int)err, (unsigned)(VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT | VSF_USART_NO_PARITY | VSF_USART_TX_ENABLE | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY), (unsigned long)VSF_TEST_USART_TX_FIFO_IRQ_DEFAULT_BAUDRATE);
+        "usart_tx_fifo_irq:vsf_usart_init failed (err=%d) (mode=0x%x baudrate=%lu)" VSF_TRACE_CFG_LINEEND, (int)err, (unsigned)(VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT | VSF_USART_NO_PARITY | VSF_USART_TX_ENABLE | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY), (unsigned long)baudrate);
 
     VSF_TEST_TRACE_DEBUG("usart_tx_fifo_irq:vsf_usart_enable" VSF_TRACE_CFG_LINEEND);
     while (fsm_rt_cpl != vsf_usart_enable(usart));

@@ -389,6 +389,7 @@ vsf_class(vsf_test_case_t) {
     public_member(
         uint8_t            case_idx;
         void              *params;
+        const char        *kv_params;
     )
 };
 
@@ -500,12 +501,19 @@ typedef struct vsf_test_t {
     const vsf_test_inst_t  *instances;
     uint8_t            instance_count;
 
+    //! Suite-level KV config — set by 'vsf-test config <suite> <key=value>'.
+    char suite_configs[8][128];
+    uint8_t suite_config_count;
+
     //! Embedded shell REPL — started by vsf_test_run() after init.
     vsf_test_shell_t shell;
 } vsf_test_t;
 
 /*============================ INCLUDES ======================================*/
 /*============================ PROTOTYPES ====================================*/
+
+extern void vsf_test_config_suite(vsf_test_t *test, const char *name, const char *kv);
+extern const char *vsf_test_get_suite_config(vsf_test_t *test, const char *name);
 
 /**
  @brief initialize vsf test
@@ -578,7 +586,9 @@ extern void vsf_test_hw_config(vsf_peripheral_type_t peripheral_type, const vsf_
  @param[in] suite: pointer to the suite containing the case
  @param[in] local_idx: index of the case within the suite's cases array
  */
-extern vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_t local_idx, const vsf_test_inst_t *inst);
+extern vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_t local_idx, const vsf_test_inst_t *inst, const char *params);
+extern const char *vsf_test_kv_get(const char *params, const char *key);
+extern long vsf_test_kv_long(const char *params, const char *key, long default_val);
 
 /**
  @brief Run all cases in a suite. Calls setup before the first case and

@@ -5,13 +5,6 @@
 
 vsf_add_include_directories(
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/../../source/component/test/vsf_test
-)
-
-# Core framework sources
-vsf_add_sources(
-    ${CMAKE_CURRENT_LIST_DIR}/../../source/component/test/vsf_test/vsf_test.c
-    ${CMAKE_CURRENT_LIST_DIR}/../../source/component/test/vsf_test/vsf_test_shell.c
 )
 
 # Peripheral test suites — discovered automatically.

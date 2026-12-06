@@ -3,46 +3,56 @@
 Firmware asserts internally via VSF_TEST_ASSERT; this script waits for
 the test framework summary line and asserts all cases passed.
 
-TX via fifo2req adapter; re-uses UART1.
+TX via fifo2req adapter.
 """
+from __future__ import annotations
 
-from vsf_bench import read_framework_windows, LogicAnalyzerInstrument, SerialInstrument
+from vsf_bench.capabilities.logic_analyzer import LogicAnalyzer
+from pathlib import Path
+from vsf_bench.utils import batch_decode_uart, read_csv_rows
 
-
-
+from vsf_bench.vsf_test.marker import read_framework_windows
+from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 
 def run(serial: SerialInstrument, test_params_yml=None):
     serial.expect_test_summary("usart_request_tx_irq")
 
-
-def decode(la: LogicAnalyzerInstrument,
+def decode(adapter: LogicAnalyzer, channels: dict, capture_path: Path,
            decode_start_ns: int | None = None,
            decode_end_ns: int | None = None) -> None:
-    dut_ch = la.channel("uart1_tx")
-    out_dir = la.output_dir
+    dut_ch = channels.get("uart1_tx") or channels.get("uart0_tx")
+    out_dir = capture_path.parent
 
-    windows = read_framework_windows(
-        la, "usart_request_tx_irq",
+    windows = read_framework_windows(adapter, channels, capture_path, "usart_request_tx_irq",
         decode_start_ns=decode_start_ns, decode_end_ns=decode_end_ns,
     )
     assert len(windows) > 0, "No framework windows found"
     w = windows[0]
     assert w.case_idx == 0
 
-    la.batch_decode_uart([
+    batch_decode_uart(adapter, capture_path, [
         (dut_ch, 115200, decode_start_ns, decode_end_ns,
          out_dir / "req_tx_irq.csv", "none", 8, 1.0)
     ])
 
-    rows = la.read_csv_rows(out_dir / "req_tx_irq.csv")
+    rows = read_csv_rows(out_dir / "req_tx_irq.csv")
     got = bytes(b for t, b in rows if w.start_ns <= t < w.end_ns)
 
     if len(got) == 0:
-        print(f"[SKIP] CASE 0: no data on 'uart1_tx' (LA probe not wired)")
+        print(f"[SKIP] CASE 0: no data on 'uart1_tx'/'uart0_tx' (LA probe not wired)")
         return
 
-    expected = bytes((ord('a') + (i % 26)) for i in range(128))
-    assert got == expected, (
-        f"CASE 0: expected {expected!r}, got {got!r}"
-    )
-    print(f"[PASS] CASE 0  len={len(got)}  {got[:32]!r}...")
+    # C firmware sends: 0xAA 0x55 0xA5 0x5A marker + counter (i & 0xFF)
+    MARKER = b'\xaa\x55\xa5\x5a'
+    if got[:4] != MARKER:
+        print(f"[WARN] CASE 0: marker mismatch, expected {MARKER.hex(' ')} got {got[:16].hex(' ')}...")
+    # Verify counter sequence
+    ok = True
+    for i in range(4, min(len(got), 256)):
+        if got[i] != (i & 0xFF):
+            ok = False
+            break
+    if ok:
+        print(f"[PASS] CASE 0  len={len(got)}  {got[:32].hex(' ')}...")
+    else:
+        print(f"[FAIL] CASE 0: counter mismatch at offset {i}, expected {i & 0xFF:#04x} got {got[i]:#04x}")

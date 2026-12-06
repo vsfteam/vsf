@@ -5,18 +5,19 @@ The host opens the aux tty, waits for the firmware ":READY" marker, then
 calls pyserial's send_break() to hold the TX line low for ~50 ms. PL011
 emits BREAK_ERR when the line stays low past one full character frame.
 """
+from __future__ import annotations
+
+from vsf_bench.capabilities.logic_analyzer import LogicAnalyzer
+from pathlib import Path
 
 import time
 from dataclasses import dataclass
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument, load_test_params, read_framework_windows
 
-
-
 @dataclass(frozen=True)
 class Case:
     idx: int
     send_break_ms: int
-
 
 def _parse_cases(scenario: dict) -> list[Case]:
     cases: list[Case] = []
@@ -27,7 +28,6 @@ def _parse_cases(scenario: dict) -> list[Case]:
             send_break_ms=int(host.get("send_break_ms", 50)),
         ))
     return cases
-
 
 def run(serial: SerialInstrument, test_params_yml=None):
     params = load_test_params(test_params_yml)
@@ -53,7 +53,7 @@ def run(serial: SerialInstrument, test_params_yml=None):
     aux.close()
     print(f"[PASS] rx_break_error: {len(cases)} case(s) completed")
 
-def decode(la: LogicAnalyzerInstrument,
+def decode(adapter: LogicAnalyzer, channels: dict, capture_path: Path,
            decode_start_ns: int | None = None,
            decode_end_ns: int | None = None,
            marker_baud: int = 115200, test_params_yml=None) -> None:
@@ -63,10 +63,9 @@ def decode(la: LogicAnalyzerInstrument,
     if not cases:
         return
 
-    dut_ch = la.channel(scenario.get("dut", {}).get("channel", "uart1_rx"))
+    dut_ch = channels.get(scenario.get("dut", {}).get("channel", "uart1_rx"))
 
-    windows = read_framework_windows(
-        la, "usart_rx_break_error",
+    windows = read_framework_windows(adapter, channels, capture_path, "usart_rx_break_error",
         decode_start_ns=decode_start_ns, decode_end_ns=decode_end_ns,
         marker_baud=marker_baud,
     )
@@ -75,7 +74,7 @@ def decode(la: LogicAnalyzerInstrument,
     for c in cases:
         assert c.idx in window_by_idx, f"CASE {c.idx}: window missing"
         w = window_by_idx[c.idx]
-        edges = la.read_digital_edges(dut_ch, start_ns=w.start_ns, end_ns=w.end_ns)
+        edges = adapter.read_digital_edges(capture_path, dut_ch, start_ns=w.start_ns, end_ns=w.end_ns)
         # A break is a sustained low level. Find the longest low interval.
         min_break_ns = c.send_break_ms * 1_000_000
         if len(edges) >= 2:

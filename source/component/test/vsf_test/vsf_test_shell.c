@@ -1,7 +1,17 @@
-#include "vsf.h"
-#include "vsf_board.h"
-#include "component/test/vsf_test/vsf_test.h"
+#include "./vsf_test.h"
 
+#if VSF_USE_TEST == ENABLED
+
+#include "vsf.h"
+#if defined(__has_include)
+#   if __has_include("vsf_board.h")
+#       include "vsf_board.h"
+#   endif
+#else
+#   include "vsf_board.h"
+#endif
+
+#include <stdlib.h>
 #include <string.h>
 
 #include "./vsf_test_shell.h"
@@ -78,7 +88,7 @@ static void __run_suite_against_instance(const vsf_test_suite_t *suite,
     vsf_test_hw_config(suite->peripheral_type, inst, true);
 
     for (uint16_t ci = 0; ci < suite->case_count; ci++) {
-        vsf_test_result_t r = vsf_test_run_suite_case(suite, ci, inst);
+        vsf_test_result_t r = vsf_test_run_suite_case(suite, ci, inst, NULL);
         __count_result(r, pass, fail, skip);
     }
 
@@ -116,8 +126,15 @@ static void __run_suite_with_instances(vsf_test_shell_t *shell,
                        pass_all, fail_all, skip_all);
     } else {
         VSF_TEST_TRACE_INFO("suite ack: %s" VSF_TRACE_CFG_LINEEND, name);
-        vsf_test_run_suite(suite);
-        // vsf_test_run_suite discards per-case results — summary is printed by the suite
+        uint32_t pass = 0, fail = 0, skip = 0;
+        for (uint16_t ci = 0; ci < suite->case_count; ci++) {
+            vsf_test_result_t r = vsf_test_run_suite_case(suite, ci, NULL, NULL);
+            __count_result(r, &pass, &fail, &skip);
+        }
+#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
+        VSF_TEST_TRACE_INFO("%s:end" VSF_TRACE_CFG_LINEEND, suite->name);
+#endif
+        __print_summary(suite->case_count, pass, fail, skip);
     }
 }
 
@@ -177,7 +194,7 @@ static void __cmd_run_inst(vsf_test_shell_t *shell, const char *name)
     __run_suite_with_instances(shell, shell->suites[idx], name);
 }
 
-static void __cmd_run_case(vsf_test_shell_t *shell, const char *name, int case_idx)
+static void __cmd_run_case(vsf_test_shell_t *shell, const char *name, int case_idx, const char *params)
 {
     int idx = __find_suite_by_name(shell, name);
     if (idx < 0) {
@@ -189,11 +206,34 @@ static void __cmd_run_case(vsf_test_shell_t *shell, const char *name, int case_i
         VSF_TEST_TRACE_INFO("case not found: %d" VSF_TRACE_CFG_LINEEND, case_idx);
         return;
     }
-    VSF_TEST_TRACE_INFO("suite ack: %s.%d" VSF_TRACE_CFG_LINEEND, name, case_idx);
+    if (params != NULL && *params != '\0') {
+        VSF_TEST_TRACE_INFO("suite ack: %s.%d (%s)" VSF_TRACE_CFG_LINEEND, name, case_idx, params);
+    } else {
+        VSF_TEST_TRACE_INFO("suite ack: %s.%d" VSF_TRACE_CFG_LINEEND, name, case_idx);
+    }
 
-    vsf_test_result_t r = vsf_test_run_suite_case(suite, (uint16_t)case_idx, NULL);
+    const vsf_test_inst_t *inst = NULL;
+    vsf_peripheral_type_t pt = suite->peripheral_type;
+    for (uint8_t ii = 0; ii < shell->instance_count; ii++) {
+        if (shell->instances[ii].peripheral_type == pt) {
+            inst = &shell->instances[ii];
+            break;
+        }
+    }
+    if (inst != NULL) {
+        if (inst->name != NULL) {
+            VSF_TEST_TRACE_INFO("instance: %s" VSF_TRACE_CFG_LINEEND, inst->name);
+        }
+        vsf_test_hw_config(pt, inst, true);
+    }
+
+    vsf_test_result_t r = vsf_test_run_suite_case(suite, (uint16_t)case_idx, inst, params);
     uint32_t pass = 0, fail = 0, skip = 0;
     __count_result(r, &pass, &fail, &skip);
+
+    if (inst != NULL) {
+        vsf_test_hw_config(pt, inst, false);
+    }
 
     if (case_idx == (int)(suite->case_count - 1)) {
 #if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
@@ -202,6 +242,25 @@ static void __cmd_run_case(vsf_test_shell_t *shell, const char *name, int case_i
     }
 
     __print_summary(suite->case_count, pass, fail, skip);
+}
+
+static void __cmd_run_case_kv(vsf_test_shell_t *shell, char *args)
+{
+    char *name = args;
+    char *space = strchr(name, ' ');
+    if (space == NULL) {
+        vsf_trace_info("Usage: vsf-test run-case <name> <n> [key=val,...]" VSF_TRACE_CFG_LINEEND);
+        return;
+    }
+    *space = '\0';
+    char *n_str = space + 1;
+    char *params = strchr(n_str, ' ');
+    if (params != NULL) {
+        *params = '\0';
+        params++;
+    }
+    int n = atoi(n_str);
+    __cmd_run_case(shell, name, n, params);
 }
 
 static void __cmd_trace_level(vsf_test_shell_t *shell, const char *arg)
@@ -247,15 +306,16 @@ static void __dispatch(vsf_test_shell_t *shell, char *line)
     } else if (strncmp(rest, "run-inst ", 9) == 0) {
         __cmd_run_inst(shell, rest + 9);
     } else if (strncmp(rest, "run-case ", 9) == 0) {
-        char *name = rest + 9;
-        char *space = strrchr(name, ' ');
-        if (space == NULL) {
-            vsf_trace_info("Usage: vsf-test run-case <name> <n>" VSF_TRACE_CFG_LINEEND);
-            return;
+        __cmd_run_case_kv(shell, rest + 9);
+    } else if (strncmp(rest, "config ", 7) == 0) {
+        char *name = rest + 7;
+        char *space = strchr(name, ' ');
+        if (space != NULL) {
+            *space = '\0';
+            const char *kv = space + 1;
+            vsf_test_config_suite(vsf_container_of(shell, vsf_test_t, shell), name, kv);
+            VSF_TEST_TRACE_INFO("config: %s = %s" VSF_TRACE_CFG_LINEEND, name, kv);
         }
-        *space = '\0';
-        int n = atoi(space + 1);
-        __cmd_run_case(shell, name, n);
     } else if (strncmp(rest, "trace-level", 11) == 0) {
         const char *arg = rest + 11;
         while (*arg == ' ') { arg++; }
@@ -292,3 +352,5 @@ void vsf_test_shell_run(vsf_test_shell_t *shell)
         vsf_trace_info("> " VSF_TRACE_CFG_LINEEND);
     }
 }
+
+#endif

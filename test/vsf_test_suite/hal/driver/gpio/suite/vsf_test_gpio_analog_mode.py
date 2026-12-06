@@ -7,6 +7,7 @@ VSF_GPIO_ANALOG: input buffer off, output disabled, FUNCSEL=NULL. The
 firmware confirms read() returns 0 with pull-up or pull-down asserted —
 no external wiring needed.
 """
+from __future__ import annotations
 
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 

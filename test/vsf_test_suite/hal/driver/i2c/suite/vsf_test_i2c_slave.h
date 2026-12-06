@@ -66,9 +66,16 @@
 
 /*============================ TYPES =========================================*/
 
+typedef struct {
+    volatile vsf_i2c_irq_mask_t master_irq_mask;
+    volatile vsf_i2c_irq_mask_t slave_irq_mask;
+    uint8_t master_buf[VSF_TEST_I2C_SLAVE_MASTER_BUF_SIZE];
+    uint8_t slave_buf[VSF_TEST_I2C_SLAVE_SLAVE_BUF_SIZE];
+} __i2c_slave_state_t;
+
 #if VSF_TEST_I2C_SLAVE_ENABLE == ENABLED
 typedef struct {
-    i2c_slave_state_t i2c_slave_state;
+    __i2c_slave_state_t i2c_slave_state;
 } vsf_test_i2c_slave_data_t;
 #endif
 
