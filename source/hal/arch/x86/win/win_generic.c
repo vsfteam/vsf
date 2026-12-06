@@ -133,9 +133,26 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+// Device IRQs wait on their own Windows threads and switch to the CPU thread
+// for the interval between irq_start and irq_end. SWIs run entirely on the CPU.
+typedef struct vsf_arch_win_fiber_t {
+    vsf_arch_irq_thread_t *irq;
+    void *work;
+    void *carrier;
+    HANDLE resume;
+    HANDLE wait;
+    bool finished;
+} vsf_arch_win_fiber_t;
+#endif
+
 typedef struct vsf_arch_swi_ctx_t {
     implement(vsf_arch_irq_thread_t);
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+    vsf_arch_win_fiber_t swi_fiber;
+#else
     vsf_arch_irq_request_t request;
+#endif
     bool inited;
 
     vsf_irq_handler_t *handler;
@@ -159,11 +176,21 @@ typedef struct vsf_x86_t {
     vsf_dlist_t irq_list;
     vsf_dlist_t irq_rdy_list;
     vsf_arch_irq_thread_t *cur_thread;
+    vsf_arch_prio_t prio_base;
+    vsf_gint_state_t gint_state;
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+    struct {
+        vsf_arch_win_fiber_t por;
+        void *scheduler;
+        HANDLE wakeup;
+        HANDLE release;
+        bool sleeping;
+    } fiber;
+#else
     vsf_arch_irq_thread_t *cur_lock_owner;
     vsf_arch_irq_thread_t *lock_owner;
     vsf_arch_prio_t cur_priority;
-    vsf_arch_prio_t prio_base;
-    vsf_gint_state_t gint_state;
+#endif
 } vsf_x86_t;
 
 //! preempt_param
@@ -247,7 +274,7 @@ VSF_CAL_NO_INIT static vsf_x86_t __vsf_x86;
 
 /*============================ PROTOTYPES ====================================*/
 
-#if VSF_ARCH_CFG_NO_UNLOCKED_SUSPEND_EN == ENABLED
+#if (VSF_ARCH_CFG_NO_UNLOCKED_SUSPEND_EN == ENABLED) && (VSF_ARCH_CFG_FIBER_CPU != ENABLED)
 static void __vsf_arch_irq_pend(vsf_arch_irq_thread_t *irq_thread);
 #endif
 
@@ -293,6 +320,7 @@ static void __vsf_arch_bg_trace(int event, vsf_arch_irq_thread_t *caller_thread,
 }
 #endif
 
+#if VSF_ARCH_CFG_FIBER_CPU != ENABLED
 static vsf_arch_irq_thread_t * __vsf_arch_get_cur_irq_thread(void)
 {
     DWORD thread_id = GetCurrentThreadId();
@@ -304,6 +332,7 @@ static vsf_arch_irq_thread_t * __vsf_arch_get_cur_irq_thread(void)
     }
     return NULL;
 }
+#endif
 
 void __vsf_arch_trace_lock(void)
 {
@@ -323,6 +352,168 @@ void __vsf_arch_trace_unlock(void)
     LeaveCriticalSection(&__vsf_x86.trace_lock);
 }
 
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+static void __vsf_arch_lock(void)
+{
+    EnterCriticalSection(&__vsf_x86.lock);
+}
+
+static void __vsf_arch_unlock(void)
+{
+    LeaveCriticalSection(&__vsf_x86.lock);
+}
+
+static vsf_arch_irq_thread_t * __vsf_arch_get_cur_irq_thread(void)
+{
+    DWORD id = GetCurrentThreadId();
+    if (id == __vsf_x86.por_thread.thread_id) {
+        return __vsf_x86.cur_thread;
+    }
+    vsf_arch_irq_thread_t *irq = NULL;
+    __vsf_arch_lock();
+        __vsf_dlist_foreach_unsafe(vsf_arch_irq_thread_t, irq_node, &__vsf_x86.irq_list) {
+            if (_->thread_id == id) {
+                irq = _;
+                break;
+            }
+        }
+    __vsf_arch_unlock();
+    return irq;
+}
+
+static vsf_arch_irq_thread_t * __vsf_arch_fiber_pending(void)
+{
+    vsf_arch_irq_thread_t *irq = NULL;
+    vsf_dlist_queue_peek(vsf_arch_irq_thread_t, rdy_node, &__vsf_x86.irq_rdy_list, irq);
+    if (    (irq != NULL) && __vsf_x86.gint_state
+        &&  (irq->priority > __vsf_x86.prio_base)
+        &&  (irq->priority > __vsf_x86.cur_thread->priority)) {
+        return irq;
+    }
+    return NULL;
+}
+
+static void __vsf_arch_fiber_enqueue(vsf_arch_irq_thread_t *irq)
+{
+    __vsf_arch_lock();
+        if (!vsf_dlist_is_in(vsf_arch_irq_thread_t, rdy_node, &__vsf_x86.irq_rdy_list, irq)) {
+            vsf_dlist_insert(vsf_arch_irq_thread_t, rdy_node, &__vsf_x86.irq_rdy_list,
+                             irq, _->priority <= irq->priority);
+        }
+    __vsf_arch_unlock();
+}
+
+static void __vsf_arch_fiber_dispatch(void)
+{
+    if (GetCurrentThreadId() == __vsf_x86.por_thread.thread_id) {
+        __vsf_arch_lock();
+            bool ready = __vsf_arch_fiber_pending() != NULL;
+        __vsf_arch_unlock();
+        if (ready) {
+            SwitchToFiber(__vsf_x86.fiber.scheduler);
+        }
+    } else {
+        SetEvent(__vsf_x86.fiber.wakeup);
+    }
+}
+
+static VOID WINAPI __vsf_arch_fiber_schedule(void *param)
+{
+    VSF_UNUSED_PARAM(param);
+    while (1) {
+        // A carrier may resume its IRQ only after the CPU has left the work fiber.
+        if (__vsf_x86.fiber.release != NULL) {
+            SetEvent(__vsf_x86.fiber.release);
+            __vsf_x86.fiber.release = NULL;
+        }
+        vsf_arch_irq_thread_t *cur = __vsf_x86.cur_thread;
+        __vsf_arch_lock();
+            vsf_arch_irq_thread_t *next = __vsf_arch_fiber_pending();
+            if (next != NULL) {
+                vsf_dlist_remove(vsf_arch_irq_thread_t, rdy_node, &__vsf_x86.irq_rdy_list, next);
+                cur->state = VSF_ARCH_IRQ_STATE_ACTIVE;
+                next->prev = cur;
+                __vsf_x86.cur_thread = next;
+                __vsf_x86.fiber.sleeping = false;
+                __vsf_arch_bg_trace(VSF_ARCH_TRACE_PUSH, next, cur, next->priority, 0);
+                cur = next;
+            }
+            cur->state = VSF_ARCH_IRQ_STATE_FOREGROUND;
+        __vsf_arch_unlock();
+
+        vsf_arch_win_fiber_t *fiber = cur->fiber;
+        if ((fiber->wait != NULL) || __vsf_x86.fiber.sleeping) {
+            HANDLE events[2] = { __vsf_x86.fiber.wakeup, fiber->wait };
+            DWORD result = WaitForMultipleObjects(fiber->wait != NULL ? 2 : 1, events, FALSE, INFINITE);
+            if (result == WAIT_OBJECT_0 + 1) {
+                fiber->wait = NULL;
+            }
+        } else {
+            SwitchToFiber(fiber->work);
+        }
+    }
+}
+
+static bool __vsf_arch_fiber_cpu_init(void)
+{
+    vsf_arch_win_fiber_t *por = &__vsf_x86.fiber.por;
+    __vsf_x86.fiber.wakeup = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (__vsf_x86.fiber.wakeup == NULL) {
+        return false;
+    }
+    __vsf_x86.fiber.scheduler = CreateFiberEx(0, 0, FIBER_FLAG_FLOAT_SWITCH, __vsf_arch_fiber_schedule, NULL);
+    if (__vsf_x86.fiber.scheduler != NULL) {
+        por->work = ConvertThreadToFiberEx(NULL, FIBER_FLAG_FLOAT_SWITCH);
+        if (por->work != NULL) {
+            __vsf_x86.por_thread.fiber = por;
+            return true;
+        }
+        DeleteFiber(__vsf_x86.fiber.scheduler);
+    }
+    CloseHandle(__vsf_x86.fiber.wakeup);
+    return false;
+}
+
+static VOID WINAPI __vsf_arch_fiber_work(void *arg)
+{
+    vsf_arch_win_fiber_t *fiber = arg;
+    fiber->irq->fiber_entry(fiber->irq);
+    fiber->finished = true;
+    SwitchToFiber(fiber->carrier);
+}
+
+static DWORD WINAPI __vsf_arch_fiber_carrier(void *arg)
+{
+    vsf_arch_irq_thread_t *irq = arg;
+    vsf_arch_win_fiber_t fiber = { .irq = irq };
+    fiber.carrier = ConvertThreadToFiberEx(NULL, FIBER_FLAG_FLOAT_SWITCH);
+    fiber.resume = CreateEvent(NULL, FALSE, FALSE, NULL);
+    fiber.work = CreateFiberEx(0, 0, FIBER_FLAG_FLOAT_SWITCH, __vsf_arch_fiber_work, &fiber);
+    if ((fiber.carrier == NULL) || (fiber.resume == NULL) || (fiber.work == NULL)) {
+        if (fiber.work != NULL) {
+            DeleteFiber(fiber.work);
+        }
+        if (fiber.resume != NULL) {
+            CloseHandle(fiber.resume);
+        }
+        __vsf_arch_irq_fini(irq);
+        VSF_HAL_ASSERT(false);
+        return 1;
+    }
+    irq->fiber = &fiber;
+    SwitchToFiber(fiber.work);
+    while (!fiber.finished) {
+        // Publish only after the IRQ has switched off this OS thread.
+        __vsf_arch_fiber_enqueue(irq);
+        SetEvent(__vsf_x86.fiber.wakeup);
+        WaitForSingleObject(fiber.resume, INFINITE);
+        SwitchToFiber(fiber.work);
+    }
+    DeleteFiber(fiber.work);
+    CloseHandle(fiber.resume);
+    return 0;
+}
+#else
 static void __vsf_arch_lock(void)
 {
     // TODO: use EnterCriticalSection after stable
@@ -641,6 +832,7 @@ static void __vsf_arch_irq_deactivate(vsf_arch_irq_thread_t *irq_thread, bool is
 
     __vsf_arch_preempt(is_terminate ? VSF_ARCH_IRQ_PP_EXIT_SUSPEND : VSF_ARCH_IRQ_PP_EXIT_RUNNING);
 }
+#endif
 
 static void __vsf_arch_irq_set_priority(vsf_arch_irq_thread_t *irq_thread, vsf_arch_prio_t priority)
 {
@@ -661,6 +853,64 @@ static void __vsf_arch_irq_set_priority(vsf_arch_irq_thread_t *irq_thread, vsf_a
     __vsf_arch_unlock();
 }
 
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+void __vsf_arch_irq_init(vsf_arch_irq_thread_t *irq, char *name,
+                         vsf_arch_irq_entry_t entry, vsf_arch_prio_t priority)
+{
+    VSF_HAL_ASSERT((irq->thread == NULL) && (strlen(name) < sizeof(irq->name)));
+    strcpy((char *)irq->name, name);
+    vsf_dlist_init_node(vsf_arch_irq_thread_t, irq_node, irq);
+    vsf_dlist_init_node(vsf_arch_irq_thread_t, rdy_node, irq);
+    irq->priority = priority;
+    irq->state = VSF_ARCH_IRQ_STATE_IDLE;
+    irq->fiber_entry = entry;
+    irq->thread = CreateThread(NULL, 64 * 1024, __vsf_arch_fiber_carrier, irq,
+                               CREATE_SUSPENDED | STACK_SIZE_PARAM_IS_A_RESERVATION, &irq->thread_id);
+    if (irq->thread == NULL) {
+        VSF_HAL_ASSERT(false);
+        return;
+    }
+    __vsf_arch_lock();
+        vsf_dlist_add_to_head(vsf_arch_irq_thread_t, irq_node, &__vsf_x86.irq_list, irq);
+    __vsf_arch_unlock();
+    ResumeThread(irq->thread);
+}
+
+void __vsf_arch_irq_fini(vsf_arch_irq_thread_t *irq)
+{
+    __vsf_arch_lock();
+        vsf_dlist_remove(vsf_arch_irq_thread_t, irq_node, &__vsf_x86.irq_list, irq);
+        CloseHandle(irq->thread);
+        irq->thread = NULL;
+    __vsf_arch_unlock();
+}
+
+void __vsf_arch_irq_start(vsf_arch_irq_thread_t *irq)
+{
+    if (GetCurrentThreadId() != __vsf_x86.por_thread.thread_id) {
+        SwitchToFiber(irq->fiber->carrier);
+    }
+    VSF_HAL_ASSERT(irq == __vsf_x86.cur_thread);
+}
+
+void __vsf_arch_irq_end(vsf_arch_irq_thread_t *irq, bool is_terminate)
+{
+    VSF_UNUSED_PARAM(is_terminate);
+    VSF_HAL_ASSERT(irq == __vsf_x86.cur_thread);
+    if (irq == &__vsf_x86.por_thread) {
+        __vsf_x86.fiber.sleeping = true;
+    } else {
+        __vsf_arch_lock();
+            __vsf_x86.cur_thread = irq->prev;
+            irq->prev = NULL;
+            irq->state = VSF_ARCH_IRQ_STATE_BACKGROUND;
+            __vsf_x86.fiber.release = irq->fiber->resume;
+            __vsf_arch_bg_trace(VSF_ARCH_TRACE_POP, irq, __vsf_x86.cur_thread, 0, 0);
+        __vsf_arch_unlock();
+    }
+    SwitchToFiber(__vsf_x86.fiber.scheduler);
+}
+#else
 void __vsf_arch_irq_start(vsf_arch_irq_thread_t *irq_thread)
 {
     vsf_arch_trace_function("%s(irq_thread: 0x" VSF_TRACE_POINTER_HEX ")" VSF_TRACE_CFG_LINEEND,
@@ -720,6 +970,7 @@ void __vsf_arch_irq_init(vsf_arch_irq_thread_t *irq_thread, char *name,
 
     vsf_arch_trace_function("%s exited" VSF_TRACE_CFG_LINEEND, __FUNCTION__);
 }
+#endif
 
 vsf_arch_irq_thread_t * __vsf_arch_irq_get_cur(void)
 {
@@ -769,6 +1020,13 @@ void __vsf_arch_irq_request_pend(vsf_arch_irq_request_t *request)
             __FUNCTION__, request);
 
     VSF_HAL_ASSERT(request->is_inited);
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+    if (GetCurrentThreadId() == __vsf_x86.por_thread.thread_id) {
+        __vsf_x86.cur_thread->fiber->wait = request->event;
+        SwitchToFiber(__vsf_x86.fiber.scheduler);
+        return;
+    }
+#endif
     WaitForSingleObject(request->event, INFINITE);
 
     vsf_arch_trace_function("%s exited" VSF_TRACE_CFG_LINEEND, __FUNCTION__);
@@ -789,6 +1047,65 @@ void __vsf_arch_irq_request_send(vsf_arch_irq_request_t *request)
 /*----------------------------------------------------------------------------*
  * SWI Implementation                                                         *
  *----------------------------------------------------------------------------*/
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+static VOID WINAPI __vsf_arch_swi_fiber(void *arg)
+{
+    vsf_arch_swi_ctx_t *ctx = arg;
+    while (1) {
+        if (ctx->handler != NULL) {
+            ctx->handler(ctx->param);
+        }
+        __vsf_arch_irq_end(&ctx->use_as__vsf_arch_irq_thread_t, false);
+    }
+}
+
+vsf_err_t vsf_arch_swi_init(uint_fast8_t idx, vsf_arch_prio_t priority,
+                            vsf_swi_handler_t *handler, void *param)
+{
+    if (idx >= dimof(__vsf_x86.swi)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
+    vsf_arch_swi_ctx_t *ctx = &__vsf_x86.swi[idx];
+    if (!ctx->inited) {
+        vsf_arch_win_fiber_t *fiber = &ctx->swi_fiber;
+        fiber->work = CreateFiberEx(0, 0, FIBER_FLAG_FLOAT_SWITCH, __vsf_arch_swi_fiber, ctx);
+        if (fiber->work == NULL) {
+            return VSF_ERR_NOT_ENOUGH_RESOURCES;
+        }
+        ctx->fiber = fiber;
+        ctx->thread_id = __vsf_x86.por_thread.thread_id;
+        ctx->priority = priority;
+        sprintf((char *)ctx->name, "swi%d", (int)idx);
+        ctx->inited = true;
+    }
+    ctx->handler = handler;
+    ctx->param = param;
+    return VSF_ERR_NONE;
+}
+
+void vsf_arch_swi_trigger(uint_fast8_t idx)
+{
+    if ((idx >= dimof(__vsf_x86.swi)) || !__vsf_x86.swi[idx].inited) {
+        VSF_HAL_ASSERT(false);
+        return;
+    }
+    __vsf_arch_fiber_enqueue(&__vsf_x86.swi[idx].use_as__vsf_arch_irq_thread_t);
+    __vsf_arch_fiber_dispatch();
+}
+
+vsf_arch_prio_t vsf_set_base_priority(vsf_arch_prio_t priority)
+{
+    __vsf_arch_lock();
+        vsf_arch_prio_t orig = __vsf_x86.prio_base;
+        __vsf_x86.prio_base = priority;
+        __vsf_arch_bg_trace(VSF_ARCH_TRACE_STATUS, __vsf_arch_get_cur_irq_thread(), NULL, 0, 1);
+    __vsf_arch_unlock();
+    if (priority < orig) {
+        __vsf_arch_fiber_dispatch();
+    }
+    return orig;
+}
+#else
 static void __vsf_arch_swi_thread(void *arg)
 {
     vsf_arch_swi_ctx_t *ctx = arg;
@@ -903,6 +1220,8 @@ vsf_arch_prio_t vsf_set_base_priority(vsf_arch_prio_t priority)
 
 
 
+#endif
+
 /*! \note initialize architecture specific service
  *  \param none
  *  \retval true initialization succeeded.
@@ -923,16 +1242,24 @@ bool vsf_arch_low_level_init(void)
 #endif
 
     __vsf_x86.por_thread.thread_id = GetCurrentThreadId();
-    __vsf_x86.por_thread.thread = OpenThread(THREAD_ALL_ACCESS, false, __vsf_x86.por_thread.thread_id);
     __vsf_x86.por_thread.priority = vsf_arch_prio_invalid;
     strcpy((char *)__vsf_x86.por_thread.name, "por");
     __vsf_x86.por_thread.state = VSF_ARCH_IRQ_STATE_FOREGROUND;
-    __vsf_x86.cur_priority = vsf_arch_prio_invalid;
-    __vsf_x86.cur_thread = &__vsf_x86.por_thread;
     vsf_dlist_init(&__vsf_x86.irq_rdy_list);
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+    if (!__vsf_arch_fiber_cpu_init()) {
+        DeleteCriticalSection(&__vsf_x86.trace_lock);
+        DeleteCriticalSection(&__vsf_x86.lock);
+        return false;
+    }
+#else
+    __vsf_x86.por_thread.thread = OpenThread(THREAD_ALL_ACCESS, false, __vsf_x86.por_thread.thread_id);
+    __vsf_x86.cur_priority = vsf_arch_prio_invalid;
     vsf_dlist_insert(vsf_arch_irq_thread_t, rdy_node,
         &__vsf_x86.irq_rdy_list, &__vsf_x86.por_thread,
         _->priority <= vsf_arch_prio_invalid);
+#endif
+    __vsf_x86.cur_thread = &__vsf_x86.por_thread;
     vsf_dlist_add_to_head(vsf_arch_irq_thread_t, irq_node, &__vsf_x86.irq_list, &__vsf_x86.por_thread);
 
     return true;
@@ -949,6 +1276,22 @@ vsf_gint_state_t vsf_get_interrupt(void)
     return state;
 }
 
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t level)
+{
+    __vsf_arch_lock();
+        vsf_gint_state_t orig = __vsf_x86.gint_state;
+        __vsf_x86.gint_state = level;
+        if (orig != level) {
+            __vsf_arch_bg_trace(VSF_ARCH_TRACE_STATUS, __vsf_arch_get_cur_irq_thread(), NULL, 0, 0);
+        }
+    __vsf_arch_unlock();
+    if (level) {
+        __vsf_arch_fiber_dispatch();
+    }
+    return orig;
+}
+#else
 vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t level)
 {
     vsf_arch_trace_function("%s(level: %d)" VSF_TRACE_CFG_LINEEND, __FUNCTION__, level);
@@ -974,6 +1317,7 @@ vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t level)
     vsf_arch_trace_function("%s exited" VSF_TRACE_CFG_LINEEND, __FUNCTION__);
     return orig;
 }
+#endif
 
 vsf_gint_state_t vsf_disable_interrupt(void)
 {

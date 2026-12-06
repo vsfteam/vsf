@@ -47,6 +47,11 @@ extern "C" {
 #   define VSF_SYSTIMER_CFG_IMPL_MODE   VSF_SYSTIMER_IMPL_REQUEST_RESPONSE
 #endif
 
+// Run foreground IRQs cooperatively on one Windows thread.
+#ifndef VSF_ARCH_CFG_FIBER_CPU
+#   define VSF_ARCH_CFG_FIBER_CPU       DISABLED
+#endif
+
 #if     defined(__CPU_X86__)
 // x86 stack alignment is 8bytes
 #   define VSF_ARCH_STACK_ALIGN_BIT     3
@@ -207,8 +212,17 @@ vsf_class(vsf_arch_irq_thread_t) {
         __VSF_WIN_PUBLIC_CONST__ vsf_arch_prio_t priority;
         __VSF_WIN_PUBLIC_CONST__ vsf_arch_irq_thread_t *prev;     // call stack
         __VSF_WIN_PUBLIC_CONST__ vsf_arch_irq_state_t state;
-        __VSF_WIN_PUBLIC_CONST__ vsf_arch_irq_request_t *reply;
     )
+#if VSF_ARCH_CFG_FIBER_CPU == ENABLED
+    private_member(
+        struct vsf_arch_win_fiber_t *fiber;
+        vsf_arch_irq_entry_t fiber_entry;
+    )
+#else
+    private_member(
+        vsf_arch_irq_request_t *reply;
+    )
+#endif
 };
 #endif
 #undef __VSF_WIN_PUBLIC_CONST__
