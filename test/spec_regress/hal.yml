@@ -1834,6 +1834,17 @@ entries:
     expect: pass
     source: "test/quint/hal/README.md §4.1"
 
+  - id: hal_mux_i2c_fixed_same_cfg
+    repo: vsf
+    file: test/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_fixed_same_cfg
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/quint/hal/i2c/multiplex_i2c.qnt"
+
   - id: hal_mux_i2c_live_running
     repo: vsf
     file: test/quint/hal/i2c/multiplex_i2c.qnt
@@ -1978,6 +1989,50 @@ entries:
     backend: tlc
     expect: violation
     source: "test/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut9_foreign_irq_clear
+    repo: vsf
+    file: test/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut9_foreign_irq_clear
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut10_stale_isr_target
+    repo: vsf
+    file: test/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut10_stale_isr_target
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut11_fini_leaves_waiter
+    repo: vsf
+    file: test/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut11_fini_leaves_waiter
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut12_fini_no_handoff
+    repo: vsf
+    file: test/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut12_fini_no_handoff
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/quint/hal/i2c/multiplex_i2c.qnt"
 
   - id: hal_mux_i2c_conc_fixed
     repo: vsf

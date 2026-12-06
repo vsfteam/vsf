@@ -27,7 +27,10 @@ typedef struct mock_hw_i2c_t {
     vsf_i2c_irq_mask_t irq_en;
     bool req_active;
     bool bus_open;
+    uint32_t init_cnt;
     uint32_t req_started_cnt;
+    vsf_i2c_irq_mask_t irq_pending;
+    uint32_t irq_clear_cnt;
     uint16_t last_addr;
     vsf_i2c_cmd_t last_cmd;
     uint_fast16_t last_cnt;
@@ -51,6 +54,9 @@ typedef enum {
     I2C_OP_DISABLE_TOCTOU,
     I2C_OP_REINIT,
     I2C_OP_FINI_INIT,
+    I2C_OP_IRQ_CLEAR,
+    I2C_OP_FINI_QUEUED,
+    I2C_OP_INIT,
 } i2c_op_kind_t;
 
 typedef struct {
@@ -72,6 +78,7 @@ typedef enum {
 typedef struct {
     bool inited;
     bool enabled;
+    uint32_t clock_hz;
     vsf_i2c_irq_mask_t irq_mask;
     ref_i2c_state_t rstate;
     uint16_t req_addr;
@@ -93,6 +100,7 @@ static int s_inst_ids[MAX_INST] = { 0, 1, 2, 3 };
 static ref_i2c_inst_t s_ref[MAX_INST];
 static int s_num_inst = 2;
 static int s_ref_holder = -1;
+static int s_ref_inited_owner = -1;
 static int s_ref_wq[MAX_INST];
 static int s_ref_wq_len = 0;
 static bool s_ref_hw_active = false;
@@ -110,7 +118,7 @@ static bool s_toctou_fired = false;
 static char s_err_buf[256];
 
 static uint64_t s_stat_total_ops = 0;
-static uint64_t s_stat_kind[12];
+static uint64_t s_stat_kind[15];
 static uint64_t s_stat_cb_resub = 0;
 static uint64_t s_stat_cb_disable = 0;
 static uint64_t s_stat_queued_hits = 0;
@@ -122,6 +130,7 @@ static vsf_err_t hw_i2c_init(vsf_i2c_t *p, vsf_i2c_cfg_t *cfg)
     mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
     m->cfg = *cfg;
     m->irq_en = 0;
+    m->init_cnt++;
     return VSF_ERR_NONE;
 }
 
@@ -159,6 +168,15 @@ static void hw_i2c_irq_enable(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask)
 static void hw_i2c_irq_disable(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask)
 {
     ((mock_hw_i2c_t *)p)->irq_en &= ~mask;
+}
+
+static vsf_i2c_irq_mask_t hw_i2c_irq_clear(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask)
+{
+    mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
+    vsf_i2c_irq_mask_t cleared = m->irq_pending & mask;
+    m->irq_pending &= ~mask;
+    m->irq_clear_cnt++;
+    return cleared;
 }
 
 static vsf_i2c_status_t hw_i2c_status(vsf_i2c_t *p)
@@ -205,6 +223,7 @@ static const vsf_i2c_op_t s_hw_i2c_op = {
     .disable = hw_i2c_disable,
     .irq_enable = hw_i2c_irq_enable,
     .irq_disable = hw_i2c_irq_disable,
+    .irq_clear = hw_i2c_irq_clear,
     .status = hw_i2c_status,
     .master_request = hw_i2c_master_req,
     .master_get_transferred_count = hw_i2c_get_cnt,
@@ -274,6 +293,7 @@ static void user_i2c_cb(void *target, vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t mas
                 s_ref[id].saved_cnt = 0;
                 if (s_ref_holder == -1 || s_ref_holder == id) {
                     s_ref_holder = id;
+                    s_ref_inited_owner = id;
                     s_ref[id].rstate = IRS_RUNNING;
                     s_ref_hw_active = true;
                 } else {
@@ -290,6 +310,7 @@ static void user_i2c_cb(void *target, vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t mas
                 int next = ref_wq_pop();
                 s_ref_holder = next;
                 if (next != -1) {
+                    s_ref_inited_owner = next;
                     s_ref[next].rstate = IRS_RUNNING;
                     s_ref_hw_active = true;
                 } else {
@@ -322,6 +343,7 @@ static void toctou_preempt_hook(void)
         s_ref[pid].req_cnt = 2;
         s_ref[pid].saved_cnt = 0;
         s_ref_holder = pid;
+        s_ref_inited_owner = pid;
         s_ref[pid].rstate = IRS_RUNNING;
         s_ref_hw_active = true;
         s_toctou_fired = true;
@@ -337,6 +359,7 @@ static void env_reset(int num_inst)
     memset(s_inst, 0, sizeof(s_inst));
     memset(s_ref, 0, sizeof(s_ref));
     s_ref_holder = -1;
+    s_ref_inited_owner = 0;
     s_ref_wq_len = 0;
     s_ref_hw_active = false;
     s_ref_stale_stop = false;
@@ -354,13 +377,14 @@ static void env_reset(int num_inst)
         *(vsf_multiplexer_i2c_t **)&s_inst[i].multiplexer = &s_mux;
         vsf_i2c_cfg_t cfg = {
             .mode = VSF_I2C_MODE_MASTER,
-            .clock_hz = 100000u + (uint32_t)i * 50000u,
+            .clock_hz = (i & 1) ? 400000u : 100000u,
             .isr = { .handler_fn = user_i2c_cb, .target_ptr = &s_inst_ids[i] },
         };
         vsf_i2c_init(&s_inst[i].use_as__vsf_i2c_t, &cfg);
         vsf_i2c_enable(&s_inst[i].use_as__vsf_i2c_t);
         s_ref[i].inited = true;
         s_ref[i].enabled = true;
+        s_ref[i].clock_hz = cfg.clock_hz;
         s_ref[i].rstate = IRS_NONE;
     }
 }
@@ -458,6 +482,13 @@ static const char *check_invariants(void)
     if (s_ref_holder >= 0 && s_mux.inited_m_i2c != &s_inst[s_ref_holder]) {
         snprintf(s_err_buf, sizeof(s_err_buf),
                  "invStructural: req_m_i2c=%d but inited_m_i2c mismatch", s_ref_holder);
+        return s_err_buf;
+    }
+    vsf_multiplex_i2c_t *expect_inited = s_ref_inited_owner >= 0 ? &s_inst[s_ref_inited_owner] : NULL;
+    if (s_mux.inited_m_i2c != expect_inited) {
+        snprintf(s_err_buf, sizeof(s_err_buf),
+                 "invStructural: inited_m_i2c=%p expected=%p (ref_inited=%d)",
+                 (void *)s_mux.inited_m_i2c, (void *)expect_inited, s_ref_inited_owner);
         return s_err_buf;
     }
 
@@ -585,6 +616,7 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
         if (inject_hw_err) {
             s_hw.next_req_err = VSF_ERR_BUSY;
         }
+        uint32_t init_before = s_hw.init_cnt;
         vsf_err_t err = vsf_i2c_master_request(&s_inst[id].use_as__vsf_i2c_t, addr, cmd, cnt, s_ref[id].buf);
 
         if (!is_self_open && !with_start) {
@@ -602,6 +634,7 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
                          "invRefinesContract: HW master_request error was discarded");
                 return s_err_buf;
             }
+            s_ref_inited_owner = id;
             s_ref[id].saved_cnt = 0;
             s_ref[id].rstate = IRS_NONE;
             break;
@@ -617,7 +650,18 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
         s_ref[id].req_cnt = cnt;
         s_ref[id].saved_cnt = 0;
         if (s_ref_holder == -1 || is_self_open) {
+            if (!is_self_open) {
+                bool same_cfg = (s_ref_inited_owner >= 0) && (s_ref[s_ref_inited_owner].clock_hz == s_ref[id].clock_hz);
+                uint32_t expect_delta = same_cfg ? 0u : 1u;
+                if (s_hw.init_cnt != init_before + expect_delta) {
+                    snprintf(s_err_buf, sizeof(s_err_buf),
+                             "invConfigReuse: inst %d init_cnt delta=%u expected=%u (prev_inited=%d)",
+                             id, s_hw.init_cnt - init_before, expect_delta, s_ref_inited_owner);
+                    return s_err_buf;
+                }
+            }
             s_ref_holder = id;
+            s_ref_inited_owner = id;
             s_ref[id].rstate = IRS_RUNNING;
             s_ref_hw_active = true;
         } else {
@@ -646,9 +690,12 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
         uint32_t prev_cb = s_ref[h].cb_cpl_cnt;
         bool expect_cb = (s_ref[h].irq_mask & VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE) != 0;
         s_ref[h].saved_cnt = (uint16_t)s_hw.transferred_cnt;
+        int handoff_next = -1;
+        uint32_t init_before = s_hw.init_cnt;
         if (has_stop) {
             s_ref[h].rstate = IRS_DONE_CPL;
             int next = ref_wq_pop();
+            handoff_next = next;
             s_ref_holder = next;
             if (next != -1) {
                 s_ref[next].rstate = IRS_RUNNING;
@@ -675,11 +722,27 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
             s_cb_action_mode = 0;
         }
 
+        bool expected_handoff_same_cfg = false;
+        if (handoff_next != -1) {
+            expected_handoff_same_cfg = (s_ref_inited_owner >= 0) && (s_ref[s_ref_inited_owner].clock_hz == s_ref[handoff_next].clock_hz);
+            s_ref_inited_owner = handoff_next;
+        }
+
         vsf_i2c_irq_mask_t active = s_hw.irq_en & VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE;
         if (active && s_hw.cfg.isr.handler_fn != NULL) {
             s_hw.cfg.isr.handler_fn(s_hw.cfg.isr.target_ptr, &s_hw.use_as__vsf_i2c_t, active);
         }
         s_cb_action_mode = 0;
+
+        if (handoff_next != -1 && !s_cb_did_action) {
+            uint32_t expect_delta = expected_handoff_same_cfg ? 0u : 1u;
+            if (s_hw.init_cnt != init_before + expect_delta) {
+                snprintf(s_err_buf, sizeof(s_err_buf),
+                         "invConfigReuse: CPL handoff to %d init_cnt delta=%u expected=%u",
+                         handoff_next, s_hw.init_cnt - init_before, expect_delta);
+                return s_err_buf;
+            }
+        }
 
         if (s_ref[h].cb_cpl_cnt != prev_cb + (expect_cb ? 1u : 0u)) {
             snprintf(s_err_buf, sizeof(s_err_buf),
@@ -713,6 +776,7 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
         s_ref[h].saved_cnt = (uint16_t)partial;
         s_ref[h].rstate = IRS_DONE_ERR;
         int next = ref_wq_pop();
+        uint32_t init_before = s_hw.init_cnt;
         s_ref_holder = next;
         if (next != -1) {
             s_ref[next].rstate = IRS_RUNNING;
@@ -732,11 +796,27 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
             s_cb_action_mode = 0;
         }
 
+        bool expected_handoff_same_cfg = false;
+        if (next != -1) {
+            expected_handoff_same_cfg = (s_ref_inited_owner >= 0) && (s_ref[s_ref_inited_owner].clock_hz == s_ref[next].clock_hz);
+            s_ref_inited_owner = next;
+        }
+
         vsf_i2c_irq_mask_t active = s_hw.irq_en & err_bit;
         if (active && s_hw.cfg.isr.handler_fn != NULL) {
             s_hw.cfg.isr.handler_fn(s_hw.cfg.isr.target_ptr, &s_hw.use_as__vsf_i2c_t, active);
         }
         s_cb_action_mode = 0;
+
+        if (next != -1 && !s_cb_did_action) {
+            uint32_t expect_delta = expected_handoff_same_cfg ? 0u : 1u;
+            if (s_hw.init_cnt != init_before + expect_delta) {
+                snprintf(s_err_buf, sizeof(s_err_buf),
+                         "invConfigReuse: ERR handoff to %d init_cnt delta=%u expected=%u",
+                         next, s_hw.init_cnt - init_before, expect_delta);
+                return s_err_buf;
+            }
+        }
 
         if (s_ref[h].cb_err_cnt != prev_cb + (expect_cb ? 1u : 0u)) {
             snprintf(s_err_buf, sizeof(s_err_buf),
@@ -828,6 +908,7 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
             int next = ref_wq_pop();
             s_ref_holder = next;
             if (next != -1) {
+                s_ref_inited_owner = next;
                 s_ref[next].rstate = IRS_RUNNING;
                 s_ref_hw_active = true;
             } else {
@@ -892,6 +973,7 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
                      id, (int)err, (unsigned)s_mux.init_mask);
             return s_err_buf;
         }
+        s_ref[id].clock_hz = cfg.clock_hz;
         s_ref[id].saved_cnt = 0;
         s_ref[id].rstate = IRS_NONE;
         break;
@@ -905,6 +987,22 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
         s_ref[id].inited = false;
         s_ref[id].rstate = IRS_NONE;
         s_ref[id].saved_cnt = 0;
+        if (s_ref_inited_owner == id) {
+            s_ref_inited_owner = -1;
+            if (s_mux.inited_m_i2c != NULL) {
+                snprintf(s_err_buf, sizeof(s_err_buf),
+                         "invNoDanglingInited: fini(inst=%d) left inited_m_i2c=%p",
+                         id, (void *)s_mux.inited_m_i2c);
+                return s_err_buf;
+            }
+        }
+        bool any_inited = false;
+        for (int i = 0; i < s_num_inst; ++i) {
+            if (s_ref[i].inited) {
+                any_inited = true;
+                break;
+            }
+        }
         vsf_i2c_cfg_t cfg = {
             .mode = VSF_I2C_MODE_MASTER,
             .clock_hz = 100000u,
@@ -917,6 +1015,93 @@ static const char *exec_op(const i2c_op_t *op, bool count_stats)
             return s_err_buf;
         }
         s_ref[id].inited = true;
+        s_ref[id].clock_hz = cfg.clock_hz;
+        if (!any_inited) {
+            s_ref_inited_owner = id;
+        }
+        break;
+    }
+
+    case I2C_OP_IRQ_CLEAR: {
+        if (!s_ref[id].inited) {
+            return NULL;
+        }
+        vsf_i2c_irq_mask_t bit = (op->arg & 1u)
+            ? VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE
+            : VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT;
+        s_hw.irq_pending |= bit;
+        vsf_i2c_irq_mask_t cleared = vsf_i2c_irq_clear(&s_inst[id].use_as__vsf_i2c_t, bit);
+        bool allow = (s_ref_holder == -1) || (s_ref_holder == id);
+        if (allow) {
+            if (cleared != bit || (s_hw.irq_pending & bit) != 0) {
+                snprintf(s_err_buf, sizeof(s_err_buf),
+                         "invIrqClear: owner/idle inst %d failed to clear 0x%x (cleared=0x%x)",
+                         id, (unsigned)bit, (unsigned)cleared);
+                return s_err_buf;
+            }
+        } else {
+            if (cleared != 0 || (s_hw.irq_pending & bit) == 0) {
+                snprintf(s_err_buf, sizeof(s_err_buf),
+                         "invIrqClear: non-owner inst %d cleared holder %d IRQ 0x%x",
+                         id, s_ref_holder, (unsigned)bit);
+                return s_err_buf;
+            }
+        }
+        s_hw.irq_pending &= ~bit;
+        break;
+    }
+
+    case I2C_OP_FINI_QUEUED: {
+        if (!s_ref[id].inited || s_ref[id].rstate != IRS_QUEUED) {
+            return NULL;
+        }
+        vsf_i2c_fini(&s_inst[id].use_as__vsf_i2c_t);
+        s_ref[id].inited = false;
+        s_ref[id].enabled = false;
+        s_ref[id].rstate = IRS_NONE;
+        s_ref[id].saved_cnt = 0;
+        if (s_ref_inited_owner == id) {
+            s_ref_inited_owner = -1;
+        }
+        int new_len = 0;
+        for (int i = 0; i < s_ref_wq_len; ++i) {
+            if (s_ref_wq[i] != id) {
+                s_ref_wq[new_len++] = s_ref_wq[i];
+            }
+        }
+        s_ref_wq_len = new_len;
+        break;
+    }
+
+    case I2C_OP_INIT: {
+        if (s_ref[id].inited) {
+            return NULL;
+        }
+        bool any_inited = false;
+        for (int i = 0; i < s_num_inst; ++i) {
+            if (s_ref[i].inited) {
+                any_inited = true;
+                break;
+            }
+        }
+        vsf_i2c_cfg_t cfg = {
+            .mode = VSF_I2C_MODE_MASTER,
+            .clock_hz = (op->arg & 1u) ? 400000u : 100000u,
+            .isr = { .handler_fn = user_i2c_cb, .target_ptr = &s_inst_ids[id] },
+        };
+        vsf_err_t err = vsf_i2c_init(&s_inst[id].use_as__vsf_i2c_t, &cfg);
+        if (err != VSF_ERR_NONE) {
+            snprintf(s_err_buf, sizeof(s_err_buf),
+                     "invStructural: init(inst=%d) failed err=%d", id, (int)err);
+            return s_err_buf;
+        }
+        s_ref[id].inited = true;
+        s_ref[id].clock_hz = cfg.clock_hz;
+        s_ref[id].saved_cnt = 0;
+        s_ref[id].rstate = IRS_NONE;
+        if (!any_inited) {
+            s_ref_inited_owner = id;
+        }
         break;
     }
     }
@@ -929,7 +1114,7 @@ static const char *op_name(i2c_op_kind_t k)
     static const char *const names[] = {
         "REQUEST", "HW_CPL", "HW_ERR", "LATE_STOP_DETECT", "IRQ_EN",
         "IRQ_DIS", "REENTER_QUEUED", "DISABLE", "ENABLE", "DISABLE_TOCTOU",
-        "REINIT", "FINI_INIT",
+        "REINIT", "FINI_INIT", "IRQ_CLEAR", "FINI_QUEUED", "INIT",
     };
     return names[k];
 }
@@ -1172,6 +1357,52 @@ static bool run_directed_tests(void)
         }
     }
 
+    {
+        const i2c_op_t seq[] = {
+            { I2C_OP_IRQ_EN, 0, 0, 0 },
+            { I2C_OP_IRQ_EN, 2, 0, 0 },
+            { I2C_OP_REQUEST, 0, 2, 3 },
+            { I2C_OP_IRQ_CLEAR, 2, 0, 0 },
+            { I2C_OP_REQUEST, 2, 2, 3 },
+            { I2C_OP_IRQ_CLEAR, 2, 1, 0 },
+            { I2C_OP_IRQ_CLEAR, 0, 1, 0 },
+            { I2C_OP_HW_CPL, 0, 0, 0 },
+            { I2C_OP_HW_CPL, 0, 0, 0 },
+        };
+        size_t fi = 0;
+        const char *e = replay_seq(3, seq, sizeof(seq) / sizeof(seq[0]), &fi);
+        if (e != NULL) {
+            printf("FAIL directed_reuse_and_irq_clear step=%zu: %s\n", fi, e);
+            ok = false;
+        } else {
+            printf("PASS directed_reuse_and_irq_clear\n");
+        }
+    }
+
+    {
+        const i2c_op_t seq[] = {
+            { I2C_OP_IRQ_EN, 0, 0, 0 },
+            { I2C_OP_IRQ_EN, 1, 0, 0 },
+            { I2C_OP_IRQ_EN, 2, 0, 0 },
+            { I2C_OP_REQUEST, 0, 2, 3 },
+            { I2C_OP_REQUEST, 1, 2, 3 },
+            { I2C_OP_REQUEST, 2, 2, 3 },
+            { I2C_OP_FINI_QUEUED, 1, 0, 0 },
+            { I2C_OP_HW_CPL, 0, 0, 0 },
+            { I2C_OP_HW_CPL, 0, 0, 0 },
+            { I2C_OP_INIT, 1, 0, 0 },
+            { I2C_OP_ENABLE, 1, 0, 0 },
+        };
+        size_t fi = 0;
+        const char *e = replay_seq(3, seq, sizeof(seq) / sizeof(seq[0]), &fi);
+        if (e != NULL) {
+            printf("FAIL directed_fini_queued step=%zu: %s\n", fi, e);
+            ok = false;
+        } else {
+            printf("PASS directed_fini_queued\n");
+        }
+    }
+
     return ok;
 }
 
@@ -1206,22 +1437,28 @@ static bool run_random_suite(const char *name, uint32_t seed, int num_inst, size
             op.flags = (uint8_t)(((fl % 8u) == 0u) ? 1u : 0u);
         } else if (pick < 72u) {
             op.kind = I2C_OP_LATE_STOP_DETECT;
-        } else if (pick < 78u) {
+        } else if (pick < 77u) {
             op.kind = I2C_OP_IRQ_EN;
-        } else if (pick < 84u) {
+        } else if (pick < 82u) {
             op.kind = I2C_OP_IRQ_DIS;
+        } else if (pick < 85u) {
+            op.kind = I2C_OP_IRQ_CLEAR;
         } else if (pick < 88u) {
             op.kind = I2C_OP_REENTER_QUEUED;
-        } else if (pick < 92u) {
+        } else if (pick < 91u) {
             op.kind = I2C_OP_DISABLE;
-        } else if (pick < 96u) {
+        } else if (pick < 94u) {
             op.kind = I2C_OP_ENABLE;
-        } else if (pick < 98u) {
+        } else if (pick < 96u) {
             op.kind = I2C_OP_DISABLE_TOCTOU;
-        } else if (pick < 99u) {
+        } else if (pick < 97u) {
             op.kind = I2C_OP_REINIT;
-        } else {
+        } else if (pick < 98u) {
             op.kind = I2C_OP_FINI_INIT;
+        } else if (pick < 99u) {
+            op.kind = I2C_OP_FINI_QUEUED;
+        } else {
+            op.kind = I2C_OP_INIT;
         }
 
         trace[s] = op;
