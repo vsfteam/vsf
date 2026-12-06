@@ -66,6 +66,10 @@ jobs:
             echo "Validating $m"
             python3 test/spec_regress/spec_regress.py "$m" --repo-root . --list > /dev/null
           done
+          python3 test/spec_regress/spec_regress.py test/spec_regress/hal.yml \
+            --repo-root . \
+            --only-file test/spec_regress/hal_smoke.txt \
+            --list > /dev/null
 
       - name: Run PR TLC smoke (positive + representative mutations)
         run: |
@@ -73,7 +77,7 @@ jobs:
             --repo-root . \
             --log-dir build/spec_regress_logs \
             --timeout 180 \
-            --only hal_i2c_abstract_bus,hal_spi_abstract_bus,hal_adc_conc_protected,hal_dac_conc_protected,hal_i2s_conc_protected,hal_flash_conc_fixed,hal_eth_conc_fixed,hal_dma_conc_fixed,hal_pwm_conc_fixed,hal_gpio_conc_fixed,hal_f2r_usart_conc_fixed,hal_f2r_spi_conc_fixed,hal_exti_gpio_conc_fixed,hal_mreq_i2c_conc_fixed,hal_i2c_mut1_spurious_stop,hal_i2c_mut2_dual_cpl_err
+            --only-file test/spec_regress/hal_smoke.txt
 
       - name: Build C driver ITF replay harness (ASan + UBSan)
         run: |

@@ -579,6 +579,12 @@ def main():
         help="Filter entries by substring or glob (comma-separated or repeatable).",
     )
     parser.add_argument(
+        "--only-file",
+        action="append",
+        default=[],
+        help="Path to newline-delimited filter list (# comments and blank lines ignored).",
+    )
+    parser.add_argument(
         "--list",
         action="store_true",
         help="List matched entries without running quint.",
@@ -632,6 +638,21 @@ def main():
         for tok in item.split(","):
             tok = tok.strip()
             if tok:
+                filters.append(tok)
+    for list_path in args.only_file:
+        raw_list = pathlib.Path(list_path).read_text(encoding="utf-8")
+        for lineno, raw_line in enumerate(raw_list.splitlines(), 1):
+            cleaned = _strip_comment(raw_line).strip()
+            if not cleaned:
+                continue
+            for tok in cleaned.split(","):
+                tok = tok.strip()
+                if not tok:
+                    continue
+                if not any(matches_only(e, [tok]) for e in all_entries):
+                    raise ValueError(
+                        f"{list_path}:{lineno}: filter {tok!r} matched no entries in {args.manifest}"
+                    )
                 filters.append(tok)
 
     matched = [e for e in all_entries if matches_only(e, filters)]
