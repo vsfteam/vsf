@@ -1,0 +1,37 @@
+/*****************************************************************************
+ *   Copyright(C)2009-2022 by VSF Team                                       *
+ *                                                                           *
+ *  Licensed under the Apache License, Version 2.0 (the "License");          *
+ *  you may not use this file except in compliance with the License.         *
+ *  You may obtain a copy of the License at                                  *
+ *                                                                           *
+ *     http://www.apache.org/licenses/LICENSE-2.0                            *
+ *                                                                           *
+ *  Unless required by applicable law or agreed to in writing, software      *
+ *  distributed under the License is distributed on an "AS IS" BASIS,        *
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. *
+ *  See the License for the specific language governing permissions and      *
+ *  limitations under the License.                                           *
+ *                                                                           *
+ ****************************************************************************/
+
+//! \note User Level Application Configuration (Bare-Arch IMPL_NONE Mode)
+
+#ifndef __VSF_USR_CFG_H__
+#define __VSF_USR_CFG_H__
+
+/*============================ INCLUDES ======================================*/
+
+#define VSF_HAL_USE_DEBUG_STREAM                        DISABLED
+#include "vsf_board_cfg.h"
+
+/*============================ MACROS ========================================*/
+
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_SIMPLE_STREAM                           DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#endif
+/* EOF */

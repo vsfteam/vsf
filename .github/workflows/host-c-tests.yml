@@ -163,3 +163,32 @@ jobs:
           $labelArgs = if ($mod -ne "all") { @("-L", $mod) } else { @() }
           ctest --test-dir build/win --output-on-failure -j 4 @labelArgs
           exit $LASTEXITCODE
+
+  cortex-m-qemu:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up ARM GNU Toolchain
+        uses: carlosperate/arm-none-eabi-gcc-action@v1.14.1
+        with:
+          release: 'latest'
+
+      - name: Install QEMU and build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y qemu-system-arm ninja-build cmake
+
+      - name: Build and run Cortex-M QEMU suites
+        run: |
+          MOD="${{ inputs.module || 'all' }}"
+          if [ "$MOD" != "all" ] && [ "$MOD" != "hal" ]; then
+            echo "No Cortex-M QEMU suites for module=$MOD"
+            exit 0
+          fi
+          cmake -S test/module/hal/arch/arm/cortex-m -B build/cm_qemu -G Ninja
+          cmake --build build/cm_qemu -j $(nproc)
+          ctest --test-dir build/cm_qemu --output-on-failure -V
