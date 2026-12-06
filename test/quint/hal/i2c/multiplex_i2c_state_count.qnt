@@ -1,6 +1,6 @@
 module multiplex_i2c_state_count {
   import i2c_abstract_bus_types.* from "./i2c_abstract_bus"
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0).* from "./multiplex_i2c"
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).* from "./multiplex_i2c"
 
   action stepNoIrq = any {
     actInit(0),
@@ -67,7 +67,7 @@ module multiplex_i2c_state_count {
     ((a1.rState == "running" or a1.rState == "open") iff (rh == 1)),
     ((a0.rState == "queued") iff (w == 0)),
     ((a1.rState == "queued") iff (w == 1)),
-    ((a0.inited or a1.inited) iff (ih != -1)),
+    (ih != -1 implies (a0.inited or a1.inited)),
     (ih == 0 implies a0.inited),
     (ih == 1 implies a1.inited),
     (rh != -1 implies ih == rh),
@@ -131,6 +131,7 @@ module multiplex_i2c_state_count {
       hwTransferred' = htr,
       hwIrqCplEn' = hirq,
       hwIrqErrEn' = hirq,
+      hwIsrTarget' = -1,
       hwStalled' = false,
       staleStopPending' = ssp,
       staleStopOwner' = sso,
@@ -174,6 +175,7 @@ module multiplex_i2c_state_count {
       hwTransferred' = htr,
       hwIrqCplEn' = hirq,
       hwIrqErrEn' = hirq,
+      hwIsrTarget' = -1,
       hwStalled' = false,
       staleStopPending' = ssp,
       staleStopOwner' = sso,
@@ -190,7 +192,7 @@ module multiplex_i2c_state_count {
     v0' = v0, v1' = v1, reqHolder' = reqHolder, initedHolder' = initedHolder, waiter' = waiter,
     muxIrqCpl' = muxIrqCpl, muxIrqErr' = muxIrqErr, hwEnabled' = hwEnabled, hwBus' = hwBus,
     hwReqActive' = hwReqActive, hwReqStop' = hwReqStop, hwTransferred' = hwTransferred,
-    hwIrqCplEn' = hwIrqCplEn, hwIrqErrEn' = hwIrqErrEn, hwStalled' = hwStalled,
+    hwIrqCplEn' = hwIrqCplEn, hwIrqErrEn' = hwIrqErrEn, hwIsrTarget' = hwIsrTarget, hwStalled' = hwStalled,
     staleStopPending' = staleStopPending, staleStopOwner' = staleStopOwner, staleStopEpoch' = staleStopEpoch,
     lastReject' = lastReject, lastCbResubmit' = lastCbResubmit, staleViolation' = staleViolation,
     wireOk' = wireOk, refineOk' = refineOk,

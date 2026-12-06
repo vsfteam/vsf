@@ -67,7 +67,7 @@ static vsf_err_t __m_i2c_init(vsf_multiplex_i2c_t *m_i2c_ptr)
 
     vsf_i2c_cfg_t cfg = m_i2c_ptr->cfg;
     cfg.isr.handler_fn = __i2c_isr_handler;
-    cfg.isr.target_ptr = m_i2c_ptr;
+    cfg.isr.target_ptr = multiplexer;
     vsf_err_t result = vsf_i2c_init(multiplexer->i2c_ptr, &cfg);
 
     if (result != VSF_ERR_NONE) {
@@ -89,6 +89,17 @@ static vsf_err_t __m_i2c_reconfig_and_request(vsf_multiplex_i2c_t *m_i2c_ptr, bo
     VSF_HAL_ASSERT(NULL != multiplexer);
 
     vsf_err_t result = VSF_ERR_NONE;
+
+    vsf_protect_t state = vsf_multiplex_i2c_protect();
+    vsf_multiplex_i2c_t *current = multiplexer->inited_m_i2c;
+    if (is_init && (current != NULL) && (current != m_i2c_ptr)
+    &&  (current->cfg.clock_hz == m_i2c_ptr->cfg.clock_hz)
+    &&  (current->cfg.mode == m_i2c_ptr->cfg.mode)
+    &&  (current->cfg.isr.prio == m_i2c_ptr->cfg.isr.prio)) {
+        multiplexer->inited_m_i2c = m_i2c_ptr;
+        is_init = false;
+    }
+    vsf_multiplex_i2c_unprotect(state);
 
     if (is_init) {
         if (multiplexer->irq_mask != 0) {
@@ -145,10 +156,15 @@ static vsf_err_t __m_i2c_reconfig_and_request(vsf_multiplex_i2c_t *m_i2c_ptr, bo
 
 static void __i2c_isr_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
 {
-    vsf_multiplex_i2c_t *m_i2c_ptr = (vsf_multiplex_i2c_t *)target_ptr;
-    VSF_HAL_ASSERT(NULL != m_i2c_ptr);
-    vsf_multiplexer_i2c_t * const multiplexer = m_i2c_ptr->multiplexer;
+    vsf_multiplexer_i2c_t * const multiplexer = (vsf_multiplexer_i2c_t *)target_ptr;
     VSF_HAL_ASSERT(NULL != multiplexer);
+
+    vsf_protect_t state = vsf_multiplex_i2c_protect();
+    vsf_multiplex_i2c_t *m_i2c_ptr = multiplexer->req_m_i2c;
+    vsf_multiplex_i2c_unprotect(state);
+    if (NULL == m_i2c_ptr) {
+        return;
+    }
 
     // UM10204 p10:
     //   When SDA remains HIGH during this ninth clock pulse, this is defined as the Not
@@ -174,7 +190,7 @@ static void __i2c_isr_handler(void *target_ptr, vsf_i2c_t *i2c_ptr, vsf_i2c_irq_
      || (((irq_mask & cpl_irq_mask) != 0) && (m_i2c_ptr->request.cmd & VSF_I2C_CMD_STOP))) {
         vsf_multiplex_i2c_t *new_m_i2c_ptr;
 
-        vsf_protect_t state = vsf_multiplex_i2c_protect();
+        state = vsf_multiplex_i2c_protect();
             vsf_slist_queue_dequeue(vsf_multiplex_i2c_t, slist_node, &multiplexer->waiting_queue, multiplexer->req_m_i2c);
             new_m_i2c_ptr = multiplexer->req_m_i2c;
             if (new_m_i2c_ptr != NULL) {
@@ -245,14 +261,49 @@ void vsf_multiplex_i2c_fini(vsf_multiplex_i2c_t *m_i2c_ptr)
     VSF_HAL_ASSERT(multiplexer->init_mask & (1 << m_i2c_ptr->id));
 
     bool need = false;
+    vsf_multiplex_i2c_t *next_m_i2c_ptr = NULL;
     vsf_protect_t state = vsf_multiplex_i2c_protect();
+        bool was_enabled = (multiplexer->en_mask != 0);
         multiplexer->init_mask &= ~(1 << m_i2c_ptr->id);
         m_i2c_ptr->is_inited = false;
+        multiplexer->en_mask   &= ~(1 << m_i2c_ptr->id);
+        if (multiplexer->req_m_i2c == m_i2c_ptr) {
+            vsf_slist_queue_dequeue(vsf_multiplex_i2c_t, slist_node, &multiplexer->waiting_queue, multiplexer->req_m_i2c);
+            next_m_i2c_ptr = multiplexer->req_m_i2c;
+        }
+        if (multiplexer->inited_m_i2c == m_i2c_ptr) {
+            multiplexer->inited_m_i2c = NULL;
+        }
+        if (vsf_slist_queue_is_in(vsf_multiplex_i2c_t, slist_node,
+                                  &multiplexer->waiting_queue, m_i2c_ptr)) {
+            vsf_slist_queue_t requeue;
+            vsf_multiplex_i2c_t *item;
+            vsf_slist_queue_init(&requeue);
+            while (!vsf_slist_queue_is_empty(&multiplexer->waiting_queue)) {
+                vsf_slist_queue_dequeue(vsf_multiplex_i2c_t, slist_node,
+                                        &multiplexer->waiting_queue, item);
+                if (item != m_i2c_ptr) {
+                    vsf_slist_queue_enqueue(vsf_multiplex_i2c_t, slist_node,
+                                            &requeue, item);
+                }
+            }
+            while (!vsf_slist_queue_is_empty(&requeue)) {
+                vsf_slist_queue_dequeue(vsf_multiplex_i2c_t, slist_node,
+                                        &requeue, item);
+                vsf_slist_queue_enqueue(vsf_multiplex_i2c_t, slist_node,
+                                        &multiplexer->waiting_queue, item);
+            }
+        }
         need = (multiplexer->init_mask == 0);
+        if (was_enabled && (multiplexer->en_mask == 0)) {
+            while (fsm_rt_cpl != vsf_i2c_disable(multiplexer->i2c_ptr));
+        }
     vsf_multiplex_i2c_unprotect(state);
 
     if (need) {
         vsf_i2c_fini(m_i2c_ptr->multiplexer->i2c_ptr);
+    } else if (next_m_i2c_ptr != NULL) {
+        __m_i2c_reconfig_and_request(next_m_i2c_ptr, true, true);
     }
 }
 
@@ -527,6 +578,23 @@ vsf_err_t vsf_multiplex_i2c_ctrl(vsf_multiplex_i2c_t *m_i2c_ptr, vsf_i2c_ctrl_t 
     return vsf_i2c_ctrl(multiplexer->i2c_ptr, ctrl, param);
 }
 
+vsf_i2c_irq_mask_t vsf_multiplex_i2c_irq_clear(vsf_multiplex_i2c_t *m_i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
+{
+    VSF_HAL_ASSERT(NULL != m_i2c_ptr);
+    vsf_multiplexer_i2c_t * const multiplexer = m_i2c_ptr->multiplexer;
+    VSF_HAL_ASSERT(NULL != multiplexer);
+
+    vsf_protect_t state = vsf_multiplex_i2c_protect();
+        bool is_owner_or_idle = (multiplexer->req_m_i2c == NULL)
+                             || (multiplexer->req_m_i2c == m_i2c_ptr);
+    vsf_multiplex_i2c_unprotect(state);
+    if (!is_owner_or_idle) {
+        return 0;
+    }
+
+    return vsf_i2c_irq_clear(multiplexer->i2c_ptr, irq_mask);
+}
+
 vsf_i2c_capability_t vsf_multiplex_i2c_capability(vsf_multiplex_i2c_t *m_i2c_ptr)
 {
     VSF_HAL_ASSERT(NULL != m_i2c_ptr);
@@ -540,6 +608,7 @@ vsf_i2c_capability_t vsf_multiplex_i2c_capability(vsf_multiplex_i2c_t *m_i2c_ptr
 
 #define VSF_I2C_CFG_REIMPLEMENT_API_CAPABILITY          ENABLED
 #define VSF_I2C_CFG_REIMPLEMENT_API_CTRL                ENABLED
+#define VSF_I2C_CFG_REIMPLEMENT_API_IRQ_CLEAR           ENABLED
 #define VSF_I2C_CFG_IMP_PREFIX                          vsf_multiplex
 #define VSF_I2C_CFG_IMP_UPCASE_PREFIX                   VSF_MULTIPLEX
 #define VSF_I2C_CFG_IMP_EXTERN_OP                       ENABLED

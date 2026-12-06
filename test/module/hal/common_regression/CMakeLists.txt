@@ -132,6 +132,10 @@ add_test(NAME mi2c_transferred_count COMMAND test_multiplex_i2c transferred_coun
 add_test(NAME mi2c_queued_is_busy COMMAND test_multiplex_i2c queued_is_busy)
 add_test(NAME mi2c_reinit_leak COMMAND test_multiplex_i2c reinit_leak)
 add_test(NAME mi2c_queued_start_and_ret COMMAND test_multiplex_i2c queued_start_and_ret)
+add_test(NAME mi2c_config_reuse_and_isr_target COMMAND test_multiplex_i2c config_reuse_and_isr_target)
+add_test(NAME mi2c_irq_clear_owner_only COMMAND test_multiplex_i2c irq_clear_owner_only)
+add_test(NAME mi2c_fini_queued_client COMMAND test_multiplex_i2c fini_queued_client)
+add_test(NAME mi2c_fini_inited_client COMMAND test_multiplex_i2c fini_inited_client)
 
 add_executable(test_fifo2req_usart test_fifo2req_usart.c ${COMMON_SOURCES})
 target_include_directories(test_fifo2req_usart PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${VSF_ROOT}/source")

@@ -350,7 +350,7 @@ module multiplex_i2c_conc_core {
   // [C:167-177] ISR phase 1 (prio 3, preempts any thread outside vsf_protect): atomic dequeue
   action isrP1EnterAndDequeue = {
     nondet isErr = oneOf(Set(false, true))
-    val tgt = initedHolder
+    val tgt = if (MODE == "fixed") reqHolder else initedHolder
     val tgtStop = if (tgt == 0) reqStop0 else reqStop1
     val shouldRelease = isErr or tgtStop
     val nextH = if (shouldRelease) waiter else reqHolder

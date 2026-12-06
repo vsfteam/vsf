@@ -5,6 +5,7 @@ module multiplex_i2c_core {
   const HW_DISABLE_STOP: bool
   const HW_ERR_AUTO_STOP: bool
   const MUT_ID: int
+  const SAME_CFG: bool
 
   pure def nextEp(e: int): int = if (e == 2) 1 else e + 1
 
@@ -36,6 +37,7 @@ module multiplex_i2c_core {
   var hwTransferred: int
   var hwIrqCplEn: bool
   var hwIrqErrEn: bool
+  var hwIsrTarget: int
   var hwStalled: bool
   var staleStopPending: bool
   var staleStopOwner: int
@@ -104,6 +106,7 @@ module multiplex_i2c_core {
     hwTransferred' = 0,
     hwIrqCplEn' = false,
     hwIrqErrEn' = false,
+    hwIsrTarget' = -1,
     hwStalled' = false,
     staleStopPending' = false,
     staleStopOwner' = -1,
@@ -124,6 +127,9 @@ module multiplex_i2c_core {
     val nextInitedHolder = if (firstInit) i else initedHolder
     val nextHwIrqCpl = if (firstInit and MODE == "fixed" and MUT_ID != 1) true else hwIrqCplEn
     val nextHwIrqErr = if (firstInit and MODE == "fixed" and MUT_ID != 1) true else hwIrqErrEn
+    val nextHwIsrTarget =
+      if (MUT_ID == 10 and (firstInit or initedHolder == i)) i
+      else hwIsrTarget
     all {
       not(vi.inited),
       v0' = nextV0,
@@ -140,6 +146,7 @@ module multiplex_i2c_core {
       hwTransferred' = hwTransferred,
       hwIrqCplEn' = nextHwIrqCpl,
       hwIrqErrEn' = nextHwIrqErr,
+      hwIsrTarget' = nextHwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = staleStopPending,
       staleStopOwner' = staleStopOwner,
@@ -151,6 +158,102 @@ module multiplex_i2c_core {
       refineOk' = (refineOk
         and absStepValid(vAbs(v0, hwBus == "open" and reqHolder == 0), vAbs(nextV0, hwBus == "open" and reqHolder == 0))
         and absStepValid(vAbs(v1, hwBus == "open" and reqHolder == 1), vAbs(nextV1, hwBus == "open" and reqHolder == 1))),
+    }
+  }
+
+  action actFini(i: int): bool = {
+    val vi = getInst(i, v0, v1)
+    val j = 1 - i
+    val vj = getInst(j, v0, v1)
+    val otherInited = vj.inited
+    val otherEn = vj.enabled
+    val wasEnabled = hwEnabled
+    val isHolder = (reqHolder == i)
+    val isWaiter = (waiter == i)
+    val doHandoff = isHolder and (waiter != -1) and (MUT_ID != 12)
+    val nextVi = EMPTY_INST
+    val nextVj = if (doHandoff) { ...vj, rState: "running" } else vj
+    val nextV0 = if (i == 0) nextVi else nextVj
+    val nextV1 = if (i == 1) nextVi else nextVj
+    val nextReqHolder =
+      if (MUT_ID == 12) reqHolder
+      else if (isHolder) waiter
+      else reqHolder
+    val nextWaiter =
+      if (isHolder and MUT_ID != 12) -1
+      else if (isWaiter and MUT_ID != 11) -1
+      else waiter
+    val nextInitedHolder =
+      if (doHandoff) j
+      else if (initedHolder == i) -1
+      else initedHolder
+    val nextHwEnabled = if (not(otherEn)) false else hwEnabled
+    val nextHwReqActive =
+      if (MUT_ID == 12) hwReqActive
+      else if (doHandoff) true
+      else if (isHolder) false
+      else hwReqActive
+    val nextHwReqStop =
+      if (MUT_ID == 12) hwReqStop
+      else if (doHandoff) vj.cmdStop
+      else if (isHolder) false
+      else hwReqStop
+    val nextHwTransferred =
+      if (not(otherInited) or doHandoff) 0
+      else hwTransferred
+    val nextHwBus =
+      if (not(otherInited)) "idle"
+      else if (doHandoff or (wasEnabled and not(otherEn))) (
+        if (HW_DISABLE_STOP) "idle"
+        else if (hwBus == "idle" and not(hwReqActive)) "idle"
+        else "unknown"
+      ) else if (isHolder and MUT_ID != 12) (
+        if (hwBus == "idle" and not(hwReqActive)) "idle" else "unknown"
+      ) else hwBus
+    val nextHwIrqCpl = if (not(otherInited)) false else if (doHandoff) true else hwIrqCplEn
+    val nextHwIrqErr = if (not(otherInited)) false else if (doHandoff) true else hwIrqErrEn
+    val nextMuxIrqCpl = if (not(otherInited)) false else if (doHandoff) vj.irqCpl else muxIrqCpl
+    val nextMuxIrqErr = if (not(otherInited)) false else if (doHandoff) vj.irqErr else muxIrqErr
+    val nextHwIsrTarget =
+      if (MUT_ID != 10 or not(otherInited)) -1
+      else if (doHandoff) j
+      else hwIsrTarget
+    val clearStale = not(otherEn) or doHandoff or (staleStopPending and staleStopOwner == i)
+    val handoffWireOk = not(doHandoff) or (nextHwBus == "open" or vj.cmdStart)
+    val absI0 = vAbs(v0, hwBus == "open" and reqHolder == 0)
+    val absI1 = vAbs(v1, hwBus == "open" and reqHolder == 1)
+    val absN0 = vAbs(nextV0, nextHwBus == "open" and nextReqHolder == 0)
+    val absN1 = vAbs(nextV1, nextHwBus == "open" and nextReqHolder == 1)
+    val absMid0 = { ...absI0, enabled: false, inFlight: false, outcome: if (absI0.inFlight) "aborted" else absI0.outcome }
+    val absMid1 = { ...absI1, enabled: false, inFlight: false, outcome: if (absI1.inFlight) "aborted" else absI1.outcome }
+    val ref0 = if (i == 0 and v0.enabled) (absStepValid(absI0, absMid0) and absStepValid(absMid0, absN0)) else absStepValid(absI0, absN0)
+    val ref1 = if (i == 1 and v1.enabled) (absStepValid(absI1, absMid1) and absStepValid(absMid1, absN1)) else absStepValid(absI1, absN1)
+    all {
+      vi.inited,
+      v0' = nextV0,
+      v1' = nextV1,
+      reqHolder' = nextReqHolder,
+      initedHolder' = nextInitedHolder,
+      waiter' = nextWaiter,
+      muxIrqCpl' = nextMuxIrqCpl,
+      muxIrqErr' = nextMuxIrqErr,
+      hwEnabled' = nextHwEnabled,
+      hwBus' = nextHwBus,
+      hwReqActive' = nextHwReqActive,
+      hwReqStop' = nextHwReqStop,
+      hwTransferred' = nextHwTransferred,
+      hwIrqCplEn' = nextHwIrqCpl,
+      hwIrqErrEn' = nextHwIrqErr,
+      hwIsrTarget' = nextHwIsrTarget,
+      hwStalled' = hwStalled,
+      staleStopPending' = if (clearStale) false else staleStopPending,
+      staleStopOwner' = if (clearStale) -1 else staleStopOwner,
+      staleStopEpoch' = if (clearStale) 0 else staleStopEpoch,
+      lastReject' = false,
+      lastCbResubmit' = false,
+      staleViolation' = staleViolation,
+      wireOk' = (wireOk and handoffWireOk),
+      refineOk' = (refineOk and ref0 and ref1),
     }
   }
 
@@ -177,6 +280,7 @@ module multiplex_i2c_core {
       hwTransferred' = hwTransferred,
       hwIrqCplEn' = hwIrqCplEn,
       hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = staleStopPending,
       staleStopOwner' = staleStopOwner,
@@ -221,6 +325,7 @@ module multiplex_i2c_core {
       hwTransferred' = hwTransferred,
       hwIrqCplEn' = hwIrqCplEn,
       hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = if (lastEn) false else staleStopPending,
       staleStopOwner' = if (lastEn) -1 else staleStopOwner,
@@ -259,10 +364,34 @@ module multiplex_i2c_core {
       hwTransferred' = hwTransferred,
       hwIrqCplEn' = hwIrqCplEn,
       hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = staleStopPending,
       staleStopOwner' = staleStopOwner,
       staleStopEpoch' = staleStopEpoch,
+      lastReject' = false,
+      lastCbResubmit' = false,
+      staleViolation' = staleViolation,
+      wireOk' = wireOk,
+      refineOk' = refineOk,
+    }
+  }
+
+  action actIrqClear(i: int): bool = {
+    val vi = getInst(i, v0, v1)
+    val foreignClear = (reqHolder != -1 and reqHolder != i)
+    val badClear = (MUT_ID == 9) and foreignClear and hwReqActive
+    all {
+      vi.inited,
+      v0' = v0, v1' = v1,
+      reqHolder' = reqHolder, initedHolder' = initedHolder, waiter' = waiter,
+      muxIrqCpl' = muxIrqCpl, muxIrqErr' = muxIrqErr,
+      hwEnabled' = hwEnabled, hwBus' = hwBus,
+      hwReqActive' = hwReqActive, hwReqStop' = hwReqStop, hwTransferred' = hwTransferred,
+      hwIrqCplEn' = hwIrqCplEn, hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
+      hwStalled' = (hwStalled or badClear),
+      staleStopPending' = staleStopPending, staleStopOwner' = staleStopOwner, staleStopEpoch' = staleStopEpoch,
       lastReject' = false,
       lastCbResubmit' = false,
       staleViolation' = staleViolation,
@@ -284,6 +413,8 @@ module multiplex_i2c_core {
       else if (isIdle) startBit
       else true
     val needReconf = (i != initedHolder)
+    val reuseSameCfg = SAME_CFG and needReconf and (initedHolder != -1)
+    val actualReinit = not(isOtherBusy) and needReconf and not(reuseSameCfg)
     val nextHwIrqCpl =
       if (isOtherBusy) hwIrqCplEn
       else if (MODE == "fixed" and MUT_ID != 1) true
@@ -305,7 +436,7 @@ module multiplex_i2c_core {
     val nextMuxIrqCpl = if (isOtherBusy) muxIrqCpl else vi.irqCpl
     val nextMuxIrqErr = if (isOtherBusy) muxIrqErr else vi.irqErr
     val busAfterReconf =
-      if (isOtherBusy or not(needReconf)) hwBus
+      if (not(actualReinit)) hwBus
       else if (HW_DISABLE_STOP) "idle"
       else if (hwBus == "idle") "idle"
       else "unknown"
@@ -313,7 +444,7 @@ module multiplex_i2c_core {
       if (isOtherBusy) true
       else (busAfterReconf == "open" or startBit)
     val newEpoch = nextEp(vi.reqEpoch)
-    val clearStale = (not(isOtherBusy) and needReconf) or (staleStopPending and staleStopOwner == i and staleStopEpoch == newEpoch)
+    val clearStale = actualReinit or (staleStopPending and staleStopOwner == i and staleStopEpoch == newEpoch)
     val nextVi =
       if (isOtherBusy) {
         ...vi,
@@ -357,6 +488,7 @@ module multiplex_i2c_core {
       hwTransferred' = if (isOtherBusy) hwTransferred else 0,
       hwIrqCplEn' = nextHwIrqCpl,
       hwIrqErrEn' = nextHwIrqErr,
+      hwIsrTarget' = if (MUT_ID == 10 and actualReinit) i else hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = if (clearStale) false else staleStopPending,
       staleStopOwner' = if (clearStale) -1 else staleStopOwner,
@@ -382,7 +514,7 @@ module multiplex_i2c_core {
       muxIrqCpl' = muxIrqCpl, muxIrqErr' = muxIrqErr,
       hwEnabled' = hwEnabled, hwBus' = hwBus,
       hwReqActive' = hwReqActive, hwReqStop' = hwReqStop, hwTransferred' = hwTransferred,
-      hwIrqCplEn' = hwIrqCplEn, hwIrqErrEn' = hwIrqErrEn, hwStalled' = hwStalled,
+      hwIrqCplEn' = hwIrqCplEn, hwIrqErrEn' = hwIrqErrEn, hwIsrTarget' = hwIsrTarget, hwStalled' = hwStalled,
       staleStopPending' = staleStopPending, staleStopOwner' = staleStopOwner, staleStopEpoch' = staleStopEpoch,
       lastReject' = true,
       lastCbResubmit' = false,
@@ -416,6 +548,7 @@ module multiplex_i2c_core {
       hwTransferred' = 1,
       hwIrqCplEn' = hwIrqCplEn,
       hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = staleStopPending,
       staleStopOwner' = staleStopOwner,
@@ -432,16 +565,19 @@ module multiplex_i2c_core {
 
   action actHwFinishOk = {
     nondet latchStop = oneOf(Set(false, true))
-    val h = reqHolder
+    val h = if (MUT_ID == 10 and hwIsrTarget != -1) hwIsrTarget else reqHolder
     val vh = getInst(h, v0, v1)
     val busAfterFinish = if (hwReqStop) "idle" else "open"
     val isrFires = hwIrqCplEn
-    val releases = isrFires and hwReqStop and (MUT_ID != 2)
-    val nextHolder = if (releases) waiter else h
+    val hStop = if (MUT_ID == 10) vh.cmdStop else hwReqStop
+    val releases = isrFires and hStop and (MUT_ID != 2)
+    val nextHolder = if (releases) waiter else reqHolder
     val hasNext = releases and (waiter != -1)
     val wInst = getInst(waiter, v0, v1)
+    val reuseSameCfg = SAME_CFG and (initedHolder != -1) and (initedHolder != waiter)
+    val actualReinit = hasNext and not(reuseSameCfg)
     val busAfterSwitch =
-      if (not(hasNext)) busAfterFinish
+      if (not(actualReinit)) busAfterFinish
       else if (HW_DISABLE_STOP) "idle"
       else if (busAfterFinish == "idle") "idle"
       else "unknown"
@@ -450,7 +586,7 @@ module multiplex_i2c_core {
       if (not(isrFires)) vh
       else {
         ...vh,
-        rState: if (hwReqStop) "done_cpl" else "open",
+        rState: if (hStop) "done_cpl" else "open",
         cmdStart: false,
         cmdStop: false,
         savedCount: hwTransferred,
@@ -480,7 +616,7 @@ module multiplex_i2c_core {
     all {
       hwReqActive,
       hwTransferred == 1,
-      h != -1,
+      reqHolder != -1,
       v0' = nextV0,
       v1' = nextV1,
       reqHolder' = nextHolder,
@@ -495,6 +631,7 @@ module multiplex_i2c_core {
       hwTransferred' = if (hasNext) 0 else hwTransferred,
       hwIrqCplEn' = nextHwIrqCpl,
       hwIrqErrEn' = nextHwIrqErr,
+      hwIsrTarget' = if (MUT_ID == 10 and actualReinit) waiter else hwIsrTarget,
       hwStalled' = (hwStalled or not(isrFires) or (hwReqStop and not(releases))),
       staleStopPending' = if (hasNext) false else if (emitStale) true else staleStopPending,
       staleStopOwner' = if (hasNext) -1 else if (emitStale) h else staleStopOwner,
@@ -511,7 +648,7 @@ module multiplex_i2c_core {
 
   action actHwFinishErr = {
     nondet latchStop = oneOf(Set(false, true))
-    val h = reqHolder
+    val h = if (MUT_ID == 10 and hwIsrTarget != -1) hwIsrTarget else reqHolder
     val vh = getInst(h, v0, v1)
     val busAfterErr = if (HW_ERR_AUTO_STOP) "idle" else "unknown"
     val isrFires = hwIrqErrEn
@@ -519,11 +656,13 @@ module multiplex_i2c_core {
       if (not(isrFires)) false
       else if (MODE == "prefix_legacy_v1" or MUT_ID == 7) hwReqStop
       else true
-    val nextHolder = if (releases) waiter else h
+    val nextHolder = if (releases) waiter else reqHolder
     val hasNext = releases and (waiter != -1)
     val wInst = getInst(waiter, v0, v1)
+    val reuseSameCfg = SAME_CFG and (initedHolder != -1) and (initedHolder != waiter)
+    val actualReinit = hasNext and not(reuseSameCfg)
     val busAfterSwitch =
-      if (not(hasNext)) busAfterErr
+      if (not(actualReinit)) busAfterErr
       else if (HW_DISABLE_STOP) "idle"
       else if (busAfterErr == "idle") "idle"
       else "unknown"
@@ -561,7 +700,7 @@ module multiplex_i2c_core {
     val emitStale = releases and not(hasNext) and latchStop
     all {
       hwReqActive,
-      h != -1,
+      reqHolder != -1,
       v0' = nextV0,
       v1' = nextV1,
       reqHolder' = nextHolder,
@@ -576,6 +715,7 @@ module multiplex_i2c_core {
       hwTransferred' = if (hasNext) 0 else hwTransferred,
       hwIrqCplEn' = nextHwIrqCpl,
       hwIrqErrEn' = nextHwIrqErr,
+      hwIsrTarget' = if (MUT_ID == 10 and actualReinit) waiter else hwIsrTarget,
       hwStalled' = (hwStalled or not(isrFires) or not(releases)),
       staleStopPending' = if (hasNext) false else if (emitStale) true else staleStopPending,
       staleStopOwner' = if (hasNext) -1 else if (emitStale) h else staleStopOwner,
@@ -615,6 +755,7 @@ module multiplex_i2c_core {
       hwTransferred' = hwTransferred,
       hwIrqCplEn' = hwIrqCplEn,
       hwIrqErrEn' = hwIrqErrEn,
+      hwIsrTarget' = hwIsrTarget,
       hwStalled' = hwStalled,
       staleStopPending' = false,
       staleStopOwner' = -1,
@@ -630,12 +771,16 @@ module multiplex_i2c_core {
   action step = any {
     actInit(0),
     actInit(1),
+    actFini(0),
+    actFini(1),
     actEnable(0),
     actEnable(1),
     actDisable(0),
     actDisable(1),
     actIrqConfig(0),
     actIrqConfig(1),
+    actIrqClear(0),
+    actIrqClear(1),
     actRequest(0),
     actRequest(1),
     actBusyReject(0),
@@ -675,6 +820,7 @@ module multiplex_i2c_core {
     and hwTransferred.in(0.to(1))
     and hwIrqCplEn.in(Set(false, true))
     and hwIrqErrEn.in(Set(false, true))
+    and hwIsrTarget.in(Set(-1, 0, 1))
     and hwStalled.in(Set(false, true))
     and staleStopPending.in(Set(false, true))
     and staleStopOwner.in(Set(-1, 0, 1))
@@ -755,10 +901,11 @@ module multiplex_i2c_core {
     instStructOk(v0)
     and instStructOk(v1)
     and (hwEnabled iff (v0.enabled or v1.enabled))
-    and ((v0.inited or v1.inited) iff (initedHolder != -1))
+    and (initedHolder != -1 implies (v0.inited or v1.inited))
     and (initedHolder == 0 implies v0.inited)
     and (initedHolder == 1 implies v1.inited)
     and (reqHolder != -1 implies initedHolder == reqHolder)
+    and (MUT_ID != 10 implies hwIsrTarget == -1)
     and (hwReqActive implies (
       (reqHolder == 0 and hwReqStop == v0.cmdStop and hwTransferred == v0.transferred)
       or (reqHolder == 1 and hwReqStop == v1.cmdStop and hwTransferred == v1.transferred)
@@ -841,57 +988,77 @@ module multiplex_i2c_core {
 }
 
 module multiplex_i2c {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).*
 }
 
 module mux_fixed_disStop_errStop {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = true, HW_ERR_AUTO_STOP = true, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = true, HW_ERR_AUTO_STOP = true, MUT_ID = 0, SAME_CFG = false).*
 }
 
 module mux_fixed_disStop_errOpen {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = true, HW_ERR_AUTO_STOP = false, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = true, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).*
 }
 
 module mux_fixed_disNone_errStop {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = true, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = true, MUT_ID = 0, SAME_CFG = false).*
+}
+
+module mux_fixed_same_cfg {
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = true).*
 }
 
 module mux_prefix_legacy_v1 {
-  import multiplex_i2c_core(MODE = "prefix_legacy_v1", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "prefix_legacy_v1", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).*
 }
 
 module mux_current_legacy_v2 {
-  import multiplex_i2c_core(MODE = "current_legacy_v2", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0).*
+  import multiplex_i2c_core(MODE = "current_legacy_v2", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).*
 }
 
 module mux_mut1_no_internal_irq {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 1).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 1, SAME_CFG = false).*
 }
 
 module mux_mut2_no_release_on_stop {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 2).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 2, SAME_CFG = false).*
 }
 
 module mux_mut3_double_enqueue {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 3).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 3, SAME_CFG = false).*
 }
 
 module mux_mut4_queued_not_busy {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 4).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 4, SAME_CFG = false).*
 }
 
 module mux_mut5_zero_count_after_rel {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 5).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 5, SAME_CFG = false).*
 }
 
 module mux_mut6_queued_no_start {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 6).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 6, SAME_CFG = false).*
 }
 
 module mux_mut7_no_release_nak_nostop {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 7).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 7, SAME_CFG = false).*
 }
 
 module mux_mut8_unmasked_err_cb {
-  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 8).*
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 8, SAME_CFG = false).*
+}
+
+module mux_mut9_foreign_irq_clear {
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 9, SAME_CFG = false).*
+}
+
+module mux_mut10_stale_isr_target {
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 10, SAME_CFG = true).*
+}
+
+module mux_mut11_fini_leaves_waiter {
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 11, SAME_CFG = false).*
+}
+
+module mux_mut12_fini_no_handoff {
+  import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 12, SAME_CFG = false).*
 }

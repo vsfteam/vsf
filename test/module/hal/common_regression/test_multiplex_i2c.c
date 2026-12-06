@@ -1,3 +1,4 @@
+#define __VSF_I2C_MULTIPLEX_CLASS_IMPLEMENT
 #include "hal/driver/driver.h"
 #include "hal/driver/common/i2c/multiplex_i2c.h"
 #include <setjmp.h>
@@ -16,7 +17,13 @@ typedef struct mock_hw_i2c_t {
     vsf_i2c_irq_mask_t irq_en;
     bool enabled;
     bool req_active;
+    int init_cnt;
+    int enable_cnt;
+    int disable_cnt;
     int req_started_cnt;
+    int irq_clear_cnt;
+    vsf_i2c_irq_mask_t irq_pending;
+    vsf_i2c_irq_mask_t last_irq_cleared;
     uint16_t last_addr;
     vsf_i2c_cmd_t last_cmd;
     uint_fast16_t last_cnt;
@@ -29,13 +36,35 @@ static vsf_err_t hw_i2c_init(vsf_i2c_t *p, vsf_i2c_cfg_t *cfg)
 {
     mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
     m->cfg = *cfg;
+    m->init_cnt++;
     return VSF_ERR_NONE;
 }
 static void hw_i2c_fini(vsf_i2c_t *p) { (void)p; }
-static fsm_rt_t hw_i2c_enable(vsf_i2c_t *p) { ((mock_hw_i2c_t *)p)->enabled = true; return fsm_rt_cpl; }
-static fsm_rt_t hw_i2c_disable(vsf_i2c_t *p) { ((mock_hw_i2c_t *)p)->enabled = false; return fsm_rt_cpl; }
+static fsm_rt_t hw_i2c_enable(vsf_i2c_t *p)
+{
+    mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
+    m->enabled = true;
+    m->enable_cnt++;
+    return fsm_rt_cpl;
+}
+static fsm_rt_t hw_i2c_disable(vsf_i2c_t *p)
+{
+    mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
+    m->enabled = false;
+    m->disable_cnt++;
+    return fsm_rt_cpl;
+}
 static void hw_i2c_irq_enable(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask) { ((mock_hw_i2c_t *)p)->irq_en |= mask; }
 static void hw_i2c_irq_disable(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask) { ((mock_hw_i2c_t *)p)->irq_en &= ~mask; }
+static vsf_i2c_irq_mask_t hw_i2c_irq_clear(vsf_i2c_t *p, vsf_i2c_irq_mask_t mask)
+{
+    mock_hw_i2c_t *m = (mock_hw_i2c_t *)p;
+    vsf_i2c_irq_mask_t cleared = m->irq_pending & mask;
+    m->irq_pending &= ~mask;
+    m->irq_clear_cnt++;
+    m->last_irq_cleared = mask;
+    return cleared;
+}
 static vsf_i2c_status_t hw_i2c_status(vsf_i2c_t *p)
 {
     vsf_i2c_status_t st = { 0 };
@@ -81,6 +110,7 @@ static const vsf_i2c_op_t s_hw_i2c_op = {
     .disable = hw_i2c_disable,
     .irq_enable = hw_i2c_irq_enable,
     .irq_disable = hw_i2c_irq_disable,
+    .irq_clear = hw_i2c_irq_clear,
     .status = hw_i2c_status,
     .master_request = hw_i2c_master_req,
     .master_get_transferred_count = hw_i2c_get_cnt,
@@ -328,12 +358,283 @@ static int test_queued_start_and_ret(void)
     return 0;
 }
 
+static void init_client_with_cfg(vsf_multiplexer_i2c_t *mux, vsf_multiplex_i2c_t *v,
+                                 i2c_cb_ctx_t *ctx, vsf_i2c_mode_t mode,
+                                 uint32_t clock_hz, vsf_arch_prio_t prio)
+{
+    memset(v, 0, sizeof(*v));
+    memset(ctx, 0, sizeof(*ctx));
+    v->use_as__vsf_i2c_t.op = &vsf_multiplex_i2c_op;
+    *(vsf_multiplexer_i2c_t **)&v->multiplexer = mux;
+    vsf_i2c_cfg_t cfg = {
+        .mode = mode,
+        .clock_hz = clock_hz,
+        .isr = { .handler_fn = user_i2c_cb, .target_ptr = ctx, .prio = prio },
+    };
+    vsf_i2c_init(&v->use_as__vsf_i2c_t, &cfg);
+    vsf_i2c_enable(&v->use_as__vsf_i2c_t);
+    vsf_i2c_irq_enable(&v->use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+}
+
+static int test_config_reuse_and_isr_target(void)
+{
+    mock_hw_i2c_t hw;
+    vsf_multiplexer_i2c_t mux;
+    vsf_multiplex_i2c_t v0, v1, v2, v3;
+    i2c_cb_ctx_t c0, c1, c2, c3;
+
+    memset(&hw, 0, sizeof(hw));
+    hw.use_as__vsf_i2c_t.op = &s_hw_i2c_op;
+    memset(&mux, 0, sizeof(mux));
+    mux.i2c_ptr = &hw.use_as__vsf_i2c_t;
+
+    init_client_with_cfg(&mux, &v0, &c0, VSF_I2C_MODE_MASTER, 100000, vsf_arch_prio_0);
+    init_client_with_cfg(&mux, &v1, &c1, VSF_I2C_MODE_MASTER, 100000, vsf_arch_prio_0);
+    init_client_with_cfg(&mux, &v2, &c2, VSF_I2C_MODE_MASTER, 400000, vsf_arch_prio_0);
+    init_client_with_cfg(&mux, &v3, &c3, VSF_I2C_MODE_MASTER | VSF_I2C_ADDR_10_BITS, 400000, vsf_arch_prio_0);
+
+    if (hw.init_cnt != 1 || hw.disable_cnt != 0 || hw.enable_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: unexpected setup counts init=%d dis=%d en=%d\n",
+                hw.init_cnt, hw.disable_cnt, hw.enable_cnt);
+        return 1;
+    }
+    if (hw.cfg.isr.target_ptr != &mux) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: hw.cfg.isr.target_ptr=%p expected=%p\n",
+                hw.cfg.isr.target_ptr, (void *)&mux);
+        return 1;
+    }
+
+    uint8_t b0[1] = { 1 }, b1[1] = { 2 }, b2[1] = { 3 }, b3[1] = { 4 };
+    vsf_i2c_cmd_t cmd = VSF_I2C_CMD_START | VSF_I2C_CMD_WRITE | VSF_I2C_CMD_STOP;
+
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    vsf_i2c_master_request(&v1.use_as__vsf_i2c_t, 0x51, cmd, 1, b1);
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+
+    if (hw.init_cnt != 1 || hw.disable_cnt != 0 || hw.enable_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: redundant reconfig on identical clients (init=%d dis=%d en=%d)\n",
+                hw.init_cnt, hw.disable_cnt, hw.enable_cnt);
+        return 1;
+    }
+    if (c0.cpl_cnt != 2 || c1.cpl_cnt != 1 || mux.inited_m_i2c != &v0) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: routing mismatch c0=%d c1=%d inited=%p\n",
+                c0.cpl_cnt, c1.cpl_cnt, (void *)mux.inited_m_i2c);
+        return 1;
+    }
+
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+    vsf_i2c_master_request(&v1.use_as__vsf_i2c_t, 0x51, cmd, 1, b1);
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (hw.init_cnt != 1 || hw.disable_cnt != 0 || hw.enable_cnt != 1 || mux.inited_m_i2c != &v1 || hw.last_addr != 0x51) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: queued identical switch failed (init=%d dis=%d en=%d addr=0x%x)\n",
+                hw.init_cnt, hw.disable_cnt, hw.enable_cnt, (unsigned)hw.last_addr);
+        return 1;
+    }
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c0.cpl_cnt != 3 || c1.cpl_cnt != 2) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: queued routing mismatch c0=%d c1=%d\n",
+                c0.cpl_cnt, c1.cpl_cnt);
+        return 1;
+    }
+
+    vsf_i2c_master_request(&v2.use_as__vsf_i2c_t, 0x52, cmd, 1, b2);
+    if (hw.init_cnt != 2 || hw.disable_cnt != 1 || hw.enable_cnt != 2 || hw.cfg.clock_hz != 400000 || mux.inited_m_i2c != &v2) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: different clock_hz did not reconfig (init=%d dis=%d en=%d hz=%u)\n",
+                hw.init_cnt, hw.disable_cnt, hw.enable_cnt, (unsigned)hw.cfg.clock_hz);
+        return 1;
+    }
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c2.cpl_cnt != 1 || c0.cpl_cnt != 3 || c1.cpl_cnt != 2) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: v2 routing mismatch c2=%d\n", c2.cpl_cnt);
+        return 1;
+    }
+
+    vsf_i2c_master_request(&v3.use_as__vsf_i2c_t, 0x53, cmd, 1, b3);
+    if (hw.init_cnt != 3 || hw.disable_cnt != 2 || hw.enable_cnt != 3
+    ||  hw.cfg.mode != (VSF_I2C_MODE_MASTER | VSF_I2C_ADDR_10_BITS) || mux.inited_m_i2c != &v3) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: different mode did not reconfig (init=%d dis=%d en=%d mode=0x%x)\n",
+                hw.init_cnt, hw.disable_cnt, hw.enable_cnt, (unsigned)hw.cfg.mode);
+        return 1;
+    }
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c3.cpl_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_config_reuse_and_isr_target: v3 routing mismatch c3=%d\n", c3.cpl_cnt);
+        return 1;
+    }
+
+    printf("PASS mi2c_config_reuse_and_isr_target\n");
+    return 0;
+}
+
+static int test_irq_clear_owner_only(void)
+{
+    mock_hw_i2c_t hw;
+    vsf_multiplexer_i2c_t mux;
+    vsf_multiplex_i2c_t v0, v1;
+    i2c_cb_ctx_t c0, c1;
+
+    setup_mi2c(&hw, &mux, &v0, &v1, &c0, &c1);
+
+    hw.irq_pending = VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT | VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE;
+    vsf_i2c_irq_mask_t cleared = vsf_i2c_irq_clear(&v1.use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT);
+    if (cleared != VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT
+    ||  hw.irq_pending != VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE
+    ||  hw.irq_clear_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_irq_clear_owner_only: idle clear failed (cleared=0x%x pending=0x%x cnt=%d)\n",
+                (unsigned)cleared, (unsigned)hw.irq_pending, hw.irq_clear_cnt);
+        return 1;
+    }
+
+    uint8_t b0[1] = { 1 }, b1[1] = { 2 };
+    vsf_i2c_cmd_t cmd = VSF_I2C_CMD_START | VSF_I2C_CMD_WRITE | VSF_I2C_CMD_STOP;
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+
+    hw.irq_pending = VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT;
+    cleared = vsf_i2c_irq_clear(&v1.use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+    if (cleared != 0
+    ||  hw.irq_pending != (VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT)
+    ||  hw.irq_clear_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_irq_clear_owner_only: idle non-owner cleared owner IRQ (cleared=0x%x pending=0x%x cnt=%d)\n",
+                (unsigned)cleared, (unsigned)hw.irq_pending, hw.irq_clear_cnt);
+        return 1;
+    }
+
+    vsf_i2c_master_request(&v1.use_as__vsf_i2c_t, 0x51, cmd, 1, b1);
+    cleared = vsf_i2c_irq_clear(&v1.use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT);
+    if (cleared != 0
+    ||  hw.irq_pending != (VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT)
+    ||  hw.irq_clear_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_irq_clear_owner_only: queued non-owner cleared owner IRQ (cleared=0x%x pending=0x%x cnt=%d)\n",
+                (unsigned)cleared, (unsigned)hw.irq_pending, hw.irq_clear_cnt);
+        return 1;
+    }
+
+    cleared = vsf_i2c_irq_clear(&v0.use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+    if (cleared != VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE
+    ||  hw.irq_pending != VSF_I2C_IRQ_MASK_MASTER_STOP_DETECT
+    ||  hw.irq_clear_cnt != 2) {
+        fprintf(stderr, "FAIL mi2c_irq_clear_owner_only: active owner failed to clear IRQ (cleared=0x%x pending=0x%x cnt=%d)\n",
+                (unsigned)cleared, (unsigned)hw.irq_pending, hw.irq_clear_cnt);
+        return 1;
+    }
+
+    printf("PASS mi2c_irq_clear_owner_only\n");
+    return 0;
+}
+
+static int test_fini_queued_client(void)
+{
+    mock_hw_i2c_t hw;
+    vsf_multiplexer_i2c_t mux;
+    vsf_multiplex_i2c_t v0, v1, v2;
+    i2c_cb_ctx_t c0, c1, c2;
+
+    memset(&hw, 0, sizeof(hw));
+    hw.use_as__vsf_i2c_t.op = &s_hw_i2c_op;
+    memset(&mux, 0, sizeof(mux));
+    mux.i2c_ptr = &hw.use_as__vsf_i2c_t;
+
+    init_client_with_cfg(&mux, &v0, &c0, VSF_I2C_MODE_MASTER, 100000, vsf_arch_prio_0);
+    init_client_with_cfg(&mux, &v1, &c1, VSF_I2C_MODE_MASTER, 100000, vsf_arch_prio_0);
+    init_client_with_cfg(&mux, &v2, &c2, VSF_I2C_MODE_MASTER, 100000, vsf_arch_prio_0);
+
+    uint8_t b0[1] = { 1 }, b1[1] = { 2 }, b2[1] = { 3 };
+    vsf_i2c_cmd_t cmd = VSF_I2C_CMD_START | VSF_I2C_CMD_WRITE | VSF_I2C_CMD_STOP;
+
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+    vsf_i2c_master_request(&v1.use_as__vsf_i2c_t, 0x51, cmd, 1, b1);
+    vsf_i2c_master_request(&v2.use_as__vsf_i2c_t, 0x52, cmd, 1, b2);
+
+    vsf_i2c_fini(&v1.use_as__vsf_i2c_t);
+    memset(&v1, 0xA5, sizeof(v1));
+
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c0.cpl_cnt != 1 || c1.cpl_cnt != 0 || !hw.req_active || hw.last_addr != 0x52 || mux.req_m_i2c != &v2) {
+        fprintf(stderr, "FAIL mi2c_fini_queued_client: middle queued fini did not skip v1 (c0=%d c1=%d active=%d addr=0x%x)\n",
+                c0.cpl_cnt, c1.cpl_cnt, (int)hw.req_active, (unsigned)hw.last_addr);
+        return 1;
+    }
+
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c2.cpl_cnt != 1 || c1.cpl_cnt != 0 || hw.req_active || mux.req_m_i2c != NULL) {
+        fprintf(stderr, "FAIL mi2c_fini_queued_client: v2 completion mismatch (c2=%d c1=%d active=%d)\n",
+                c2.cpl_cnt, c1.cpl_cnt, (int)hw.req_active);
+        return 1;
+    }
+
+    vsf_i2c_master_request(&v0.use_as__vsf_i2c_t, 0x50, cmd, 1, b0);
+    vsf_i2c_master_request(&v2.use_as__vsf_i2c_t, 0x52, cmd, 1, b2);
+    vsf_i2c_fini(&v2.use_as__vsf_i2c_t);
+    memset(&v2, 0xA5, sizeof(v2));
+
+    int started_before = hw.req_started_cnt;
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c0.cpl_cnt != 2 || c2.cpl_cnt != 1 || hw.req_started_cnt != started_before || hw.req_active || mux.req_m_i2c != NULL) {
+        fprintf(stderr, "FAIL mi2c_fini_queued_client: sole queued fini was still dispatched (started %d->%d active=%d)\n",
+                started_before, hw.req_started_cnt, (int)hw.req_active);
+        return 1;
+    }
+
+    printf("PASS mi2c_fini_queued_client\n");
+    return 0;
+}
+
+static int test_fini_inited_client(void)
+{
+    mock_hw_i2c_t hw;
+    vsf_multiplexer_i2c_t mux;
+    vsf_multiplex_i2c_t v0, v1;
+    i2c_cb_ctx_t c0, c1;
+
+    setup_mi2c(&hw, &mux, &v0, &v1, &c0, &c1);
+    vsf_i2c_irq_enable(&v1.use_as__vsf_i2c_t, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+
+    if (mux.inited_m_i2c != &v0 || hw.init_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_fini_inited_client: initial inited_m_i2c mismatch\n");
+        return 1;
+    }
+
+    vsf_i2c_disable(&v0.use_as__vsf_i2c_t);
+    vsf_i2c_fini(&v0.use_as__vsf_i2c_t);
+    memset(&v0, 0xA5, sizeof(v0));
+
+    if (mux.inited_m_i2c != NULL) {
+        fprintf(stderr, "FAIL mi2c_fini_inited_client: inited_m_i2c was not cleared on fini (%p)\n",
+                (void *)mux.inited_m_i2c);
+        return 1;
+    }
+
+    int init_before = hw.init_cnt;
+    uint8_t b1[1] = { 2 };
+    vsf_i2c_cmd_t cmd = VSF_I2C_CMD_START | VSF_I2C_CMD_WRITE | VSF_I2C_CMD_STOP;
+    vsf_i2c_master_request(&v1.use_as__vsf_i2c_t, 0x51, cmd, 1, b1);
+    if (hw.init_cnt != init_before + 1 || mux.inited_m_i2c != &v1) {
+        fprintf(stderr, "FAIL mi2c_fini_inited_client: subsequent client did not re-init hw (init %d->%d inited=%p)\n",
+                init_before, hw.init_cnt, (void *)mux.inited_m_i2c);
+        return 1;
+    }
+
+    hw_i2c_fire_irq(&hw, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE, true);
+    if (c1.cpl_cnt != 1) {
+        fprintf(stderr, "FAIL mi2c_fini_inited_client: v1 completion mismatch c1=%d\n", c1.cpl_cnt);
+        return 1;
+    }
+
+    printf("PASS mi2c_fini_inited_client\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
         return test_irq_disable_internal() | test_late_stop_detect() | test_disable_toctou()
              | test_unprotected_req_write() | test_transferred_count() | test_queued_is_busy()
-             | test_reinit_leak() | test_queued_start_and_ret();
+             | test_reinit_leak() | test_queued_start_and_ret()
+             | test_config_reuse_and_isr_target() | test_irq_clear_owner_only()
+             | test_fini_queued_client() | test_fini_inited_client();
     }
     if (strcmp(argv[1], "irq_disable_internal") == 0) return test_irq_disable_internal();
     if (strcmp(argv[1], "late_stop_detect") == 0) return test_late_stop_detect();
@@ -343,5 +644,9 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "queued_is_busy") == 0) return test_queued_is_busy();
     if (strcmp(argv[1], "reinit_leak") == 0) return test_reinit_leak();
     if (strcmp(argv[1], "queued_start_and_ret") == 0) return test_queued_start_and_ret();
+    if (strcmp(argv[1], "config_reuse_and_isr_target") == 0) return test_config_reuse_and_isr_target();
+    if (strcmp(argv[1], "irq_clear_owner_only") == 0) return test_irq_clear_owner_only();
+    if (strcmp(argv[1], "fini_queued_client") == 0) return test_fini_queued_client();
+    if (strcmp(argv[1], "fini_inited_client") == 0) return test_fini_inited_client();
     return 2;
 }
