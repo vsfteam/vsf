@@ -170,7 +170,7 @@ vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
 
 void vsf_systimer_clear_int_pending_bit(void)
 {
-    SCB->ICSR |= SCB_ICSR_PENDSTCLR_Msk;            //!< clear pending bit
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;             //!< clear pending bit
 }
 
 void vsf_systimer_reset_counter_value(void)
