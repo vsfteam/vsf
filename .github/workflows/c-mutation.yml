@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       module:
-        description: 'Suite module filter (all, hal, ...)'
+        description: 'Suite module filter (all, hal)'
         required: false
         default: 'all'
       max_per_file:
@@ -32,14 +32,17 @@ jobs:
 
       - name: Run repo-wide C source mutation testing
         run: |
-          python3 test/run_host_suites.py \
-            --mode mutate \
-            --module "${{ inputs.module || 'all' }}" \
-            --compiler clang \
-            --jobs $(nproc) \
-            --max-mutants-per-file "${{ inputs.max_per_file || '20' }}" \
-            --summary-out "$GITHUB_STEP_SUMMARY" \
-            --badge-json build/badges/mutation.json
+          MOD="${{ inputs.module || 'all' }}"
+          if [ "$MOD" != "all" ] && [ "$MOD" != "hal" ]; then
+            echo "No mutation targets for module=$MOD"
+            exit 0
+          fi
+          cmake -S test -B build/mut -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DVSF_TEST_JOBS=$(nproc) \
+            -DVSF_MUTATE_MAX_PER_FILE="${{ inputs.max_per_file || '20' }}" \
+            -DVSF_MUTATE_BADGE_JSON="$PWD/build/badges/mutation.json"
+          cmake --build build/mut --target mutate -j $(nproc)
 
       - name: Publish mutation badge to badges branch (master only)
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && hashFiles('build/badges/mutation.json') != ''

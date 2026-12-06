@@ -12,8 +12,22 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
 else()
     set(VSF_TARGET x86/win)
 endif()
-option(VSF_USBIP_AUDIO_FIBER "Run the USB/IP audio tests with Fiber scheduling" OFF)
-if(VSF_USBIP_AUDIO_FIBER)
+if(DEFINED VSF_USBIP_AUDIO_VARIANT)
+    if(VSF_USBIP_AUDIO_VARIANT STREQUAL "fiber")
+        set(_usbip_audio_fiber ON)
+    else()
+        set(_usbip_audio_fiber OFF)
+    endif()
+    set(VSF_LIB_NAME "vsf_ua_${VSF_USBIP_AUDIO_VARIANT}")
+    set(VSF_TARGET_NAME "vsf_usbip_audio_${VSF_USBIP_AUDIO_VARIANT}")
+    set(_usbip_test_prefix "usbip_audio_${VSF_USBIP_AUDIO_VARIANT}")
+else()
+    option(VSF_USBIP_AUDIO_FIBER "Run the USB/IP audio tests with Fiber scheduling" OFF)
+    set(_usbip_audio_fiber ${VSF_USBIP_AUDIO_FIBER})
+    set(VSF_TARGET_NAME vsf_usbip_audio)
+    set(_usbip_test_prefix "usbip_audio")
+endif()
+if(_usbip_audio_fiber)
     add_compile_definitions(VSF_ARCH_CFG_FIBER_CPU=ENABLED)
 else()
     add_compile_definitions(VSF_ARCH_CFG_FIBER_CPU=DISABLED)
@@ -32,16 +46,20 @@ set_property(SOURCE "${WIN_ARCH}" "${WIN_USBIP}" "${USBIP_DCD}" APPEND PROPERTY
     COMPILE_OPTIONS ${USBIP_AUDIO_FORCE_INCLUDE})
 set_property(SOURCE "${WIN_ARCH}" APPEND PROPERTY COMPILE_DEFINITIONS VSF_USBIP_AUDIO_WRAP_HEAP)
 set_property(SOURCE "${USBIP_DCD}" APPEND PROPERTY COMPILE_DEFINITIONS VSF_USBIP_AUDIO_WRAP_URB_ALLOC)
-target_sources(vsf_usbip_audio PRIVATE audio_device.c)
-target_link_libraries(vsf_usbip_audio PRIVATE ws2_32)
+target_sources(${VSF_TARGET_NAME} PRIVATE audio_device.c)
+target_link_libraries(${VSF_TARGET_NAME} PRIVATE ws2_32)
 
 enable_testing()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-add_test(NAME usbip_audio_downlink
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/downlink.py" "$<TARGET_FILE:vsf_usbip_audio>"
+add_test(NAME ${_usbip_test_prefix}_downlink
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/downlink.py" "$<TARGET_FILE:${VSF_TARGET_NAME}>"
 )
-add_test(NAME usbip_audio_heap_preemption
+add_test(NAME ${_usbip_test_prefix}_heap_preemption
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/downlink.py"
-        "$<TARGET_FILE:vsf_usbip_audio>" --heap-preemption completes
+        "$<TARGET_FILE:${VSF_TARGET_NAME}>" --heap-preemption completes
 )
-set_tests_properties(usbip_audio_downlink usbip_audio_heap_preemption PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
+set_tests_properties(
+    ${_usbip_test_prefix}_downlink
+    ${_usbip_test_prefix}_heap_preemption
+    PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE LABELS "integration;usb"
+)

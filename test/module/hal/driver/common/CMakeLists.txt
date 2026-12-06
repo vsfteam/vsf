@@ -65,7 +65,7 @@ add_executable(vsf_multiplex_spi_diff
 )
 configure_diff_target(vsf_multiplex_spi_diff)
 add_test(NAME vsf_multiplex_spi_diff COMMAND vsf_multiplex_spi_diff)
-set_tests_properties(vsf_multiplex_spi_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_multiplex_spi_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 add_executable(vsf_multiplex_i2c_diff
     i2c/multiplex_i2c_diff.c
@@ -74,7 +74,7 @@ add_executable(vsf_multiplex_i2c_diff
 )
 configure_diff_target(vsf_multiplex_i2c_diff)
 add_test(NAME vsf_multiplex_i2c_diff COMMAND vsf_multiplex_i2c_diff)
-set_tests_properties(vsf_multiplex_i2c_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_multiplex_i2c_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 add_executable(vsf_fifo2req_usart_diff
     usart/fifo2req_usart_diff.c
@@ -83,7 +83,7 @@ add_executable(vsf_fifo2req_usart_diff
 )
 configure_diff_target(vsf_fifo2req_usart_diff)
 add_test(NAME vsf_fifo2req_usart_diff COMMAND vsf_fifo2req_usart_diff)
-set_tests_properties(vsf_fifo2req_usart_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_fifo2req_usart_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 add_executable(vsf_fifo2req_spi_diff
     spi/fifo2req_spi_diff.c
@@ -92,7 +92,7 @@ add_executable(vsf_fifo2req_spi_diff
 )
 configure_diff_target(vsf_fifo2req_spi_diff)
 add_test(NAME vsf_fifo2req_spi_diff COMMAND vsf_fifo2req_spi_diff)
-set_tests_properties(vsf_fifo2req_spi_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_fifo2req_spi_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 add_executable(vsf_mrequest_i2c_diff
     i2c/mrequest_i2c_diff.c
@@ -101,7 +101,7 @@ add_executable(vsf_mrequest_i2c_diff
 )
 configure_diff_target(vsf_mrequest_i2c_diff)
 add_test(NAME vsf_mrequest_i2c_diff COMMAND vsf_mrequest_i2c_diff)
-set_tests_properties(vsf_mrequest_i2c_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_mrequest_i2c_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 add_executable(vsf_mrequest_i2c_itf_replay
     i2c/mrequest_i2c_itf_replay.c
@@ -117,7 +117,7 @@ add_executable(vsf_exti_gpio_diff
 )
 configure_diff_target(vsf_exti_gpio_diff)
 add_test(NAME vsf_exti_gpio_diff COMMAND vsf_exti_gpio_diff)
-set_tests_properties(vsf_exti_gpio_diff PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_exti_gpio_diff PROPERTIES TIMEOUT 30 LABELS "module;hal")
 
 set(HAL_TSAN_COMMON_SOURCES
     tsan_arch.c
@@ -136,7 +136,7 @@ if(NOT WIN32)
     target_link_libraries(vsf_exti_gpio_tsan PRIVATE pthread)
 endif()
 add_test(NAME vsf_exti_gpio_tsan COMMAND vsf_exti_gpio_tsan)
-set_tests_properties(vsf_exti_gpio_tsan PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_exti_gpio_tsan PROPERTIES TIMEOUT 30 LABELS "module;hal;tsan")
 
 add_executable(vsf_mrequest_i2c_tsan
     i2c/mrequest_i2c_tsan.c
@@ -148,4 +148,18 @@ if(NOT WIN32)
     target_link_libraries(vsf_mrequest_i2c_tsan PRIVATE pthread)
 endif()
 add_test(NAME vsf_mrequest_i2c_tsan COMMAND vsf_mrequest_i2c_tsan)
-set_tests_properties(vsf_mrequest_i2c_tsan PROPERTIES TIMEOUT 30)
+set_tests_properties(vsf_mrequest_i2c_tsan PROPERTIES TIMEOUT 30 LABELS "module;hal;tsan")
+
+add_custom_target(vsf_tsan_tests DEPENDS vsf_exti_gpio_tsan vsf_mrequest_i2c_tsan)
+
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    set(VSF_HAL_DRIVER_DIFF_TARGETS
+        vsf_multiplex_spi_diff
+        vsf_multiplex_i2c_diff
+        vsf_fifo2req_usart_diff
+        vsf_fifo2req_spi_diff
+        vsf_mrequest_i2c_diff
+        vsf_exti_gpio_diff
+        PARENT_SCOPE
+    )
+endif()

@@ -60,7 +60,7 @@ def discover_mutants(file_path, max_per_file):
     return lines, mutants
 
 
-def run_build_and_test(build_dir, test_regex, jobs, timeout):
+def run_build_and_test(build_dir, test_regex, test_label, test_exclude_label, jobs, timeout):
     rb = subprocess.run(["cmake", "--build", build_dir, "-j", str(jobs)],
                         text=True, capture_output=True)
     if rb.returncode != 0:
@@ -68,6 +68,10 @@ def run_build_and_test(build_dir, test_regex, jobs, timeout):
     cmd = ["ctest", "--test-dir", build_dir, "--output-on-failure", "--timeout", "10", "-j", str(jobs)]
     if test_regex:
         cmd += ["-R", test_regex]
+    if test_label:
+        cmd += ["-L", test_label]
+    if test_exclude_label:
+        cmd += ["-LE", test_exclude_label]
     try:
         rt = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
         return "SURVIVED" if rt.returncode == 0 else "KILLED"
@@ -80,14 +84,18 @@ def main():
     ap.add_argument("--build-dir", required=True, help="Configured CMake/Ninja build directory")
     ap.add_argument("--files", nargs="+", required=True, help="C source files to mutate")
     ap.add_argument("--test-regex", default="", help="Optional CTest -R regex filter")
+    ap.add_argument("--test-label", default="", help="Optional CTest -L label filter")
+    ap.add_argument("--test-exclude-label", default="", help="Optional CTest -LE exclude-label filter")
     ap.add_argument("--max-per-file", type=int, default=25, help="Max mutants per file (0=all)")
     ap.add_argument("--jobs", type=int, default=4, help="Parallel build/test jobs")
-    ap.add_argument("--summary-out", default="", help="Optional Markdown summary output path")
+    ap.add_argument("--summary-out", default=os.environ.get("GITHUB_STEP_SUMMARY", ""),
+                    help="Optional Markdown summary output path")
     ap.add_argument("--badge-json", default="", help="Optional Shields.io badge JSON output path")
     args = ap.parse_args()
 
     # Baseline check
-    base = run_build_and_test(args.build_dir, args.test_regex, args.jobs, timeout=60)
+    base = run_build_and_test(args.build_dir, args.test_regex, args.test_label,
+                              args.test_exclude_label, args.jobs, timeout=60)
     if base != "SURVIVED":
         print(f"FAIL baseline tests did not pass (status={base})", file=sys.stderr)
         return 1
@@ -108,7 +116,8 @@ def main():
                 mod_lines[line_idx] = mut_s + "\n"
                 with open(fpath, "w", encoding="utf-8", newline="\n") as f:
                     f.writelines(mod_lines)
-                res = run_build_and_test(args.build_dir, args.test_regex, args.jobs, timeout=30)
+                res = run_build_and_test(args.build_dir, args.test_regex, args.test_label,
+                                         args.test_exclude_label, args.jobs, timeout=30)
                 if res == "KILLED":
                     killed += 1
                 elif res == "SURVIVED":

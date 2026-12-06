@@ -42,3 +42,4 @@ endif()
 add_test(NAME vsf_crc_python
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/test_crc.py" "$<TARGET_FILE:test_crc>"
 )
+set_tests_properties(vsf_crc_python PROPERTIES TIMEOUT 30 LABELS "unit;crypto")
