@@ -18,6 +18,8 @@
 /*============================ INCLUDES ======================================*/
 
 #include "./vsf_test.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if VSF_USE_TEST == ENABLED
@@ -202,12 +204,30 @@ void vsf_test_busy_wait_us(uint32_t us)
     for (volatile uint32_t i = 0; i < us * (VSF_TEST_CFG_BUSY_WAIT_CYCLES_PER_MS / 1000); i++);
 }
 
-vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_t local_idx, const vsf_test_inst_t *inst)
+vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_t local_idx, const vsf_test_inst_t *inst, const char *params)
 {
     if (suite == NULL || local_idx >= suite->case_count || suite->jmp_fn == NULL) {
         return VSF_TEST_RESULT_SKIP;
     }
-    vsf_test_case_t test_case_buf = {.case_idx=(uint8_t)local_idx,.params=(void*)((const uint8_t*)(suite+1)+local_idx*suite->params_stride)};
+    void *case_params = (suite->params_stride > 0)
+        ? (void *)((const uint8_t *)(suite + 1) + local_idx * suite->params_stride)
+        : (void *)(suite + 1);
+    char merged_params[256];
+    const char *kv_params = NULL;
+    const char *saved = vsf_test_get_suite_config(__vsf_test_self, suite->name);
+    if (saved != NULL && saved[0] != '\0' && params != NULL && params[0] != '\0') {
+        snprintf(merged_params, sizeof(merged_params), "%s,%s", params, saved);
+        kv_params = merged_params;
+    } else if (saved != NULL && saved[0] != '\0') {
+        kv_params = saved;
+    } else if (params != NULL && params[0] != '\0') {
+        kv_params = params;
+    }
+    vsf_test_case_t test_case_buf = {
+        .case_idx  = (uint8_t)local_idx,
+        .params    = case_params,
+        .kv_params = kv_params,
+    };
     const vsf_test_case_t *test_case = &test_case_buf;
 
     for (uint8_t i = 0; i < __vsf_test_self->wdt.count; i++) {
@@ -249,7 +269,7 @@ vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_
 static void __vsf_test_run_suite_all_cases(const vsf_test_suite_t *suite)
 {
     for (uint16_t i = 0; i < suite->case_count; i++) {
-        vsf_test_run_suite_case(suite, i, NULL);
+        vsf_test_run_suite_case(suite, i, NULL, NULL);
     }
 }
 
@@ -262,6 +282,79 @@ void vsf_test_run_suite(const vsf_test_suite_t *suite)
 #if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
     __emit_suite_end(suite->name);
 #endif
+}
+
+void vsf_test_config_suite(vsf_test_t *test, const char *name, const char *kv)
+{
+    if (test == NULL || name == NULL || kv == NULL || name[0] == '\0') {
+        return;
+    }
+    size_t name_len = strlen(name);
+    if (name_len + 1 >= sizeof(test->suite_configs[0])) {
+        return;
+    }
+    for (uint8_t i = 0; i < test->suite_config_count; i++) {
+        char *entry = test->suite_configs[i];
+        if (strncmp(entry, name, name_len) == 0 && entry[name_len] == ':') {
+            snprintf(entry, sizeof(test->suite_configs[i]), "%s:%s", name, kv);
+            return;
+        }
+    }
+    if (test->suite_config_count >= (uint8_t)(sizeof(test->suite_configs) / sizeof(test->suite_configs[0]))) {
+        return;
+    }
+    snprintf(test->suite_configs[test->suite_config_count],
+             sizeof(test->suite_configs[0]), "%s:%s", name, kv);
+    test->suite_config_count++;
+}
+
+const char *vsf_test_get_suite_config(vsf_test_t *test, const char *name)
+{
+    if (test == NULL || name == NULL) {
+        return "";
+    }
+    size_t name_len = strlen(name);
+    for (uint8_t i = 0; i < test->suite_config_count; i++) {
+        const char *entry = test->suite_configs[i];
+        if (strncmp(entry, name, name_len) == 0 && entry[name_len] == ':') {
+            return entry + name_len + 1;
+        }
+    }
+    return "";
+}
+
+const char *vsf_test_kv_get(const char *params, const char *key)
+{
+    if (params == NULL || key == NULL || key[0] == '\0') {
+        return NULL;
+    }
+    size_t key_len = strlen(key);
+    const char *p = params;
+    while (*p) {
+        if (strncmp(p, key, key_len) == 0 && p[key_len] == '=') {
+            return p + key_len + 1;
+        }
+        const char *comma = strchr(p, ',');
+        if (comma == NULL) {
+            break;
+        }
+        p = comma + 1;
+    }
+    return NULL;
+}
+
+long vsf_test_kv_long(const char *params, const char *key, long default_val)
+{
+    const char *val = vsf_test_kv_get(params, key);
+    if (val == NULL || *val == '\0' || *val == ',') {
+        return default_val;
+    }
+    char *end = NULL;
+    long parsed = strtol(val, &end, 0);
+    if (end == val) {
+        return default_val;
+    }
+    return parsed;
 }
 
 #endif

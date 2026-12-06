@@ -45,6 +45,11 @@
 #   define VSF_TEST_ADC_CLOCK_HZ               48000000
 #endif
 
+#ifndef VSF_TEST_ADC_ONESHOT_PARAMS_INIT
+#   define VSF_TEST_ADC_ONESHOT_PARAMS_INIT  \
+    { .idx = 0, .channel = 4, .expected_min = 0, .expected_max = 4095 }
+#endif
+
 /*============================ PROTOTYPES ====================================*/
 
 void vsf_test_adc_oneshot_run(const vsf_test_suite_t *suite, const vsf_test_case_t *tc, const vsf_test_inst_t *inst);

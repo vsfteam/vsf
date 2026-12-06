@@ -77,18 +77,26 @@ void vsf_test_usart_request_tx_irq_run(const vsf_test_suite_t *suite, const vsf_
     if (total < 32) { total = 32; }
     static uint8_t buf[VSF_TEST_USART_REQUEST_TX_IRQ_BUF_SIZE];
     if (total > sizeof(buf)) { total = sizeof(buf); }
-    for (uint32_t i = 0; i < total; i++) { buf[i] = (uint8_t)('a' + (i % 26)); }
+    static const uint8_t MARKER[] = {0xAA, 0x55, 0xA5, 0x5A};
+    for (uint32_t i = 0; i < total; i++) {
+        buf[i] = (i < sizeof(MARKER)) ? MARKER[i] : (uint8_t)(i & 0xFF);
+    }
 
     /* Per-case state in suite: must be re-initialised before each run. */
     vsf_test_suite_data.usart.usart_request_tx_irq.req_tx_cpl       = false;
     vsf_test_suite_data.usart.usart_request_tx_irq.req_tx_irq_count = 0;
 
-    VSF_TEST_TRACE_DEBUG("usart_request_tx_irq:init" VSF_TRACE_CFG_LINEEND);
+    uint32_t baudrate = (uint32_t)vsf_test_kv_long(tc->kv_params, "baudrate",
+                               VSF_TEST_USART_REQUEST_TX_IRQ_DEFAULT_BAUDRATE);
+    uint32_t timeout_ms = (total * 10000 / baudrate) + 500;
+    uint32_t custom_mode = (uint32_t)vsf_test_kv_long(tc->kv_params, "custom_mode", 0);
+    VSF_TEST_TRACE_DEBUG("usart_request_tx_irq:init (%lu baud, custom=0x%lx)" VSF_TRACE_CFG_LINEEND,
+                         (unsigned long)baudrate, (unsigned long)custom_mode);
     vsf_err_t err = vsf_usart_init(usart, &(vsf_usart_cfg_t){
-        .mode     = VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
+        .mode     = (VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
                   | VSF_USART_NO_PARITY    | VSF_USART_TX_ENABLE
-                  | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY,
-        .baudrate = VSF_TEST_USART_REQUEST_TX_IRQ_DEFAULT_BAUDRATE,
+                  | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY) | custom_mode,
+        .baudrate = baudrate,
         .isr      = { .handler_fn = __req_tx_isr, .target_ptr = NULL,
                       .prio       = VSF_TEST_USART_REQUEST_TX_IRQ_PRIO },
     });
@@ -105,7 +113,6 @@ void vsf_test_usart_request_tx_irq_run(const vsf_test_suite_t *suite, const vsf_
     VSF_TEST_ASSERT_ERR_NONE(err,
         "usart_request_tx_irq:vsf_usart_request_tx failed (err=%d)" VSF_TRACE_CFG_LINEEND, (int)err);
 
-    uint32_t timeout_ms = (total * 10000 / 115200) + 500;
     uint32_t waited = 0;
     VSF_TEST_TRACE_DEBUG("usart_request_tx_irq:waiting for tx_cpl" VSF_TRACE_CFG_LINEEND);
     while (!vsf_test_suite_data.usart.usart_request_tx_irq.req_tx_cpl && waited < timeout_ms) {
@@ -133,7 +140,7 @@ void vsf_test_usart_request_tx_irq_run(const vsf_test_suite_t *suite, const vsf_
     vsf_usart_status_t status;
     do {
         status = vsf_usart_status(usart);
-    } while (!status.txfe || status.is_busy);
+    } while (status.is_busy);
 
     VSF_TEST_TRACE_DEBUG("usart_request_tx_irq:disable" VSF_TRACE_CFG_LINEEND);
     while (fsm_rt_cpl != vsf_usart_disable(usart));

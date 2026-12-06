@@ -11,6 +11,7 @@ marker gap will reveal the actual tick rate independently of what the
 firmware reports — the UART baud rate is independent of the systimer
 clock, so the host's wall clock is an authoritative reference.
 """
+from __future__ import annotations
 
 import time
 

@@ -5,6 +5,7 @@ the test framework summary line and asserts all cases passed.
 
 TX via fifo2req adapter; re-uses UART1.
 """
+from __future__ import annotations
 
 from vsf_bench import LogicAnalyzerInstrument, SerialInstrument
 

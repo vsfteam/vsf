@@ -15,6 +15,8 @@ typedef struct vsf_test_inst_t   vsf_test_inst_t;
 #   define VSF_TEST_SHELL_MAX_MATCHES   96
 #endif
 
+typedef struct vsf_test_t vsf_test_t;
+
 typedef struct vsf_test_shell_t {
     const vsf_test_suite_t **suites;
     uint8_t                 suite_count;

@@ -65,6 +65,11 @@
 #   define VSF_TEST_ADC_STREAM_RAPID_COUNT  10
 #endif
 
+#ifndef VSF_TEST_ADC_STREAM_PARAMS_INIT
+#   define VSF_TEST_ADC_STREAM_PARAMS_INIT  \
+    { .idx = 0, .channel = 4, .sample_count = 100 }
+#endif
+
 
 /*============================ TYPES =========================================*/
 

@@ -52,6 +52,11 @@ typedef struct {
     uint16_t data_len;
 } vsf_test_spi_loopback_params_t;
 
+#ifndef VSF_TEST_SPI_LOOPBACK_PARAMS_INIT
+#   define VSF_TEST_SPI_LOOPBACK_PARAMS_INIT  \
+    { .idx = 0, .mode = 0, .clock_hz = 1000000, .data_len = 64 }
+#endif
+
 struct vsf_test_spi_loopback_s;
 extern const struct vsf_test_spi_loopback_s vsf_test_spi_loopback;
 

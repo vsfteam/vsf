@@ -80,6 +80,10 @@ void vsf_test_wdt_basic_run(const vsf_test_suite_t *suite, const vsf_test_case_t
         vsf_test_busy_wait_ms(VSF_TEST_WDT_BASIC_BUSY_WAIT_MS);
     }
 
+#if VSF_TEST_WDT_BASIC_SUPPORT_DISABLE
+    while (fsm_rt_cpl != vsf_wdt_disable(wdt));
+#endif
+
     VSF_TEST_TRACE_INFO("WDT:BASIC: PASS (feed_count=%u)" VSF_TRACE_CFG_LINEEND,
                         (unsigned)p->feed_count);
 }
