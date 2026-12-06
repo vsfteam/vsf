@@ -3,7 +3,7 @@
     {
       "name": "hal_common_regression",
       "module": "hal",
-      "source_dir": "test/hal/common_regression",
+      "source_dir": "test/module/hal/common_regression",
       "ctest_exclude_asan": "",
       "tsan_targets": [],
       "tsan_regex": "",
@@ -24,7 +24,7 @@
     {
       "name": "hal_driver_common",
       "module": "hal",
-      "source_dir": "test/hal/driver/common",
+      "source_dir": "test/module/hal/driver/common",
       "ctest_exclude_asan": "_tsan$",
       "tsan_targets": [
         "vsf_exti_gpio_tsan",
@@ -48,7 +48,7 @@
     {
       "name": "crypto_crc",
       "module": "crypto",
-      "source_dir": "test/crypto/crc",
+      "source_dir": "test/unit/component/crypto/hash/crc",
       "coverage_bins_glob": "test_crc",
       "coverage_sources": [
         "source/component/crypto/hash/crc/vsf_crc.c"

@@ -14,7 +14,7 @@ if(VSF_HAL_TEST_COVERAGE AND NOT MSVC)
     add_link_options(-fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
 
 set(COMMON_SOURCES
     common_reg_arch.c
