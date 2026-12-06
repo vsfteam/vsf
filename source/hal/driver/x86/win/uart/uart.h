@@ -42,10 +42,19 @@ typedef struct vsf_hostos_usart_device_t {
     char                                friendly_name[256];
 } vsf_hostos_usart_device_t;
 
+typedef struct vsf_hostos_usart_usb_id_t {
+    uint16_t                            vid;
+    uint16_t                            pid;
+    const char                          *serial;
+    const char                          *desc;
+} vsf_hostos_usart_usb_id_t;
+
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ PROTOTYPES ====================================*/
 
 extern uint8_t vsf_hostos_usart_scan_devices(vsf_hostos_usart_device_t *devices, uint8_t device_num);
+extern vsf_usart_t *vsf_hostos_usart_locate_device(const vsf_hostos_usart_usb_id_t *usb_id,
+        vsf_hostos_usart_device_t *device);
 
 #endif
 #endif      // __OSA_HAL_X86_WIN_USART_H__

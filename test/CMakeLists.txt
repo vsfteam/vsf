@@ -24,6 +24,7 @@ add_subdirectory(module/hal/driver/common)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
     add_subdirectory(module/hal/arch/x86/win)
+    add_subdirectory(module/hal/driver/x86/win/uart)
 
     set(VSF_USBIP_AUDIO_VARIANT thread)
     add_subdirectory(integration/component/usb/usbip_audio usbip_thread)
