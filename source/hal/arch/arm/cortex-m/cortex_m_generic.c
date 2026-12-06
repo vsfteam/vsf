@@ -160,7 +160,8 @@ uint32_t vsf_irq_get_priority(int irqn)
  * System Timer Implementation                                                *
  *----------------------------------------------------------------------------*/
 
-#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+#if     VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER       \
+    ||  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
 
 vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
 {
@@ -250,6 +251,14 @@ void vsf_systimer_prio_set(vsf_arch_prio_t priority)
 {
     NVIC_SetPriority(SysTick_IRQn, priority);
 }
+
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
+vsf_err_t vsf_systimer_start(void)
+{
+    vsf_systimer_low_level_enable();
+    return VSF_ERR_NONE;
+}
+#endif
 
 #endif
 
