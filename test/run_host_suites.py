@@ -71,13 +71,21 @@ def main():
         print(f"No suites matched module={args.module}", file=sys.stderr)
         return 1
 
+    target_platform = "windows" if args.mode == "windows" else "linux"
+    suites = [s for s in suites if target_platform in s.get("platforms", ["linux", "windows"])]
+    if not suites:
+        print(f"No suites matched module={args.module} for platform={target_platform}")
+        return 0
+
     if args.mode == "asan":
         for s in suites:
             bdir = os.path.join(args.build_root, f"asan_{s['name']}")
+            cmake_args = s.get("cmake_args") or []
+            timeout = str(s.get("ctest_timeout", 30))
             run_cmd(["cmake", "-G", "Ninja", f"-DCMAKE_C_COMPILER={args.compiler}",
-                     "-DVSF_HAL_TEST_SANITIZERS=ON", "-S", s["source_dir"], "-B", bdir])
+                     "-DVSF_HAL_TEST_SANITIZERS=ON", *cmake_args, "-S", s["source_dir"], "-B", bdir])
             run_cmd(["cmake", "--build", bdir, "-j", str(args.jobs)])
-            ct = ["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", "30", "-j", str(args.jobs)]
+            ct = ["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", timeout, "-j", str(args.jobs)]
             if s.get("ctest_exclude_asan"):
                 ct += ["-E", s["ctest_exclude_asan"]]
             run_cmd(ct)
@@ -85,10 +93,12 @@ def main():
     elif args.mode == "windows":
         for s in suites:
             bdir = os.path.join(args.build_root, f"win_{s['name']}")
+            cmake_args = s.get("cmake_args") or []
+            timeout = str(s.get("ctest_timeout", 30))
             run_cmd(["cmake", "-G", "Ninja", f"-DCMAKE_C_COMPILER={args.compiler}",
-                     "-S", s["source_dir"], "-B", bdir])
+                     *cmake_args, "-S", s["source_dir"], "-B", bdir])
             run_cmd(["cmake", "--build", bdir, "-j", str(args.jobs)])
-            run_cmd(["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", "30", "-j", str(args.jobs)])
+            run_cmd(["ctest", "--test-dir", bdir, "--output-on-failure", "--timeout", timeout, "-j", str(args.jobs)])
 
     elif args.mode == "tsan":
         for s in suites:

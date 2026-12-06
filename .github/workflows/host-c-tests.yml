@@ -4,12 +4,14 @@ on:
   push:
     branches: [ master ]
     paths:
+      - 'script/cmake/**'
       - 'source/**'
       - 'test/**'
       - '.github/workflows/host-c-tests.yml'
   pull_request:
     branches: [ master ]
     paths:
+      - 'script/cmake/**'
       - 'source/**'
       - 'test/**'
       - '.github/workflows/host-c-tests.yml'

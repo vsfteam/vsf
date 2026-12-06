@@ -371,7 +371,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     }
                     if (NULL == urb) {
                         vk_usbip_urb_t *urb = vsf_heap_malloc(sizeof(vk_usbip_urb_t));
-                        VSF_LINUX_ASSERT(urb != NULL);
+                        VSF_USB_ASSERT(urb != NULL);
 
                         urb->is_unlinked = true;
                         urb->unlink.command = cpu_to_be32(USBIP_RET_UNLINK);

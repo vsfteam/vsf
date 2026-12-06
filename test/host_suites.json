@@ -46,6 +46,14 @@
       "mutation_sources": []
     },
     {
+      "name": "hal_arch_x86_win",
+      "module": "hal",
+      "platforms": [
+        "windows"
+      ],
+      "source_dir": "test/module/hal/arch/x86/win"
+    },
+    {
       "name": "crypto_crc",
       "module": "crypto",
       "source_dir": "test/unit/component/crypto/hash/crc",
@@ -53,6 +61,30 @@
       "coverage_sources": [
         "source/component/crypto/hash/crc/vsf_crc.c"
       ]
+    },
+    {
+      "name": "usbip_audio_thread",
+      "module": "usb",
+      "platforms": [
+        "windows"
+      ],
+      "source_dir": "test/integration/component/usb/usbip_audio",
+      "cmake_args": [
+        "-DVSF_USBIP_AUDIO_FIBER=OFF"
+      ],
+      "ctest_timeout": 45
+    },
+    {
+      "name": "usbip_audio_fiber",
+      "module": "usb",
+      "platforms": [
+        "windows"
+      ],
+      "source_dir": "test/integration/component/usb/usbip_audio",
+      "cmake_args": [
+        "-DVSF_USBIP_AUDIO_FIBER=ON"
+      ],
+      "ctest_timeout": 45
     }
   ]
 }
