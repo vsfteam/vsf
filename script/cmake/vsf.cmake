@@ -97,8 +97,10 @@ endif()
 include(${VSF_CMAKE_ROOT}/compilers.cmake)
 
 if(NOT VSF_APPLET)
-    add_subdirectory(${VSF_SRC_PATH} ${CMAKE_CURRENT_BINARY_DIR}/vsf_bin)
-    link_directories(${CMAKE_CURRENT_BINARY_DIR}/vsf_bin)
+    if(NOT VSF_SKIP_SOURCE_SUBDIR)
+        add_subdirectory(${VSF_SRC_PATH} ${CMAKE_CURRENT_BINARY_DIR}/vsf_bin)
+        link_directories(${CMAKE_CURRENT_BINARY_DIR}/vsf_bin)
+    endif()
 
     # libraries are not always suitable for xip elfloader, because relocate to .text sections will maybe generated.
     #   So do not use libraries in applet mode.
