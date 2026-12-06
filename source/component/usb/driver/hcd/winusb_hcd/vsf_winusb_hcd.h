@@ -48,6 +48,7 @@ extern "C" {
 
 typedef struct vk_winusb_hcd_param_t {
     vsf_arch_prio_t priority;
+    bool (*match_device)(uint_fast16_t vid, uint_fast16_t pid, const char *instance_id);
 } vk_winusb_hcd_param_t;
 
 /*============================ GLOBAL VARIABLES ==============================*/

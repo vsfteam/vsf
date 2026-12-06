@@ -30,6 +30,7 @@
 
 #include <Windows.h>
 #include <SetupAPI.h>
+#include <cfgmgr32.h>
 #include <winusb.h>
 #include <dbt.h>
 #include <initguid.h>
@@ -256,6 +257,7 @@ static void __vk_winusb_print_last_error(char *header)
 
 static HANDLE __vk_winusb_open_device(uint_fast16_t vid, uint_fast16_t pid)
 {
+    const vk_winusb_hcd_param_t *param = __vk_winusb_hcd.hcd->param;
     HANDLE hDev = INVALID_HANDLE_VALUE;
     HDEVINFO hDeviceInfo = SetupDiGetClassDevsA(NULL, NULL, NULL, DIGCF_ALLCLASSES | DIGCF_DEVICEINTERFACE | DIGCF_PRESENT);
     if (INVALID_HANDLE_VALUE == hDeviceInfo) {
@@ -318,6 +320,14 @@ static HANDLE __vk_winusb_open_device(uint_fast16_t vid, uint_fast16_t pid)
         if (NULL != strstr(pInterfaceDetailData->DevicePath, str_tmp)) {
             sprintf(str_tmp, "pid_%04x", pid);
             if ((0 == pid) || (NULL != strstr(pInterfaceDetailData->DevicePath, str_tmp))) {
+                if (param->match_device != NULL) {
+                    char instance_id[MAX_DEVICE_ID_LEN];
+                    if (!SetupDiGetDeviceInstanceIdA(hDeviceInfo, &DeviceInfoData,
+                            instance_id, sizeof(instance_id), NULL)
+                    ||  !param->match_device(vid, pid, instance_id)) {
+                        continue;
+                    }
+                }
                 vsf_trace_debug("Device path: %s" VSF_TRACE_CFG_LINEEND, pInterfaceDetailData->DevicePath);
                 hDev = CreateFileA(pInterfaceDetailData->DevicePath, GENERIC_READ | GENERIC_WRITE,
                         FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
