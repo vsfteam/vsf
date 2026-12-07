@@ -58,7 +58,8 @@ vsf_err_t vk_audio_init(vk_audio_dev_t *pthis)
     vsf_err_t err;
     VSF_AV_ASSERT(  (pthis != NULL)
                 &&  (pthis->drv != NULL)
-                &&  (pthis->drv->init != NULL));
+                &&  (pthis->drv->init != NULL)
+                &&  ((0 == pthis->stream_num) || (pthis->stream != NULL)));
 
     if (pthis->stream != NULL) {
         for (uint_fast8_t i = 0; i < pthis->stream_num; i++) {
@@ -73,10 +74,13 @@ vsf_err_t vk_audio_control(vk_audio_dev_t *pthis, uint_fast8_t stream_idx,
                     vk_av_control_type_t type, vk_av_control_value_t value)
 {
     vsf_err_t err;
-    vk_audio_stream_t *audio_stream = &pthis->stream[stream_idx];
+    vk_audio_stream_t *audio_stream;
+
     VSF_AV_ASSERT(  (pthis != NULL)
-                &&  (pthis->stream_num >= stream_idx)
-                &&  (audio_stream->drv != NULL)
+                &&  (pthis->stream != NULL)
+                &&  (pthis->stream_num > stream_idx));
+    audio_stream = &pthis->stream[stream_idx];
+    VSF_AV_ASSERT(  (audio_stream->drv != NULL)
                 &&  (audio_stream->drv->control != NULL));
 
     __vsf_component_call_peda_ifs(vk_audio_control, err, audio_stream->drv->control, 0, pthis,
@@ -91,12 +95,15 @@ vsf_err_t vk_audio_start(vk_audio_dev_t *pthis, uint_fast8_t stream_idx,
                     vsf_stream_t *stream, vk_audio_format_t *format)
 {
     vsf_err_t err;
-    vk_audio_stream_t *audio_stream = &pthis->stream[stream_idx];
+    vk_audio_stream_t *audio_stream;
+
     VSF_AV_ASSERT(  (pthis != NULL)
+                &&  (pthis->stream != NULL)
                 &&  (format != NULL)
                 &&  (stream != NULL)
-                &&  (pthis->stream_num > stream_idx)
-                &&  (audio_stream->drv != NULL)
+                &&  (pthis->stream_num > stream_idx));
+    audio_stream = &pthis->stream[stream_idx];
+    VSF_AV_ASSERT(  (audio_stream->drv != NULL)
                 &&  (audio_stream->drv->start != NULL)
                 &&  (NULL == audio_stream->stream));
 
@@ -105,17 +112,24 @@ vsf_err_t vk_audio_start(vk_audio_dev_t *pthis, uint_fast8_t stream_idx,
     __vsf_component_call_peda_ifs(vk_audio_start, err, audio_stream->drv->start, 0, pthis,
         .audio_stream   = audio_stream,
     );
+    if (err != VSF_ERR_NONE) {
+        audio_stream->stream = NULL;
+    }
     return err;
 }
 
 vsf_err_t vk_audio_stop(vk_audio_dev_t *pthis, uint_fast8_t stream_idx)
 {
     vsf_err_t err;
-    vk_audio_stream_t *audio_stream = &pthis->stream[stream_idx];
+    vk_audio_stream_t *audio_stream;
+
     VSF_AV_ASSERT(  (pthis != NULL)
-                &&  (pthis->stream_num >= stream_idx)
-                &&  (audio_stream->drv != NULL)
-                &&  (audio_stream->drv->stop != NULL));
+                &&  (pthis->stream != NULL)
+                &&  (pthis->stream_num > stream_idx));
+    audio_stream = &pthis->stream[stream_idx];
+    VSF_AV_ASSERT(  (audio_stream->drv != NULL)
+                &&  (audio_stream->drv->stop != NULL)
+                &&  (audio_stream->stream != NULL));
 
     __vsf_component_call_peda_ifs(vk_audio_stop, err, audio_stream->drv->stop, 0, pthis,
         .audio_stream   = audio_stream,
@@ -137,6 +151,13 @@ static void __vsf_audio_ticktock_stream_adapter_evthandler(vsf_stream_t *stream,
 
 void vsf_audio_ticktock_stream_adapter_fini(vsf_audio_ticktock_stream_adapter_t *adapter)
 {
+    VSF_AV_ASSERT(  (adapter != NULL)
+                &&  (adapter->stream_rx != NULL)
+                &&  (adapter->stream_tx != NULL));
+    adapter->stream_rx->tx.evthandler = NULL;
+    adapter->stream_rx->tx.param = NULL;
+    adapter->stream_tx->rx.evthandler = NULL;
+    adapter->stream_tx->rx.param = NULL;
     vsf_stream_disconnect_tx(adapter->stream_rx);
     vsf_stream_disconnect_rx(adapter->stream_tx);
     vsf_stream_disconnect_rx(adapter->stream_rx);
@@ -168,9 +189,11 @@ static void __vsf_audio_playback_ticktock_stream_adapter_evthandler(vsf_eda_t *e
         while ( (vsf_stream_get_data_size(adapter->stream_rx) < bufsize)
             &&  (0 == vsf_stream_get_data_size(adapter->stream_tx))) {
             size = vsf_stream_get_wbuf(adapter->stream_rx, &buf);
-            VSF_AV_ASSERT(size >= halfsize);
-            memset(buf, 0, halfsize);
-            vsf_stream_write(adapter->stream_rx, NULL, halfsize);
+            VSF_AV_ASSERT((buf != NULL) && (size > 0));
+            size = vsf_min(size, halfsize);
+            memset(buf, 0, size);
+            size = vsf_stream_write(adapter->stream_rx, NULL, size);
+            VSF_AV_ASSERT(size > 0);
         }
     }
 }
