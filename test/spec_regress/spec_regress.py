@@ -695,7 +695,8 @@ def main():
         safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", entry["id"])
         log_path = log_dir / f"{safe_id}.log"
         port = args.base_port + idx
-        cmd = build_command(entry, repo_root, args.quint_bin, tlc_config_path, port)
+        quint_exec = shutil.which(args.quint_bin) or args.quint_bin
+        cmd = build_command(entry, repo_root, quint_exec, tlc_config_path, port)
         fingerprint = compute_resume_fingerprint(
             entry, cmd, repo_root, tlc_config_sha256, git_head
         )
@@ -741,7 +742,8 @@ def main():
                 tlc_existing_path, tlc_config_bytes, log_dir
             )
             dirs_ready = True
-        cmd = build_command(entry, repo_root, args.quint_bin, tlc_config_path, port)
+        quint_exec = shutil.which(args.quint_bin) or args.quint_bin
+        cmd = build_command(entry, repo_root, quint_exec, tlc_config_path, port)
 
         entry_tmp = tmp_root / safe_id
         shutil.rmtree(entry_tmp, ignore_errors=True)

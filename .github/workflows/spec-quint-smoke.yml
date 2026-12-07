@@ -5,6 +5,7 @@ on:
     branches: [ master ]
     paths:
       - 'source/hal/**'
+      - 'source/component/av/audio/**'
       - 'test/quint/**'
       - 'test/spec_regress/**'
       - 'test/module/hal/driver/common/**'
@@ -14,6 +15,7 @@ on:
     branches: [ master ]
     paths:
       - 'source/hal/**'
+      - 'source/component/av/audio/**'
       - 'test/quint/**'
       - 'test/spec_regress/**'
       - 'test/module/hal/driver/common/**'
@@ -70,6 +72,10 @@ jobs:
             --repo-root . \
             --only-file test/spec_regress/hal_smoke.txt \
             --list > /dev/null
+          python3 test/spec_regress/spec_regress.py test/spec_regress/component.yml \
+            --repo-root . \
+            --only-file test/spec_regress/component_smoke.txt \
+            --list > /dev/null
 
       - name: Run PR TLC smoke (positive + representative mutations)
         run: |
@@ -78,6 +84,11 @@ jobs:
             --log-dir build/spec_regress_logs \
             --timeout 180 \
             --only-file test/spec_regress/hal_smoke.txt
+          python3 test/spec_regress/spec_regress.py test/spec_regress/component.yml \
+            --repo-root . \
+            --log-dir build/spec_regress_component_logs \
+            --timeout 180 \
+            --only-file test/spec_regress/component_smoke.txt
 
       - name: Build C driver ITF replay harness (ASan + UBSan)
         run: |

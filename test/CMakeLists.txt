@@ -16,6 +16,7 @@ set(VSF_MUTATE_MAX_PER_FILE "20" CACHE STRING "Max mutants per C source file (0 
 
 get_filename_component(VSF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
+add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/service/trace)
@@ -77,6 +78,12 @@ set(VSF_COV_OBJECTS_test
 set(VSF_COV_SOURCES_test
     \"source/component/test/vsf_test/\"
 )
+set(VSF_COV_OBJECTS_audio
+    \"$<TARGET_FILE:test_audio>\"
+)
+set(VSF_COV_SOURCES_audio
+    \"source/component/av/audio/\"
+)
 "
     )
 
@@ -89,7 +96,7 @@ set(VSF_COV_SOURCES_test
             "-DJOBS=${VSF_TEST_JOBS}"
             "-DBADGE_JSON=${VSF_COVERAGE_BADGE_JSON}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/coverage_report.cmake"
-        DEPENDS test_crc test_trace_assert test_vsf_test ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
+        DEPENDS test_audio test_crc test_trace_assert test_vsf_test ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
         USES_TERMINAL
     )
 endif()
