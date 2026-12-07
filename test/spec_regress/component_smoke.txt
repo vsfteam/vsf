@@ -1,0 +1,23 @@
+# PR TLC smoke entry list for test/spec_regress/component.yml
+# One entry ID (or filter pattern) per line; '#' comments and blank lines are ignored.
+
+# Audio core & ticktock ring wrap
+vsf_audio_safety
+vsf_audio_mut_idx_oob
+vsf_audio_ticktock_fixed
+vsf_audio_ticktock_mut_legacy_half_write
+
+# Audio I2S ping-pong & stop teardown
+vsf_audio_i2s_fixed
+vsf_audio_i2s_mut_stop_nofini
+vsf_audio_i2s_mut_zerocopy_underrun_stale
+
+# Audio dummy re-arm & stop teardown
+vsf_audio_dummy_fixed
+vsf_audio_dummy_mut_no_rearm_read
+
+# Audio WinSound WinMM lifecycle & volume sync
+vsf_winsound_fixed
+vsf_winsound_mut_pop_one_done
+vsf_winsound_mut_reclaim_without_whdr_done
+vsf_winsound_mut_close_without_unprepare
