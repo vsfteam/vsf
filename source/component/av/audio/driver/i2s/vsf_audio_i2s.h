@@ -52,11 +52,16 @@ vsf_class(vk_audio_i2s_dev_t) {
         vsf_i2s_t           *i2s;
         vsf_i2s_mode_t      i2s_mode;
         vsf_arch_prio_t     arch_prio;
+#if VSF_AUDIO_USE_PLAYBACK == ENABLED
+        void                *playback_buffer;
+        uint16_t            playback_buffer_size;
+#endif
     )
     protected_member(
 #if VSF_AUDIO_USE_PLAYBACK == ENABLED
         struct {
             bool stream_started;
+            bool ticktock;
             uint8_t channel_num;
             uint8_t sample_bitlen;
             uint16_t sample_rate;

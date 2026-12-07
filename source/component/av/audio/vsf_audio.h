@@ -91,7 +91,7 @@ typedef enum vk_audio_data_type_t {
     VSF_AUDIO_DATA_TYPE_BE          = 1 << 2,
     VSF_AUDIO_DATA_TYPE_LE          = 0 << 2,
 #define VSF_AUDIO_DATA_TYPE_IS_BE(__VALUE)              ((__VALUE) & VSF_AUDIO_DATA_TYPE_BE)
-#define VSF_AUDIO_DATA_TYPE_IS_LE(__VALUE)              !VSF_AUDIO_DATA_TYPE_IS_LE(__VALUE)
+#define VSF_AUDIO_DATA_TYPE_IS_LE(__VALUE)              !VSF_AUDIO_DATA_TYPE_IS_BE(__VALUE)
 
 // __LEN: [1 .. 64]
 #define __VSF_AUDIO_DATA_TYPE_BITLEN(__LEN)             (((((__LEN) - 1) >> 1) & 0x1F) << 3)

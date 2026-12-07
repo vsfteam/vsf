@@ -81,13 +81,16 @@ int audio_play_main(int argc, char *argv[])
             goto cleanup;
         }
 
+        uint32_t sample_rate        = strtoul(argv[3], NULL, 0);
+        uint32_t bit_width          = strtoul(argv[4], NULL, 0);
+
         ctx.format.channel_num      = strtoul(argv[2], NULL, 0);
-        ctx.format.datatype.value   = VSF_AUDIO_DATA_TYPE_BITLEN(strtoul(argv[4], NULL, 0));
-        ctx.format.sample_rate      = strtoul(argv[3], NULL, 0);
+        ctx.format.datatype.value   = (8 == bit_width) ? VSF_AUDIO_DATA_TYPE_LEU8 : VSF_AUDIO_DATA_TYPE_LESL(bit_width);
+        ctx.format.sample_rate      = (sample_rate >= 1000) ? (sample_rate / 100) : sample_rate;
 
         delay_us =  1000000ULL
                 *   (APP_CFG_AUDIO_BUFFER_SIZE / ((VSF_AUDIO_DATA_TYPE_BITLEN(ctx.format.datatype.value) >> 3) * ctx.format.channel_num))
-                /   ctx.format.sample_rate;
+                /   ((uint64_t)ctx.format.sample_rate * 100ULL);
         vk_audio_start(audio_dev, audio_stream->stream_index, &audio_mem_stream.use_as__vsf_stream_t, &ctx.format);
     } else if (!strcmp(ext, "wav")) {
         file_format = FILE_FORMAT_WAV;

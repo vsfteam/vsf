@@ -38,6 +38,11 @@ extern "C" {
 #endif
 
 /*============================ MACROS ========================================*/
+
+#ifndef VSF_AUDIO_DUMMY_CFG_CAPTURE_TICK_MS
+#   define VSF_AUDIO_DUMMY_CFG_CAPTURE_TICK_MS      10
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -46,10 +51,24 @@ extern "C" {
 typedef struct vk_audio_dummy_playback_ctx_t {
     vk_audio_stream_t *audio_stream;
     vsf_callback_timer_t timer;
+    uint32_t frame_size;
 
     bool is_playing;
     bool is_timing;
 } vk_audio_dummy_playback_ctx_t;
+
+#endif
+
+#if VSF_AUDIO_USE_CAPTURE == ENABLED
+
+typedef struct vk_audio_dummy_capture_ctx_t {
+    vk_audio_stream_t *audio_stream;
+    vsf_callback_timer_t timer;
+    uint32_t frame_size;
+    uint32_t bytes_per_tick;
+
+    bool is_capturing;
+} vk_audio_dummy_capture_ctx_t;
 
 #endif
 
@@ -61,6 +80,9 @@ vsf_class(vk_audio_dummy_dev_t) {
     private_member(
 #if VSF_AUDIO_USE_PLAYBACK == ENABLED
         vk_audio_dummy_playback_ctx_t playback_ctx;
+#endif
+#if VSF_AUDIO_USE_CAPTURE == ENABLED
+        vk_audio_dummy_capture_ctx_t capture_ctx;
 #endif
         vk_audio_stream_t __stream[
 #if VSF_AUDIO_USE_PLAYBACK == ENABLED && VSF_AUDIO_USE_CAPTURE == ENABLED

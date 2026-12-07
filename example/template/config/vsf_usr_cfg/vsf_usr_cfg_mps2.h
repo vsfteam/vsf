@@ -73,7 +73,7 @@
 #define VSF_USE_AUDIO                                   DISABLED
 #   define VSF_AUDIO_USE_DECODER_WAV                    DISABLED
 #   define VSF_AUDIO_USE_PLAYBACK                       DISABLED
-#   define VSF_AUDIO_USE_CATURE                         DISABLED
+#   define VSF_AUDIO_USE_CAPTURE                        DISABLED
 
 // UI runs in vsf_prio_0, other modules runs above vsf_prio_1
 #if APP_USE_AWTK_DEMO == ENABLED || APP_USE_LVGL_DEMO == ENABLED || APP_USE_XBOOT_XUI_DEMO == ENABLED || APP_USE_TGUI_DEMO == ENABLED

@@ -118,7 +118,8 @@ static void __vk_wav_playback_stream_evthandler(vsf_stream_t *stream, void *para
                         goto failed;
                     }
                     wav->format.channel_num = header.format.channel_number;
-                    wav->format.datatype.value = VSF_AUDIO_DATA_TYPE_LESL(header.format.bit_width);
+                    wav->format.datatype.value = (8 == header.format.bit_width) ?
+                        VSF_AUDIO_DATA_TYPE_LEU8 : VSF_AUDIO_DATA_TYPE_LESL(header.format.bit_width);
                     wav->format.sample_rate = header.format.sample_rate / 100;
                     wav->state = VSF_WAV_STATE_SEARCH_DATA_TRUNK;
                     break;
@@ -173,8 +174,12 @@ static void __vk_wav_playback_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         vsf_stream_connect_rx(wav->stream);
         break;
     case VSF_EVT_PARSE_DONE:
+        wav->stream->rx.evthandler = NULL;
+        wav->stream->rx.param = NULL;
         vsf_stream_disconnect_rx(wav->stream);
-        vk_audio_start(wav->audio_dev, wav->audio_stream, wav->stream, &wav->format);
+        if (VSF_ERR_NONE == wav->result) {
+            vk_audio_start(wav->audio_dev, wav->audio_stream, wav->stream, &wav->format);
+        }
         break;
     case VSF_EVT_RETURN:
         break;
@@ -196,10 +201,14 @@ vsf_err_t vk_wav_playback_start(vk_wav_t *wav)
 
 vsf_err_t vk_wav_playback_stop(vk_wav_t *wav)
 {
-    vsf_stream_disconnect_rx(wav->stream);
+    VSF_AV_ASSERT((wav != NULL) && (wav->stream != NULL));
     vsf_eda_fini(&wav->eda);
     if (VSF_WAV_STATE_PLAYBACK == wav->state) {
         vk_audio_stop(wav->audio_dev, wav->audio_stream);
+    } else {
+        wav->stream->rx.evthandler = NULL;
+        wav->stream->rx.param = NULL;
+        vsf_stream_disconnect_rx(wav->stream);
     }
     return VSF_ERR_NONE;
 }

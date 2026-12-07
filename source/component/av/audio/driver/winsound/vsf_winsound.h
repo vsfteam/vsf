@@ -38,13 +38,27 @@ extern "C" {
 #endif
 
 /*============================ MACROS ========================================*/
+
+#ifndef VSF_WINSOUND_CFG_PLAYBACK_BUFFER_NUM
+#   define VSF_WINSOUND_CFG_PLAYBACK_BUFFER_NUM     8
+#endif
+
+#ifndef VSF_WINSOUND_CFG_PLAYBACK_BUFFER_MS
+#   define VSF_WINSOUND_CFG_PLAYBACK_BUFFER_MS      10
+#endif
+
+#ifndef VSF_WINSOUND_CFG_CAPTURE_BUFFER_NUM
+#   define VSF_WINSOUND_CFG_CAPTURE_BUFFER_NUM      4
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
-#if VSF_AUDIO_USE_PLAYBACK == ENABLED
+#if VSF_AUDIO_USE_PLAYBACK == ENABLED || VSF_AUDIO_USE_CAPTURE == ENABLED
 
 // avoid to use windows.h, fix if any conflicts
 #define VSF_WIN_HWAVEOUT            VSF_WIN_HANDLE
+#define VSF_WIN_HWAVEIN             VSF_WIN_HANDLE
 /* wave data block header */
 typedef struct __vsf_win_wavehdr_tag {
     VSF_WIN_LPSTR       lpData;                 /* pointer to locked data buffer */
@@ -56,44 +70,83 @@ typedef struct __vsf_win_wavehdr_tag {
     struct __vsf_win_wavehdr_tag FAR *lpNext;   /* reserved for driver */
     VSF_WIN_DWORD_PTR   reserved;               /* reserved for driver */
 } __VSF_WIN_WAVEHDR;
+#endif
+
+#if VSF_AUDIO_USE_PLAYBACK == ENABLED
 
 typedef struct vk_winsound_playback_buffer_t {
     __VSF_WIN_WAVEHDR header;
     uint8_t *buffer;
+    bool prepared;
 } vk_winsound_playback_buffer_t;
 
 typedef struct vk_winsound_playback_ctx_t {
     vsf_arch_irq_thread_t irq_thread;
     vk_audio_stream_t *audio_stream;
+    vsf_eda_t *stop_eda;
 
     VSF_WIN_HWAVEOUT hwo;
     VSF_WIN_HANDLE hEvent;
 
-    vk_winsound_playback_buffer_t buffer[2];
+    vk_winsound_playback_buffer_t buffer[VSF_WINSOUND_CFG_PLAYBACK_BUFFER_NUM];
 
-    bool is_playing;
-    bool fill_ticktock;
-    bool play_ticktock;
+    uint32_t period_bytes;
+    uint16_t volume;
+    uint8_t fill_idx;
+    uint8_t play_idx;
     uint8_t buffer_taken;
     uint8_t frame_size;
-    uint32_t sps;
-    uint32_t last_datasize_valid;
-    uint32_t last_datasize;
-    vsf_eda_t *eda_pending;
+    bool is_playing;
 } vk_winsound_playback_ctx_t;
 
 #undef HWAVEOUT
 #endif
 
+#if VSF_AUDIO_USE_CAPTURE == ENABLED
+
+typedef struct vk_winsound_capture_buffer_t {
+    __VSF_WIN_WAVEHDR header;
+    uint8_t *buffer;
+    bool prepared;
+} vk_winsound_capture_buffer_t;
+
+typedef struct vk_winsound_capture_ctx_t {
+    vsf_arch_irq_thread_t irq_thread;
+    vk_audio_stream_t *audio_stream;
+    vsf_eda_t *stop_eda;
+
+    VSF_WIN_HWAVEIN hwi;
+    VSF_WIN_HANDLE hEvent;
+
+    vk_winsound_capture_buffer_t buffer[VSF_WINSOUND_CFG_CAPTURE_BUFFER_NUM];
+
+    uint32_t buffer_size;
+    uint8_t next_buffer;
+    bool is_capturing;
+} vk_winsound_capture_ctx_t;
+
+#endif
+
 vsf_class(vk_winsound_dev_t) {
     public_member(
         implement(vk_audio_dev_t)
+#if VSF_AUDIO_USE_PLAYBACK == ENABLED
+        uint32_t playback_dev_id;
+        bool use_playback_dev_id;
+#endif
+#if VSF_AUDIO_USE_CAPTURE == ENABLED
+        uint32_t capture_dev_id;
+        bool use_capture_dev_id;
+#endif
     )
 
     private_member(
         bool is_inited;
 #if VSF_AUDIO_USE_PLAYBACK == ENABLED
         vk_winsound_playback_ctx_t playback_ctx;
+#endif
+#if VSF_AUDIO_USE_CAPTURE == ENABLED
+        vk_winsound_capture_ctx_t capture_ctx;
 #endif
         vk_audio_stream_t __stream[
 #if VSF_AUDIO_USE_PLAYBACK == ENABLED && VSF_AUDIO_USE_CAPTURE == ENABLED
