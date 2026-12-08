@@ -830,6 +830,14 @@ __VSF_VPLT_DECORATOR__ vsf_arch_abi_vplt_t vsf_arch_abi_vplt = {
   data/i-cache maintenance (contract in vsf_arch_abstraction.h)
 ----------------------------------------------------------------------------*/
 
+#if (defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)) || \
+    (defined(__ICACHE_PRESENT) && (__ICACHE_PRESENT == 1))
+static inline uint32_t __vsf_arch_cache_line_bytes(uint32_t ccsidr)
+{
+    // CCSIDR.LineSize encodes log2(words per line) - 2, with 4 bytes per word.
+    return 16U << (ccsidr & 0x7U);
+}
+
 #if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1)
 // D-cache geometry is a silicon invariant; probe once. CSSELR is stateful
 // (CCSIDR reports the geometry of the currently selected cache), so select
@@ -843,14 +851,14 @@ static void __vsf_arch_dcache_probe(void)
         SCB->CSSELR = 0U;
         __DSB();
         uint32_t ccsidr = SCB->CCSIDR;
-        // geometry from ARMv7-M/8-M CCSIDR: line = (LINESIZE + 1) * 4 bytes
-        uint32_t line = 1U << ((ccsidr & 0x7U) + 2U);
+        uint32_t line = __vsf_arch_cache_line_bytes(ccsidr);
         uint32_t assoc = ((ccsidr >> 3U) & 0x3FFU) + 1U;
         uint32_t sets = ((ccsidr >> 13U) & 0x7FFFU) + 1U;
         __vsf_arch_dcache_size = (sets * assoc) * line;
         __vsf_arch_dcache_line = line;              // commits the probe
     }
 }
+#endif
 
 // tight per-line loop: the generic CMSIS inline loop builds an extra
 // subtraction per line with GCC 10, measurable on full-frame buffers
@@ -946,7 +954,7 @@ static uint32_t __vsf_arch_icache_line_get(void)
     if (0U == __vsf_arch_icache_line) {
         SCB->CSSELR = 1U;
         __DSB();
-        __vsf_arch_icache_line = 1U << ((SCB->CCSIDR & 0x7U) + 2U);
+        __vsf_arch_icache_line = __vsf_arch_cache_line_bytes(SCB->CCSIDR);
         SCB->CSSELR = 0U;               // restore D-cache selection
         __DSB();
     }
