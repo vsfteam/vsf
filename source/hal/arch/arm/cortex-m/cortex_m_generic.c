@@ -834,7 +834,6 @@ __VSF_VPLT_DECORATOR__ vsf_arch_abi_vplt_t vsf_arch_abi_vplt = {
     (defined(__ICACHE_PRESENT) && (__ICACHE_PRESENT == 1))
 static inline uint32_t __vsf_arch_cache_line_bytes(uint32_t ccsidr)
 {
-    // CCSIDR.LineSize encodes log2(words per line) - 2, with 4 bytes per word.
     return 16U << (ccsidr & 0x7U);
 }
 
