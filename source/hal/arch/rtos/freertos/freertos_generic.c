@@ -22,8 +22,11 @@
 #include "hal/arch/__vsf_arch_interface.h"
 
 #include "FreeRTOS.h"
+#include "semphr.h"
 #include "event_groups.h"
-#include "timers.h"
+#if VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER != ENABLED
+#   include "timers.h"
+#endif
 
 /*============================ MACROS ========================================*/
 
@@ -63,10 +66,12 @@
 /*============================ TYPES =========================================*/
 
 typedef struct __vsf_freertos_t {
+#if VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER != ENABLED
     struct {
         TimerHandle_t               handle;
         vsf_systimer_tick_t         due;
     } timer;
+#endif
     struct {
         BaseType_t                  stack[VSF_ARCH_FREERTOS_CFG_IRQ_DEPTH];
         int8_t                      pos;
@@ -130,7 +135,7 @@ vsf_gint_state_t vsf_enable_interrupt(void)
 void __vsf_arch_irq_enter(void)
 {
     int_fast8_t pos;
-    vsf_arch_prio_t orig = vsf_disable_interrupt();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
         pos = ++__vsf_freertos.irq.pos;
         if (pos >= dimof(__vsf_freertos.irq.stack)) {
             VSF_ARCH_ASSERT(false);
@@ -144,7 +149,8 @@ void __vsf_arch_irq_leave(void)
 {
     BaseType_t is_to_switch;
 
-    vsf_arch_prio_t orig = vsf_disable_interrupt();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        VSF_ARCH_ASSERT(__vsf_freertos.irq.pos >= 0);
         is_to_switch = __vsf_freertos.irq.stack[__vsf_freertos.irq.pos--];
     vsf_set_interrupt(orig);
 
@@ -160,39 +166,69 @@ void __vsf_arch_irq_leave(void)
 void __vsf_arch_irq_request_init(vsf_arch_irq_request_t *request, bool is_auto_reset)
 {
     request->is_auto_reset = is_auto_reset;
-    request->event = xEventGroupCreate();
+    request->is_set_pending = false;
+    if (is_auto_reset) {
+        request->event = xSemaphoreCreateBinary();
+    } else {
+        request->event = xEventGroupCreate();
+    }
+    VSF_ARCH_ASSERT(request->event != NULL);
 }
 
 void __vsf_arch_irq_request_fini(vsf_arch_irq_request_t *request)
 {
-    vEventGroupDelete(request->event);
-    request->event = NULL;
+    if (request->event != NULL) {
+        if (request->is_auto_reset) {
+            vSemaphoreDelete(request->event);
+        } else {
+            vEventGroupDelete(request->event);
+        }
+        request->event = NULL;
+    }
 }
 
 void __vsf_arch_irq_request_pend(vsf_arch_irq_request_t *request)
 {
-    BaseType_t is_to_reset = request->is_auto_reset ? pdTRUE : pdFALSE;
-    EventBits_t bits;
+    if (request->is_auto_reset) {
+        while (xSemaphoreTake(request->event, portMAX_DELAY) != pdTRUE) {
+        }
+    } else {
+        EventBits_t bits;
 
-    do {
-        bits = xEventGroupWaitBits(request->event, 1, is_to_reset, pdFALSE, portMAX_DELAY);
-    } while (!(bits & 1));
-    request->is_set_pending = false;
+        do {
+            bits = xEventGroupWaitBits(request->event, 1, pdFALSE, pdFALSE, portMAX_DELAY);
+        } while (!(bits & 1));
+        request->is_set_pending = false;
+    }
 }
 
 void __vsf_arch_irq_request_send(vsf_arch_irq_request_t *request)
 {
     if (VSF_ARCH_FREERTOS_CFG_IS_IN_ISR()) {
-        // avoid xEventGroupSetBitsFromISR to be called too many times in isr
-        // because it will take a node in timer queue
-        if (!request->is_set_pending) {
-            request->is_set_pending = true;
+        int8_t pos = __vsf_freertos.irq.pos;
+        BaseType_t woken_local = pdFALSE;
+        BaseType_t *woken_ptr = (pos >= 0) ? &__vsf_freertos.irq.stack[pos] : &woken_local;
 
-            BaseType_t ret = xEventGroupSetBitsFromISR(request->event, 1, &__vsf_freertos.irq.stack[__vsf_freertos.irq.pos]);
-            VSF_ARCH_ASSERT(ret == pdPASS);
+        if (request->is_auto_reset) {
+            xSemaphoreGiveFromISR(request->event, woken_ptr);
+        } else {
+            // avoid xEventGroupSetBitsFromISR to be called too many times in isr
+            // because it will take a node in timer queue
+            if (!request->is_set_pending) {
+                request->is_set_pending = true;
+                BaseType_t ret = xEventGroupSetBitsFromISR(request->event, 1, woken_ptr);
+                VSF_ARCH_ASSERT(ret == pdPASS);
+            }
+        }
+        if ((pos < 0) && (woken_local == pdTRUE)) {
+            portYIELD_FROM_ISR(woken_local);
         }
     } else {
-        xEventGroupSetBits(request->event, 1);
+        if (request->is_auto_reset) {
+            xSemaphoreGive(request->event);
+        } else {
+            xEventGroupSetBits(request->event, 1);
+        }
     }
 }
 
@@ -253,8 +289,13 @@ void __vsf_arch_irq_init(vsf_arch_irq_thread_t *irq_thread,
     if (irq_thread->thread_handle != NULL) {
         vTaskDelete(irq_thread->thread_handle);
     }
+#ifdef VSF_ARCH_RTOS_CFG_CORE_ID
+    irq_thread->thread_handle = xTaskCreateStaticPinnedToCore(entry, name, stack_depth, irq_thread,
+        rtos_priority, (StackType_t *)stack, static_task, VSF_ARCH_RTOS_CFG_CORE_ID);
+#else
     irq_thread->thread_handle = xTaskCreateStatic(entry, name, stack_depth, irq_thread,
         rtos_priority, (StackType_t *)stack, static_task);
+#endif
     VSF_ARCH_ASSERT(irq_thread->thread_handle != NULL);
 }
 
@@ -304,6 +345,7 @@ vsf_arch_prio_t __vsf_arch_irq_get_priority(vsf_arch_irq_thread_t *irq_thread)
 bool __vsf_arch_model_low_level_init(void)
 {
     __vsf_freertos.irq.pos = -1;
+    __vsf_freertos.gint.state = true;
     return true;
 }
 
@@ -325,6 +367,7 @@ vsf_arch_prio_t __vsf_arch_get_current_priority(void)
  *----------------------------------------------------------------------------*/
 
 #if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_REQUEST_RESPONSE
+#if VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER != ENABLED
 
 vsf_systimer_tick_t vsf_systimer_get(void)
 {
@@ -413,6 +456,8 @@ void vsf_systimer_prio_set(vsf_arch_prio_t priority)
     // DO NOT ASSERT here
 }
 
+#endif      // VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER != ENABLED
+
 /*----------------------------------------------------------------------------*
  * FreeRTOS                                                                   *
  *----------------------------------------------------------------------------*/
@@ -421,10 +466,22 @@ static void __vsf_main_task(void *param)
 {
     extern void vsf_main_entry(void);
     vsf_main_entry();
+    vTaskDelete(NULL);
 }
 
 void vsf_freertos_start(void)
 {
+#ifdef VSF_ARCH_RTOS_CFG_CORE_ID
+    xTaskCreatePinnedToCore(
+                        __vsf_main_task,                        /* The function that implements the task being created. */
+                        "vsf_main",                             /* Text name for the task - not used by the RTOS, its just to assist debugging. */
+                        VSF_ARCH_RTOS_CFG_MAIN_STACK_DEPTH,     /* Size of the buffer passed in as the stack. */
+                        NULL,                                   /* Parameter passed into the task - not used in this case. */
+                        tskIDLE_PRIORITY + VSF_ARCH_RTOS_CFG_BASE_PRIORITY,
+                                                                /* Priority of the task. */
+                        NULL,                                   /* The pointer to the task_id. */
+                        VSF_ARCH_RTOS_CFG_CORE_ID);
+#else
     xTaskCreate(        __vsf_main_task,                        /* The function that implements the task being created. */
                         "vsf_main",                             /* Text name for the task - not used by the RTOS, its just to assist debugging. */
                         VSF_ARCH_RTOS_CFG_MAIN_STACK_DEPTH,     /* Size of the buffer passed in as the stack - in words, not bytes! */
@@ -432,6 +489,7 @@ void vsf_freertos_start(void)
                         tskIDLE_PRIORITY + VSF_ARCH_RTOS_CFG_BASE_PRIORITY,
                                                                 /* Priority of the task. */
                         NULL);                                  /* The pointer to the task_id. */
+#endif
 }
 
 VSF_CAL_WEAK(vApplicationMallocFailedHook)

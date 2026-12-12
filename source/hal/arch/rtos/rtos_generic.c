@@ -117,12 +117,12 @@ vsf_err_t vsf_arch_swi_init(uint_fast8_t idx, vsf_arch_prio_t priority, vsf_swi_
         ctx->param = param;
 
         if (!ctx->is_inited) {
-            char swi_name[11];
+            char swi_name[16];
 
             ctx->is_inited = true;
             ctx->priority = priority;
 
-            sprintf(swi_name, "vsf_swi%d", idx);
+            snprintf(swi_name, sizeof(swi_name), "vsf_swi%u", (unsigned int)idx);
             __vsf_arch_irq_request_init(&ctx->use_as__vsf_arch_irq_request_t, true);
             __vsf_arch_irq_init((vsf_arch_irq_thread_t *)&ctx->thread, swi_name,
                     __vsf_arch_swi_thread, priority, ctx->thread.stack, dimof(ctx->thread.stack));
@@ -193,7 +193,7 @@ vsf_arch_prio_t vsf_set_base_priority(vsf_arch_prio_t priority)
 void vsf_arch_sleep(uint_fast32_t mode)
 {
     VSF_UNUSED_PARAM(mode);
-    vsf_enable_interrupt orig = vsf_enable_interrupt();
+    vsf_gint_state_t orig = vsf_enable_interrupt();
     __vsf_arch_irq_request_pend(&__vsf_rtos.wakeup.request);
     vsf_set_interrupt(orig);
 }
