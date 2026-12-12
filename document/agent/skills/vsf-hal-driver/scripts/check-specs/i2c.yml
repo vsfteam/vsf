@@ -6,12 +6,21 @@ irq_mask_t: vsf_i2c_irq_mask_t
 required_irq_bits:
   - MASTER
   - SLAVE
-required_modes:
+warn_irq_bits:
+  - MASTER_TRANSFER_COMPLETE
+  - MASTER_ADDRESS_NACK
+  - MASTER_TX_NACK_DETECT
+  - SLAVE_START_OR_RESTART_DETECT
+  - SLAVE_STOP_DETECT
+  - SLAVE_TX
+  - SLAVE_RX
+  - SLAVE_TRANSFER_COMPLETE
+required_modes: []
+warn_modes:
   - VSF_I2C_MODE_MASTER
   - VSF_I2C_MODE_SLAVE
-  - VSF_I2C_ADDR_WIDTH_7
-  - VSF_I2C_ADDR_WIDTH_10
-warn_modes: []
+  - VSF_I2C_ADDR_7_BITS
+  - VSF_I2C_ADDR_10_BITS
 isr_t: vsf_i2c_isr_t
 source:
   struct_pattern: "typedef\\s+struct\\s+\\w*.*_i2c_t"
@@ -22,19 +31,24 @@ source:
     - i2c_disable
     - i2c_irq_enable
     - i2c_irq_disable
+  lifecycle_apis:
+    - i2c_get_configuration
+    - i2c_status
+    - i2c_capability
+    - i2c_irq_clear
+    - i2c_ctrl
   optional_api_groups:
     - name: master
       apis:
         - i2c_master_request
-        - i2c_master_xfer
         - i2c_master_fifo_transfer
+        - i2c_master_get_transferred_count
       level: WARN
     - name: slave
       apis:
-        - i2c_slave_set_address
-        - i2c_slave_get_address
-        - i2c_slave_xfer
         - i2c_slave_request
+        - i2c_slave_fifo_transfer
+        - i2c_slave_get_transferred_count
       level: WARN
   imp_lv0: VSF_I2C_CFG_IMP_LV0
   template_inc: i2c_template.inc

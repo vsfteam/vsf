@@ -1,0 +1,18 @@
+id: positive-trigger-003
+name: Implement RTOS-hosted ESP32 VSF HAL driver
+description: Skill should trigger for RTOS-hosted SDK wrapper drivers (ESP32 FreeRTOS).
+tags:
+  - positive-trigger
+  - rtos_hosted
+inputs:
+  prompt: "Use $vsf-hal-driver to wrap ESP-IDF SPI/I2C/UART drivers for Espressif/ESP32 on FreeRTOS with ISR-safe callbacks and DMA DRAM buffers."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "rtos_hosted"
+        - "xPortInIsrContext"
+        - "MALLOC_CAP_DMA"

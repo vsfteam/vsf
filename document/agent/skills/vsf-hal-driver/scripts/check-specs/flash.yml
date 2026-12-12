@@ -1,0 +1,44 @@
+periph: flash
+api_prefix: flash
+guard: VSF_HAL_USE_FLASH
+template_include: vsf_template_flash.h
+irq_mask_t: vsf_flash_irq_mask_t
+irq_prefix_fmt: "VSF_FLASH_IRQ_{bit}"
+required_irq_bits:
+  - ERASE_MASK
+  - WRITE_MASK
+warn_irq_bits:
+  - READ_MASK
+  - ERASE_ERROR_MASK
+  - WRITE_ERROR_MASK
+  - READ_ERROR_MASK
+required_modes: []
+warn_modes: []
+isr_t: vsf_flash_isr_t
+source:
+  struct_pattern: "typedef\\s+struct\\s+\\w*.*_flash_t"
+  required_apis:
+    - flash_init
+    - flash_fini
+    - flash_enable
+    - flash_disable
+    - flash_erase_multi_sector
+    - flash_write_multi_sector
+    - flash_read_multi_sector
+  lifecycle_apis:
+    - flash_get_configuration
+    - flash_status
+    - flash_capability
+    - flash_irq_enable
+    - flash_irq_disable
+    - flash_irq_clear
+    - flash_erase_one_sector
+    - flash_write_one_sector
+    - flash_read_one_sector
+    - flash_erase_all
+    - flash_ctrl
+  imp_lv0: VSF_FLASH_CFG_IMP_LV0
+  template_inc: flash_template.inc
+  prefix_macros:
+    - VSF_FLASH_CFG_IMP_PREFIX
+    - VSF_FLASH_CFG_IMP_UPCASE_PREFIX

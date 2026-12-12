@@ -1,10 +1,11 @@
 id: positive-trigger-002
-name: Fix SPI driver bug
-description: Skill should trigger when asked to fix or modify an existing HAL driver.
+name: Debug SPI Slave underrun and I2C Slave clock stretching
+description: Skill should trigger for debugging LV0 SPI/I2C Slave driver behavior and dual-board loopback.
 tags:
   - positive-trigger
+  - slave-mode
 inputs:
-  prompt: "How do I approach debugging a VSF HAL SPI driver that returns wrong data?"
+  prompt: "Use $vsf-hal-driver to debug why our VSF HAL SPI Slave shifts 0xFF on the first frame and verify SPI/I2C Slave across two boards."
 expected:
   should_trigger: true
 graders:
@@ -13,4 +14,5 @@ graders:
     config:
       contains:
         - "SPI"
+        - "Slave"
         - "driver"

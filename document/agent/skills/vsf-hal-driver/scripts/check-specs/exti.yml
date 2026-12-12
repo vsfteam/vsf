@@ -1,0 +1,33 @@
+periph: exti
+api_prefix: exti
+guard: VSF_HAL_USE_EXTI
+template_include: vsf_template_exti.h
+irq_mask_t: null
+required_irq_bits: []
+warn_irq_bits: []
+required_modes: []
+warn_modes:
+  - VSF_EXTI_MODE_NONE
+  - VSF_EXTI_MODE_RISING
+  - VSF_EXTI_MODE_FALLING
+  - VSF_EXTI_MODE_RISING_FALLING
+isr_t: vsf_exti_isr_handler_t
+source:
+  struct_pattern: "typedef\\s+struct\\s+\\w*.*_exti_t"
+  required_apis:
+    - exti_init
+    - exti_fini
+    - exti_config_channels
+    - exti_irq_enable
+    - exti_irq_disable
+    - exti_irq_clear
+  lifecycle_apis:
+    - exti_status
+    - exti_capability
+    - exti_trigger
+    - exti_ctrl
+  imp_lv0: VSF_EXTI_CFG_IMP_LV0
+  template_inc: exti_template.inc
+  prefix_macros:
+    - VSF_EXTI_CFG_IMP_PREFIX
+    - VSF_EXTI_CFG_IMP_UPCASE_PREFIX

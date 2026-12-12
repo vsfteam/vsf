@@ -1,3 +1,40 @@
 uart:
   macro_suffix: USART
   template_dir: usart
+usart:
+  macro_suffix: USART
+  template_dir: usart
+gpio:
+  macro_suffix: GPIO
+  template_dir: gpio
+exti:
+  macro_suffix: EXTI
+  template_dir: exti
+dma:
+  macro_suffix: DMA
+  template_dir: dma
+spi:
+  macro_suffix: SPI
+  template_dir: spi
+i2c:
+  macro_suffix: I2C
+  template_dir: i2c
+flash:
+  macro_suffix: FLASH
+  template_dir: flash
+adc:
+  macro_suffix: ADC
+  template_dir: adc
+pwm:
+  macro_suffix: PWM
+  template_dir: pwm
+timer:
+  macro_suffix: TIMER
+  template_dir: timer
+wdt:
+  macro_suffix: WDT
+  template_dir: wdt
+usb:
+  macro_suffix: USB_OTG
+  template_dir: usb_otg.nonip
+  usb_stack_guard: true

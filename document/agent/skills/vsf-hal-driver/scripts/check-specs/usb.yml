@@ -1,0 +1,28 @@
+periph: usb
+api_prefix: usb
+guard_pattern: "VSF_USE_USB_DEVICE\\s*==\\s*ENABLED|VSF_USE_USB_HOST\\s*==\\s*ENABLED|VSF_HAL_USE_USB\\s*==\\s*ENABLED"
+template_include: vsf_template_usb.h
+irq_mask_t: null
+required_irq_bits: []
+warn_irq_bits: []
+required_modes: []
+warn_modes: []
+isr_t: usb_ip_irqhandler_t
+source:
+  struct_pattern: ""
+  required_apis: []
+  optional_api_groups:
+    - name: USB IP (DC/HC)
+      apis:
+        - usbd_init
+        - usbd_get_info
+        - usbh_init
+        - usbh_get_info
+      level: WARN
+  imp_lv0_patterns:
+    - "USB_OTG_IMPLEMENT"
+    - "__USB_OTG_DC_IP_BODY"
+    - "__USB_OTG_HC_IP_BODY"
+    - "VSF_USB_CFG_IMP_LV0"
+  template_inc: ""
+  prefix_macros: []

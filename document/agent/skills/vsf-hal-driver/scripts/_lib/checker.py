@@ -29,6 +29,88 @@ EXIT_PASS = 0
 EXIT_ERROR = 1
 EXIT_WARNING = 2
 
+# ---------------------------------------------------------------- arch types
+
+ARCH_TYPES = ("baremetal", "rtos_hosted", "host_sim")
+
+_HOST_SIM_PATH_MARKERS = (
+    "/emulation/",
+    "/x86/",
+    "/win/",
+    "/linux/",
+    "/simulation/",
+    "/host_sim/",
+)
+_HOST_SIM_NAME_PREFIXES = (
+    "vsf_sim_",
+    "vsf_hostos_",
+    "vsf_flash_file",
+)
+_HOST_SIM_CONTENT_MARKERS = (
+    "#include <windows.h>",
+    "#include <pthread.h>",
+    "#include <sys/socket.h>",
+    "vsf_dcsim.h",
+    "vsf_hostos_",
+    "vsf_sim_",
+    "ft232_host.h",
+)
+
+_RTOS_PATH_MARKERS = (
+    "/espressif/",
+    "/esp32",
+    "/freertos/",
+    "/zephyr/",
+    "/rtos_hosted/",
+)
+_RTOS_CONTENT_MARKERS = (
+    "freertos/",
+    "esp_err.h",
+    "driver/spi_master.h",
+    "driver/spi_slave.h",
+    "driver/i2c_master.h",
+    "driver/i2c.h",
+    "driver/uart.h",
+    "driver/gpio.h",
+    "xportinisrcontext",
+    "malloc_cap_dma",
+    "__freertos__",
+    "vsf_arch_freertos_cfg_is_in_isr",
+)
+
+
+def detect_arch_type(filepath: Path, text: str | None = None) -> str:
+    """Infer driver architecture track ('baremetal', 'rtos_hosted', 'host_sim')."""
+    norm = str(filepath).replace("\\", "/").lower()
+    name = filepath.name.lower()
+
+    if any(m in norm for m in _HOST_SIM_PATH_MARKERS) or any(
+        name.startswith(p) for p in _HOST_SIM_NAME_PREFIXES
+    ):
+        return "host_sim"
+
+    if any(m in norm for m in _RTOS_PATH_MARKERS):
+        return "rtos_hosted"
+
+    if text is not None:
+        low = text.lower()
+        if any(m in low for m in _RTOS_CONTENT_MARKERS):
+            return "rtos_hosted"
+        if any(m in low for m in _HOST_SIM_CONTENT_MARKERS):
+            return "host_sim"
+
+    return "baremetal"
+
+
+def rule_applies_to_arch(rule: dict, arch_type: str) -> bool:
+    """Return True if a YAML rule dict applies to *arch_type*."""
+    allowed = rule.get("arch_types")
+    if not allowed:
+        return True
+    if "all" in allowed:
+        return True
+    return arch_type in allowed
+
 
 # ---------------------------------------------------------------- findings
 
@@ -54,6 +136,7 @@ class ScanLine:
     lineno: int
     text: str
     in_imp_lv0: bool       # inside a #define ..._IMP_LV0 multi-line macro
+    in_define: bool        # inside any #define macro
     in_comment: bool       # inside a /* */ block comment OR #if 0 block
     in_string_literal: bool  # inside a "..." string literal
     suppress: set[str]     # rule ids suppressed for this line
@@ -98,9 +181,12 @@ def preprocess(text: str) -> list[ScanLine]:
                 elif child.type in ("identifier", "true"):
                     break
 
+    define_lines: set[int] = set()
     imp_lv0_lines: set[int] = set()
     for node in _walk_all(root):
         if node.type in ("preproc_def", "preproc_function_def"):
+            for ln in range(node.start_point[0] + 1, node.end_point[0] + 2):
+                define_lines.add(ln)
             if "_IMP_LV0" in node.text.decode():
                 for ln in range(node.start_point[0] + 1, node.end_point[0] + 2):
                     imp_lv0_lines.add(ln)
@@ -114,6 +200,7 @@ def preprocess(text: str) -> list[ScanLine]:
             lineno=idx,
             text=raw,
             in_imp_lv0=idx in imp_lv0_lines,
+            in_define=idx in define_lines,
             in_comment=idx in comment_lines,
             in_string_literal=idx in string_literal_lines,
             suppress=suppress,
@@ -251,21 +338,25 @@ def load_pattern_rules(rules_yml: str | Path) -> list[dict]:
 
 
 def check_pattern_rules(lines: list[ScanLine], rules: list[dict],
-                        filepath: Path) -> list[Finding]:
+                        filepath: Path, arch_type: str = "baremetal") -> list[Finding]:
     """Apply pattern-based rules to preprocessed ScanLines.
 
     Each rule is a dict with:
         id, patterns (list of regex strings), skip_in_imp_lv0 (bool),
-        message, reference (optional)
+        message, reference (optional), arch_types (optional), severity (optional)
     """
     compiled: list[dict] = []
     for rule in rules:
+        if not rule_applies_to_arch(rule, arch_type):
+            continue
         compiled.append({
             "id": rule["id"],
             "res": [re.compile(p) for p in rule["patterns"]],
             "skip_lv0": rule.get("skip_in_imp_lv0", True),
+            "skip_define": rule.get("skip_in_define", False),
             "message": rule["message"],
             "reference": rule.get("reference"),
+            "severity": rule.get("severity", "error"),
         })
 
     findings: list[Finding] = []
@@ -275,26 +366,34 @@ def check_pattern_rules(lines: list[ScanLine], rules: list[dict],
                 continue
             if rule["skip_lv0"] and sl.in_imp_lv0:
                 continue
+            if rule["skip_define"] and sl.in_define:
+                continue
             for r in rule["res"]:
                 if r.search(sl.text):
                     findings.append(Finding(
                         filepath, sl.lineno, rule["id"],
                         rule["message"], rule["reference"],
+                        severity=rule["severity"],
                     ))
                     break
     return findings
 
 
 def check_ast_pattern_rules(text: str, rules: list[dict],
-                            filepath: Path) -> list[Finding]:
+                            filepath: Path, arch_type: str = "baremetal") -> list[Finding]:
     """Apply pattern-based rules to specific AST node types via tree-sitter.
 
     Each rule may specify:
         node_type:   str or list of AST node type names to traverse
         patterns:    list of regex strings matched against node.text.decode()
         skip_in_imp_lv0: bool (default True)
-        message, reference: standard Finding fields
+        message, reference, arch_types, severity: standard Finding fields
     """
+    applicable = [r for r in rules if rule_applies_to_arch(r, arch_type)
+                  and (r.get("node_type") or r.get("node_types"))]
+    if not applicable:
+        return []
+
     tree = _parser().parse(text.encode(), encoding="utf8")
     root = tree.root_node
 
@@ -313,16 +412,15 @@ def check_ast_pattern_rules(text: str, rules: list[dict],
 
     findings: list[Finding] = []
 
-    for rule in rules:
+    for rule in applicable:
         node_types = rule.get("node_type") or rule.get("node_types")
-        if not node_types:
-            continue
         if isinstance(node_types, str):
             node_types = [node_types]
 
         compiled = [re.compile(p) for p in rule["patterns"]]
         skip_lv0 = rule.get("skip_in_imp_lv0", True)
         rule_id = rule["id"]
+        severity = rule.get("severity", "error")
 
         for node in _walk_all(root):
             if node.type not in node_types:
@@ -340,6 +438,7 @@ def check_ast_pattern_rules(text: str, rules: list[dict],
                     findings.append(Finding(
                         filepath, line_no, rule_id,
                         rule["message"], rule.get("reference"),
+                        severity=severity,
                     ))
                     break
 
