@@ -24,7 +24,9 @@ extern "C" {
 
 /*============================ INCLUDES ======================================*/
 
+#ifndef __VSF_COMPILER_STANDALONE__
 #include "vsf_cfg.h"
+#endif
 
 /*============================ MACROS ========================================*/
 
@@ -77,6 +79,10 @@ extern "C" {
 #   define __IS_COMPILER_TCC__  0
 #endif
 
+#ifndef __IS_COMPILER_MSVC__
+#   define __IS_COMPILER_MSVC__ 0
+#endif
+
 #ifndef MAX_CONSTRUCTOR_PRIORITY
 #   if __IS_COMPILER_GCC__
 #       define MAX_CONSTRUCTOR_PRIORITY                 65535
@@ -124,6 +130,11 @@ extern "C" {
 
 #   define __VSF_CAL_ISR(__VEC)         void __VEC(void)
 #   define __VSF_CAL_WRAPPER(__API)     __wrap_ ## __API
+#   if defined(__has_attribute)
+#       if __has_attribute(no_sanitize)
+#           define VSF_CAL_NO_ASAN      __attribute__((no_sanitize("address")))
+#       endif
+#   endif
 
 #elif  __IS_COMPILER_GCC__
 #   define VSF_CAL_NO_INIT              __attribute__((section(".bss.noinit")))
@@ -155,6 +166,9 @@ extern "C" {
 
 #   define __VSF_CAL_ISR(__VEC)         void __VEC(void)
 #   define __VSF_CAL_WRAPPER(__API)     __wrap_ ## __API
+#   if defined(__SANITIZE_ADDRESS__)
+#       define VSF_CAL_NO_ASAN          __attribute__((no_sanitize("address")))
+#   endif
 
 #elif  __IS_COMPILER_TCC__
 #   define VSF_CAL_NO_INIT              __attribute__((section( ".bss.noinit")))
@@ -179,6 +193,93 @@ extern "C" {
 
 #   define __VSF_CAL_ISR(__VEC)         void __VEC(void)
 #   define __VSF_CAL_WRAPPER(__API)     __wrap_ ## __API
+
+#elif  __IS_COMPILER_MSVC__
+#   define VSF_CAL_NO_INIT
+#   define VSF_CAL_NO_RETURN            __declspec(noreturn)
+#   define VSF_CAL_ROOT
+#   define VSF_CAL_INLINE               __inline
+#   define VSF_CAL_NO_INLINE            __declspec(noinline)
+#   define VSF_CAL_ALWAYS_INLINE        __forceinline
+#   define VSF_CAL_WEAK(...)
+#   define __VSF_CAL_ALIGN(__N)         __declspec(align(__N))
+#   define __VSF_CAL_AT_ADDR(__ADDR)    Not Supported by MSVC
+#   define __VSF_CAL_SECTION(__SEC_STR) __declspec(allocate(__SEC_STR))
+#   define __VSF_CAL_ALIGN_OF(...)      __alignof(__VA_ARGS__)
+#   define VSF_CAL_NO_ASAN              __declspec(no_sanitize_address)
+#endif
+
+#ifndef VSF_CAL_NO_ASAN
+#   define VSF_CAL_NO_ASAN
+#endif
+
+#if __IS_COMPILER_TCC__ || defined(__APPLE__)
+#   define VSF_CAL_LINK_SECTION_SUPPORTED   0
+#   define VSF_CAL_LINK_SECTION_DECLARE(__SEC, __TYPE)                          \
+        typedef int __vsf_link_sec_##__SEC##_decl_t
+#   define VSF_CAL_LINK_SECTION_ITEM(__SEC, __TYPE, __NAME, __INIT)             \
+        typedef int __vsf_link_sec_##__NAME##_unused_t
+#   define VSF_CAL_LINK_SECTION_BEGIN(__SEC, __TYPE)    ((__TYPE const *)NULL)
+#   define VSF_CAL_LINK_SECTION_END(__SEC, __TYPE)      ((__TYPE const *)NULL)
+#elif __IS_COMPILER_IAR__
+#   define VSF_CAL_LINK_SECTION_SUPPORTED   1
+#   define __VSF_CAL_LINK_PRAGMA(...)               _Pragma(#__VA_ARGS__)
+#   define __VSF_CAL_LINK_SEC_PRAGMA_DO(__SEC_STR)  __VSF_CAL_LINK_PRAGMA(section = __SEC_STR)
+#   define __VSF_CAL_LINK_SEC_PRAGMA(__SEC)         __VSF_CAL_LINK_SEC_PRAGMA_DO(#__SEC)
+#   define VSF_CAL_LINK_SECTION_DECLARE(__SEC, __TYPE)                          \
+        __VSF_CAL_LINK_SEC_PRAGMA(__SEC)                                        \
+        typedef int __vsf_link_sec_##__SEC##_decl_t
+#   define VSF_CAL_LINK_SECTION_ITEM(__SEC, __TYPE, __NAME, __INIT)             \
+        __VSF_CAL_LINK_SEC_PRAGMA(__SEC)                                        \
+        VSF_CAL_ROOT VSF_CAL_SECTION(#__SEC) VSF_CAL_NO_ASAN                    \
+        static __TYPE const __NAME = (__INIT)
+#   define VSF_CAL_LINK_SECTION_BEGIN(__SEC, __TYPE)    ((__TYPE const *)__section_begin(#__SEC))
+#   define VSF_CAL_LINK_SECTION_END(__SEC, __TYPE)      ((__TYPE const *)__section_end(#__SEC))
+#elif defined(_WIN32)
+#   define VSF_CAL_LINK_SECTION_SUPPORTED   1
+#   if __IS_COMPILER_MSVC__
+#       if defined(_M_IX86)
+#           define __VSF_CAL_MSVC_LINK_INCLUDE(__SYM) __pragma(comment(linker, "/INCLUDE:_" #__SYM))
+#       else
+#           define __VSF_CAL_MSVC_LINK_INCLUDE(__SYM) __pragma(comment(linker, "/INCLUDE:" #__SYM))
+#       endif
+#       define __VSF_CAL_MSVC_STR1(__X)         #__X
+#       define __VSF_CAL_MSVC_STR(__X)          __VSF_CAL_MSVC_STR1(__X)
+#       define VSF_CAL_LINK_SECTION_DECLARE(__SEC, __TYPE)                      \
+            __pragma(section(__VSF_CAL_MSVC_STR(__SEC##$a), read))              \
+            __pragma(section(__VSF_CAL_MSVC_STR(__SEC##$m), read))              \
+            __pragma(section(__VSF_CAL_MSVC_STR(__SEC##$z), read))              \
+            __declspec(allocate(__VSF_CAL_MSVC_STR(__SEC##$a))) VSF_CAL_NO_ASAN \
+            __TYPE const __vsf_link_sec_##__SEC##_begin = (__TYPE)0;            \
+            __declspec(allocate(__VSF_CAL_MSVC_STR(__SEC##$z))) VSF_CAL_NO_ASAN \
+            __TYPE const __vsf_link_sec_##__SEC##_end = (__TYPE)0
+#       define VSF_CAL_LINK_SECTION_ITEM(__SEC, __TYPE, __NAME, __INIT)         \
+            __pragma(section(__VSF_CAL_MSVC_STR(__SEC##$m), read))              \
+            __declspec(allocate(__VSF_CAL_MSVC_STR(__SEC##$m))) VSF_CAL_NO_ASAN \
+            __TYPE const __NAME = (__INIT);                                     \
+            __VSF_CAL_MSVC_LINK_INCLUDE(__NAME)
+#   else
+#       define VSF_CAL_LINK_SECTION_DECLARE(__SEC, __TYPE)                      \
+            VSF_CAL_ROOT VSF_CAL_SECTION("." #__SEC "$a") VSF_CAL_NO_ASAN       \
+            static __TYPE const __vsf_link_sec_##__SEC##_begin = (__TYPE)0;     \
+            VSF_CAL_ROOT VSF_CAL_SECTION("." #__SEC "$z") VSF_CAL_NO_ASAN       \
+            static __TYPE const __vsf_link_sec_##__SEC##_end = (__TYPE)0
+#       define VSF_CAL_LINK_SECTION_ITEM(__SEC, __TYPE, __NAME, __INIT)         \
+            VSF_CAL_ROOT VSF_CAL_SECTION("." #__SEC "$m") VSF_CAL_NO_ASAN       \
+            static __TYPE const __NAME = (__INIT)
+#   endif
+#   define VSF_CAL_LINK_SECTION_BEGIN(__SEC, __TYPE)    (&__vsf_link_sec_##__SEC##_begin + 1)
+#   define VSF_CAL_LINK_SECTION_END(__SEC, __TYPE)      (&__vsf_link_sec_##__SEC##_end)
+#else
+#   define VSF_CAL_LINK_SECTION_SUPPORTED   1
+#   define VSF_CAL_LINK_SECTION_DECLARE(__SEC, __TYPE)                          \
+        extern __TYPE const __start_##__SEC VSF_CAL_WEAK(__start_##__SEC);      \
+        extern __TYPE const __stop_##__SEC VSF_CAL_WEAK(__stop_##__SEC)
+#   define VSF_CAL_LINK_SECTION_ITEM(__SEC, __TYPE, __NAME, __INIT)             \
+        VSF_CAL_ROOT VSF_CAL_SECTION(#__SEC) VSF_CAL_NO_ASAN                    \
+        static __TYPE const __NAME = (__INIT)
+#   define VSF_CAL_LINK_SECTION_BEGIN(__SEC, __TYPE)    (&__start_##__SEC)
+#   define VSF_CAL_LINK_SECTION_END(__SEC, __TYPE)      (&__stop_##__SEC)
 #endif
 
 #define VSF_CAL_WEAK_ALIAS(__ORIGIN, __ALIAS)                                   \

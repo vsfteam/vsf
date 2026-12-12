@@ -21,8 +21,6 @@
 //! \name The macros to identify the compiler
 //! @{
 
-// TODO: detect __IS_COMPILER_MSVC__
-
 #ifdef __IS_COMPILER_LLVM__
 #   undef  __IS_COMPILER_LLVM__
 #endif
@@ -42,6 +40,14 @@
 #endif
 #if defined(__TINYC__)
 #   define __IS_COMPILER_TCC__                 1
+#else
+//! \note for msvc
+#ifdef __IS_COMPILER_MSVC__
+#   undef __IS_COMPILER_MSVC__
+#endif
+#if defined(_MSC_VER)
+#   define __IS_COMPILER_MSVC__                1
+#endif
 #endif
 #endif
 #endif
