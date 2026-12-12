@@ -1,0 +1,774 @@
+# VSF HAL Spec-Driven 3-Tier Test Catalog
+# Source of truth for offline test generation via test/spec/scripts/gen_hal_tests.py
+# Covers all 18 VSF HAL peripherals across unit, module, and integration tiers.
+
+peripherals:
+  adc:
+    quint_specs:
+      - test/spec/quint/hal/adc/adc_contract.qnt
+      - test/spec/quint/hal/adc/adc_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_adc.h
+    template_inc: source/hal/driver/common/adc/adc_template.inc
+    common_source: source/hal/driver/common/adc/adc_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: max_data_bits
+      cap_expect: 12
+      cap_field2: channel_count
+      cap_expect2: 4
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: cap_and_irq_mask_isolation
+        steps:
+          - [CAP_CHECK, 1]
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_ADC_IRQ_MASK_CPL]
+          - [IRQ_DISABLE, VSF_ADC_IRQ_MASK_CPL]
+          - [DISABLE]
+          - [FINI]
+      - name: channel_request_complete_and_reinit
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_ADC_IRQ_MASK_CPL]
+          - [START_XFER, 4, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+
+  dac:
+    quint_specs:
+      - test/spec/quint/hal/dac/dac_contract.qnt
+      - test/spec/quint/hal/dac/dac_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_dac.h
+    template_inc: source/hal/driver/common/dac/dac_template.inc
+    common_source: source/hal/driver/common/dac/dac_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: max_resolution_bits
+      cap_expect: 12
+      cap_field2: channel_count
+      cap_expect2: 4
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: irq_mask_and_cap_coherence
+        steps:
+          - [CAP_CHECK, 1]
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_DAC_IRQ_MASK_IDLE]
+          - [IRQ_DISABLE, VSF_DAC_IRQ_MASK_IDLE]
+          - [DISABLE]
+          - [FINI]
+      - name: channel_request_once_and_complete
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_DAC_IRQ_MASK_CPL]
+          - [START_XFER, 4, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+
+  dma:
+    quint_specs:
+      - test/spec/quint/hal/dma/dma_contract.qnt
+      - test/spec/quint/hal/dma/dma_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_dma.h
+    template_inc: source/hal/driver/common/dma/dma_template.inc
+    common_source: source/hal/driver/common/dma/dma_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: channel_count
+      cap_expect: 8
+      cap_field2: addr_alignment
+      cap_expect2: 1
+    module_cases:
+      - name: lifecycle_init_acquire_release_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 1, 0]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 2, 0]
+          - [FINI]
+      - name: mem2mem_xfer_complete_ownership
+        steps:
+          - [INIT, 0]
+          - [CUSTOM, 1, 0]
+          - [START_XFER, VSF_SPEC_LEN_MAX, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [EXPECT_DATA, VSF_SPEC_LEN_MAX]
+          - [CUSTOM, 2, 0]
+          - [FINI]
+      - name: channel_cancel_idempotent_no_stale_cb
+        steps:
+          - [INIT, 0]
+          - [CUSTOM, 3, 0]
+          - [START_XFER, 65535, 0]
+          - [EXPECT_BUSY, 1]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [EXPECT_CB, 0]
+          - [CUSTOM, 2, 0]
+          - [FINI]
+
+  eth:
+    quint_specs:
+      - test/spec/quint/hal/eth/eth_contract.qnt
+      - test/spec/quint/hal/eth/eth_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_eth.h
+    template_inc: source/hal/driver/common/eth/eth_template.inc
+    common_source: source/hal/driver/common/eth/eth_common.c
+    profiles: [contract, full]
+    unit_checks:
+      cap_field: support_modes
+      cap_expect: 0
+      cap_field2: support_irq_mask
+      cap_expect2: 0
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: frame_tx_rx_and_irq_isolation
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, "VSF_ETH_IRQ_MASK_RX_AVAILABLE | VSF_ETH_IRQ_MASK_TX_COMPLETE"]
+          - [START_XFER, 32, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [IRQ_DISABLE, "VSF_ETH_IRQ_MASK_RX_AVAILABLE | VSF_ETH_IRQ_MASK_TX_COMPLETE"]
+          - [DISABLE]
+          - [FINI]
+
+  exti:
+    quint_specs:
+      - test/spec/quint/hal/exti/exti_gpio.qnt
+      - test/spec/quint/hal/exti/exti_gpio_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_exti.h
+    template_inc: source/hal/driver/common/exti/exti_template.inc
+    common_source: source/hal/driver/common/exti/exti_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: __none__
+      cap_expect: 0
+    module_cases:
+      - name: lifecycle_init_config_trigger_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [IRQ_ENABLE, 0x01u]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 1, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [IRQ_DISABLE, 0x01u]
+          - [FINI]
+      - name: irq_mask_isolation_on_unmasked_trigger
+        steps:
+          - [INIT, 0]
+          - [IRQ_DISABLE, 0x01u]
+          - [CUSTOM, 1, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [EXPECT_CB, 0]
+          - [FINI]
+
+  flash:
+    quint_specs:
+      - test/spec/quint/hal/flash/flash_contract.qnt
+      - test/spec/quint/hal/flash/flash_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_flash.h
+    template_inc: source/hal/driver/common/flash/flash_template.inc
+    common_source: source/hal/driver/common/flash/flash_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: erase_sector_size
+      cap_expect: 4096
+      cap_field2: write_sector_size
+      cap_expect2: 512
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: erase_write_read_roundtrip
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, "VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK"]
+          - [SET_PATTERN, 0]
+          - [FLASH_ERASE_SECTOR, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500, VSF_FLASH_IRQ_ERASE_MASK]
+          - [FLASH_WRITE, VSF_SPEC_LEN_MAX, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500, VSF_FLASH_IRQ_WRITE_MASK]
+          - [FLASH_READ, VSF_SPEC_LEN_MAX, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500, VSF_FLASH_IRQ_READ_MASK]
+          - [EXPECT_DATA, VSF_SPEC_LEN_MAX]
+          - [DISABLE]
+          - [FINI]
+
+  gpio:
+    quint_specs:
+      - test/spec/quint/hal/gpio/gpio_contract.qnt
+      - test/spec/quint/hal/gpio/gpio_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_gpio.h
+    template_inc: source/hal/driver/common/gpio/gpio_template.inc
+    common_source: source/hal/driver/common/gpio/gpio_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: support_interrupt
+      cap_expect: 1
+      cap_field2: pin_count
+      cap_expect2: 32
+    module_cases:
+      - name: capability_probe
+        steps:
+          - [CAP_CHECK, 1]
+      - name: direction_write_read_mask_confine
+        steps:
+          - [CAP_CHECK, 1]
+          - [CUSTOM, 1, 0x05]
+          - [CUSTOM, 2, 0x01]
+          - [EXPECT_DATA, 1]
+      - name: toggle_and_clear_semantics
+        steps:
+          - [CUSTOM, 1, 0x03]
+          - [CUSTOM, 2, 0x01]
+          - [CUSTOM, 3, 0x03]
+          - [EXPECT_DATA, 2]
+
+  i2c:
+    quint_specs:
+      - test/spec/quint/hal/i2c/i2c_master_contract.qnt
+      - test/spec/quint/hal/i2c/i2c_abstract_bus.qnt
+    template_header: source/hal/driver/common/template/vsf_template_i2c.h
+    template_inc: source/hal/driver/common/i2c/i2c_template.inc
+    common_source: source/hal/driver/common/i2c/i2c_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: support_no_stop
+      cap_expect: 1
+      cap_field2: support_restart
+      cap_expect2: 1
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: master_request_complete_and_busy_clear
+        steps:
+          - [CUSTOM, 1, 0]
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE]
+          - [START_XFER, 8, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: error_nack_releases_ownership
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, "VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK"]
+          - [START_XFER, 8, 0]
+          - [EXPECT_BUSY, 1]
+          - [INJECT_ERR_EVENT, 2]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+
+  i2s:
+    quint_specs:
+      - test/spec/quint/hal/i2s/i2s_contract.qnt
+      - test/spec/quint/hal/i2s/i2s_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_i2s.h
+    template_inc: source/hal/driver/common/i2s/i2s_template.inc
+    common_source: source/hal/driver/common/i2s/i2s_common.c
+    profiles: [contract, full]
+    unit_checks:
+      cap_field: i2s_capability.is_src_supported
+      cap_expect: 1
+      cap_field2: i2s_capability.is_dbuffer_supported
+      cap_expect2: 1
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: tx_rx_stream_start_and_stop
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [START_XFER, 16, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [DISABLE]
+          - [FINI]
+
+  pm:
+    quint_specs:
+      - test/spec/quint/hal/pm/pm_contract.qnt
+    template_header: source/hal/driver/common/template/vsf_template_pm.h
+    template_inc: source/hal/driver/common/pm/pm_template.inc
+    common_source: null
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: __pm__
+      cap_expect: 0
+    module_cases:
+      - name: pm_capability_probe_contract
+        steps:
+          - [CAP_CHECK, 0]
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+
+  pwm:
+    quint_specs:
+      - test/spec/quint/hal/pwm/pwm_contract.qnt
+      - test/spec/quint/hal/pwm/pwm_conc.qnt
+    template_header: source/hal/driver/common/template/vsf_template_pwm.h
+    template_inc: source/hal/driver/common/pwm/pwm_template.inc
+    common_source: source/hal/driver/common/pwm/pwm_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: max_freq
+      cap_expect: 10000000
+      cap_field2: min_freq
+      cap_expect2: 1000
+    module_cases:
+      - name: lifecycle_init_enable_set_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 1, 50]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: irq_mask_and_wrap_event
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_PWM_IRQ_MASK_WRAP]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [IRQ_DISABLE, VSF_PWM_IRQ_MASK_WRAP]
+          - [DISABLE]
+          - [FINI]
+
+  rng:
+    quint_specs:
+      - test/spec/quint/hal/rng/rng_contract.qnt
+    template_header: source/hal/driver/common/template/vsf_template_rng.h
+    template_inc: source/hal/driver/common/rng/rng_template.inc
+    common_source: source/hal/driver/common/rng/rng_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: __none__
+      cap_expect: 0
+    module_cases:
+      - name: lifecycle_init_generate_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [START_XFER, 4, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [FINI]
+
+  rtc:
+    quint_specs:
+      - test/spec/quint/hal/rtc/rtc_common.qnt
+    template_header: source/hal/driver/common/template/vsf_template_rtc.h
+    template_inc: source/hal/driver/common/rtc/rtc_template.inc
+    common_source: source/hal/driver/common/rtc/rtc_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: irq_mask
+      cap_expect: 1
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: time_set_get_and_alarm_event
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [CUSTOM, 1, 1700000000]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 2, 1700000000]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [DISABLE]
+          - [FINI]
+
+  sdio:
+    quint_specs:
+      - test/spec/quint/hal/sdio/sdio_contract.qnt
+    template_header: source/hal/driver/common/template/vsf_template_sdio.h
+    template_inc: source/hal/driver/common/sdio/sdio_template.inc
+    common_source: source/hal/driver/common/sdio/sdio_common.c
+    profiles: [contract, full]
+    unit_checks:
+      cap_field: max_freq_hz
+      cap_expect: 50000000
+    module_cases:
+      - name: lifecycle_init_clock_width_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 1, 400000]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 2, 4]
+          - [EXPECT_ERR, 0]
+          - [FINI]
+      - name: host_request_complete_and_irq_mask
+        steps:
+          - [INIT, 0]
+          - [IRQ_ENABLE, SDIO_IRQ_MASK_HOST_RESP_DONE]
+          - [START_XFER, 8, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [IRQ_DISABLE, SDIO_IRQ_MASK_HOST_RESP_DONE]
+          - [FINI]
+
+  spi:
+    quint_specs:
+      - test/spec/quint/hal/spi/spi_contract.qnt
+      - test/spec/quint/hal/spi/fifo2req_spi.qnt
+      - test/spec/quint/hal/spi/multiplex_spi.qnt
+    template_header: source/hal/driver/common/template/vsf_template_spi.h
+    template_inc: source/hal/driver/common/spi/spi_template.inc
+    common_source: source/hal/driver/common/spi/spi_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: support_hardware_cs
+      cap_expect: 1
+      cap_field2: cs_count
+      cap_expect2: 1
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: request_transfer_complete
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_SPI_IRQ_MASK_CPL]
+          - [START_XFER, 16, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500]
+          - [EXPECT_CB, 1]
+          - [EXPECT_TX_CNT, 16]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: request_transfer_loopback_data
+        steps:
+          - [CUSTOM, 1, 0]
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_SPI_IRQ_MASK_CPL]
+          - [START_XFER, 16, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500]
+          - [EXPECT_CB, 1]
+          - [EXPECT_BUSY, 0]
+          - [EXPECT_DATA, 16]
+          - [DISABLE]
+          - [FINI]
+      - name: cancel_transfer_idempotent_no_stale_cb
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_SPI_IRQ_MASK_CPL]
+          - [START_XFER, 16, 0]
+          - [EXPECT_BUSY, 1]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_CPL_EVENT, 1]
+          - [EXPECT_CB, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: disable_inflight_reject_and_cancel_then_disable
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_SPI_IRQ_MASK_CPL]
+          - [START_XFER, 16, 0]
+          - [EXPECT_BUSY, 1]
+          - [DISABLE_ONCE]
+          - [EXPECT_ERR, VSF_ERR_BUSY]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+
+  timer:
+    quint_specs:
+      - test/spec/quint/hal/timer/timer_contract.qnt
+    template_header: source/hal/driver/common/template/vsf_template_timer.h
+    template_inc: source/hal/driver/common/timer/timer_template.inc
+    common_source: source/hal/driver/common/timer/timer_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: irq_mask
+      cap_expect: 1
+      cap_field2: channel_cnt
+      cap_expect2: 0
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: overflow_irq_and_mask_isolation
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_TIMER_IRQ_MASK_OVERFLOW]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [IRQ_DISABLE, VSF_TIMER_IRQ_MASK_OVERFLOW]
+          - [EXPECT_CPL_EVENT, 1]
+          - [EXPECT_CB, 1]
+          - [DISABLE]
+          - [FINI]
+
+  usart:
+    quint_specs:
+      - test/spec/quint/hal/usart/usart_contract.qnt
+      - test/spec/quint/hal/usart/fifo2req_usart.qnt
+    template_header: source/hal/driver/common/template/vsf_template_usart.h
+    template_inc: source/hal/driver/common/usart/usart_template.inc
+    common_source: source/hal/driver/common/usart/usart_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: max_baudrate
+      cap_expect: 921600
+      cap_field2: txfifo_depth
+      cap_expect2: 64
+    module_cases:
+      - name: lifecycle_init_enable_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: request_tx_complete_and_cancel
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [IRQ_ENABLE, VSF_USART_IRQ_MASK_TX_CPL]
+          - [START_XFER, 16, 0]
+          - [EXPECT_ERR, 0]
+          - [EXPECT_BUSY, 1]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 500]
+          - [EXPECT_CB, 1]
+          - [EXPECT_TX_CNT, 16]
+          - [EXPECT_BUSY, 0]
+          - [CANCEL]
+          - [EXPECT_ERR, 0]
+          - [DISABLE]
+          - [FINI]
+
+  wdt:
+    quint_specs:
+      - test/spec/quint/hal/wdt/wdt_contract.qnt
+    template_header: source/hal/driver/common/template/vsf_template_wdt.h
+    template_inc: source/hal/driver/common/wdt/wdt_template.inc
+    common_source: source/hal/driver/common/wdt/wdt_common.c
+    profiles: [bootstrap, contract, full]
+    unit_checks:
+      cap_field: support_early_wakeup
+      cap_expect: 1
+      cap_field2: support_reset_cpu
+      cap_expect2: 1
+    module_cases:
+      - name: lifecycle_init_enable_feed_disable_fini
+        steps:
+          - [INIT, 0]
+          - [EXPECT_ERR, 0]
+          - [ENABLE]
+          - [EXPECT_ERR, 0]
+          - [CUSTOM, 1, 0]
+          - [DISABLE]
+          - [FINI]
+      - name: early_wakeup_event_callback
+        steps:
+          - [INIT, 0]
+          - [ENABLE]
+          - [EXPECT_CPL_EVENT, 1]
+          - [WAIT_CB, 50]
+          - [EXPECT_CB, 1]
+          - [DISABLE]
+          - [FINI]
+
+integration_scenarios:
+  - name: spi_master_slave
+    periphs: [spi]
+    min_instances: 2
+    description: "SPI master/slave or loopback full-duplex transfer verification"
+  - name: i2c_master_slave
+    periphs: [i2c]
+    min_instances: 2
+    description: "I2C master/slave transaction verification"
+  - name: usart_duplex
+    periphs: [usart]
+    min_instances: 2
+    description: "USART full-duplex peer TX/RX verification"
+  - name: dma_xfer
+    periphs: [dma]
+    min_instances: 1
+    description: "DMA memory-to-memory burst transfer verification"
+  - name: gpio_exti
+    periphs: [gpio, exti]
+    min_instances: 1
+    description: "GPIO output toggling wired to EXTI interrupt detection"
+  - name: timer_pwm
+    periphs: [timer, pwm]
+    min_instances: 1
+    description: "PWM output period/duty paired with Timer capture/overflow"
+  - name: adc_dac_loop
+    periphs: [adc, dac]
+    min_instances: 1
+    description: "DAC analog output sampled back via ADC channel"
+  - name: flash_rw
+    periphs: [flash]
+    min_instances: 1
+    description: "Flash erase, write, and readback integrity across sectors"
+  - name: wdt_reset
+    periphs: [wdt]
+    min_instances: 1
+    description: "WDT feed keepalive and early-wakeup window verification"
+  - name: rtc_alarm
+    periphs: [rtc]
+    min_instances: 1
+    description: "RTC set/get calendar and alarm interrupt verification"
+  - name: rng_sample
+    periphs: [rng]
+    min_instances: 1
+    description: "RNG entropy request and non-trivial sample verification"
+  - name: i2s_stream
+    periphs: [i2s]
+    min_instances: 1
+    description: "I2S TX/RX audio frame loopback verification"
+  - name: eth_frame
+    periphs: [eth]
+    min_instances: 1
+    description: "ETH PHY link check and MAC frame TX/RX loopback"
+  - name: sdio_cmd
+    periphs: [sdio]
+    min_instances: 1
+    description: "SDIO clock/bus-width setup and host command completion"
+  - name: pm_mode
+    periphs: [pm]
+    min_instances: 1
+    description: "PM capability probe and low-power mode transition contract"

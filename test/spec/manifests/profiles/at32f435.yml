@@ -1,0 +1,27 @@
+# Example Board HAL Profile: Artery AT32F435
+board: at32f435
+arch: cortex-m4
+profile: contract
+peripherals:
+  - adc
+  - dac
+  - dma
+  - exti
+  - flash
+  - gpio
+  - i2c
+  - i2s
+  - pm
+  - pwm
+  - rtc
+  - sdio
+  - spi
+  - timer
+  - usart
+  - wdt
+loopback:
+  spi: true
+  usart: true
+  gpio_exti: true
+  adc_dac: true
+  timer_pwm: true

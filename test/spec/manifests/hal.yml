@@ -1,0 +1,3726 @@
+repo: vsf
+entries:
+  - id: hal_i2c_abstract_bus
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_abstract_bus.qnt
+    main: i2c_abstract_bus
+    init: init
+    step: step
+    invariants: [invAbsValid]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_master_contract
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_master_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §2.1"
+
+  - id: hal_i2c_master_live
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_master_contract
+    init: init
+    step: step
+    temporal: [propRequestTerminates, propCallbackExits]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_master_ind
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_master_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut1_spurious_stop
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut1_spurious_stop
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut2_dual_cpl_err
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut2_dual_cpl_err
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut3_count_exceeds
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut3_count_exceeds
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut4_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut4_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut5_tx_nack_zero
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut5_tx_nack_zero
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut6_enable_uninit
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut6_enable_uninit
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut7_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut7_unmasked_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut8_no_needstart_err
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut8_no_needstart_err
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut9_req_disabled
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut9_req_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_mut10_partial_cpl
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+    main: i2c_mut10_partial_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_i2c_master_state_count
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_state_count.qnt
+    main: i2c_master_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.1"
+
+  - id: hal_usart_contract
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §2.2"
+
+  - id: hal_usart_live_tx
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_contract
+    init: init
+    step: step
+    temporal: propTxRequestFinishes
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_live_rx
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_contract
+    init: init
+    step: step
+    temporal: propRxRequestFinishes
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.2（workers=1 磁盘 tmpdir 下 1172.1 s 完成 1,126,945 态活性检查通过）"
+
+  - id: hal_usart_ind
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_mut1_req_disabled
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut1_req_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_mut2_early_tx_cpl
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut2_early_tx_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_mut3_tx_count_overflow
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut3_tx_count_overflow
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_mut4_leak_tx_buf
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut4_leak_tx_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_mut5_unmasked_tx_cpl
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut5_unmasked_tx_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_state_count.qnt
+    main: usart_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_usart_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_state_count.qnt
+    main: usart_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.2"
+
+  - id: hal_spi_abstract_bus
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_abstract_bus.qnt
+    main: spi_abstract_bus
+    init: init
+    step: step
+    invariants: [invAbsSpiValid]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_contract
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_live
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_contract
+    init: init
+    step: step
+    temporal: propSpiReqFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_ind
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut1_req_disabled
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut1_req_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut2_early_cpl
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut2_early_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut3_count_overflow
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut3_count_overflow
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut4_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut4_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut5_unmasked_cpl
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut5_unmasked_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut6_zero_count_on_cpl
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut6_zero_count_on_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_state_count.qnt
+    main: spi_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_spi_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_state_count.qnt
+    main: spi_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_adc_contract
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_live
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_contract
+    init: init
+    step: step
+    temporal: propAdcReqFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_ind
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_mut1_req_disabled
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_mut1_req_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_mut2_early_cpl
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_mut2_early_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_mut3_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_mut3_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_mut4_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_mut4_unmasked_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_prefix_fini_assert
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_prefix_legacy_fini_assert
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_prefix_stub_assert
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_contract.qnt
+    main: adc_prefix_legacy_stub_assert
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_conc_protected
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_conc.qnt
+    main: adc_conc_protected
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_conc.qnt
+    main: adc_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_state_count.qnt
+    main: adc_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_adc_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/adc/adc_state_count.qnt
+    main: adc_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 2"
+
+  - id: hal_dac_contract
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_live
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_contract
+    init: init
+    step: step
+    temporal: propDacReqFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_ind
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_mut1_req_disabled
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_mut1_req_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_mut2_early_cpl
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_mut2_early_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_mut3_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_mut3_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_mut4_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_mut4_unmasked_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_prefix_fini_assert
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_prefix_legacy_fini_assert
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_prefix_stub_assert
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_contract.qnt
+    main: dac_prefix_legacy_stub_assert
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_conc_protected
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_conc.qnt
+    main: dac_conc_protected
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_conc.qnt
+    main: dac_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_state_count.qnt
+    main: dac_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_dac_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/dac/dac_state_count.qnt
+    main: dac_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 3"
+
+  - id: hal_i2s_contract
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_live
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_contract
+    init: init
+    step: step
+    temporal: propTxToggles
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_ind
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_mut1_start_disabled
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_mut1_start_disabled
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_mut2_tx_fini_kills_rx
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_mut2_tx_fini_kills_rx
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_mut3_leak_tx_buf
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_mut3_leak_tx_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_mut4_no_half_toggle
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_mut4_no_half_toggle
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "HAL spec i2s_contract（68 生成 / 21 独立态命中反例）"
+
+  - id: hal_i2s_prefix_fini_broken
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_contract.qnt
+    main: i2s_prefix_legacy_fini_broken
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_conc_protected
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_conc.qnt
+    main: i2s_conc_protected
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_conc.qnt
+    main: i2s_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_state_count.qnt
+    main: i2s_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_i2s_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/i2s/i2s_state_count.qnt
+    main: i2s_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 4"
+
+  - id: hal_flash_contract
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_live
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_contract
+    init: init
+    step: step
+    temporal: [propFlashOpTerminates, propCallbackExits]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_ind
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_mut1_enable_uninit
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_mut1_enable_uninit
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_mut2_write_without_erase
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_mut2_write_without_erase
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_mut3_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_mut3_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_mut4_busy_false
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_mut4_busy_false
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_mut5_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_contract.qnt
+    main: flash_mut5_unmasked_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_conc.qnt
+    main: flash_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_conc.qnt
+    main: flash_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_state_count.qnt
+    main: flash_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_flash_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_state_count.qnt
+    main: flash_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 5"
+
+  - id: hal_eth_contract
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_live
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_contract
+    init: init
+    step: step
+    temporal: propTxDrains
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_ind
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_mut1_enable_uninit
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_mut1_enable_uninit
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_mut2_leak_tx_buf
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_mut2_leak_tx_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_mut3_unmasked_tx_cb
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_mut3_unmasked_tx_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_mut4_rx_avail_false
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_mut4_rx_avail_false
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_prefix_irq_clear_broken
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_contract.qnt
+    main: eth_prefix_legacy_irq_clear_broken
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_conc.qnt
+    main: eth_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_conc.qnt
+    main: eth_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_state_count.qnt
+    main: eth_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_eth_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/eth/eth_state_count.qnt
+    main: eth_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 7"
+
+  - id: hal_dma_contract
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_live
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_contract
+    init: init
+    step: step
+    temporal: propDmaRunFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_ind
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_dma_mut1_double_acquire
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_mut1_double_acquire
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_mut2_start_busy_overwrite
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_mut2_start_busy_overwrite
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_mut3_count_kept_after_cpl
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_mut3_count_kept_after_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_mut4_status_always_idle
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_contract.qnt
+    main: dma_mut4_status_always_idle
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_conc.qnt
+    main: dma_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_conc.qnt
+    main: dma_conc_current_unprot
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_state_count.qnt
+    main: dma_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 8"
+
+  - id: hal_dma_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/dma/dma_state_count.qnt
+    main: dma_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 8"
+
+  - id: hal_timer_contract
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_live
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_liveness_probe
+    init: init
+    step: stepNoCntWrite
+    temporal: propTimerOverflows
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9（已知未闭合 stutter 反例）"
+
+  - id: hal_timer_ind
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_timer_mut1_oneshot_not_stopped
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_mut1_oneshot_not_stopped
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_mut2_req_overrun
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_mut2_req_overrun
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_mut3_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_mut3_unmasked_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_mut4_disable_leak_req
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_mut4_disable_leak_req
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_mut5_setperiod_counter_exceeds
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_contract.qnt
+    main: timer_mut5_setperiod_counter_exceeds
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_state_count.qnt
+    main: timer_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 9"
+
+  - id: hal_timer_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/timer/timer_state_count.qnt
+    main: timer_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 9"
+
+  - id: hal_pwm_contract
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 10 / HAL spec"
+
+  - id: hal_pwm_ind
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_pwm_mut1_no_peer_check
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_mut1_no_peer_check
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_mut2_no_autostart
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_mut2_no_autostart
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_mut3_fini_leak
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_mut3_fini_leak
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_prefix_unitconv
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_current_unitconv
+    init: init
+    step: step
+    invariants: [invUnitConversion]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_pwm_prefix_fini_assert
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_prefix_fini_assert
+    init: init
+    step: step
+    invariants: [invB1Lifecycle]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_pwm_prefix_zero_freq
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_prefix_zero_freq
+    init: init
+    step: step
+    invariants: [invUnitConversion]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_pwm_prefix_drop_isr
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_contract.qnt
+    main: pwm_prefix_drop_isr
+    init: init
+    step: step
+    invariants: [invIsrForward]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_pwm_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_conc.qnt
+    main: pwm_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_conc.qnt
+    main: pwm_conc_current_unprot
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_state_count.qnt
+    main: pwm_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 10"
+
+  - id: hal_pwm_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/pwm/pwm_state_count.qnt
+    main: pwm_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 10"
+
+  - id: hal_gpio_contract
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 11 / HAL spec"
+
+  - id: hal_gpio_ind
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_gpio_mut1_toggle_becomes_set
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_mut1_toggle_becomes_set
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_mut2_write_ignores_mask
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_mut2_write_ignores_mask
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_mut3_dir_ignores_mask
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_mut3_dir_ignores_mask
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_mut4_oas_ignores_cap
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_mut4_oas_ignores_capability
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_prefix_oas_assert_toggle
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_prefix_oas_assert_toggle
+    init: init
+    step: step
+    invariants: [invOasCapRespected]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_gpio_prefix_switch_dir_trunc
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_contract.qnt
+    main: gpio_prefix_switch_dir_trunc
+    init: init
+    step: step
+    invariants: [invDirRef]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_gpio_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_conc.qnt
+    main: gpio_conc_fixed_atomic
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_conc.qnt
+    main: gpio_conc_current_rmw
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_state_count.qnt
+    main: gpio_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 11"
+
+  - id: hal_gpio_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/gpio/gpio_state_count.qnt
+    main: gpio_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 11"
+
+  - id: hal_wdt_contract
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 12 / HAL spec"
+
+  - id: hal_wdt_ind
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_wdt_opt_disable_always_ok
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_opt_disable_always_ok
+    init: init
+    step: step
+    invariants: [invW3DisableTruthful]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md HAL spec"
+
+  - id: hal_wdt_mut1_enable_without_init
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_mut1_enable_without_init
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 12"
+
+  - id: hal_wdt_mut2_feed_at_expiry
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_mut2_feed_at_expiry
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 12"
+
+  - id: hal_wdt_mut3_disable_ignores_cap
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_contract.qnt
+    main: wdt_mut3_disable_ignores_capability
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 12"
+
+  - id: hal_wdt_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_state_count.qnt
+    main: wdt_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 12"
+
+  - id: hal_wdt_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/wdt/wdt_state_count.qnt
+    main: wdt_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 12"
+
+  - id: hal_pm_contract
+    repo: vsf
+    file: test/spec/quint/hal/pm/pm_contract.qnt
+    main: pm_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 13"
+
+  - id: hal_pm_ind
+    repo: vsf
+    file: test/spec/quint/hal/pm/pm_contract.qnt
+    main: pm_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_debug_stream_contract
+    repo: vsf
+    file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+    main: debug_stream_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 15"
+
+  - id: hal_debug_stream_ind
+    repo: vsf
+    file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+    main: debug_stream_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md HAL spec"
+
+  - id: hal_debug_stream_mut1_partial_write
+    repo: vsf
+    file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+    main: dbg_mut1_partial_write
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 15"
+
+  - id: hal_debug_stream_mut2_data_len_nonzero
+    repo: vsf
+    file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+    main: dbg_mut2_data_length_nonzero
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 15"
+
+  - id: hal_mux_i2c_fixed
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: multiplex_i2c
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_fixed_disStop_errStop
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_fixed_disStop_errStop
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_fixed_disStop_errOpen
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_fixed_disStop_errOpen
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_fixed_disNone_errStop
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_fixed_disNone_errStop
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_fixed_same_cfg
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_fixed_same_cfg
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_live_running
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: multiplex_i2c
+    init: init
+    step: step
+    temporal: propRunningFinishes
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_live_waiter
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: multiplex_i2c
+    init: init
+    step: step
+    temporal: propWaiterServed
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_ind
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: multiplex_i2c
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_prefix_legacy_v1
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_prefix_legacy_v1
+    init: init
+    step: step
+    invariants: [invNoQueueDeadlock]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_current_legacy_v2
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_current_legacy_v2
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §4.1"
+
+  - id: hal_mux_i2c_mut1_no_internal_irq
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut1_no_internal_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut2_no_release_on_stop
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut2_no_release_on_stop
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut3_double_enqueue
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut3_double_enqueue
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut4_queued_not_busy
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut4_queued_not_busy
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut5_zero_count_after_rel
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut5_zero_count_after_rel
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut6_queued_no_start
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut6_queued_no_start
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut7_no_release_nak_nostop
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut7_no_release_nak_nostop
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut8_unmasked_err_cb
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut8_unmasked_err_cb
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_mut9_foreign_irq_clear
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut9_foreign_irq_clear
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut10_stale_isr_target
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut10_stale_isr_target
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut11_fini_leaves_waiter
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut11_fini_leaves_waiter
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_mut12_fini_no_handoff
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+    main: mux_mut12_fini_no_handoff
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/i2c/multiplex_i2c.qnt"
+
+  - id: hal_mux_i2c_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c_conc.qnt
+    main: multiplex_i2c_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c_conc.qnt
+    main: multiplex_i2c_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.3"
+
+  - id: hal_mux_i2c_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c_state_count.qnt
+    main: multiplex_i2c_state_count
+    init: init
+    step: stepNoIrq
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 03"
+
+  - id: hal_mux_i2c_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c_state_count.qnt
+    main: multiplex_i2c_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 03"
+
+  - id: hal_mux_i2c_state_count_cover
+    repo: vsf
+    file: test/spec/quint/hal/i2c/multiplex_i2c_state_count.qnt
+    main: multiplex_i2c_state_count
+    init: initAllRaw
+    step: stepNoop
+    invariants: [invHandCover]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 03（反向包含 9,474,084 态，约 155 s）"
+
+  - id: hal_mux_spi_fixed
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_fixed
+    init: init
+    step: step
+    invariants: [invAllFixed]
+    temporal: propMspiFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1 / HAL spec"
+
+  - id: hal_mux_spi_fixed_softcs
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_fixed_softcs
+    init: init
+    step: step
+    invariants: [invAllFixed]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1 / HAL spec"
+
+  - id: hal_mux_spi_current_autocs
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_current_autocs
+    init: init
+    step: step
+    invariants: [invAllFixed]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_mux_spi_current_softcs
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_current_softcs
+    init: init
+    step: step
+    invariants: [invAllFixed]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_mux_spi_bug_autocs_repeat
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_bug_autocs_repeat
+    init: init
+    step: step
+    invariants: [invCsOwnerSafe]
+    backend: tlc
+    expect: violation
+    source: "HAL spec multiplex_spi"
+
+  - id: hal_mux_spi_bug_reconf_irq
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_bug_reconf_irq
+    init: init
+    step: step
+    invariants: [invNoDeadlock]
+    backend: tlc
+    expect: violation
+    source: "HAL spec multiplex_spi"
+
+  - id: hal_mux_spi_bug_softcs_mask
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_bug_softcs_mask
+    init: init
+    step: step
+    invariants: [invCsOwnerSafe]
+    backend: tlc
+    expect: violation
+    source: "HAL spec multiplex_spi"
+
+  - id: hal_mux_spi_bug_stale_cpl
+    repo: vsf
+    file: test/spec/quint/hal/spi/multiplex_spi.qnt
+    main: multiplex_spi_bug_stale_cpl
+    init: init
+    step: step
+    invariants: [invNoStaleCpl]
+    backend: tlc
+    expect: violation
+    source: "HAL spec multiplex_spi"
+
+  - id: hal_f2r_usart_fixed
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.2 / HAL spec"
+
+  - id: hal_f2r_usart_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart
+    init: init
+    step: step
+    temporal: propF2rTxCompletes
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §4.2"
+
+  - id: hal_f2r_usart_current_raw
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_current_raw
+    init: init
+    step: step
+    invariants: [invNoSpuriousIrq]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §4.2"
+
+  - id: hal_f2r_usart_mut1_no_disable_rx
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut1_no_disable_rx_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_mut2_cancel_rx_keeps_irq
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut2_cancel_rx_keeps_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_mut3_no_disable_tx
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut3_no_disable_tx_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_bug_fini_stale
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_bug_fini_stale
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_bug_irq_disable_active
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_bug_irq_disable_active
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart_conc.qnt
+    main: fifo2req_usart_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart_conc.qnt
+    main: fifo2req_usart_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart_state_count.qnt
+    main: fifo2req_usart_state_count
+    init: initSmall
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart_state_count.qnt
+    main: fifo2req_usart_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/hal/README.md §5.4"
+
+  - id: hal_f2r_usart_rx_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart
+    init: init
+    step: step
+    temporal: propF2rRxCompletes
+    backend: tlc
+    expect: pass
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_rx_ready_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart
+    init: init
+    step: step
+    temporal: propF2rRxReadyCompletes
+    backend: tlc
+    expect: pass
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_mut6_drop_last_rx
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut6_drop_last_rx
+    init: init
+    step: step
+    temporal: propF2rRxReadyCompletes
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_rx_data
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart_rx_data
+    init: init
+    step: step
+    invariants: [invRxDataAll]
+    backend: tlc
+    expect: pass
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_rx_data_ready_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart_rx_data
+    init: init
+    step: step
+    temporal: propRxDataReadyCompletes
+    backend: tlc
+    expect: pass
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_rx_data_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart_rx_data
+    init: init
+    step: step
+    temporal: propRxDataCompletes
+    backend: tlc
+    expect: pass
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_mut_rx_swap
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut_rx_swap
+    init: init
+    step: step
+    invariants: [invRxDataAll]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_mut_rx_drop_last
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut_rx_drop_last
+    init: init
+    step: step
+    temporal: propRxDataReadyCompletes
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_spi_fixed
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1 / HAL spec"
+
+  - id: hal_f2r_spi_live
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi
+    init: init
+    step: step
+    temporal: propF2rSpiFinishes
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_current
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_current
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_mut1_no_disable_rx
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_mut1_no_disable_rx
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_mut2_cancel_keeps_rx
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_mut2_cancel_keeps_rx
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_mut3_no_disable_tx
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_mut3_no_disable_tx
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_mut4_zero_count_on_cpl
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_mut4_zero_count_on_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_bug_fini_stale
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_bug_fini_stale
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_spi"
+
+  - id: hal_f2r_spi_bug_non_cpl_masked
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+    main: fifo2req_spi_bug_non_cpl_masked
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_spi"
+
+  - id: hal_f2r_spi_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_conc.qnt
+    main: fifo2req_spi_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_conc.qnt
+    main: fifo2req_spi_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_state_count.qnt
+    main: fifo2req_spi_state_count
+    init: initSmall
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_f2r_spi_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_state_count.qnt
+    main: fifo2req_spi_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 1"
+
+  - id: hal_exti_gpio_fixed
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio.qnt
+    main: exti_gpio_fixed
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 18 / HAL spec"
+
+  - id: hal_exti_gpio_prefix
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio.qnt
+    main: exti_gpio
+    init: init
+    step: step
+    invariants: [invNoPartialCommit]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 18 / HAL spec"
+
+  - id: hal_exti_gpio_mut1_dispatch_null
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio.qnt
+    main: eg_mut1_dispatch_ignores_null
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 18"
+
+  - id: hal_exti_gpio_mut2_prio_mismatch
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio.qnt
+    main: eg_mut2_prio_mismatch_accepted
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 18"
+
+  - id: hal_exti_gpio_mut3_config_no_rmw
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio.qnt
+    main: eg_mut3_config_mode_no_rmw
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 18"
+
+  - id: hal_exti_gpio_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio_conc.qnt
+    main: exti_gpio_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 18 / HAL spec"
+
+  - id: hal_exti_gpio_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio_conc.qnt
+    main: exti_gpio_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 18 / HAL spec"
+
+  - id: hal_exti_gpio_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio_state_count.qnt
+    main: exti_gpio_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 18"
+
+  - id: hal_exti_gpio_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/exti/exti_gpio_state_count.qnt
+    main: exti_gpio_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 18"
+
+  - id: hal_mreq_i2c_fixed
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mrequest_i2c_fixed
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 19 / HAL spec / HAL spec"
+
+  - id: hal_mreq_i2c_prefix
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mrequest_i2c
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 19 / HAL spec"
+
+  - id: hal_mreq_i2c_mut1_no_dimof_check
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_mut1_no_dimof_check
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 19"
+
+  - id: hal_mreq_i2c_mut2_no_memset
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_mut2_no_memset
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 19"
+
+  - id: hal_mreq_i2c_mut3_unmasked_cpl
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_mut3_unmasked_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 19"
+
+  - id: hal_mreq_i2c_bug_zero_second
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_bug_zero_second
+    init: init
+    step: step
+    invariants: [invZeroNoAlias]
+    backend: tlc
+    expect: violation
+    source: "HAL spec mrequest_i2c"
+
+  - id: hal_mreq_i2c_bug_fini_stale_irq
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_bug_fini_stale_irq
+    init: init
+    step: step
+    invariants: [invUserIrqGate]
+    backend: tlc
+    expect: violation
+    source: "HAL spec mrequest_i2c"
+
+  - id: hal_mreq_i2c_bug_tx_irq_leak
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_bug_tx_irq_leak
+    init: init
+    step: step
+    invariants: [invUserIrqGate]
+    backend: tlc
+    expect: violation
+    source: "HAL spec mrequest_i2c"
+
+  - id: hal_mreq_i2c_bug_irq_dis_cpl_busy
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_bug_irq_dis_cpl_busy
+    init: init
+    step: step
+    invariants: [invWireOk]
+    backend: tlc
+    expect: violation
+    source: "HAL spec mrequest_i2c"
+
+  - id: hal_mreq_i2c_bug_seg2_reject_no_notify
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+    main: mreq_bug_seg2_reject_no_notify
+    init: init
+    step: step
+    invariants: [invReqTerminal]
+    backend: tlc
+    expect: violation
+    source: "HAL spec mrequest_i2c"
+
+  - id: hal_flash_conc_mut_unmasked_cb
+    repo: vsf
+    file: test/spec/quint/hal/flash/flash_conc.qnt
+    main: flash_conc_mut_unmasked_cb
+    init: init
+    step: step
+    invariants: [invNoUnmaskedCb]
+    backend: tlc
+    expect: violation
+    source: "HAL spec"
+
+  - id: hal_mreq_i2c_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_conc.qnt
+    main: mrequest_i2c_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 19 / HAL spec"
+
+  - id: hal_mreq_i2c_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_conc.qnt
+    main: mrequest_i2c_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 19 / HAL spec"
+
+  - id: hal_mreq_i2c_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_state_count.qnt
+    main: mrequest_i2c_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 19"
+
+  - id: hal_mreq_i2c_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_state_count.qnt
+    main: mrequest_i2c_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 19"
+
+  - id: hal_rtc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common.qnt
+    main: rtc_fixed
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_prefix
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common.qnt
+    main: rtc_common_spec
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_mut1_mday_32
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common.qnt
+    main: rtc_mut1_mday_32
+    init: init
+    step: step
+    invariants: [invMdayDomain]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_mut2_year_split_1970
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common.qnt
+    main: rtc_mut2_year_split_1970
+    init: init
+    step: step
+    invariants: [invValidYearSplit]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_state_count_all
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common_state_count.qnt
+    main: rtc_common_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invTypeOk]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_state_count_c
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common_state_count.qnt
+    main: rtc_common_state_count
+    init: initAcceptedC
+    step: stepNoop
+    invariants: [invTypeOk]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 20"
+
+  - id: hal_rtc_state_count_tmpl
+    repo: vsf
+    file: test/spec/quint/hal/rtc/rtc_common_state_count.qnt
+    main: rtc_common_state_count
+    init: initAcceptedTmpl
+    step: stepNoop
+    invariants: [invTypeOk]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 20"
+
+  - id: hal_f2r_usart_rx_cpl_witness
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart_rx_data
+    init: init
+    step: step
+    invariants: [invNoRxCplDeliveredWitness]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_rx_canceled_witness
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_usart_rx_data
+    init: init
+    step: step
+    invariants: [invNoRxCanceledWitness]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_mut_rx_drop_cpl
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut_rx_drop_cpl
+    init: init
+    step: step
+    invariants: [invRxDataCbAccounting]
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_f2r_usart_mut_rx_drop_cpl_live
+    repo: vsf
+    file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+    main: fifo2req_mut_rx_drop_cpl
+    init: init
+    step: step
+    temporal: propRxDataReadyCompletes
+    backend: tlc
+    expect: violation
+    source: "HAL spec fifo2req_usart"
+
+  - id: hal_cm_systimer_normal
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_normal
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer"
+
+  - id: hal_cm_systimer_normal_mut_icsr_rmw
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_normal_mut_icsr_rmw
+    init: init
+    step: step
+    invariants: [invNormalTimerExactClock]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (legacy ICSR |= PENDSTCLR RMW)"
+
+  - id: hal_cm_systimer_tick
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_tick
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (PR #292 tick mode)"
+
+  - id: hal_cm_systimer_tick_mut_nostart
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_tick_mut_nostart
+    init: init
+    step: step
+    invariants: [invTickModeContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (missing tick-mode start)"
+
+  - id: hal_cm_systimer_none
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_none
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (IMPL_NONE)"
+
+  - id: hal_sdio_contract
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_live
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_contract
+    init: init
+    step: step
+    temporal: propSdioReqTerminates
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_ind
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductive
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_mut1_req_uninit
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_mut1_req_uninit
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_mut2_data_before_resp
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_mut2_data_before_resp
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_mut3_leak_buf
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_mut3_leak_buf
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_mut4_unaligned_data
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_mut4_unaligned_data
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_state_count.qnt
+    main: sdio_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_state_count.qnt
+    main: sdio_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_fixed_sdv2
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_fixed_sdv2
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    temporal: propProbeTerminates
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_fixed_sdv1
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_fixed_sdv1
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_fixed_mmc
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_fixed_mmc
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_current_sdv2
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_current_sdv2
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_current_mmc_cmd8
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_current_mmc_cmd8
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_current_mmc_select
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_current_mmc_select
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_current_sd_8bit
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_current_sd_8bit
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_mut1_mmc_cmd0
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_mut1_mmc_cmd0
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_mut2_acmd_no_cmd55
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe.qnt
+    main: sdio_probe_mut2_acmd_no_cmd55
+    init: init
+    step: step
+    invariants: [invAllProbeSafe]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe_conc.qnt
+    main: sdio_probe_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 6"
+
+  - id: hal_sdio_probe_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_probe_conc.qnt
+    main: sdio_probe_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 6"
+
+  - id: hal_swi_contract
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 14"
+
+  - id: hal_swi_ind
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md VSF spec"
+
+  - id: hal_swi_mut1_no_null_check
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_mut1_no_null_check
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 14"
+
+  - id: hal_swi_mut2_oob_silent_ok
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_mut2_oob_silent_ok
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 14"
+
+  - id: hal_swi_wit_retrig_consume
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_contract
+    init: init
+    step: step
+    invariants: [noWitSwiRetrigConsume]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_swi_mut3_exit_clears_pend0
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_mut3_exit_clears_pend0
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_swi_mut3_wit_nested
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_mut3_exit_clears_pend0
+    init: init
+    step: step
+    invariants: [noWitSwiNested]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_swi_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_conc.qnt
+    main: swi_conc_fixed_deferred
+    init: init
+    step: step
+    invariants: [invNoTornPair, invNoSilentOverwrite]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 14 / VSF spec"
+
+  - id: hal_swi_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_conc.qnt
+    main: swi_conc_current_unprotected
+    init: init
+    step: step
+    invariants: [invNoTornPair]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md VSF spec"
+
+  - id: hal_usb_contract
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_contract
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 16"
+
+  - id: hal_usb_ind
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_contract
+    init: init
+    step: step
+    max_steps: 1
+    inductive_invariant: invInductiveApalache
+    invariants: [invInductive]
+    backend: apalache
+    expect: pass
+    source: "verification_records.md VSF spec"
+
+  - id: hal_usb_mut1_no_completion
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_mut1_no_completion
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 16"
+
+  - id: hal_usb_wit_cb_resub
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_contract
+    init: init
+    step: step
+    invariants: [noWitUsbCbResub]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_usb_wit_reset_abort
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_contract
+    init: init
+    step: step
+    invariants: [noWitUsbResetAbort]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_usb_wit_ep0_ep1_coexist
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_contract
+    init: init
+    step: step
+    invariants: [noWitUsbEp0Ep1Coexist]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_usb_mut2_setup_swallows_ep1_cpl
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_mut2_setup_swallows_ep1_cpl
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_usb_mut3_stale_gen_misdelivery
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_contract.qnt
+    main: usb_mut3_stale_gen_misdelivery
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_usb_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_conc.qnt
+    main: usb_conc_fixed_evt_guard
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 16"
+
+  - id: hal_usb_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/usb/usb_conc.qnt
+    main: usb_conc_current_unguarded
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 16"
+
+  - id: hal_mux_rng_fixed
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_fixed
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 17 / VSF spec"
+
+  - id: hal_mux_rng_prefix
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: multiplex_rng
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 17 / VSF spec"
+
+  - id: hal_mux_rng_mut1_no_reentry
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_mut1_no_reentry_check
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 17"
+
+  - id: hal_mux_rng_mut2_release_no_serve
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_mut2_release_no_serve_waiter
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 17"
+
+  - id: hal_mux_rng_mut3_silent_start_fail
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_mut3_silent_start_fail
+    init: init
+    step: step
+    invariants: [invNoDeadlock]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md VSF spec"
+
+  - id: hal_mux_rng_mut4_fini_no_guard
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_mut4_fini_no_guard
+    init: init
+    step: step
+    invariants: [invNoUseAfterFini]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md VSF spec"
+
+  - id: hal_mux_rng_conc_fixed
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
+    main: multiplex_rng_conc_fixed
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 17 / VSF spec"
+
+  - id: hal_mux_rng_conc_current
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
+    main: multiplex_rng_conc_current
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "verification_records.md 记录 17 / VSF spec"
+
+  - id: hal_mux_rng_state_count_reach
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng_state_count.qnt
+    main: multiplex_rng_state_count
+    init: init
+    step: stepSmall
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 17 / VSF spec"
+
+  - id: hal_mux_rng_state_count_inv
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng_state_count.qnt
+    main: multiplex_rng_state_count
+    init: initAllInv
+    step: stepNoop
+    invariants: [invSmallInductive]
+    backend: tlc
+    expect: pass
+    source: "verification_records.md 记录 17"
+
+  - id: hal_sdio_mut5_masked_irq_deliver
+    repo: vsf
+    file: test/spec/quint/hal/sdio/sdio_contract.qnt
+    main: sdio_mut5_masked_irq_deliver
+    init: init
+    step: step
+    invariants: [invIrqSafety]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_mux_rng_conc_mut_silent_fail
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
+    main: multiplex_rng_conc_mut_silent_fail
+    init: init
+    step: step
+    invariants: [invNoSilentFail]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_swi_wit_oob
+    repo: vsf
+    file: test/spec/quint/hal/swi/swi_contract.qnt
+    main: swi_contract
+    init: init
+    step: step
+    invariants: [noWitSwiOob]
+    backend: tlc
+    expect: violation
+    source: "VSF spec"
+
+  - id: hal_spi_master_slave_link
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_master_slave_link.qnt
+    main: spi_master_slave_link
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "Wave 2 Phase D1"
+
+  - id: hal_spi_master_slave_link_wit_duplex
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_master_slave_link.qnt
+    main: spi_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitDuplexCpl]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_spi_master_slave_link_wit_underrun
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_master_slave_link.qnt
+    main: spi_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitUnderrun]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_spi_master_slave_link_wit_short_recovery
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_master_slave_link.qnt
+    main: spi_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitShortRecovery]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_spi_master_slave_link_mut_leak_ring
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_master_slave_link.qnt
+    main: spi_master_slave_link_mut_leak_ring
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_i2c_master_slave_link
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_slave_link.qnt
+    main: i2c_master_slave_link
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "Wave 2 Phase D1"
+
+  - id: hal_i2c_master_slave_link_wit_combined
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_slave_link.qnt
+    main: i2c_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitCombinedCpl]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_i2c_master_slave_link_wit_nack_recovery
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_slave_link.qnt
+    main: i2c_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitNackRecovery]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_i2c_master_slave_link_wit_stretch_timeout
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_slave_link.qnt
+    main: i2c_master_slave_link
+    init: init
+    step: step
+    invariants: [noWitStretchTimeout]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_i2c_master_slave_link_mut_stuck_stretch
+    repo: vsf
+    file: test/spec/quint/hal/i2c/i2c_master_slave_link.qnt
+    main: i2c_master_slave_link_mut_stuck_stretch
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_usart_duplex_link
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_duplex_link.qnt
+    main: usart_duplex_link
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: pass
+    source: "Wave 2 Phase D1"
+
+  - id: hal_usart_duplex_link_wit_duplex
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_duplex_link.qnt
+    main: usart_duplex_link
+    init: init
+    step: step
+    invariants: [noWitDuplexCpl]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_usart_duplex_link_wit_break_recovery
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_duplex_link.qnt
+    main: usart_duplex_link
+    init: init
+    step: step
+    invariants: [noWitBreakRecovery]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_usart_duplex_link_wit_rts_pause
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_duplex_link.qnt
+    main: usart_duplex_link
+    init: init
+    step: step
+    invariants: [noWitRtsPause]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
+
+  - id: hal_usart_duplex_link_mut_drop_break
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_duplex_link.qnt
+    main: usart_duplex_link_mut_drop_break
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "Wave 2 Phase D1"
