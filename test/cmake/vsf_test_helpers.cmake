@@ -13,6 +13,7 @@ set(VSF_TEST_ENGINE_SOURCES
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_persist.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_shell.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_cli.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_perf.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_port_stdio.c"
 )
 

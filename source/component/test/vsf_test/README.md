@@ -29,6 +29,8 @@ source/component/test/vsf_test/
 ├── vsf_test_cfg.h          # 编译配置项、独立编译兼容与默认值定义
 ├── vsf_test_cli.c          # PC Host / RTOS 命令行参数入口实现
 ├── vsf_test_internal.h     # 组件内部模块共用声明
+├── vsf_test_perf.c         # 硬件周期计数器与性能统计指标实现
+├── vsf_test_perf.h         # 周期计数、分位统计与性能指标发射接口
 ├── vsf_test_persist.c      # WDT / 异常复位持久化槽位状态管理
 ├── vsf_test_port.h         # L0/L1 极简端口抽象与持久化记录定义
 ├── vsf_test_port_stdio.c   # PC Host / stdio 默认端口实现
