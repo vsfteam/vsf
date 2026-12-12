@@ -6,7 +6,7 @@ Environment variable:
     VSF_TEST_GLOBAL_PARAMS_DIR  —  absolute or project-relative path to the
                                     global test-params directory.  If unset,
                                     the loader defaults to
-                                    the script-relative vsf_test_suite/params directory.
+                                    the script-relative module/hal/params directory.
 """
 
 from __future__ import annotations
@@ -191,7 +191,7 @@ def load_test_params(
         board_pins_path: Optional path to vsf_test_board_pins.h for pin macro resolution.
         global_base: Optional global params directory (absolute or cwd-relative).
                      Falls back to VSF_TEST_GLOBAL_PARAMS_DIR env var,
-                     then to the script-relative vsf_test_suite/params directory.
+                     then to the script-relative module/hal/params directory.
     """
     yml_path = Path(test_params_yml).resolve()
 
@@ -202,8 +202,8 @@ def load_test_params(
     elif os.environ.get(GLOBAL_PARAMS_ENV):
         gb = Path(os.environ[GLOBAL_PARAMS_ENV])
     else:
-        # script-relative: vsf_bench/../vsf_test_suite/params
-        gb = (Path(__file__).resolve().parent / ".." / "vsf_test_suite" / "params").resolve()
+        # script-relative: vsf_bench/../module/hal/params
+        gb = (Path(__file__).resolve().parent / ".." / "module" / "hal" / "params").resolve()
 
     params = load_yaml_with_includes(yml_path, global_base=gb)
     pinmap = _load_pinmap(board_pins_path)
