@@ -21,8 +21,14 @@
 
 #undef VSF_ESPRESSIF_DRIVER_HEADER
 
-#if     defined(__ESP32S2__)
+#if     defined(__ESP32S31__)
+#   define  VSF_ESPRESSIF_DRIVER_HEADER         "./ESP32S31/driver.h"
+#elif   defined(__ESP32S3__)
+#   define  VSF_ESPRESSIF_DRIVER_HEADER         "./ESP32S3/driver.h"
+#elif   defined(__ESP32S2__)
 #   define  VSF_ESPRESSIF_DRIVER_HEADER         "./ESP32S2/driver.h"
+#elif   defined(__ESP32C3__)
+#   define  VSF_ESPRESSIF_DRIVER_HEADER         "./ESP32C3/driver.h"
 #elif   defined(__ESP32__)
 #   define  VSF_ESPRESSIF_DRIVER_HEADER         "./ESP32/driver.h"
 #else

@@ -15,28 +15,7 @@
  *                                                                           *
  ****************************************************************************/
 
-#if defined(__VSF_HEADER_ONLY_SHOW_ARCH_INFO__) || defined(__VSF_HAL_SHOW_VENDOR_INFO__)
+#include "./device.h"
+#include "../common/driver.h"
 
-#   include "./device.h"
-
-#else
-
-#   ifndef __HAL_DRIVER_ESPRESSIF_ESP32_H__
-#       define __HAL_DRIVER_ESPRESSIF_ESP32_H__
-
-/*============================ INCLUDES ======================================*/
-
-#       include "hal/vsf_hal_cfg.h"
-
-#       include "./device.h"
-
-/*============================ MACROS ========================================*/
-/*============================ MACROFIED FUNCTIONS ===========================*/
-/*============================ TYPES =========================================*/
-/*============================ GLOBAL VARIABLES ==============================*/
-/*============================ LOCAL VARIABLES ===============================*/
-/*============================ PROTOTYPES ====================================*/
-#   endif
-
-#endif
 /* EOF */

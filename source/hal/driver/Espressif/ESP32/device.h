@@ -21,57 +21,39 @@
 
 /*============================ MACROS ========================================*/
 
-/*\note first define basic info for arch. */
 #if defined(__VSF_HEADER_ONLY_SHOW_ARCH_INFO__)
-
-#ifndef VSF_ARCH_SWI_NUM
-#   define VSF_ARCH_SWI_NUM                     4
-#endif
-
-#ifndef VSF_ARCH_RTOS_CFG_STACK_DEPTH
-#   define VSF_ARCH_RTOS_CFG_STACK_DEPTH        4096
-#endif
-
-#define VSF_ARCH_FREERTOS_CFG_IS_IN_ISR         xPortInIsrContext
-
-// software interrupt provided by a dedicated device
-#define VSF_DEV_SWI_NUM                         0
-
-#ifndef __RTOS__
-#   define __RTOS__
-#endif
-#ifndef __FREERTOS__
-#   define __FREERTOS__
-#endif
-
-// alu types, should be defined in target-specified compiler header
-// but xtensa uses generic compiler header, so define alu types here
-typedef unsigned int                            uintalu_t;
-typedef int                                     intalu_t;
-
-// SET_STACK will fail to pass stack check
-//#include "xt_instr_macros.h"
-//#define VSF_ARCH_RTOS_CFG_SET_STACK(__STACK, __SIZE)      SET_STACK(__STACK)
-
-// 16-byte align, necessary if > 8
-#define VSF_ARCH_STACK_ALIGN_BIT                4
-
+#include "../common/device.h"
 #else
-
 #ifndef __HAL_DEVICE_ESPRESSIF_ESP32_H__
 #define __HAL_DEVICE_ESPRESSIF_ESP32_H__
 
-/*============================ INCLUDES ======================================*/
+#define VSF_HW_GPIO_PIN_COUNT           40
+#define VSF_HW_GPIO_FLASH_PIN_MASK      (0x3FULL << 6)
+#define VSF_HW_GPIO_INPUT_ONLY_PIN_MASK (0x3FULL << 34)
+#define VSF_HW_GPIO_STRAPPING_PIN_MASK  ((1ULL << 0) | (1ULL << 2) | (1ULL << 5) | (1ULL << 12) | (1ULL << 15))
+#define VSF_HW_GPIO_MISSING_PIN_MASK    ((1ULL << 24) | (1ULL << 28) | (1ULL << 29) | (1ULL << 30) | (1ULL << 31))
 
-#include "soc/periph_defs.h"
+#define VSF_HW_USART1_TX_PIN            17
+#define VSF_HW_USART1_RX_PIN            16
+#define VSF_HW_USART2_TX_PIN            25
+#define VSF_HW_USART2_RX_PIN            26
 
-/*============================ MACROS ========================================*/
-/*============================ MACROFIED FUNCTIONS ===========================*/
-/*============================ TYPES =========================================*/
-/*============================ GLOBAL VARIABLES ==============================*/
-/*============================ LOCAL VARIABLES ===============================*/
-/*============================ PROTOTYPES ====================================*/
+#define VSF_HW_SPI2_SCK_PIN             14
+#define VSF_HW_SPI2_MISO_PIN            12
+#define VSF_HW_SPI2_MOSI_PIN            13
+#define VSF_HW_SPI2_CS_PIN              15
+#define VSF_HW_SPI3_SCK_PIN             18
+#define VSF_HW_SPI3_MISO_PIN            19
+#define VSF_HW_SPI3_MOSI_PIN            23
+#define VSF_HW_SPI3_CS_PIN              27
 
-#endif      // __HAL_DEVICE_ESPRESSIF_ESP32_H__
-#endif      // __VSF_HEADER_ONLY_SHOW_ARCH_INFO__
+#define VSF_HW_I2C0_SDA_PIN             21
+#define VSF_HW_I2C0_SCL_PIN             22
+#define VSF_HW_I2C1_SDA_PIN             33
+#define VSF_HW_I2C1_SCL_PIN             32
+
+#include "../common/device.h"
+
+#endif  // __HAL_DEVICE_ESPRESSIF_ESP32_H__
+#endif  // __VSF_HEADER_ONLY_SHOW_ARCH_INFO__
 /* EOF */
