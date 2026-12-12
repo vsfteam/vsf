@@ -1,5 +1,5 @@
-/******************************************************************************
- *   Copyright(C)2009-2024 by VSF Team                                       *
+/*****************************************************************************
+ *   Copyright(C)2009-2026 by VSF Team                                       *
  *                                                                           *
  *  Licensed under the Apache License, Version 2.0 (the "License");          *
  *  you may not use this file except in compliance with the License.         *
@@ -10,352 +10,644 @@
  *  Unless required by applicable law or agreed to in writing, software      *
  *  distributed under the License is distributed on an "AS IS" BASIS,        *
  *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. *
- *  See the License for the specific language governing permissions and       *
+ *  See the License for the specific language governing permissions and      *
  *  limitations under the License.                                           *
  *                                                                           *
- *****************************************************************************/
+ ****************************************************************************/
 
 /*============================ INCLUDES ======================================*/
 
-#include "./vsf_test.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "./vsf_test_internal.h"
 
 #if VSF_USE_TEST == ENABLED
 
-#if VSF_TEST_CFG_USE_TRACE == ENABLED
-#   if VSF_USE_TRACE != ENABLED
-#       error "VSF_USE_TRACE must be ENABLED when VSF_TEST_CFG_USE_TRACE is ENABLED"
-#   endif
-#   include "service/trace/vsf_trace.h"
-#endif
+#include <stdlib.h>
+#include <string.h>
 
 /*============================ MACROS ========================================*/
-
-/*============================ MACROS ========================================*/
+/*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
-/*============================ INCLUDES ======================================*/
 /*============================ PROTOTYPES ====================================*/
-/*============================ LOCAL VARIABLES ===============================*/
-/*============================ GLOBAL VARIABLES ==============================*/
 
-static vsf_test_t *__vsf_test_self;
+static bool __vsf_test_append_suite(vsf_test_t *test, const vsf_test_suite_t *suite);
+static void __vsf_test_collect_suites(vsf_test_t *test);
+static void __vsf_test_count_result(vsf_test_run_summary_t *summary, vsf_test_result_t result);
+static void __vsf_test_emit_range_status(vsf_test_t *test, const vsf_test_suite_t *suite, int32_t only_case,
+                                         vsf_test_result_t result, const char *reason, vsf_test_run_summary_t *summary);
+static vsf_test_result_t __vsf_test_exec_case(vsf_test_t *test, const vsf_test_suite_t *suite, uint16_t case_idx,
+                                              const vsf_test_inst_t *inst, const char *kv);
+static void __vsf_test_run_suite_with_inst(vsf_test_t *test, const vsf_test_suite_t *suite, const vsf_test_inst_t *inst,
+                                           const char *kv, int32_t only_case, vsf_test_run_summary_t *summary);
+static void __vsf_test_run_suite_range(vsf_test_t *test, const vsf_test_suite_t *suite, const char *kv,
+                                       int32_t only_case, vsf_test_run_summary_t *summary);
 
-extern vsf_err_t vsf_systimer_init(void);
-extern void vsf_systick_enable(void);
-extern vsf_systimer_tick_t vsf_systimer_get(void);
-extern vsf_systimer_tick_t vsf_systimer_tick_to_us(vsf_systimer_tick_t tick);
+/*============================ LOCAL VARIABLES ==============================*/
 
-void vsf_test_trace(uint8_t level, const char *format, ...)
-{
-    if (__vsf_test_self != NULL && level <= __vsf_test_self->shell.trace_level) {
-        // Use uint32_t for formatting because newlib-nano vsnprintf does not
-        // support %llu.  vsf_systimer_tick_t is uint64_t, but us fits in 32 bits
-        // for test durations under ~4294 seconds (71 minutes).
-        uint32_t us = (uint32_t)vsf_systimer_tick_to_us(vsf_systimer_get());
-        vsf_trace(level, "[vsf-test] [%lu.%06lu s] ",
-                  (unsigned long)(us / 1000000),
-                  (unsigned long)(us % 1000000));
-        va_list ap;
-        va_start(ap, format);
-        vsf_trace_arg(level, format, ap);
-        va_end(ap);
-    }
-}
+/* Single pointer retained only for legacy 0-arg VSF_TEST_ASSERT / vsf_test_param_get compatibility. */
+static vsf_test_t *__vsf_test_active = NULL;
 
-#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-static void __emit_case_start(const char *suite_name, uint8_t case_idx, bool needs_ready)
-{
-    VSF_TEST_TRACE_INFO("%s:case:%u\r\n", suite_name, (unsigned)case_idx);
-    if (needs_ready) {
-        VSF_TEST_TRACE_INFO("%s:case:%u:ready\r\n", suite_name, (unsigned)case_idx);
-    }
-    vsf_test_busy_wait_ms(VSF_TEST_MARKER_DELAY_MS);
-}
-
-static void __emit_case_done(const char *suite_name, uint8_t case_idx)
-{
-    VSF_TEST_TRACE_INFO("%s:case:%u:done\r\n", suite_name, (unsigned)case_idx);
-}
-
-static void __emit_suite_end(const char *suite_name)
-{
-    VSF_TEST_TRACE_INFO("%s:end\r\n", suite_name);
-}
+#if VSF_TEST_CFG_NO_SECTION_SCAN != ENABLED
+VSF_CAL_LINK_SECTION_DECLARE(vsf_test_suite, const vsf_test_suite_t *);
 #endif
 
-/*============================ LOCAL FUNCTIONS ===============================*/
-
+/*============================ GLOBAL VARIABLES ==============================*/
 /*============================ IMPLEMENTATION ================================*/
 
-void vsf_test_run(vsf_test_t *test)
+vsf_test_t *vsf_test_resolve_engine(vsf_test_t *test)
 {
-    __vsf_test_self = test;
+    return (test != NULL) ? test : __vsf_test_active;
+}
 
-    __vsf_test_self->current_case  = NULL;
-    __vsf_test_self->current_suite = NULL;
-    __vsf_test_self->shell.trace_level = VSF_TRACE_DEBUG;
+void vsf_test_copy_str(char *dst, size_t dst_size, const char *src)
+{
+    VSF_ASSERT(dst != NULL);
+    VSF_ASSERT(dst_size > 0u);
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    size_t i = 0u;
+    while ((i + 1u < dst_size) && (src[i] != '\0')) {
+        dst[i] = src[i];
+        i++;
+    }
+    dst[i] = '\0';
+}
 
-    VSF_TEST_TRACE_INFO("Initialized (%u suites)\r\n", __vsf_test_self->suite_count);
+void vsf_test_abort_case(vsf_test_t *eng, vsf_test_result_t result)
+{
+    VSF_ASSERT(eng != NULL);
+    if (eng->current_ctx != NULL) {
+        eng->current_ctx->result = result;
+        eng->current_ctx->finished = true;
+    }
+#if VSF_TEST_CFG_LONGJMP == ENABLED
+    if (eng->active_jmp != NULL) {
+        longjmp(*eng->active_jmp, 1);
+    }
+#endif
+}
 
-    for (uint8_t i = 0; i < __vsf_test_self->wdt.count; i++) {
-        if (__vsf_test_self->wdt.entries[i].init != NULL) {
-            uint32_t timeout_ms = __vsf_test_self->wdt.entries[i].timeout_ms;
-            if (timeout_ms == 0) {
-                timeout_ms = (i == 0) ? VSF_TEST_CFG_INTERNAL_TIMEOUT_MS
-                                      : VSF_TEST_CFG_EXTERNAL_TIMEOUT_MS;
+static bool __vsf_test_append_suite(vsf_test_t *test, const vsf_test_suite_t *suite)
+{
+    VSF_ASSERT(test != NULL);
+    if ((suite == NULL) || (suite->name == NULL)) {
+        return false;
+    }
+    for (uint16_t i = 0u; i < test->suite_count; i++) {
+        if (test->suites[i] == suite) {
+            return true;
+        }
+        if ((test->suites[i]->name != NULL) && (strcmp(test->suites[i]->name, suite->name) == 0)) {
+            return true;
+        }
+    }
+    if (test->suite_count >= VSF_TEST_CFG_MAX_SUITES) {
+        return false;
+    }
+    test->suites[test->suite_count++] = suite;
+    return true;
+}
+
+static void __vsf_test_collect_suites(vsf_test_t *test)
+{
+    VSF_ASSERT(test != NULL);
+#if VSF_TEST_CFG_NO_SECTION_SCAN != ENABLED
+    uintptr_t start = (uintptr_t)VSF_CAL_LINK_SECTION_BEGIN(vsf_test_suite, const vsf_test_suite_t *);
+    uintptr_t stop = (uintptr_t)VSF_CAL_LINK_SECTION_END(vsf_test_suite, const vsf_test_suite_t *);
+    if ((start != 0u) && (stop > start)) {
+        for (uintptr_t addr = start; (addr + sizeof(const vsf_test_suite_t *)) <= stop;
+             addr += sizeof(const vsf_test_suite_t *)) {
+            const vsf_test_suite_t *suite = NULL;
+            memcpy(&suite, (const void *)addr, sizeof(suite));
+            if (suite != NULL) {
+                __vsf_test_append_suite(test, suite);
             }
-            VSF_TEST_TRACE_DEBUG("WDT[%u]: %u ms\r\n",
-                                   (unsigned)i, (unsigned)timeout_ms);
-            __vsf_test_self->wdt.entries[i].init(&__vsf_test_self->wdt.entries[i], timeout_ms);
         }
     }
-
-    vsf_test_shell_init(&__vsf_test_self->shell,
-                        __vsf_test_self->suites, __vsf_test_self->suite_count,
-                        __vsf_test_self->instances, __vsf_test_self->instance_count);
-    vsf_test_shell_run(&__vsf_test_self->shell);
-}
-
-void vsf_test_assert(vsf_test_result_t result,
-                        const char *file_name, uint32_t line,
-                        const char *function_name, const char *condition)
-{
-    __vsf_test_self->result              = result;
-    __vsf_test_self->error.function_name = function_name;
-    __vsf_test_self->error.file_name     = file_name;
-    __vsf_test_self->error.condition     = condition;
-    __vsf_test_self->error.line          = line;
-
-    VSF_TEST_TRACE_ERROR("Assertion failed: %s:%u in %s() - %s\r\n",
-                          file_name, line, function_name, condition ? condition : "");
-
-#if VSF_ARCH_CFG_CALLSTACK_TRACE == ENABLED
-    vsf_trace_dump_stack();
-#endif
-
-    longjmp(*__vsf_test_self->jmp_buf, 1);
-}
-
-static const char *__vsf_test_get_name(void)
-{
-    if (__vsf_test_self->current_suite != NULL && __vsf_test_self->current_suite->name != NULL) {
-        return __vsf_test_self->current_suite->name;
-    }
-    return "unknown";
-}
-
-void vsf_test_reboot(vsf_test_result_t result,
-                     const char *file_name, uint32_t line,
-                     const char *function_name, const char *condition)
-{
-    __vsf_test_self->result              = result;
-    __vsf_test_self->error.function_name = function_name;
-    __vsf_test_self->error.file_name     = file_name;
-    __vsf_test_self->error.condition     = condition;
-    __vsf_test_self->error.line          = line;
-
-    VSF_TEST_TRACE_ERROR("Reboot due to error: %s:%u in %s() - %s\r\n",
-                          file_name, line, function_name, condition ? condition : "");
-
-#if VSF_ARCH_CFG_CALLSTACK_TRACE == ENABLED
-    vsf_trace_dump_stack();
-#endif
-
-    for (uint8_t i = 0; i < __vsf_test_self->reboot.count; i++) {
-        if (__vsf_test_self->reboot.entries[i] != NULL) {
-            VSF_TEST_TRACE_INFO("Calling reboot[%u]\r\n", (unsigned)i);
-            __vsf_test_self->reboot.entries[i]();
-        }
-    }
-    while (1);
-}
-
-VSF_CAL_WEAK(vsf_test_hw_config)
-void vsf_test_hw_config(vsf_peripheral_type_t peripheral_type, const vsf_test_inst_t *inst, bool init)
-{
-    (void)peripheral_type;
-    (void)inst;
-    (void)init;
-#if VSF_TEST_CFG_HW_CONFIG_LOG_ONLY == ENABLED
-    //!< Board intentionally configures all pins elsewhere (e.g. boot-time
-    //!< pinmux); just record that the default hook ran.
-    VSF_TEST_TRACE_DEBUG("hw_config: default (no board override) type=%d init=%d\r\n",
-                         (int)peripheral_type, (int)init);
 #else
-    //!< No board override of vsf_test_hw_config: per-test pin muxing never
-    //!< happens, which silently breaks peripherals that need it (e.g. HW I2C
-    //!< pins stuck at reset FUNCSEL). Fail loud. Set
-    //!< VSF_TEST_CFG_HW_CONFIG_LOG_ONLY=ENABLED if this is intentional.
-    VSF_ASSERT(0);
+    VSF_UNUSED_PARAM(test);
 #endif
 }
 
-VSF_CAL_WEAK(vsf_test_busy_wait_ms)
-void vsf_test_busy_wait_ms(uint32_t ms)
+static void __vsf_test_count_result(vsf_test_run_summary_t *summary, vsf_test_result_t result)
 {
-    for (volatile uint32_t i = 0; i < ms * VSF_TEST_CFG_BUSY_WAIT_CYCLES_PER_MS; i++);
+    VSF_ASSERT(summary != NULL);
+    summary->total++;
+    switch (result) {
+    case VSF_TEST_RESULT_PASS:
+        summary->pass++;
+        break;
+    case VSF_TEST_RESULT_FAIL:
+        summary->fail++;
+        break;
+    case VSF_TEST_RESULT_SKIP:
+        summary->skip++;
+        break;
+    case VSF_TEST_RESULT_FAULT:
+        summary->fault++;
+        break;
+    }
 }
 
-VSF_CAL_WEAK(vsf_test_busy_wait_us)
-void vsf_test_busy_wait_us(uint32_t us)
+static void __vsf_test_emit_range_status(vsf_test_t *test, const vsf_test_suite_t *suite, int32_t only_case,
+                                         vsf_test_result_t result, const char *reason, vsf_test_run_summary_t *summary)
 {
-    for (volatile uint32_t i = 0; i < us * (VSF_TEST_CFG_BUSY_WAIT_CYCLES_PER_MS / 1000); i++);
-}
-
-vsf_test_result_t vsf_test_run_suite_case(const vsf_test_suite_t *suite, uint16_t local_idx, const vsf_test_inst_t *inst, const char *params)
-{
-    if (suite == NULL || local_idx >= suite->case_count || suite->jmp_fn == NULL) {
-        return VSF_TEST_RESULT_SKIP;
-    }
-    void *case_params = (suite->params_stride > 0)
-        ? (void *)((const uint8_t *)(suite + 1) + local_idx * suite->params_stride)
-        : (void *)(suite + 1);
-    char merged_params[256];
-    const char *kv_params = NULL;
-    const char *saved = vsf_test_get_suite_config(__vsf_test_self, suite->name);
-    if (saved != NULL && saved[0] != '\0' && params != NULL && params[0] != '\0') {
-        snprintf(merged_params, sizeof(merged_params), "%s,%s", params, saved);
-        kv_params = merged_params;
-    } else if (saved != NULL && saved[0] != '\0') {
-        kv_params = saved;
-    } else if (params != NULL && params[0] != '\0') {
-        kv_params = params;
-    }
-    vsf_test_case_t test_case_buf = {
-        .case_idx  = (uint8_t)local_idx,
-        .params    = case_params,
-        .kv_params = kv_params,
-    };
-    const vsf_test_case_t *test_case = &test_case_buf;
-
-    for (uint8_t i = 0; i < __vsf_test_self->wdt.count; i++) {
-        if (__vsf_test_self->wdt.entries[i].feed != NULL) {
-            __vsf_test_self->wdt.entries[i].feed(&__vsf_test_self->wdt.entries[i]);
+    uint16_t begin = (only_case >= 0) ? (uint16_t)only_case : 0u;
+    uint16_t end = (only_case >= 0) ? (uint16_t)(only_case + 1) : suite->case_count;
+    for (uint16_t ci = begin; ci < end; ci++) {
+        vsf_test_emit_case_result(test, suite, ci, result, 0u, reason);
+        if (summary != NULL) {
+            __vsf_test_count_result(summary, result);
         }
     }
-
-    __vsf_test_self->current_case   = test_case;
-    __vsf_test_self->current_suite  = suite;
-    __vsf_test_self->result         = VSF_TEST_RESULT_PASS;
-    __vsf_test_self->error.function_name = NULL;
-    __vsf_test_self->error.file_name     = NULL;
-    __vsf_test_self->error.condition     = NULL;
-    __vsf_test_self->error.line          = 0;
-
-    const char *test_name = __vsf_test_get_name();
-    VSF_TEST_TRACE_INFO("Running '%s'\r\n", test_name);
-#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-    __emit_case_start(suite->name, test_case->case_idx, suite->needs_ready);
-#endif
-
-    jmp_buf buf;
-    __vsf_test_self->jmp_buf = &buf;
-    if (0 == setjmp(buf)) {
-        suite->jmp_fn(suite, test_case, inst);
-    }
-
-#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-    __emit_case_done(suite->name, test_case->case_idx);
-#endif
-
-    vsf_test_result_t result = (vsf_test_result_t)__vsf_test_self->result;
-    __vsf_test_self->current_case  = NULL;
-    __vsf_test_self->current_suite = NULL;
-    return result;
 }
 
-static void __vsf_test_run_suite_all_cases(const vsf_test_suite_t *suite)
+static vsf_test_result_t __vsf_test_exec_case(vsf_test_t *test, const vsf_test_suite_t *suite, uint16_t case_idx,
+                                              const vsf_test_inst_t *inst, const char *kv)
 {
-    for (uint16_t i = 0; i < suite->case_count; i++) {
-        vsf_test_run_suite_case(suite, i, NULL, NULL);
-    }
-}
+    VSF_ASSERT(test != NULL);
+    VSF_ASSERT(suite != NULL);
+    VSF_ASSERT(suite->run_fn != NULL);
 
-void vsf_test_run_suite(const vsf_test_suite_t *suite)
-{
-    if (suite == NULL || suite->jmp_fn == NULL) {
-        return;
+    if (vsf_test_is_faulted(test, suite->name, case_idx)) {
+        vsf_test_emit_case_result(test, suite, case_idx, VSF_TEST_RESULT_FAULT, 0u, "prior_fault");
+        return VSF_TEST_RESULT_FAULT;
     }
-    __vsf_test_run_suite_all_cases(suite);
+
+    const void *case_params = NULL;
+    void *case_user_data = NULL;
+    if (suite->params_table != NULL) {
+        case_params = (const uint8_t *)suite->params_table + ((size_t)case_idx * suite->params_stride);
+        if (suite->params_stride == 0u) {
+            case_user_data = (void *)(uintptr_t)suite->params_table;
+        }
+    } else if (suite->params_stride > 0u) {
+        case_params = (const uint8_t *)(suite + 1) + ((size_t)case_idx * suite->params_stride);
+    }
+
+    char merged_kv[256];
+    const char *effective_kv = NULL;
+    if (!vsf_test_kv_merge(test, suite->name, kv, merged_kv, sizeof(merged_kv), &effective_kv)) {
+        vsf_test_write_str(test, "ERROR: merged kv overflow" VSF_TEST_CFG_LINEEND);
+        vsf_test_emit_case_result(test, suite, case_idx, VSF_TEST_RESULT_FAIL, 0u, "kv_overflow");
+        return VSF_TEST_RESULT_FAIL;
+    }
+
+    vsf_test_ctx_t case_env;
+    memset(&case_env, 0, sizeof(case_env));
+    case_env.engine = test;
+    case_env.suite = suite;
+    case_env.inst = inst;
+    case_env.params = case_params;
+    case_env.kv_params = effective_kv;
+    case_env.case_idx = case_idx;
+    case_env.result = VSF_TEST_RESULT_PASS;
+    case_env.finished = false;
+    case_env.user_data = case_user_data;
+
+    vsf_test_persist_mark_start(test, suite, case_idx);
+    vsf_test_wdt_feed(test);
+
+    uint64_t start_us = vsf_test_uptime_us_ctx(test);
+    vsf_test_emit_case_start(test, suite, case_idx, inst, start_us);
+
 #if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-    __emit_suite_end(suite->name);
+    vsf_test_delay_ms_ctx(test, VSF_TEST_MARKER_DELAY_MS);
 #endif
+
+    vsf_test_t *prev_active = __vsf_test_active;
+    vsf_test_ctx_t *prev_ctx = test->current_ctx;
+    __vsf_test_active = test;
+    test->current_ctx = &case_env;
+    test->skip_reason[0] = '\0';
+
+    bool eda_timed_out = false;
+
+    if (suite->exec_mode == VSF_TEST_EXEC_EDA) {
+#if VSF_TEST_CFG_USE_EDA == ENABLED
+        suite->run_fn(&case_env, case_idx, inst, effective_kv);
+        uint32_t timeout_ms = (suite->timeout_ms > 0u) ? suite->timeout_ms : VSF_TEST_CFG_INTERNAL_TIMEOUT_MS;
+        uint64_t wait_start = vsf_test_uptime_us_ctx(test);
+        uint64_t limit_us = (uint64_t)timeout_ms * 1000ULL;
+        uint32_t polls = 0u;
+        while (!case_env.finished) {
+            if (vsf_test_has_uptime_ctx(test)) {
+                if ((vsf_test_uptime_us_ctx(test) - wait_start) >= limit_us) {
+                    case_env.result = VSF_TEST_RESULT_FAIL;
+                    eda_timed_out = true;
+                    break;
+                }
+            } else if (polls >= timeout_ms) {
+                case_env.result = VSF_TEST_RESULT_FAIL;
+                eda_timed_out = true;
+                break;
+            }
+            vsf_test_delay_ms_ctx(test, 1u);
+            vsf_test_wdt_feed(test);
+            polls++;
+        }
+#else
+        case_env.result = VSF_TEST_RESULT_SKIP;
+        vsf_test_copy_str(test->skip_reason, sizeof(test->skip_reason), "no_kernel");
+#endif
+    } else {
+#if VSF_TEST_CFG_LONGJMP == ENABLED
+        jmp_buf *prev_jmp = test->active_jmp;
+        jmp_buf jmp;
+        test->active_jmp = &jmp;
+        if (setjmp(jmp) == 0) {
+            suite->run_fn(&case_env, case_idx, inst, effective_kv);
+        }
+        test->active_jmp = prev_jmp;
+#else
+        suite->run_fn(&case_env, case_idx, inst, effective_kv);
+#endif
+    }
+
+    uint64_t dur_us = vsf_test_uptime_us_ctx(test) - start_us;
+    test->current_ctx = prev_ctx;
+    __vsf_test_active = prev_active;
+
+    vsf_test_persist_mark_done(test, suite, case_idx);
+    vsf_test_wdt_feed(test);
+
+    const char *reason = NULL;
+    if (case_env.result == VSF_TEST_RESULT_FAIL) {
+        reason = eda_timed_out ? "eda_timeout" : "assert_fail";
+    } else if (case_env.result == VSF_TEST_RESULT_SKIP) {
+        reason = (test->skip_reason[0] != '\0') ? test->skip_reason : "skipped";
+    } else if (case_env.result == VSF_TEST_RESULT_FAULT) {
+        reason = (test->skip_reason[0] != '\0') ? test->skip_reason : "fault";
+    }
+    vsf_test_emit_case_result(test, suite, case_idx, case_env.result, dur_us, reason);
+
+#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
+    vsf_test_delay_ms_ctx(test, VSF_TEST_MARKER_DELAY_MS);
+#endif
+
+    return case_env.result;
 }
 
-void vsf_test_config_suite(vsf_test_t *test, const char *name, const char *kv)
+static void __vsf_test_run_suite_with_inst(vsf_test_t *test, const vsf_test_suite_t *suite, const vsf_test_inst_t *inst,
+                                           const char *kv, int32_t only_case, vsf_test_run_summary_t *summary)
 {
-    if (test == NULL || name == NULL || kv == NULL || name[0] == '\0') {
+    if ((inst != NULL) && (test->port != NULL) && (test->port->hw_config != NULL)) {
+        test->port->hw_config(test->port->target, suite->cap_req, inst, true);
+    }
+
+    vsf_test_ctx_t setup_env;
+    memset(&setup_env, 0, sizeof(setup_env));
+    setup_env.engine = test;
+    setup_env.suite = suite;
+    setup_env.inst = inst;
+    setup_env.kv_params = kv;
+
+    bool setup_ok = true;
+    vsf_test_t *prev_active = __vsf_test_active;
+    __vsf_test_active = test;
+    if (suite->setup != NULL) {
+        test->current_ctx = &setup_env;
+        setup_ok = suite->setup(&setup_env, inst);
+        test->current_ctx = NULL;
+    }
+
+    uint16_t begin = (only_case >= 0) ? (uint16_t)only_case : 0u;
+    uint16_t end = (only_case >= 0) ? (uint16_t)(only_case + 1) : suite->case_count;
+
+    if (!setup_ok) {
+        __vsf_test_emit_range_status(test, suite, only_case, VSF_TEST_RESULT_SKIP, "setup_failed", summary);
+    } else {
+        for (uint16_t ci = begin; ci < end; ci++) {
+            vsf_test_result_t r = __vsf_test_exec_case(test, suite, ci, inst, kv);
+            if (summary != NULL) {
+                __vsf_test_count_result(summary, r);
+            }
+        }
+        if (suite->teardown != NULL) {
+            test->current_ctx = &setup_env;
+            suite->teardown(&setup_env, inst);
+            test->current_ctx = NULL;
+        }
+    }
+    __vsf_test_active = prev_active;
+
+    if ((inst != NULL) && (test->port != NULL) && (test->port->hw_config != NULL)) {
+        test->port->hw_config(test->port->target, suite->cap_req, inst, false);
+    }
+}
+
+static void __vsf_test_run_suite_range(vsf_test_t *test, const vsf_test_suite_t *suite, const char *kv,
+                                       int32_t only_case, vsf_test_run_summary_t *summary)
+{
+    if ((suite == NULL) || (suite->run_fn == NULL) || (suite->case_count == 0u)) {
         return;
     }
-    size_t name_len = strlen(name);
-    if (name_len + 1 >= sizeof(test->suite_configs[0])) {
+    if ((only_case >= 0) && ((uint16_t)only_case >= suite->case_count)) {
         return;
     }
-    for (uint8_t i = 0; i < test->suite_config_count; i++) {
-        char *entry = test->suite_configs[i];
-        if (strncmp(entry, name, name_len) == 0 && entry[name_len] == ':') {
-            snprintf(entry, sizeof(test->suite_configs[i]), "%s:%s", name, kv);
+
+    char merged_kv[256];
+    const char *effective_kv = NULL;
+    char inst_name[VSF_TEST_CFG_PARAM_BUF_SIZE];
+    inst_name[0] = '\0';
+
+    if (!vsf_test_kv_merge(test, suite->name, kv, merged_kv, sizeof(merged_kv), &effective_kv) ||
+        !vsf_test_kv_extract(effective_kv, "inst", inst_name, sizeof(inst_name))) {
+        vsf_test_write_str(test, "ERROR: kv overflow" VSF_TEST_CFG_LINEEND);
+        __vsf_test_emit_range_status(test, suite, only_case, VSF_TEST_RESULT_FAIL, "kv_overflow", summary);
+        return;
+    }
+
+    if ((suite->cap_req == NULL) || (suite->cap_req[0] == '\0')) {
+        if (inst_name[0] != '\0') {
+            uint16_t matched_named = 0u;
+            for (uint16_t i = 0u; i < test->instance_count; i++) {
+                const vsf_test_inst_t *inst = test->instances[i];
+                if ((inst != NULL) && (inst->name != NULL) && (strcmp(inst->name, inst_name) == 0)) {
+                    __vsf_test_run_suite_with_inst(test, suite, inst, kv, only_case, summary);
+                    matched_named++;
+                }
+            }
+            if (matched_named == 0u) {
+                __vsf_test_emit_range_status(test, suite, only_case, VSF_TEST_RESULT_SKIP, "no_inst", summary);
+            }
             return;
         }
-    }
-    if (test->suite_config_count >= (uint8_t)(sizeof(test->suite_configs) / sizeof(test->suite_configs[0]))) {
+        __vsf_test_run_suite_with_inst(test, suite, NULL, kv, only_case, summary);
         return;
     }
-    snprintf(test->suite_configs[test->suite_config_count],
-             sizeof(test->suite_configs[0]), "%s:%s", name, kv);
-    test->suite_config_count++;
+
+    uint16_t matched_insts = 0u;
+    for (uint16_t i = 0u; i < test->instance_count; i++) {
+        const vsf_test_inst_t *inst = test->instances[i];
+        if ((inst != NULL) && (inst->cap_tag != NULL) && (strcmp(inst->cap_tag, suite->cap_req) == 0)) {
+            if ((inst_name[0] != '\0') && ((inst->name == NULL) || (strcmp(inst->name, inst_name) != 0))) {
+                continue;
+            }
+            __vsf_test_run_suite_with_inst(test, suite, inst, kv, only_case, summary);
+            matched_insts++;
+        }
+    }
+
+    if (matched_insts == 0u) {
+        __vsf_test_emit_range_status(test, suite, only_case, VSF_TEST_RESULT_SKIP, "no_inst", summary);
+    }
 }
 
-const char *vsf_test_get_suite_config(vsf_test_t *test, const char *name)
+void vsf_test_init(vsf_test_t *test, const vsf_test_port_t *port)
 {
-    if (test == NULL || name == NULL) {
-        return "";
+    VSF_ASSERT(test != NULL);
+    memset(test, 0, sizeof(*test));
+
+#if VSF_TEST_CFG_PORT_STDIO == ENABLED
+    test->port = (port != NULL) ? port : &vsf_test_port_stdio;
+#else
+    test->port = port;
+#endif
+
+    __vsf_test_active = test;
+    __vsf_test_collect_suites(test);
+
+    if ((test->port != NULL) && (test->port->wdt_init != NULL)) {
+        test->port->wdt_init(test->port->target, VSF_TEST_CFG_INTERNAL_TIMEOUT_MS);
+    }
+
+    vsf_test_shell_init(&test->shell, test);
+    test->initialized = true;
+}
+
+void vsf_test_start(vsf_test_t *test)
+{
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    if (!eng->initialized) {
+        vsf_test_init(eng, eng->port);
+    }
+
+    vsf_test_t *prev_active = __vsf_test_active;
+    __vsf_test_active = eng;
+    vsf_test_fault_check(eng);
+    vsf_test_emit_ready(eng);
+    vsf_test_shell_run(&eng->shell);
+    __vsf_test_active = prev_active;
+}
+
+void vsf_test_run(const vsf_test_port_t *port)
+{
+    vsf_test_t local_test;
+    vsf_test_t *prev_active = __vsf_test_active;
+    vsf_test_init(&local_test, port);
+    vsf_test_start(&local_test);
+    __vsf_test_active = prev_active;
+}
+
+vsf_test_t *vsf_test_active(void)
+{
+    return __vsf_test_active;
+}
+
+bool vsf_test_register_suite(vsf_test_t *test, const vsf_test_suite_t *suite)
+{
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    return __vsf_test_append_suite(eng, suite);
+}
+
+bool vsf_test_register_inst(vsf_test_t *test, const vsf_test_inst_t *inst)
+{
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    if ((inst == NULL) || (inst->cap_tag == NULL)) {
+        return false;
+    }
+    for (uint16_t i = 0u; i < eng->instance_count; i++) {
+        if (eng->instances[i] == inst) {
+            return true;
+        }
+    }
+    if (eng->instance_count >= VSF_TEST_CFG_MAX_INSTANCES) {
+        return false;
+    }
+    eng->instances[eng->instance_count++] = inst;
+    return true;
+}
+
+bool vsf_test_config_suite(vsf_test_t *test, const char *name, const char *kv)
+{
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    if ((name == NULL) || (kv == NULL) || (name[0] == '\0')) {
+        return false;
     }
     size_t name_len = strlen(name);
-    for (uint8_t i = 0; i < test->suite_config_count; i++) {
-        const char *entry = test->suite_configs[i];
-        if (strncmp(entry, name, name_len) == 0 && entry[name_len] == ':') {
-            return entry + name_len + 1;
+    size_t kv_len = strlen(kv);
+    if ((name_len >= sizeof(eng->suite_configs[0].suite_name)) || (kv_len >= sizeof(eng->suite_configs[0].kv)) ||
+        !vsf_test_kv_validate(kv)) {
+        vsf_test_write_str(eng, "ERROR: suite config exceeds capacity" VSF_TEST_CFG_LINEEND);
+        return false;
+    }
+    for (uint16_t i = 0u; i < eng->suite_config_count; i++) {
+        if (strcmp(eng->suite_configs[i].suite_name, name) == 0) {
+            memcpy(eng->suite_configs[i].kv, kv, kv_len + 1u);
+            return true;
+        }
+    }
+    if (eng->suite_config_count >= VSF_TEST_CFG_MAX_SUITE_CONFIGS) {
+        vsf_test_write_str(eng, "ERROR: suite config table full" VSF_TEST_CFG_LINEEND);
+        return false;
+    }
+    vsf_test_suite_cfg_t *slot = &eng->suite_configs[eng->suite_config_count++];
+    memcpy(slot->suite_name, name, name_len + 1u);
+    memcpy(slot->kv, kv, kv_len + 1u);
+    return true;
+}
+
+const char *vsf_test_get_suite_config(const vsf_test_t *test, const char *name)
+{
+    const vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    VSF_ASSERT(eng != NULL);
+    if (name == NULL) {
+        return "";
+    }
+    for (uint16_t i = 0u; i < eng->suite_config_count; i++) {
+        if (strcmp(eng->suite_configs[i].suite_name, name) == 0) {
+            return eng->suite_configs[i].kv;
         }
     }
     return "";
 }
 
-const char *vsf_test_kv_get(const char *params, const char *key)
+vsf_test_result_t vsf_test_run_suite_case(vsf_test_t *test, const vsf_test_suite_t *suite, uint16_t case_idx,
+                                          const vsf_test_inst_t *inst, const char *kv)
 {
-    if (params == NULL || key == NULL || key[0] == '\0') {
-        return NULL;
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    if ((suite == NULL) || (suite->run_fn == NULL) || (case_idx >= suite->case_count)) {
+        return VSF_TEST_RESULT_SKIP;
     }
-    size_t key_len = strlen(key);
-    const char *p = params;
-    while (*p) {
-        if (strncmp(p, key, key_len) == 0 && p[key_len] == '=') {
-            return p + key_len + 1;
-        }
-        const char *comma = strchr(p, ',');
-        if (comma == NULL) {
-            break;
-        }
-        p = comma + 1;
-    }
-    return NULL;
+    return __vsf_test_exec_case(eng, suite, case_idx, inst, kv);
 }
 
-long vsf_test_kv_long(const char *params, const char *key, long default_val)
+void vsf_test_run_suite(vsf_test_t *test, const vsf_test_suite_t *suite, const char *kv,
+                        vsf_test_run_summary_t *summary)
 {
-    const char *val = vsf_test_kv_get(params, key);
-    if (val == NULL || *val == '\0' || *val == ',') {
-        return default_val;
-    }
-    char *end = NULL;
-    long parsed = strtol(val, &end, 0);
-    if (end == val) {
-        return default_val;
-    }
-    return parsed;
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    __vsf_test_run_suite_range(eng, suite, kv, -1, summary);
 }
 
-#endif
-/* EOF */
+void vsf_test_run_filter(vsf_test_t *test, const char *filter, const char *kv, vsf_test_run_summary_t *summary)
+{
+    vsf_test_t *eng = vsf_test_resolve_engine(test);
+    VSF_ASSERT(eng != NULL);
+    vsf_test_run_summary_t local_sum;
+    memset(&local_sum, 0, sizeof(local_sum));
+
+    char suite_pat[256];
+    int32_t only_case = -1;
+    bool filter_ok = true;
+    if (filter != NULL) {
+        size_t flen = strlen(filter);
+        if (flen >= sizeof(suite_pat)) {
+            vsf_test_write_str(eng, "ERROR: filter exceeds capacity" VSF_TEST_CFG_LINEEND);
+            filter_ok = false;
+            local_sum.fail = 1u;
+        } else {
+            memcpy(suite_pat, filter, flen + 1u);
+            char *hash = strchr(suite_pat, '#');
+            if (hash != NULL) {
+                *hash = '\0';
+                char *endp = NULL;
+                only_case = (int32_t)strtol(hash + 1, &endp, 10);
+                if ((hash[1] == '\0') || (endp == (hash + 1)) || (*endp != '\0') || (only_case < 0)) {
+                    vsf_test_write_str(eng, "ERROR: invalid case index" VSF_TEST_CFG_LINEEND);
+                    filter_ok = false;
+                    local_sum.fail = 1u;
+                }
+            }
+        }
+    } else {
+        suite_pat[0] = '*';
+        suite_pat[1] = '\0';
+    }
+
+    uint64_t t0_us = vsf_test_uptime_us_ctx(eng);
+    if (filter_ok) {
+        for (uint16_t i = 0u; i < eng->suite_count; i++) {
+            const vsf_test_suite_t *suite = eng->suites[i];
+            if (vsf_test_suite_matches(suite, suite_pat)) {
+                __vsf_test_run_suite_range(eng, suite, kv, only_case, &local_sum);
+            }
+        }
+    }
+    uint64_t t1_us = vsf_test_uptime_us_ctx(eng);
+    local_sum.dur_ms = (t1_us >= t0_us) ? ((t1_us - t0_us) / 1000ULL) : 0ULL;
+
+    vsf_test_emit_done(eng, &local_sum);
+
+    if (summary != NULL) {
+        *summary = local_sum;
+    }
+}
+
+void vsf_test_finish(vsf_test_ctx_t *runner, vsf_test_result_t result)
+{
+    VSF_ASSERT(runner != NULL);
+    runner->result = result;
+    runner->finished = true;
+}
+
+void vsf_test_fault(vsf_test_ctx_t *runner, const char *reason)
+{
+    VSF_ASSERT(runner != NULL);
+    vsf_test_t *eng = (runner->engine != NULL) ? runner->engine : __vsf_test_active;
+    VSF_ASSERT(eng != NULL);
+    vsf_test_copy_str(eng->skip_reason, sizeof(eng->skip_reason), (reason != NULL) ? reason : "fault");
+    runner->result = VSF_TEST_RESULT_FAULT;
+    runner->finished = true;
+}
+
+bool vsf_test_has_uptime_ctx(const vsf_test_t *test)
+{
+    const vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    return (eng != NULL) && (eng->port != NULL) && (eng->port->uptime_us != NULL);
+}
+
+uint64_t vsf_test_uptime_us_ctx(const vsf_test_t *test)
+{
+    const vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    if ((eng != NULL) && (eng->port != NULL) && (eng->port->uptime_us != NULL)) {
+        return eng->port->uptime_us(eng->port->target);
+    }
+    return 0u;
+}
+
+void vsf_test_delay_ms_ctx(const vsf_test_t *test, uint32_t ms)
+{
+    const vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    if ((eng != NULL) && (eng->port != NULL) && (eng->port->delay_ms != NULL)) {
+        eng->port->delay_ms(eng->port->target, ms);
+        return;
+    }
+    for (volatile uint32_t i = 0u; i < (ms * VSF_TEST_CFG_BUSY_WAIT_CYCLES_PER_MS); i++) {
+        /* fallback L0 busy wait */
+    }
+}
+
+bool vsf_test_has_uptime(void)
+{
+    return vsf_test_has_uptime_ctx(NULL);
+}
+
+uint64_t vsf_test_uptime_us(void)
+{
+    return vsf_test_uptime_us_ctx(NULL);
+}
+
+void vsf_test_delay_ms(uint32_t ms)
+{
+    vsf_test_delay_ms_ctx(NULL, ms);
+}
+
+#endif /* VSF_USE_TEST == ENABLED */
