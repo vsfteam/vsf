@@ -5,6 +5,7 @@ vsf_add_sources(
     vsf_test_persist.c
     vsf_test_shell.c
     vsf_test_cli.c
+    vsf_test_perf.c
     vsf_test_port_stdio.c
     vsf_spec_runner.c
     vsf_spec_validate.c

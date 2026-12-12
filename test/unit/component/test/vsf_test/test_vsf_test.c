@@ -29,6 +29,7 @@
 #endif
 #include "component/test/vsf_test/vsf_spec_seq.h"
 #include "component/test/vsf_test/vsf_test.h"
+#include "component/test/vsf_test/vsf_test_perf.h"
 
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
@@ -1130,6 +1131,110 @@ static void __test_spec_runner_cleanup_timeout_isolation(void)
     assert((dev_b.init_calls == 1u) && (dev_b.fini_calls == 1u) && (dev_b.custom_calls == 1u));
 }
 
+static void __perf_emit_suite_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst, const char *kv)
+{
+    VSF_UNUSED_PARAM(inst);
+    VSF_UNUSED_PARAM(kv);
+
+    vsf_test_perf_stats_t st;
+    vsf_test_perf_stats_reset(&st);
+    vsf_test_perf_stats_record(&st, 200000ULL);
+    vsf_test_perf_stats_record(&st, 250000ULL);
+    vsf_test_perf_stats_record(&st, 300000ULL);
+
+    if (case_idx == 0u) {
+        vsf_test_perf_stats_emit(ctx, "dsp", &st, 100000000u, 10000u);
+    } else {
+        vsf_test_perf_stats_emit(ctx, "nofps", &st, 0u, 0u);
+    }
+}
+
+static void __test_perf_counters_and_stats(void)
+{
+    vsf_test_perf_t perf;
+    bool has_cycles = vsf_test_perf_init(&perf, 0u);
+    assert(has_cycles);
+    assert(vsf_test_perf_has_cycles(&perf));
+    assert(vsf_test_perf_cpu_hz(&perf) > 0u);
+
+    uint64_t c0 = vsf_test_perf_cycles(&perf);
+    volatile uint32_t sink = 0u;
+    for (uint32_t i = 0u; i < 10000u; i++) {
+        sink += i;
+    }
+    (void)sink;
+    uint64_t c1 = vsf_test_perf_cycles(&perf);
+    uint64_t c2 = vsf_test_perf_cycles(&perf);
+    assert(c1 >= c0);
+    assert(c2 >= c1);
+    assert(vsf_test_perf_elapsed_cycles(c0, c1) == (c1 - c0));
+
+    assert(vsf_test_perf_elapsed_cycles(0xFFFFFF00ULL, 0x00000100ULL) == 0x200ULL);
+    assert(vsf_test_perf_elapsed_cycles(0xFFFFFFFFFFFFFF00ULL, 0x0000000000000100ULL) == 0x200ULL);
+
+    assert(vsf_test_perf_init(&perf, 100000000u));
+    assert(vsf_test_perf_cpu_hz(&perf) == 100000000u);
+    assert(vsf_test_perf_cycles_to_us(250000ULL, 0u) == 0ULL);
+    assert(vsf_test_perf_cycles_to_us(250000ULL, 100000000u) == 2500ULL);
+    assert(vsf_test_perf_cycles_to_us(100000000000000ULL, 100000000u) == 1000000000000ULL);
+
+    vsf_test_perf_stats_t st;
+    vsf_test_perf_stats_reset(&st);
+    assert((st.count == 0u) && (st.sum_cycles == 0u) && (st.min_cycles == 0u) && (st.max_cycles == 0u));
+    assert(st.sample_count == 0u);
+
+    for (uint32_t i = 0u; i < 19u; i++) {
+        vsf_test_perf_stats_record(&st, 100ULL);
+    }
+    vsf_test_perf_stats_record(&st, 500ULL);
+    vsf_test_perf_stats_record(&st, 2000ULL);
+    assert(st.count == 21u);
+    assert(st.min_cycles == 100ULL);
+    assert(st.max_cycles == 2000ULL);
+    assert(st.sum_cycles == 4400ULL);
+    assert(st.sample_count == 21u);
+
+    for (uint32_t i = 0u; i < 60u; i++) {
+        vsf_test_perf_stats_record(&st, 150ULL);
+    }
+    assert(st.count == 81u);
+    assert(st.sample_count == 64u);
+
+    unit_mock_env_t env;
+    memset(&env, 0, sizeof(env));
+    vsf_test_port_t port = s_mock_port;
+    port.target = &env;
+
+    vsf_test_t eng;
+    vsf_test_init(&eng, &port);
+
+    vsf_test_suite_t suite = {
+        .name = "perf_unit",
+        .tags = "unit,perf",
+        .exec_mode = VSF_TEST_EXEC_SYNC,
+        .case_count = 2u,
+        .run_fn = __perf_emit_suite_run,
+    };
+
+    assert(vsf_test_run_suite_case(&eng, &suite, 0u, NULL, NULL) == VSF_TEST_RESULT_PASS);
+    assert(strstr(env.out_buf, "key=dsp_cycles_avg val=250000") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_cycles_p95 val=300000") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_cycles_max val=300000") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_us_avg val=2500") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_mcps_x100 val=2500") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_cpu_pct_x10 val=250") != NULL);
+    assert(strstr(env.out_buf, "key=dsp_rtf_x100 val=25") != NULL);
+
+    env.out_len = 0u;
+    env.out_buf[0] = '\0';
+    assert(vsf_test_run_suite_case(&eng, &suite, 1u, NULL, NULL) == VSF_TEST_RESULT_PASS);
+    assert(strstr(env.out_buf, "key=nofps_cycles_avg val=250000") != NULL);
+    assert(strstr(env.out_buf, "key=nofps_us_avg val=0") != NULL);
+    assert(strstr(env.out_buf, "nofps_mcps_x100") == NULL);
+    assert(strstr(env.out_buf, "nofps_cpu_pct_x10") == NULL);
+    assert(strstr(env.out_buf, "nofps_rtf_x100") == NULL);
+}
+
 int main(void)
 {
     __test_multi_case_stride();
@@ -1144,5 +1249,6 @@ int main(void)
     __test_multi_instance_isolation();
     __test_spec_seq_lifecycle_crc_and_overflow();
     __test_spec_runner_cleanup_timeout_isolation();
+    __test_perf_counters_and_stats();
     return 0;
 }

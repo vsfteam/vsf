@@ -14,6 +14,7 @@ add_executable(test_vsf_test
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_persist.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_shell.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_cli.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_perf.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_port_stdio.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_spec_runner.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_spec_validate.c"

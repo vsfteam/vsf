@@ -356,5 +356,7 @@ extern void vsf_test_reboot(uint8_t fault_code, const char *file, uint32_t line,
 }
 #endif
 
+#include "./vsf_test_perf.h"
+
 #endif /* VSF_USE_TEST == ENABLED */
 #endif /* __VSF_TEST_H__ */
