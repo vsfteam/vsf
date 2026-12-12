@@ -1,0 +1,50 @@
+name: gpio_sync_dual
+description: "AT32F435 PA1 <-> ESP32 IO32 GPIO+EXTI hardware sync and bidirectional turnaround scenario"
+boards:
+  at32f435:
+    inst: gpio_sync0
+  esp32_link:
+    inst: gpio_sync0
+default_roles:
+  responder: at32f435
+  initiator: esp32_link
+swap_roles: true
+
+items:
+  - id: gpio_sync_one_way
+    tier: required
+    mode: run
+    timeout_s: 8.0
+    barrier_timeout_s: 4.0
+    roles:
+      responder:
+        suite: "hal_spec_gpio_sync#1"
+        wait_step: armed
+        expected_suite: hal_spec_gpio_sync
+        expected_cases: 1
+        expected_case_ids: ["1"]
+      initiator:
+        suite: "hal_spec_gpio_sync#0"
+        depends_on: [responder]
+        expected_suite: hal_spec_gpio_sync
+        expected_cases: 1
+        expected_case_ids: ["0"]
+
+  - id: gpio_sync_turnaround
+    tier: required
+    mode: run
+    timeout_s: 8.0
+    barrier_timeout_s: 4.0
+    roles:
+      responder:
+        suite: "hal_spec_gpio_sync#3"
+        wait_step: armed
+        expected_suite: hal_spec_gpio_sync
+        expected_cases: 1
+        expected_case_ids: ["3"]
+      initiator:
+        suite: "hal_spec_gpio_sync#2"
+        depends_on: [responder]
+        expected_suite: hal_spec_gpio_sync
+        expected_cases: 1
+        expected_case_ids: ["2"]

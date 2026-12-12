@@ -1,0 +1,590 @@
+name: usart_dual
+description: "AT32F435 USART2 (PA2/PA3) <-> ESP32 UART2 (IO25/IO26) full-duplex, FIFO 1/2/128/129B, bidirectional SEND_BREAK, and 921600 stress"
+boards:
+  at32f435:
+    inst: usart2
+  esp32_link:
+    inst: uart2
+default_roles:
+  responder: at32f435
+  initiator: esp32_link
+swap_roles: true
+
+items:
+  - id: usart_115200_duplex_16b
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_fifo_1b
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:1"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:1:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:1:0"
+          - "CUSTOM:6:1"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:1"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:1:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:1:0"
+          - "CUSTOM:6:1"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_fifo_2b
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:2"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:2:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:2:0"
+          - "CUSTOM:6:2"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:2"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:2:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:2:0"
+          - "CUSTOM:6:2"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_fifo_128b
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:128"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:128:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:128:0"
+          - "CUSTOM:6:128"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:128"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:128:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:128:0"
+          - "CUSTOM:6:128"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_fifo_129b
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:129"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:129:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:129:0"
+          - "CUSTOM:6:129"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:129"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:129:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:129:0"
+          - "CUSTOM:6:129"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_break_initiator_to_responder
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "CUSTOM:8:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:2"
+          - "EXPECT_ERR:0:0"
+          - "DELAY_MS:15:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "CUSTOM:3:0"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "DELAY_MS:15:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_115200_break_responder_to_initiator
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "CUSTOM:3:0"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "DELAY_MS:15:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:115200"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "CUSTOM:8:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:2"
+          - "EXPECT_ERR:0:0"
+          - "DELAY_MS:15:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:16"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:16:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:16:0"
+          - "CUSTOM:6:16"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: usart_921600_stress_duplex
+    tier: optional_stress
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      responder:
+        domain: usart
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "INIT:0:921600"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "DELAY_MS:10:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:129"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "START_XFER:129:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:129:0"
+          - "CUSTOM:6:129"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      initiator:
+        domain: usart
+        depends_on: [responder]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "INIT:0:921600"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "CUSTOM:4:0"
+          - "CUSTOM:1:129"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:129:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:9:2000"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:7:100"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:5:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:129:0"
+          - "CUSTOM:6:129"
+          - "EXPECT_ERR:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
