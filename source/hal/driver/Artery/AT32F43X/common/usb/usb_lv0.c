@@ -22,7 +22,7 @@
 #if     (VSF_USE_USB_DEVICE == ENABLED && VSF_USBD_USE_DCD_DWCOTG == ENABLED)   \
     ||  (VSF_USE_USB_HOST == ENABLED && VSF_USBH_USE_HCD_DWCOTG == ENABLED)
 
-// for usb_device_speed_t
+#include "hal/driver/vendor_driver.h"
 #include "component/vsf_component.h"
 
 /*============================ MACROS ========================================*/
@@ -35,7 +35,7 @@ static const vsf_hw_usb_const_t __USB_OTG##__N##_const = {                      
 vsf_hw_usb_t USB_OTG##__N##_IP = {                                              \
     .param = &__USB_OTG##__N##_const,                                           \
 };                                                                              \
-VSF_CAL_ROOT VSF_CAL_ISR(VSF_HW_USB_OTG##__N##_IRQHandler)                      \
+VSF_CAL_ROOT VSF_CAL_ISR(VSF_MCONNECT(VSF_HW_INTERRUPT, VSF_HW_USB_OTG##__N##_IRQN))\
 {                                                                               \
     vsf_hw_usb_t *usb = &USB_OTG##__N##_IP;                                     \
     if (usb->callback.irqhandler != NULL) {                                     \

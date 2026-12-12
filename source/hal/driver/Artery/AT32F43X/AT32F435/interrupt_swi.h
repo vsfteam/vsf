@@ -15,8 +15,8 @@
  *                                                                           *
  ****************************************************************************/
 
-#ifndef __HAL_DRIVER_GEEHY_APM32F407_INTERRUPT_SWI_H__
-#define __HAL_DRIVER_GEEHY_APM32F407_INTERRUPT_SWI_H__
+#ifndef __HAL_DRIVER_ARTERY_AT32F435_INTERRUPT_SWI_H__
+#define __HAL_DRIVER_ARTERY_AT32F435_INTERRUPT_SWI_H__
 
 /*============================ INCLUDES ======================================*/
 

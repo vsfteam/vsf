@@ -35,8 +35,8 @@
 #   endif
 #else
 
-#ifndef __HAL_DEVICE_ARTERY_APM32F4_H__
-#define __HAL_DEVICE_ARTERY_APM32F4_H__
+#ifndef __HAL_DEVICE_ARTERY_AT32F43X_H__
+#define __HAL_DEVICE_ARTERY_AT32F43X_H__
 
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
@@ -46,6 +46,6 @@
 /*============================ PROTOTYPES ====================================*/
 
 
-#endif      // __HAL_DEVICE_ARTERY_APM32F4_H__
+#endif      // __HAL_DEVICE_ARTERY_AT32F43X_H__
 #endif      // __VSF_HEADER_ONLY_SHOW_ARCH_INFO__
 /* EOF */

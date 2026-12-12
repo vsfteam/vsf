@@ -15,8 +15,8 @@
  *                                                                           *
  ****************************************************************************/
 
-#ifndef __OSA_HAL_DRIVER_ARTERY_AT32F4_USB_H__
-#define __OSA_HAL_DRIVER_ARTERY_AT32F4_USB_H__
+#ifndef __OSA_HAL_DRIVER_ARTERY_AT32F43X_USB_H__
+#define __OSA_HAL_DRIVER_ARTERY_AT32F43X_USB_H__
 
 /*============================ INCLUDES ======================================*/
 #include "hal/vsf_hal.h"
@@ -25,8 +25,6 @@
     ||  (VSF_USE_USB_HOST == ENABLED && VSF_USBH_USE_HCD_DWCOTG == ENABLED)
 
 #include "hal/driver/common/template/vsf_template_usb.h"
-
-// for dedicated vk_dwcotg_hw_info_t
 #include "component/usb/driver/otg/dwcotg/vsf_dwcotg_hw.h"
 
 /*============================ MACROS ========================================*/
@@ -44,8 +42,11 @@
 typedef struct vsf_hw_usb_const_t {
     uint8_t dc_ep_num;
     uint8_t hc_ep_num;
-    IRQn_Type irq;
+    uint32_t irq;
     void *reg;
+    vsf_hw_peripheral_en_t en;
+    const vsf_hw_clk_t *phyclk;
+    uint32_t phyclk_freq_required;
 
     implement(vk_dwcotg_hw_info_t)
 } vsf_hw_usb_const_t;
@@ -63,6 +64,11 @@ typedef struct vsf_hw_usb_t {
 
 #include "./hc/usbh.h"
 #include "./dc/usbd.h"
+
+extern void vsf_hw_usbh_irq_enable(vsf_hw_usb_t *hc);
+extern void vsf_hw_usbh_irq_disable(vsf_hw_usb_t *hc);
+extern void vsf_hw_usbd_irq_enable(vsf_hw_usb_t *dc);
+extern void vsf_hw_usbd_irq_disable(vsf_hw_usb_t *dc);
 
 /*============================ GLOBAL VARIABLES ==============================*/
 
