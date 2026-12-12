@@ -28,6 +28,10 @@
 #   include "./distbus/driver.h"
 #endif
 
+#if defined(VSF_HAL_USE_SIMBUS) && VSF_HAL_USE_SIMBUS == ENABLED
+#   include "./simbus/vsf_sim_bus_hal.h"
+#endif
+
 #if VSF_HAL_USE_GPIO == ENABLED
 // emulate GPIO driver on 74hc165
 #   if VSF_HAL_USE_74HC165_GPIO == ENABLED
