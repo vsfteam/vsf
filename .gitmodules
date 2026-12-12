@@ -82,3 +82,6 @@
 [submodule "source/component/3rd-party/opus/raw"]
 	path = source/component/3rd-party/opus/raw
 	url = https://github.com/xiph/opus.git
+[submodule "source/component/3rd-party/speexdsp/raw"]
+	path = source/component/3rd-party/speexdsp/raw
+	url = https://github.com/xiph/speexdsp.git
