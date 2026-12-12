@@ -15,13 +15,20 @@ set(VSF_MUTATE_BADGE_JSON "" CACHE FILEPATH "Optional Shields.io mutation badge 
 set(VSF_MUTATE_MAX_PER_FILE "20" CACHE STRING "Max mutants per C source file (0 = all)")
 
 get_filename_component(VSF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/vsf_test_helpers.cmake")
 
 add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
+add_subdirectory(unit/hal)
 add_subdirectory(unit/service/trace)
 add_subdirectory(module/hal/common_regression)
 add_subdirectory(module/hal/driver/common)
+add_subdirectory(module/hal/spec)
+add_subdirectory(module/kernel/spec)
+add_subdirectory(module/service/simple_stream/stream_mech)
+add_subdirectory(integration/hal)
+add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
     add_subdirectory(module/hal/arch/x86/win)
@@ -87,6 +94,24 @@ set(VSF_COV_SOURCES_audio
 "
     )
 
+    set(_vsf_cov_deps
+        test_audio
+        test_crc
+        test_trace_assert
+        test_vsf_test
+        test_hal_unit_all
+        test_hal_spec_all
+        test_spec_runner_unit
+        test_kernel_spec_all
+        stream_mech_host_test
+        test_hal_integ_all
+        ${VSF_HAL_COMMON_REG_TARGETS}
+        ${VSF_HAL_DRIVER_DIFF_TARGETS}
+    )
+    if(TARGET test_hal_simbus_dual)
+        list(APPEND _vsf_cov_deps test_hal_simbus_dual)
+    endif()
+
     add_custom_target(coverage
         COMMAND "${CMAKE_COMMAND}"
             "-DREPO_ROOT=${VSF_ROOT}"
@@ -96,7 +121,7 @@ set(VSF_COV_SOURCES_audio
             "-DJOBS=${VSF_TEST_JOBS}"
             "-DBADGE_JSON=${VSF_COVERAGE_BADGE_JSON}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/coverage_report.cmake"
-        DEPENDS test_audio test_crc test_trace_assert test_vsf_test ${VSF_HAL_COMMON_REG_TARGETS} ${VSF_HAL_DRIVER_DIFF_TARGETS}
+        DEPENDS ${_vsf_cov_deps}
         USES_TERMINAL
     )
 endif()
@@ -111,7 +136,7 @@ add_custom_target(static-analysis
 )
 
 add_custom_target(mutate
-    COMMAND "${Python3_EXECUTABLE}" "${VSF_ROOT}/test/c_mutate.py"
+    COMMAND "${Python3_EXECUTABLE}" "${VSF_ROOT}/test/spec/scripts/c_mutate.py"
         --build-dir "${CMAKE_CURRENT_BINARY_DIR}"
         --test-label hal
         --test-exclude-label tsan

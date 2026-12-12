@@ -1,0 +1,14 @@
+if(VSF_USE_BTSTACK)
+    vsf_add_sources(
+        vsf_test_btstack_common.c
+        vsf_test_btstack_l0.c
+        vsf_test_btstack_l1.c
+        vsf_test_btstack_l2_ota.c
+        vsf_test_btstack_bredr_perf.c
+        vsf_test_btstack_bredr_perf_server.c
+        vsf_test_btstack_bredr_perf_client.c
+        vsf_test_btstack_ble_perf.c
+        vsf_test_btstack_ble_perf_server.c
+        vsf_test_btstack_ble_perf_client.c
+    )
+endif()

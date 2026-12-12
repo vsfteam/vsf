@@ -1,0 +1,465 @@
+name: i2c_dual
+description: "AT32F435 I2C1 (PB8/PB9) <-> ESP32 I2C0 (IO22/IO21) @ 0x42 bidirectional R/W, Repeated-START, and 0x43 NACK recovery"
+boards:
+  at32f435:
+    inst: i2c1
+  esp32_link:
+    inst: i2c0
+default_roles:
+  slave: at32f435
+  master: esp32_link
+swap_roles: true
+
+items:
+  - id: i2c_100k_master_write
+    tier: required
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:2:0"
+          - "WAIT_CB:2000:0"
+          - "CUSTOM:4:2"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_DATA:8:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:0"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:8:0"
+          - "EXPECT_BUSY:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: i2c_100k_master_read
+    tier: required
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:3"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_PEER:0:2500"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:2"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:8:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:1"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_DATA:8:0"
+          - "EXPECT_BUSY:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: i2c_400k_master_write
+    tier: required
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:400000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:2"
+          - "EXPECT_ERR:0:0"
+          - "CUSTOM:2:0"
+          - "WAIT_CB:2000:0"
+          - "CUSTOM:4:2"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_DATA:8:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:400000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:0"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:8:0"
+          - "EXPECT_BUSY:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: i2c_400k_master_read
+    tier: required
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:400000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:3"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_PEER:0:2500"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:2"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:8:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:400000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:8:1"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_DATA:8:0"
+          - "EXPECT_BUSY:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: i2c_100k_repeated_start
+    tier: required
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps_when_master:
+          at32f435:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:100000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "CUSTOM:3:4"
+            - "EXPECT_ERR:0:0"
+            - "START_XFER:4:3"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_PEER:0:2500"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:2"
+            - "EXPECT_ERR:0:0"
+            - "CUSTOM:8:4"
+            - "EXPECT_ERR:0:0"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+          esp32_link:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:100000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "CUSTOM:2:0"
+            - "WAIT_PEER:0:2500"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps_when_master:
+          at32f435:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:100000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "START_XFER:4:4"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:1"
+            - "EXPECT_ERR:0:0"
+            - "EXPECT_TX_CNT:4:0"
+            - "START_XFER:4:5"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:1"
+            - "EXPECT_ERR:0:0"
+            - "EXPECT_DATA:4:0"
+            - "EXPECT_BUSY:0:0"
+            - "SIGNAL_PEER:0:5"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+          esp32_link:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:100000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "START_XFER:4:4"
+            - "EXPECT_ERR:0:-2"
+            - "EXPECT_BUSY:0:0"
+            - "SIGNAL_PEER:0:5"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+
+  - id: i2c_100k_nack_and_recovery
+    tier: required
+    mode: seq
+    timeout_s: 12.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps:
+          - "CUSTOM:5:0x42"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "WAIT_PEER:0:2500"
+          - "START_XFER:8:2"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_CB:2500:0"
+          - "CUSTOM:4:2"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_DATA:8:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps:
+          - "CUSTOM:5:0x43"
+          - "INIT:0:100000"
+          - "EXPECT_ERR:0:0"
+          - "ENABLE:0:0"
+          - "EXPECT_ERR:0:0"
+          - "IRQ_ENABLE:0:0"
+          - "START_XFER:0:0"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "EXPECT_BUSY:0:0"
+          - "CUSTOM:6:1"
+          - "EXPECT_ERR:0:0"
+          - "SIGNAL_PEER:0:5"
+          - "WAIT_PEER:0:2500"
+          - "CUSTOM:5:0x42"
+          - "START_XFER:8:0"
+          - "EXPECT_ERR:0:0"
+          - "WAIT_CB:1000:0"
+          - "CUSTOM:4:1"
+          - "EXPECT_ERR:0:0"
+          - "EXPECT_TX_CNT:8:0"
+          - "EXPECT_BUSY:0:0"
+          - "DISABLE:0:0"
+          - "FINI:0:0"
+
+  - id: i2c_400k_repeated_start_stress
+    tier: optional_stress
+    mode: seq
+    timeout_s: 10.0
+    barrier_timeout_s: 5.0
+    roles:
+      slave:
+        domain: i2c
+        wait_step: armed
+        params:
+          role: slave
+          tx_pat: slave
+          rx_expect_pat: master
+        steps_when_master:
+          at32f435:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:400000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "CUSTOM:3:4"
+            - "EXPECT_ERR:0:0"
+            - "START_XFER:4:3"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_PEER:0:2500"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:2"
+            - "EXPECT_ERR:0:0"
+            - "CUSTOM:8:4"
+            - "EXPECT_ERR:0:0"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+          esp32_link:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:400000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "CUSTOM:2:0"
+            - "WAIT_PEER:0:2500"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+      master:
+        domain: i2c
+        depends_on: [slave]
+        params:
+          role: master
+          tx_pat: master
+          rx_expect_pat: slave
+        steps_when_master:
+          at32f435:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:400000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "START_XFER:4:4"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:1"
+            - "EXPECT_ERR:0:0"
+            - "EXPECT_TX_CNT:4:0"
+            - "START_XFER:4:5"
+            - "EXPECT_ERR:0:0"
+            - "WAIT_CB:1000:0"
+            - "CUSTOM:4:1"
+            - "EXPECT_ERR:0:0"
+            - "EXPECT_DATA:4:0"
+            - "EXPECT_BUSY:0:0"
+            - "SIGNAL_PEER:0:5"
+            - "DISABLE:0:0"
+            - "FINI:0:0"
+          esp32_link:
+            - "CUSTOM:5:0x42"
+            - "INIT:0:400000"
+            - "EXPECT_ERR:0:0"
+            - "ENABLE:0:0"
+            - "EXPECT_ERR:0:0"
+            - "IRQ_ENABLE:0:0"
+            - "START_XFER:4:4"
+            - "EXPECT_ERR:0:-2"
+            - "EXPECT_BUSY:0:0"
+            - "SIGNAL_PEER:0:5"
+            - "DISABLE:0:0"
+            - "FINI:0:0"

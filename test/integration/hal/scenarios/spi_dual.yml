@@ -1,0 +1,41 @@
+name: spi_dual
+description: "AT32F435 SPI1 <-> ESP32 SPI3 16B full-duplex dual-board scenario"
+boards:
+  at32f435:
+    inst: spi1
+  esp32_link:
+    inst: spi3
+default_roles:
+  slave: at32f435
+  master: esp32_link
+swap_roles: true
+
+items:
+  - id: spi_16b_duplex_1mhz
+    tier: required
+    mode: run
+    timeout_s: 8.0
+    barrier_timeout_s: 4.0
+    roles:
+      slave:
+        suite: hal_spec_spi_link
+        wait_step: armed
+        expected_cases: 1
+        expected_case_ids: ["0"]
+        params:
+          role: slave
+          mode: 1
+          clock_hz: 1000000
+          tx_pat: slave
+          rx_expect_pat: master
+      master:
+        suite: hal_spec_spi_link
+        depends_on: [slave]
+        expected_cases: 1
+        expected_case_ids: ["0"]
+        params:
+          role: master
+          mode: 1
+          clock_hz: 1000000
+          tx_pat: master
+          rx_expect_pat: slave
