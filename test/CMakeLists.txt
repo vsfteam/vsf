@@ -40,6 +40,8 @@ add_subdirectory(module/kernel/spec)
 add_subdirectory(module/service/heap_perf)
 add_subdirectory(module/service/simple_stream/stream_mech)
 add_subdirectory(integration/hal)
+add_subdirectory(integration/hal/systimer_drift)
+add_subdirectory(integration/kernel/irq_eda_deadline)
 add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
@@ -132,6 +134,8 @@ set(VSF_COV_SOURCES_audio
         test_hal_fault_recovery_host
         test_kernel_perf_host
         test_heap_perf_host
+        test_systimer_drift_host
+        test_irq_eda_deadline_host
     )
         if(TARGET ${_opt_target})
             list(APPEND _vsf_cov_deps ${_opt_target})
