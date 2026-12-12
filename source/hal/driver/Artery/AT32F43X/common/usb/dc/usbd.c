@@ -21,7 +21,6 @@
 
 #if VSF_USE_USB_DEVICE == ENABLED && VSF_USBD_USE_DCD_DWCOTG == ENABLED
 
-// for vk_dwcotg_dc_ip_info_t
 #include "component/vsf_component.h"
 
 /*============================ MACROS ========================================*/
@@ -34,17 +33,32 @@
 extern vsf_err_t __vsf_hw_usb_init(vsf_hw_usb_t *usb, vsf_arch_prio_t priority,
                 bool is_fs_phy, usb_ip_irqhandler_t handler, void *param);
 
+extern void __vsf_hw_usb_irq_enable(vsf_hw_usb_t *usb);
+extern void __vsf_hw_usb_irq_disable(vsf_hw_usb_t *usb);
+
 /*============================ IMPLEMENTATION ================================*/
 
 vsf_err_t vsf_hw_usbd_init(vsf_hw_usb_t *dc, usb_dc_ip_cfg_t *cfg)
 {
     bool is_fs_phy = cfg->speed == USB_DC_SPEED_FULL;
     dc->is_host = false;
+
     return __vsf_hw_usb_init(dc, cfg->priority, is_fs_phy, cfg->irqhandler, cfg->param);
 }
 
 void vsf_hw_usbd_fini(vsf_hw_usb_t *dc)
 {
+    __vsf_hw_usb_irq_disable(dc);
+}
+
+void vsf_hw_usbd_irq_enable(vsf_hw_usb_t *dc)
+{
+    __vsf_hw_usb_irq_enable(dc);
+}
+
+void vsf_hw_usbd_irq_disable(vsf_hw_usb_t *dc)
+{
+    __vsf_hw_usb_irq_disable(dc);
 }
 
 void vsf_hw_usbd_get_info(vsf_hw_usb_t *dc, usb_dc_ip_info_t *info)
@@ -61,14 +75,17 @@ void vsf_hw_usbd_get_info(vsf_hw_usb_t *dc, usb_dc_ip_info_t *info)
 
 void vsf_hw_usbd_connect(vsf_hw_usb_t *dc)
 {
+    VSF_UNUSED_PARAM(dc);
 }
 
 void vsf_hw_usbd_disconnect(vsf_hw_usb_t *dc)
 {
+    VSF_UNUSED_PARAM(dc);
 }
 
 void vsf_hw_usbd_irq(vsf_hw_usb_t *dc)
 {
+    VSF_UNUSED_PARAM(dc);
     VSF_HAL_ASSERT(false);
 }
 

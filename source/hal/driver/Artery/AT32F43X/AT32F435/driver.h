@@ -21,16 +21,15 @@
 
 #else
 
-#   ifndef __HAL_DRIVER_GEEHY_APM32F407_H__
-#       define __HAL_DRIVER_GEEHY_APM32F407_H__
+#   ifndef __HAL_DRIVER_ARTERY_AT32F435_H__
+#       define __HAL_DRIVER_ARTERY_AT32F435_H__
 
 /*============================ INCLUDES ======================================*/
 
 #       include "hal/vsf_hal_cfg.h"
 #       include "./device.h"
 #       include "./interrupt_swi.h"
-
-#       include "../common/usb/usb.h"
+#       include "../common/driver.h"
 
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
