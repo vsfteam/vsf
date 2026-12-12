@@ -55,4 +55,5 @@
 /*============================ INCLUDES ======================================*/
 
 #include "hal/driver/common/spi/fifo2req_spi.h"
+#include "hal/driver/common/spi/gpio_cs_spi.h"
 #include "hal/driver/common/spi/multiplex_spi.h"

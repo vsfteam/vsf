@@ -39,6 +39,7 @@ extern "C" {
 #    include "hal/driver/common/i2c/mrequest_i2c.h"
 #    include "hal/driver/common/i2c/multiplex_i2c.h"
 #    include "hal/driver/common/spi/fifo2req_spi.h"
+#    include "hal/driver/common/spi/gpio_cs_spi.h"
 #    include "hal/driver/common/spi/multiplex_spi.h"
 #    include "hal/driver/common/spi/spi_interface.h"
 #    include "hal/driver/common/rng/multiplex_rng.h"
