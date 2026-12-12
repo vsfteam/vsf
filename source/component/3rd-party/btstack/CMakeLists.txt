@@ -56,6 +56,12 @@ if(VSF_BTSTACK_USE_HCI_H4)
     )
 endif()
 
+if(VSF_BTSTACK_USE_ESP32_VHCI)
+    vsf_add_sources(
+        port/hci_transport_esp32_vhci.c
+    )
+endif()
+
 if(VSF_BTSTACK_USE_BCM)
     vsf_add_sources(
         ${VSF_BTSTACK_PATH}/chipset/bcm/btstack_chipset_bcm.c
@@ -140,6 +146,14 @@ if(VSF_BTSTACK_USE_BLE)
         ${VSF_BTSTACK_PATH}/src/ble/gatt_client.c
         ${VSF_BTSTACK_PATH}/src/ble/le_device_db_memory.c
         ${VSF_BTSTACK_PATH}/src/ble/sm.c
+    )
+endif()
+
+if(VSF_BTSTACK_USE_BLE_SERVER)
+    vsf_add_sources(
+        ${VSF_BTSTACK_PATH}/src/ble/att_db.c
+        ${VSF_BTSTACK_PATH}/src/ble/att_db_util.c
+        ${VSF_BTSTACK_PATH}/src/ble/att_server.c
     )
 endif()
 
