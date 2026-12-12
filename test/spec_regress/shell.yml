@@ -1,0 +1,212 @@
+repo: vsf
+entries:
+  - id: vsf_linux_crypto_safety
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: pass
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_mut_skip_first_rollback
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto_mut_skip_first_rollback
+    init: init
+    step: step
+    invariants: [invIdleRegistryMatch]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_mut_unregister_colliding
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto_mut_unregister_colliding
+    init: init
+    step: step
+    invariants: [invPreExistingPreserved]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_mut_clobber_ret
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto_mut_clobber_ret
+    init: init
+    step: step
+    invariants: [invReturnCodePreserved]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_wit_partial_eexist
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto
+    init: init
+    step: step
+    invariants: [noWitnessPartialCommitEexist]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_wit_shash_partial_eexist
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto
+    init: init
+    step: step
+    invariants: [noWitnessShashPartialEexist]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_wit_akcipher_partial_eexist
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto
+    init: init
+    step: step
+    invariants: [noWitnessAkcipherPartialEexist]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_crypto_wit_kpp_partial_eexist
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/crypto/vsf_linux_crypto.qnt
+    main: vsf_linux_crypto
+    init: init
+    step: step
+    invariants: [noWitnessKppPartialEexist]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_linux_crypto"
+  - id: vsf_linux_proc_sig_safety
+    repo: vsf
+    file: test/quint/shell/sys/linux/vsf_linux_proc_sig.qnt
+    main: vsf_linux_proc_sig
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_proc_sig"
+  - id: vsf_linux_proc_sig_mut_mod_dwork_lock_leak
+    repo: vsf
+    file: test/quint/shell/sys/linux/vsf_linux_proc_sig.qnt
+    main: vsf_linux_proc_sig_mut_mod_dwork_lock_leak
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_proc_sig"
+  - id: vsf_linux_pthread_safety
+    repo: vsf
+    file: test/quint/shell/sys/linux/lib/glibc/vsf_linux_pthread.qnt
+    main: vsf_linux_pthread
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_pthread"
+  - id: vsf_linux_pthread_mut_rwlock_unlock_wrong_eda
+    repo: vsf
+    file: test/quint/shell/sys/linux/lib/glibc/vsf_linux_pthread.qnt
+    main: vsf_linux_pthread_mut_rwlock_unlock_wrong_eda
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_pthread"
+  - id: vsf_linux_fd_safety
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/fs/vsf_linux_fs.qnt
+    main: vsf_linux_fd
+    init: init
+    step: step
+    invariants: [invFdAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_fs"
+  - id: vsf_linux_poll_epoll_safety
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/fs/vsf_linux_fs.qnt
+    main: vsf_linux_poll_epoll
+    init: init
+    step: step
+    invariants: [invPollEpollAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_fs"
+  - id: vsf_linux_fd_mut_dup2_self_uaf
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/fs/vsf_linux_fs.qnt
+    main: vsf_linux_fd_mut_dup2_self_uaf
+    init: init
+    step: step
+    invariants: [invFdAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_fs"
+  - id: vsf_linux_socket_base
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/socket/vsf_linux_socket.qnt
+    main: vsf_linux_socket
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_socket"
+  - id: vsf_linux_socket_mut_inet_double_delete
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/socket/vsf_linux_socket.qnt
+    main: vsf_linux_socket_mut_inet_double_delete
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_socket"
+  - id: vsf_linux_stdlib_base
+    repo: vsf
+    file: test/quint/shell/sys/linux/lib/glibc/vsf_linux_stdlib.qnt
+    main: vsf_linux_stdlib
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_stdlib"
+  - id: vsf_linux_stdlib_mut_realloc_oom_free
+    repo: vsf
+    file: test/quint/shell/sys/linux/lib/glibc/vsf_linux_stdlib.qnt
+    main: vsf_linux_stdlib_mut_realloc_oom_free
+    init: init
+    step: step
+    invariants: [invSafety]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_stdlib"
+  - id: vsf_linux_core_devs_contract
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/vsf_linux_core_devs.qnt
+    main: vsf_linux_core_devs
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "vsf_linux_core_devs"
+  - id: vsf_linux_core_devs_mut_drv_dereg_uaf
+    repo: vsf
+    file: test/quint/shell/sys/linux/kernel/core/vsf_linux_core_devs.qnt
+    main: vsf_linux_core_devs_mut_drv_dereg_uaf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "vsf_linux_core_devs"

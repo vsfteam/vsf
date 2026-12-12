@@ -1,0 +1,3 @@
+#ifndef VSF_TASK_FSM_PT_DIFF_DRIVER_H
+#define VSF_TASK_FSM_PT_DIFF_DRIVER_H
+#endif
