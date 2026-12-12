@@ -26,10 +26,18 @@ if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
     add_subdirectory(module/component/coremark)
 endif()
 add_subdirectory(module/component/audio_codec_perf)
+add_subdirectory(module/component/audio_dsp_perf)
+add_subdirectory(module/component/cpu_mem_perf)
+add_subdirectory(module/component/crypto_perf)
+add_subdirectory(module/component/fuzz_replay)
+add_subdirectory(module/component/storage_perf)
 add_subdirectory(module/hal/common_regression)
 add_subdirectory(module/hal/driver/common)
+add_subdirectory(module/hal/fault_recovery)
 add_subdirectory(module/hal/spec)
+add_subdirectory(module/kernel/perf)
 add_subdirectory(module/kernel/spec)
+add_subdirectory(module/service/heap_perf)
 add_subdirectory(module/service/simple_stream/stream_mech)
 add_subdirectory(integration/hal)
 add_subdirectory(spec/diff/hal)
@@ -112,15 +120,23 @@ set(VSF_COV_SOURCES_audio
         ${VSF_HAL_COMMON_REG_TARGETS}
         ${VSF_HAL_DRIVER_DIFF_TARGETS}
     )
-    if(TARGET test_hal_simbus_dual)
-        list(APPEND _vsf_cov_deps test_hal_simbus_dual)
-    endif()
-    if(TARGET test_coremark_host)
-        list(APPEND _vsf_cov_deps test_coremark_host)
-    endif()
-    if(TARGET test_audio_codec_perf_host)
-        list(APPEND _vsf_cov_deps test_audio_codec_perf_host)
-    endif()
+    foreach(_opt_target IN ITEMS
+        test_hal_simbus_dual
+        test_coremark_host
+        test_audio_codec_perf_host
+        test_audio_dsp_perf_host
+        test_cpu_mem_perf_host
+        test_crypto_perf_host
+        test_fuzz_replay_host
+        test_storage_perf_host
+        test_hal_fault_recovery_host
+        test_kernel_perf_host
+        test_heap_perf_host
+    )
+        if(TARGET ${_opt_target})
+            list(APPEND _vsf_cov_deps ${_opt_target})
+        endif()
+    endforeach()
 
     add_custom_target(coverage
         COMMAND "${CMAKE_COMMAND}"
