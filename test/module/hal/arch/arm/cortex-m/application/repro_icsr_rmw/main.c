@@ -34,7 +34,7 @@
  *      累加进 __systimer.base，导致系统时钟瞬间凭空前跳 100 ms 且长周期定时器立即误触发。
  *
  * 形式化规约反例对应
- *   test/quint/hal/arch/cortex_m_systimer.qnt（cm_systimer_normal，无任何人为辅助标记）
+ *   test/spec/quint/hal/arch/cortex_m_systimer.qnt（cm_systimer_normal，无任何人为辅助标记）
  *   由 TLC 自动搜索到的反例轨迹：
  *     actInit -> actStart -> actSetTarget(short) -> actMaskIrq -> actHwCycle(wrap, PENDSTSET=1)
  *     -> actSetTarget(long) -> actUnmaskIrq -> actSysTickIsr

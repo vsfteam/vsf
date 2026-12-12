@@ -11,37 +11,24 @@ from pathlib import Path
 def discover_suites() -> dict[str, Path]:
     """Walk the test tree and return {suite_name: script_path}.
 
-    Discovers `vsf_test_<suite>.py` files under `vsf/test/vsf_test_suite/`.
+    Discovers `vsf_test_<suite>.py` files under `vsf/test/module/hal/`.
     Uses the script's own location (vsf/test/vsf_bench/) to find the
-    sibling `vsf_test_suite/` directory, so discovery works regardless of
+    sibling `module/hal/` directory, so discovery works regardless of
     project layout (root repo, vsf.demo directly, or a private HAL).
     """
     suites: dict[str, Path] = {}
-    # vsf_bench and vsf_test_suite are siblings under vsf/test/.
-    base = (Path(__file__).resolve().parent / ".." / "vsf_test_suite").resolve()
+    # vsf_bench and module are siblings under vsf/test/.
+    base = (Path(__file__).resolve().parent / ".." / "module").resolve()
     if not base.exists():
         return suites
 
     def _scan_dir(scan_dir: Path) -> None:
         if not scan_dir.is_dir():
             return
-        # Each sub-directory may contain its own suite/ folder (driver pattern).
-        for entry in scan_dir.iterdir():
-            suite_dir = entry / "suite"
-            if suite_dir.is_dir():
-                for f in suite_dir.glob("vsf_test_*.py"):
-                    stem = f.stem
-                    if stem.startswith("vsf_test_"):
-                        suite_name = stem[len("vsf_test_"):]
-                        suites[suite_name] = f
-        # The scan_dir itself may contain a suite/ folder directly (arch pattern).
-        direct_suite = scan_dir / "suite"
-        if direct_suite.is_dir():
-            for f in direct_suite.glob("vsf_test_*.py"):
-                stem = f.stem
-                if stem.startswith("vsf_test_"):
-                    suite_name = stem[len("vsf_test_"):]
-                    suites[suite_name] = f
+        dirs = [scan_dir, *(e for e in scan_dir.iterdir() if e.is_dir())]
+        for d in dirs:
+            for f in d.glob("vsf_test_*.py"):
+                suites[f.stem.removeprefix("vsf_test_")] = f
 
     # Scan HAL driver and arch sub-trees
     _scan_dir(base / "hal" / "driver")

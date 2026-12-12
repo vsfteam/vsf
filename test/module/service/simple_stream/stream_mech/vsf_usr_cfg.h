@@ -1,0 +1,18 @@
+#ifndef __VSF_USR_CFG_H__
+#define __VSF_USR_CFG_H__
+
+#include <assert.h>
+
+#define VSF_ASSERT(expr) assert(expr)
+#define VSF_USE_KERNEL DISABLED
+#define VSF_USE_TRACE DISABLED
+#define VSF_USE_TEST ENABLED
+#define VSF_USE_SIMPLE_STREAM ENABLED
+#define VSF_USE_FIFO ENABLED
+#define VSF_MEM_STREAM_CFG_PROTECT_LEVEL none
+#define VSF_BLOCK_STREAM_CFG_PROTECT_LEVEL none
+#define VSF_FIFO_CFG_PROTECT_LEVEL none
+#define VSF_SYSTIMER_CFG_IMPL_MODE VSF_SYSTIMER_IMPL_NONE
+#define VSF_ARCH_SWI_NUM 0
+
+#endif

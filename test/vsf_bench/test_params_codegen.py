@@ -133,7 +133,7 @@ def _emit_scenario(lines: list[str], scenario_key: str, sc: dict) -> None:
 
 def _load_yaml_with_includes(yml_path: Path, stack: list[Path] | None = None) -> dict:
     """Backward-compatible alias for the shared loader with global_base."""
-    global_base = (Path(__file__).resolve().parent / ".." / "vsf_test_suite" / "params").resolve()
+    global_base = (Path(__file__).resolve().parent / ".." / "module" / "hal" / "params").resolve()
     return load_yaml_with_includes(yml_path, stack, global_base=global_base)
 
 
