@@ -79,3 +79,6 @@
 [submodule "source/hal/driver/Artery/AT32F43X/common/vendor"]
 	path = source/hal/driver/Artery/AT32F43X/common/vendor
 	url = https://github.com/ArteryTek/AT32F435_437_Firmware_Library.git
+[submodule "source/component/3rd-party/opus/raw"]
+	path = source/component/3rd-party/opus/raw
+	url = https://github.com/xiph/opus.git
