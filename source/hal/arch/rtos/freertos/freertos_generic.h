@@ -41,12 +41,20 @@ extern "C" {
 // TODO: real priority number is configMAX_PRIORITIES from freertos configuration
 //  but freertos headers are not available here to avoid namespace pollution
 //#define VSF_ARCH_RTOS_PRIORITY_NUM      configMAX_PRIORITIES
-#define VSF_ARCH_RTOS_PRIORITY_NUM      4
+#ifndef VSF_ARCH_RTOS_PRIORITY_NUM
+#   define VSF_ARCH_RTOS_PRIORITY_NUM           4
+#endif
 
 // TODO: real stack type is StackType_t from freertos configuration
 //  but freertos headers are not available here to avoid namespace pollution
 //#define VSF_ARCH_RTOS_STACK_T           StackType_t
-#define VSF_ARCH_RTOS_STACK_T           uint32_t
+#ifndef VSF_ARCH_RTOS_STACK_T
+#   define VSF_ARCH_RTOS_STACK_T                uint32_t
+#endif
+
+#ifndef VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER
+#   define VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER    DISABLED
+#endif
 
 #define VSF_ARCH_IRQ_SUPPORT_STACK
 
