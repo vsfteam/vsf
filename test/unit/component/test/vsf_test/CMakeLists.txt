@@ -10,7 +10,14 @@ get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOL
 add_executable(test_vsf_test
     test_vsf_test.c
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_proto.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_persist.c"
     "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_shell.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_cli.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_port_stdio.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_spec_runner.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_spec_validate.c"
+    "${VSF_ROOT}/source/component/test/vsf_test/vsf_spec_seq.c"
 )
 target_include_directories(test_vsf_test PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
