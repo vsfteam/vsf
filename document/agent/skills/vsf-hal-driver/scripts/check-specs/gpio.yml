@@ -19,10 +19,13 @@ isr_t: vsf_gpio_exti_isr_handler_t
 source:
   struct_pattern: "typedef\\s+struct\\s+\\w*.*_gpio_t"
   required_apis:
-    - gpio_set
-    - gpio_clear
     - gpio_read
     - gpio_port_config_pins
+  required_api_groups:
+    - name: gpio output (gpio_write or gpio_set + gpio_clear)
+      any_of:
+        - [gpio_write]
+        - [gpio_set, gpio_clear]
   lifecycle_apis:
     - gpio_init
     - gpio_fini

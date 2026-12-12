@@ -1,0 +1,42 @@
+periph: dma
+api_prefix: dma
+guard: VSF_HAL_USE_DMA
+template_include: vsf_template_dma.h
+irq_mask_t: vsf_dma_irq_mask_t
+required_irq_bits:
+  - CPL
+  - ERROR
+warn_irq_bits:
+  - HALF_CPL
+required_modes: []
+warn_modes:
+  - VSF_DMA_MEMORY_TO_MEMORY
+  - VSF_DMA_MEMORY_TO_PERIPHERAL
+  - VSF_DMA_PERIPHERAL_TO_MEMORY
+  - VSF_DMA_SRC_ADDR_INCREMENT
+  - VSF_DMA_DST_ADDR_INCREMENT
+isr_t: vsf_dma_isr_t
+source:
+  struct_pattern: "typedef\\s+struct\\s+\\w*.*_dma_t"
+  required_apis:
+    - dma_init
+    - dma_fini
+    - dma_channel_acquire
+    - dma_channel_release
+    - dma_channel_config
+    - dma_channel_start
+    - dma_channel_cancel
+    - dma_channel_get_transferred_count
+  lifecycle_apis:
+    - dma_get_configuration
+    - dma_capability
+    - dma_channel_get_configuration
+    - dma_channel_status
+    - dma_channel_sg_config_desc
+    - dma_channel_sg_start
+    - dma_ctrl
+  imp_lv0: VSF_DMA_CFG_IMP_LV0
+  template_inc: dma_template.inc
+  prefix_macros:
+    - VSF_DMA_CFG_IMP_PREFIX
+    - VSF_DMA_CFG_IMP_UPCASE_PREFIX

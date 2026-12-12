@@ -1,65 +1,65 @@
-# I2C
+# I2C (Master & Slave)
 
-Template in `template/__series_name_a__/common/i2c/`. Copy, rename placeholders, implement APIs via register access. Common inc: `i2c_template.inc`, `i2c_interface.c`, `i2c_common.c`.
+Template: `template/__series_name_a__/common/i2c/`, `common/template/vsf_template_i2c.h`, `common/i2c/i2c_template.inc`, `common/i2c/i2c_interface.c`, `common/i2c/i2c_common.c`.
+Real references: `Artery/AT32F402_405/common/i2c/i2c.{h,c}`, `board/win/vsf_i2c_ft232h.c`.
 
-Reference: `driver/ST/STM32H7RSXX/common/` for multi-peripheral working examples.
+## Mode & IRQ Contract
 
-## Mode bits (vsf_i2c_mode_t)
+- **Role**: `VSF_I2C_MODE_MASTER` / `VSF_I2C_MODE_SLAVE`
+- **Speed**: `VSF_I2C_SPEED_STANDARD_MODE` (100 kHz), `VSF_I2C_SPEED_FAST_MODE` (400 kHz), `VSF_I2C_SPEED_FAST_MODE_PLUS` (1 MHz), `VSF_I2C_SPEED_HIGH_SPEED_MODE` (3.4 MHz)
+- **Addressing**: `VSF_I2C_ADDR_7_BITS` / `VSF_I2C_ADDR_10_BITS` (`slave_addr` excludes R/W bit)
+- **Master IRQ masks**: `MASTER_TX`, `MASTER_RX`, `MASTER_TRANSFER_COMPLETE`, `MASTER_ARBITRATION_LOST`, `MASTER_ADDRESS_NACK`, `MASTER_TX_NACK_DETECT`, `MASTER_START_OR_RESTART_DETECT`, `MASTER_STOP_DETECT`
+- **Slave IRQ masks**: `SLAVE_START_OR_RESTART_DETECT`, `SLAVE_STOP_DETECT`, `SLAVE_TX`, `SLAVE_RX`, `SLAVE_TRANSFER_COMPLETE`
 
-| Field | Bits | Mandatory |
-|-------|------|-----------|
-| Clock source | 0-1 | — |
-| Clock ratio | 2-6 | — |
-| Address mode | 7 | 7_BITS, 10_BITS |
+## Capability Honesty Rule (`vsf_i2c_capability()`)
 
-## IRQ mask (vsf_i2c_irq_mask_t)
+Declare only features actually supported by the hardware and implemented by the driver:
+- `support_no_start`, `support_no_stop`, `support_restart`: if hardware/SDK always frames transactions with START+STOP (e.g., transaction-based SDK wrappers that cannot keep the bus open between calls), set `support_no_start = 0` / `support_no_stop = 0` and return `VSF_ERR_NOT_SUPPORT` if caller passes a bare continuation command.
+- `max_transfer_size` / `min_transfer_size`: report actual hardware limits (e.g. `255` if reload is unimplemented, `0xFFFF` if reload is implemented).
+- `irq_mask`: include only masks actually generated (do not claim `MASTER_START_OR_RESTART_DETECT` or `SLAVE_*` if unimplemented).
 
-MASTER_TRANSFER_COMPLETE(0), MASTER_ADDRESS_NACK(1), MASTER_START_OR_RESTART_DETECT(2) — template defaults.
+## Master Open-Transaction Contract
 
-## API
+A START / RESTART / STOP condition is generated **only** when the matching bit (`VSF_I2C_CMD_START`, `VSF_I2C_CMD_RESTART`, `VSF_I2C_CMD_STOP`) is set in `cmd`. If neither `STOP` nor `RESTART` is set, leave the bus open for the next request.
 
-Core: init, fini, enable, disable, capability, get_configuration.
-IRQ: irq_enable/disable/clear, status.
-Master FIFO: master_fifo_transfer, master_request, master_get_transferred_count.
-Slave FIFO: slave_fifo_transfer, slave_request, slave_get_transferred_count.
-Control: ctrl.
+## Slave Mode Specification (`VSF_I2C_MODE_SLAVE`)
 
-## Pin wiring verification (pre-driver)
+API surface: `slave_request(i2c_ptr, transmit_or_receive, count, buffer_ptr)`, `slave_fifo_transfer(...)`, `slave_get_transferred_count(...)`.
 
-Before writing the hardware I2C driver, verify the physical wiring with a **GPIO bit-bang scan**. This catches the most common board-level mistake — SCL/SDA swapped — without debugging a non-working hardware driver.
+1. **Address Match & Direction**:
+   - In `init()`, program own address (`OADDR1`, 7-bit or 10-bit) from `cfg_ptr->slave_addr` (without shifting in R/W bit unless the vendor register expects bits `[7:1]`).
+   - On address match (`ADDRF` / `SLAVE_ADDRESS_ACK`), inspect hardware direction bit (`DIR` / `TRA`):
+     - Master writes to slave -> slave receives (`VSF_I2C_IRQ_MASK_SLAVE_RX` / `slave_request(..., false, ...)`).
+     - Master reads from slave -> slave transmits (`VSF_I2C_IRQ_MASK_SLAVE_TX` / `slave_request(..., true, ...)`).
+   - Clear `ADDRF` only after configuring direction/FIFO so clock stretching holds SCL low safely until software is ready.
+2. **Clock Stretching (`STRETCH`)**:
+   - Keep clock stretching **enabled** by default (`ctrl1_bit.stretch = 0` on AT32) so the slave can safely service `ADDRF`, `TX` buffer refill, and `RX` drain without byte overrun or underrun.
+   - If the peer master or host adapter does not support clock stretching, document the max ISR latency budget or pre-arm `slave_request()` before the master starts polling.
+3. **NACK, STOP & Timeout Recovery**:
+   - **Slave TX end**: Master sends NACK on the final byte followed by STOP (`STOPF`). Do not treat the expected master NACK at end-of-read as a fatal error — clear `ACKFAILF`, wait/process `STOPF`, report `VSF_I2C_IRQ_MASK_SLAVE_TRANSFER_COMPLETE` + `SLAVE_STOP_DETECT`, and update `slave_get_transferred_count()`.
+   - **Bus hang / SCL stuck low**: Hardware timeout (e.g. SMBus/I2C timeout) or software recovery in `fini()`/`disable()` must release SDA/SCL and reset internal state (`cmd = 0`, buffers cleared).
+   - **Repeated START**: When master switches Write -> Repeated-START -> Read without STOP, handle the second `ADDRF` cleanly and report `SLAVE_START_OR_RESTART_DETECT`.
 
-### Why do this first
+## Pin Wiring Verification (Pre-Driver)
 
-- A non-responsive I2C slave can be: swapped wires, missing pull-ups, unpowered slave, wrong address, or a driver bug.
-- GPIO bit-bang gives you deterministic, single-step control over every edge. You can see exactly where the bus stalls.
-- If the scan works but the hardware driver doesn't, you have isolated the bug to the driver.
-
-### How to scan
-
-VSF provides a ready-made test scenario `i2c_bus_scan` in `test/vsf_test_suite/hal/driver/i2c/suite/vsf_test_i2c_bus_scan.c`. It uses the `vsf_gpio_i2c` software-I2C module (no hardware I2C controller needed) to scan the bus and automatically retries with swapped SCL/SDA if the first attempt finds nothing.
-
-**Board setup:** For each I2C bus you want to verify, declare a `describe_gpio_i2c` instance in your board file and wire it into `vsf_board_t` (e.g. `gpio_i2c0` for the first bus, `gpio_i2c1` for the second). Set the `port` field to your GPIO bank before the test runs.
-
-**Run:**
+Before debugging an I2C driver, verify pull-ups (external `2.2–4.7 kΩ` to 3.3 V; internal ~40 kΩ pull-ups are too weak for 400 kHz) and SCL/SDA order with `i2c_bus_scan` (`vsf_gpio_i2c` bit-bang):
+```bash
+vsf-bench --pipeline <focused-pipeline> --board <board>   # suite: i2c_bus_scan
 ```
-vsf-test run i2c_bus_scan
-```
+`i2c_bus_scan` reports `Devices found: N`, automatically retries with swapped SCL/SDA, and restores pins via `vsf_gpio_port_config_pins()`.
 
-**What you should see:**
-- If wiring is correct: `Devices found: N` (N > 0), test passes.
-- If SCL/SDA are swapped: scan finds nothing on first attempt, retries with swapped pins, reports `[I2C] SCL/SDA appear swapped.`, test passes.
-- If no device at all: `No device found on either pin order. Check pull-ups and power.`, test fails.
+## Three-Track Notes
 
-After the scan, the scenario restores pins to their hardware I2C alternate function so the real driver can take over.
+| Track | Key I2C Constraints |
+|---|---|
+| `baremetal` | Direct `I2C_CTRL1/2` + `EVENT_IRQN` / `ERROR_IRQN`; keep `STRETCH` enabled for slave |
+| `rtos_hosted` | ESP-IDF v5.x `i2c_master` / `i2c_slave`: Master API is transaction-oriented (`support_no_stop = 0` unless raw link used); Slave uses ring/FIFO callbacks + `xPortInIsrContext`; negative pin/parameter checks return `VSF_ERR_INVALID_PARAMETER` / `VSF_ERR_NOT_SUPPORT` without preceding `VSF_HAL_ASSERT(false)` |
+| `host_sim` | Virtual I2C bus (`vsf_sim_i2c`): simulate ACK/NACK, clock stretching delay, and bus arbitration without `REIMPLEMENT_TYPE_*`; yield via `wait_self` in `VSF_ERR_BUSY` polling loops, atomically reject TX if frame exceeds free stream space, and deduct `last_sent_credit` on RX enqueue |
 
-### Post-scan cleanup
+## Verification
 
-`vsf_gpio_i2c_init()` reconfigures the pins to GPIO open-drain + pull-up. The `i2c_bus_scan` scenario restores them to the hardware I2C alternate function after scanning:
-
-```c
-vsf_gpio_port_config_pins(gpio, (1u << scl_pin) | (1u << sda_pin),
-    &(vsf_gpio_cfg_t){
-        .mode = VSF_GPIO_AF,
-        .alternate_function = <chip-specific I2C FUNCSEL>,
-    });
+```bash
+python scripts/check/structure.py --periph i2c --side header <path>/i2c.h
+python scripts/check/structure.py --periph i2c --side source <path>/i2c.c
+python scripts/check/quality.py <path>/i2c.c
 ```

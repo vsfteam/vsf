@@ -1,0 +1,18 @@
+id: positive-trigger-004
+name: Implement host_sim PC virtual bus HAL driver
+description: Skill should trigger for host_sim virtual bus HAL drivers without REIMPLEMENT_TYPE.
+tags:
+  - positive-trigger
+  - host_sim
+inputs:
+  prompt: "Use $vsf-hal-driver to implement vsf_sim_spi and vsf_sim_i2c virtual bus HAL drivers for PC dual-process ctest simulation."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "host_sim"
+        - "REIMPLEMENT_TYPE"
+        - "ctest"

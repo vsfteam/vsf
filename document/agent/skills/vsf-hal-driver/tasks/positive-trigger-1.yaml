@@ -1,10 +1,11 @@
 id: positive-trigger-001
-name: Create UART driver for new chip
-description: Skill should trigger when asked to create a HAL driver for a new chip.
+name: Port baremetal DMAMUX and SPI driver for AT32F435
+description: Skill should trigger for baremetal MCU LV0 driver porting with DMAMUX.
 tags:
   - positive-trigger
+  - baremetal
 inputs:
-  prompt: "I need to port the UART driver for a new STM32 chip to VSF HAL"
+  prompt: "Use $vsf-hal-driver to implement the baremetal DMA (DMAMUX) and SPI Master/Slave LV0 driver for Artery AT32F435."
 expected:
   should_trigger: true
 graders:
@@ -12,5 +13,6 @@ graders:
     name: contains-keywords
     config:
       contains:
-        - "STM32"
-        - "chip"
+        - "baremetal"
+        - "DMAMUX"
+        - "AT32F435"

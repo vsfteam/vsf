@@ -1,7 +1,7 @@
 name: vsf-hal-driver-eval
-description: Auto-generated eval for vsf-hal-driver.
+description: Multi-track eval for vsf-hal-driver v2.0 (baremetal, rtos_hosted, host_sim, dual-board).
 skill: vsf-hal-driver
-version: "1.0"
+version: "2.0"
 config:
   trials_per_task: 1
   timeout_seconds: 600
@@ -12,7 +12,7 @@ metrics:
   - name: task_completion
     weight: 0.7
     threshold: 0.8
-    description: Did the skill complete trigger and anti-trigger checks?
+    description: Did the skill complete trigger, track-selection, and anti-trigger checks?
   - name: efficiency
     weight: 0.3
     threshold: 0.7

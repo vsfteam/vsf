@@ -1,0 +1,17 @@
+id: negative-trigger-002
+name: LV1 framework crash or pinmux-only board edit
+description: Skill should NOT handle LV1/LV2 framework bugs or pinmux-only changes in vsf_board.c.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Change only the UART TX/RX pin numbers in board/at_start_f435/vsf_board.c and run vsf-bench."
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: omits-skill-keywords
+    config:
+      not_contains:
+        - "IMP_LV0"
+        - "REIMPLEMENT_TYPE"
+        - "DMAMUX"

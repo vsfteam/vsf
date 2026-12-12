@@ -7,12 +7,19 @@ required_irq_bits: []
 warn_irq_bits:
   - TX
   - RX
+  - TX_CPL
+  - RX_CPL
+  - RX_OVERFLOW_ERR
 required_modes: []
 warn_modes:
+  - VSF_SPI_MASTER
+  - VSF_SPI_SLAVE
   - VSF_SPI_MODE_0
   - VSF_SPI_MODE_1
   - VSF_SPI_MODE_2
   - VSF_SPI_MODE_3
+  - VSF_SPI_CS_SOFTWARE_MODE
+  - VSF_SPI_CS_HARDWARE_MODE
   - VSF_SPI_DATASIZE_8
   - VSF_SPI_DATASIZE_16
   - VSF_SPI_MSB_FIRST
@@ -27,6 +34,13 @@ source:
     - spi_disable
     - spi_irq_enable
     - spi_irq_disable
+  lifecycle_apis:
+    - spi_get_configuration
+    - spi_cs_active
+    - spi_cs_inactive
+    - spi_cancel_transfer
+    - spi_get_transferred_count
+    - spi_ctrl
   optional_api_groups:
     - name: transfer
       apis:

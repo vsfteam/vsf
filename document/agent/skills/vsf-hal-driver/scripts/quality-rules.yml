@@ -1,19 +1,24 @@
-# VSF HAL driver quality rules — pattern-based checks.
+# VSF HAL driver quality rules — pattern-based checks (multi-track aware).
 #
 # YAML schema:
 #   id:                  rule identifier, used for inline suppression
 #                        `// quality: allow-<id>`
+#   arch_types:          optional list of tracks: baremetal, rtos_hosted, host_sim, or all
+#                        (defaults to all when omitted)
+#   severity:            optional 'error' (default) or 'warn'
 #   patterns:            list of regex patterns — finding fires if ANY match
 #   skip_in_imp_lv0:     if true (default), skip lines inside IMP_LV0 macro
 #                        definition blocks
 #   message:             one-line description of the violation
-#   reference:           optional pointer to REFERENCE.md section
+#   reference:           optional pointer to modules/reference.md or tracks.md section
 
 rules:
+  # ── Baremetal-only rules ──
   - id: hardcoded-instance-name
+    arch_types: [baremetal]
     node_type: identifier
     patterns:
-      - '^VSF_HW_[A-Z]+\d+_(?!(?:SIZE|SECTOR_SIZE|PAGE_SIZE|BLOCK_SIZE|XIP_BASE|SECTOR_NUM|CHANNEL_NUM|CHANNEL_COUNT|PER_INSTANCE)$)[A-Z_]+$'
+      - '^VSF_HW_[A-Z]+\d+_(?!(?:SIZE|SECTOR_SIZE|PAGE_SIZE|BLOCK_SIZE|XIP_BASE|SECTOR_NUM|CHANNEL_NUM|CHANNEL_COUNT|PER_INSTANCE|MAX_TRANSFER_COUNT)$)[A-Z_]+$'
     skip_in_imp_lv0: true
     message: >-
       per-instance literal (VSF_HW_<P><N>_*) outside IMP_LV0 —
@@ -21,6 +26,7 @@ rules:
     reference: Per-instance parameterization in device.h
 
   - id: instance-index-branch
+    arch_types: [baremetal]
     patterns:
       - '\bif\s*\(\s*\w*(?:idx|index|inst|instance)\w*\s*==\s*\d'
       - '\bswitch\s*\(\s*\w*(?:idx|index|inst|instance)\w*\s*\)'
@@ -32,6 +38,7 @@ rules:
     reference: Per-instance parameterization in device.h
 
   - id: hardcoded-irq
+    arch_types: [baremetal]
     node_type: identifier
     patterns:
       - '^(?!VSF_HW_)[A-Z][A-Za-z0-9_]*_(?:IRQn|IRQHandler)$'
@@ -42,28 +49,78 @@ rules:
     reference: Per-instance parameterization in device.h
 
   - id: hardcoded-reset
+    arch_types: [baremetal]
     node_type: identifier
     patterns:
       - '^RESETS_RESET_[A-Z][A-Z0-9_]*_(?:LSB|MSB|BITS|MASK|RESET|ACCESS)$'
       - '^(?:RESET|RST)_[A-Z]+\d+$'
       - '^(?:RESET|RST)_(?:ADC|BUSCTRL|DMA|JTAG|PWM|RTC|SYSCFG|SYSINFO|TBMAN|TIMER|USBCTRL|PLL_SYS|PLL_USB|IO_BANK\d|IO_QSPI|PADS_BANK\d|PADS_QSPI)$'
+      - '^CRM_[A-Z0-9_]+_PERIPH_RESET$'
     skip_in_imp_lv0: true
     message: >-
       literal reset bit / register — pass it through as a per-instance
-      macro (VSF_HW_<P><N>_RST_BIT)
+      macro (VSF_HW_<P><N>_RST_BIT / VSF_HW_<P><N>_RST)
     reference: Per-instance parameterization in device.h
 
   - id: hardcoded-clock
+    arch_types: [baremetal]
     node_type: identifier
     patterns:
       - '^(?:CLK|CLOCK)_[A-Z]+\d+$'
       - '^RCC_[A-Z0-9_]*EN$'
+      - '^CRM_[A-Z0-9_]+_PERIPH_CLOCK$'
+      - '^DMAMUX_DMAREQ_ID_[A-Z0-9_]+$'
     skip_in_imp_lv0: true
     message: >-
-      literal clock gate — parameterize as a per-instance macro
-      (VSF_HW_<P><N>_CLK_BIT or similar)
+      literal clock gate or DMAMUX request ID — parameterize as a per-instance
+      macro in device.h (VSF_HW_<P><N>_CLK_BIT / _TX_DMA_REQUEST)
     reference: Per-instance parameterization in device.h
 
+  # ── RTOS-hosted rules ──
+  - id: rtos-baremetal-nvic
+    arch_types: [rtos_hosted]
+    node_type: identifier
+    patterns:
+      - '^NVIC_(?:EnableIRQ|DisableIRQ|SetPriority|GetPriority|ClearPendingIRQ|SetPendingIRQ)$'
+    skip_in_imp_lv0: false
+    message: >-
+      baremetal CMSIS NVIC_* call in rtos_hosted driver —
+      delegate interrupt management to the RTOS/SDK driver
+    reference: Track B (rtos_hosted)
+
+  - id: rtos-baremetal-rcc
+    arch_types: [rtos_hosted]
+    patterns:
+      - '\b(?:RCC|CRM|reset_hw|resets_hw|clock_hw)\s*->'
+    skip_in_imp_lv0: false
+    message: >-
+      baremetal RCC/CRM/reset_hw register access in rtos_hosted driver —
+      use vendor SDK clock/peripheral APIs
+    reference: Track B (rtos_hosted)
+
+  # ── Host-simulation rules ──
+  - id: host-sim-reimplement-type
+    arch_types: [host_sim]
+    patterns:
+      - '^\s*#\s*define\s+VSF_[A-Z0-9_]+_CFG_REIMPLEMENT_TYPE_[A-Z0-9_]+\s+ENABLED\b'
+    skip_in_imp_lv0: false
+    message: >-
+      host_sim / emulated drivers must NOT enable VSF_*_CFG_REIMPLEMENT_TYPE_* —
+      use standard VSF template types directly
+    reference: Track C (host_sim)
+
+  - id: host-sim-hw-register-access
+    arch_types: [host_sim]
+    patterns:
+      - '\bNVIC_(?:EnableIRQ|DisableIRQ|SetPriority|ClearPendingIRQ)\s*\('
+      - '\b__IO\s+uint(?:8|16|32)_t\b'
+    skip_in_imp_lv0: false
+    message: >-
+      baremetal NVIC or MMIO register assumption in host_sim driver —
+      host_sim must have zero hardware register dependencies
+    reference: Track C (host_sim)
+
+  # ── Universal rules (all tracks) ──
   - id: missing-vsf-mconnect
     patterns:
       - '\b(?:vsf_err_t|fsm_rt_t|void|uint\w+_t|int\w+_t|bool|vsf_\w+)\s+vsf_hw_[a-z]+_[a-z_]+\s*\('
@@ -106,3 +163,25 @@ rules:
       magic number in count bound — use
       VSF_HW_<PERIPH>_CHANNEL_COUNT or similar
     reference: 'Convention 13: No magic numbers'
+
+  - id: honest-capability-all-ones
+    severity: warn
+    patterns:
+      - '\.irq_mask\s*=\s*(?:0x[Ff]{8}|~0(?:[Uu][Ll]*)?)\b'
+    skip_in_imp_lv0: false
+    message: >-
+      suspicious all-ones irq_mask in capability — declare only interrupts
+      the hardware/track actually supports
+    reference: Honest capability declaration
+
+  - id: magic-reg-shift
+    severity: warn
+    patterns:
+      - '<<\s*(?:[3-9]|1[0-57-9]|2\d|3[01])[uUlL]*\b'
+      - '\b0x[0-9A-Fa-f]+[uUlL]*\s*<<\s*\('
+    skip_in_imp_lv0: true
+    skip_in_define: true
+    message: >-
+      raw numeric register bit-shift outside named #define —
+      extract register field masks/shifts into named macros
+    reference: Macro prefix convention
