@@ -6,9 +6,7 @@ on:
     paths:
       - 'source/hal/**'
       - 'source/component/av/audio/**'
-      - 'test/quint/**'
-      - 'test/spec_regress/**'
-      - 'test/module/hal/driver/common/**'
+      - 'test/spec/**'
       - 'test/module/hal/common_regression/**'
       - '.github/workflows/spec-quint-smoke.yml'
   pull_request:
@@ -16,9 +14,7 @@ on:
     paths:
       - 'source/hal/**'
       - 'source/component/av/audio/**'
-      - 'test/quint/**'
-      - 'test/spec_regress/**'
-      - 'test/module/hal/driver/common/**'
+      - 'test/spec/**'
       - 'test/module/hal/common_regression/**'
       - '.github/workflows/spec-quint-smoke.yml'
   workflow_dispatch:
@@ -51,58 +47,58 @@ jobs:
       - name: Install Quint
         run: npm install -g @informalsystems/quint@0.35.0
 
-      - name: Typecheck all Quint specs under test/quint/
+      - name: Typecheck all Quint specs under test/spec/quint/
         run: |
           set -e
           count=0
-          for f in $(find test/quint -name '*.qnt' | sort); do
+          for f in $(find test/spec/quint -name '*.qnt' | sort); do
             echo "Typechecking $f"
             quint typecheck "$f"
             count=$((count + 1))
           done
           echo "Typechecked $count Quint spec files successfully."
 
-      - name: Validate spec_regress manifests
+      - name: Validate spec manifests
         run: |
-          for m in test/spec_regress/*.yml; do
+          for m in test/spec/manifests/*.yml; do
             echo "Validating $m"
-            python3 test/spec_regress/spec_regress.py "$m" --repo-root . --list > /dev/null
+            python3 test/spec/scripts/spec_regress.py "$m" --repo-root . --list > /dev/null
           done
-          python3 test/spec_regress/spec_regress.py test/spec_regress/hal.yml \
+          python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml \
             --repo-root . \
-            --only-file test/spec_regress/hal_smoke.txt \
+            --only-file test/spec/manifests/hal_smoke.txt \
             --list > /dev/null
-          python3 test/spec_regress/spec_regress.py test/spec_regress/component.yml \
+          python3 test/spec/scripts/spec_regress.py test/spec/manifests/component.yml \
             --repo-root . \
-            --only-file test/spec_regress/component_smoke.txt \
+            --only-file test/spec/manifests/component_smoke.txt \
             --list > /dev/null
 
       - name: Run PR TLC smoke (positive + representative mutations)
         run: |
-          python3 test/spec_regress/spec_regress.py test/spec_regress/hal.yml \
+          python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml \
             --repo-root . \
             --log-dir build/spec_regress_logs \
             --timeout 180 \
-            --only-file test/spec_regress/hal_smoke.txt
-          python3 test/spec_regress/spec_regress.py test/spec_regress/component.yml \
+            --only-file test/spec/manifests/hal_smoke.txt
+          python3 test/spec/scripts/spec_regress.py test/spec/manifests/component.yml \
             --repo-root . \
             --log-dir build/spec_regress_component_logs \
             --timeout 180 \
-            --only-file test/spec_regress/component_smoke.txt
+            --only-file test/spec/manifests/component_smoke.txt
 
       - name: Build C driver ITF replay harness (ASan + UBSan)
         run: |
           cmake -G Ninja \
             -DCMAKE_C_COMPILER=clang \
             -DVSF_HAL_TEST_SANITIZERS=ON \
-            -S test/module/hal/driver/common \
+            -S test/spec/diff/hal \
             -B build/itf_replay
           cmake --build build/itf_replay --target vsf_mrequest_i2c_itf_replay -j $(nproc)
 
       - name: Replay Quint ITF traces against real C driver
         run: |
-          python3 test/spec_regress/itf_replay.py \
-            --spec test/quint/hal/i2c/mrequest_i2c.qnt \
+          python3 test/spec/scripts/itf_replay.py \
+            --spec test/spec/quint/hal/i2c/mrequest_i2c.qnt \
             --main mrequest_i2c_fixed \
             --replay-bin build/itf_replay/vsf_mrequest_i2c_itf_replay \
             --traces 10 \

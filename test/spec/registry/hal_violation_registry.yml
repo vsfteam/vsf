@@ -1,0 +1,1839 @@
+version: 1
+anchor_commit: 41484348d
+anchor_manifest: test/spec/manifests/hal.yml
+total_entries: 182
+tier_summary:
+  periph_contract_conc: 84
+  debug_stream: 2
+  common_wrapper: 61
+  cortex_m_systimer: 2
+  sdio_swi_usb_rng: 33
+oracle_summary:
+  mutant_detect: 170
+  liveness_ce: 4
+  reach_witness: 8
+entries:
+- id: hal_i2c_mut1_spurious_stop
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut1_spurious_stop
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut1_spurious_stop)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut2_dual_cpl_err
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut2_dual_cpl_err
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut2_dual_cpl_err)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut3_count_exceeds
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut3_count_exceeds
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut3_count_exceeds)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut4_leak_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut4_leak_buf
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut4_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut5_tx_nack_zero
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut5_tx_nack_zero
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut5_tx_nack_zero)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut6_enable_uninit
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut6_enable_uninit
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut6_enable_uninit)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut7_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut7_unmasked_cb
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut7_unmasked_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut8_no_needstart_err
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut8_no_needstart_err
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut8_no_needstart_err)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut9_req_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut9_req_disabled
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut9_req_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2c_mut10_partial_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/i2c_master_contract.qnt
+  main: i2c_mut10_partial_cpl
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (i2c_mut10_partial_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usart_mut1_req_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/usart_contract.qnt
+  main: usart_mut1_req_disabled
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (usart_mut1_req_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usart_mut2_early_tx_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/usart_contract.qnt
+  main: usart_mut2_early_tx_cpl
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (usart_mut2_early_tx_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usart_mut3_tx_count_overflow
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/usart_contract.qnt
+  main: usart_mut3_tx_count_overflow
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (usart_mut3_tx_count_overflow)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usart_mut4_leak_tx_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/usart_contract.qnt
+  main: usart_mut4_leak_tx_buf
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (usart_mut4_leak_tx_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usart_mut5_unmasked_tx_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/usart_contract.qnt
+  main: usart_mut5_unmasked_tx_cpl
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (usart_mut5_unmasked_tx_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut1_req_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut1_req_disabled
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut1_req_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut2_early_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut2_early_cpl
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut2_early_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut3_count_overflow
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut3_count_overflow
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut3_count_overflow)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut4_leak_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut4_leak_buf
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut4_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut5_unmasked_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut5_unmasked_cpl
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut5_unmasked_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_spi_mut6_zero_count_on_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/spi_contract.qnt
+  main: spi_mut6_zero_count_on_cpl
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (spi_mut6_zero_count_on_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_mut1_req_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_mut1_req_disabled
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_mut1_req_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_mut2_early_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_mut2_early_cpl
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_mut2_early_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_mut3_leak_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_mut3_leak_buf
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_mut3_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_mut4_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_mut4_unmasked_cb
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_mut4_unmasked_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_prefix_fini_assert
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_prefix_legacy_fini_assert
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_prefix_legacy_fini_assert)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_prefix_stub_assert
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_contract.qnt
+  main: adc_prefix_legacy_stub_assert
+  property: invInductive
+  replay_domain: adc
+  stimulus: lifecycle/transfer/error-recovery stimulus on adc (adc_prefix_legacy_stub_assert)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_adc_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/adc/adc_conc.qnt
+  main: adc_conc_current
+  property: invAllConc
+  replay_domain: adc
+  stimulus: concurrent/ISR interleaving stimulus on adc (adc_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_dac_mut1_req_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_mut1_req_disabled
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_mut1_req_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_mut2_early_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_mut2_early_cpl
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_mut2_early_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_mut3_leak_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_mut3_leak_buf
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_mut3_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_mut4_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_mut4_unmasked_cb
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_mut4_unmasked_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_prefix_fini_assert
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_prefix_legacy_fini_assert
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_prefix_legacy_fini_assert)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_prefix_stub_assert
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_contract.qnt
+  main: dac_prefix_legacy_stub_assert
+  property: invInductive
+  replay_domain: dac
+  stimulus: lifecycle/transfer/error-recovery stimulus on dac (dac_prefix_legacy_stub_assert)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dac_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dac/dac_conc.qnt
+  main: dac_conc_current
+  property: invAllConc
+  replay_domain: dac
+  stimulus: concurrent/ISR interleaving stimulus on dac (dac_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_i2s_mut1_start_disabled
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_contract.qnt
+  main: i2s_mut1_start_disabled
+  property: invInductive
+  replay_domain: i2s
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2s (i2s_mut1_start_disabled)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2s_mut2_tx_fini_kills_rx
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_contract.qnt
+  main: i2s_mut2_tx_fini_kills_rx
+  property: invInductive
+  replay_domain: i2s
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2s (i2s_mut2_tx_fini_kills_rx)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2s_mut3_leak_tx_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_contract.qnt
+  main: i2s_mut3_leak_tx_buf
+  property: invInductive
+  replay_domain: i2s
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2s (i2s_mut3_leak_tx_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2s_mut4_no_half_toggle
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_contract.qnt
+  main: i2s_mut4_no_half_toggle
+  property: invInductive
+  replay_domain: i2s
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2s (i2s_mut4_no_half_toggle)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2s_prefix_fini_broken
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_contract.qnt
+  main: i2s_prefix_legacy_fini_broken
+  property: invInductive
+  replay_domain: i2s
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2s (i2s_prefix_legacy_fini_broken)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_i2s_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2s/i2s_conc.qnt
+  main: i2s_conc_current
+  property: invAllConc
+  replay_domain: i2s
+  stimulus: concurrent/ISR interleaving stimulus on i2s (i2s_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_flash_mut1_enable_uninit
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_contract.qnt
+  main: flash_mut1_enable_uninit
+  property: invInductive
+  replay_domain: flash
+  stimulus: lifecycle/transfer/error-recovery stimulus on flash (flash_mut1_enable_uninit)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_flash_mut2_write_without_erase
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_contract.qnt
+  main: flash_mut2_write_without_erase
+  property: invInductive
+  replay_domain: flash
+  stimulus: lifecycle/transfer/error-recovery stimulus on flash (flash_mut2_write_without_erase)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_flash_mut3_leak_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_contract.qnt
+  main: flash_mut3_leak_buf
+  property: invInductive
+  replay_domain: flash
+  stimulus: lifecycle/transfer/error-recovery stimulus on flash (flash_mut3_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_flash_mut4_busy_false
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_contract.qnt
+  main: flash_mut4_busy_false
+  property: invInductive
+  replay_domain: flash
+  stimulus: lifecycle/transfer/error-recovery stimulus on flash (flash_mut4_busy_false)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_flash_mut5_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_contract.qnt
+  main: flash_mut5_unmasked_cb
+  property: invInductive
+  replay_domain: flash
+  stimulus: lifecycle/transfer/error-recovery stimulus on flash (flash_mut5_unmasked_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_flash_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_conc.qnt
+  main: flash_conc_current
+  property: invAllConc
+  replay_domain: flash
+  stimulus: concurrent/ISR interleaving stimulus on flash (flash_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_eth_mut1_enable_uninit
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_contract.qnt
+  main: eth_mut1_enable_uninit
+  property: invInductive
+  replay_domain: eth
+  stimulus: lifecycle/transfer/error-recovery stimulus on eth (eth_mut1_enable_uninit)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_eth_mut2_leak_tx_buf
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_contract.qnt
+  main: eth_mut2_leak_tx_buf
+  property: invInductive
+  replay_domain: eth
+  stimulus: lifecycle/transfer/error-recovery stimulus on eth (eth_mut2_leak_tx_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_eth_mut3_unmasked_tx_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_contract.qnt
+  main: eth_mut3_unmasked_tx_cb
+  property: invInductive
+  replay_domain: eth
+  stimulus: lifecycle/transfer/error-recovery stimulus on eth (eth_mut3_unmasked_tx_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_eth_mut4_rx_avail_false
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_contract.qnt
+  main: eth_mut4_rx_avail_false
+  property: invInductive
+  replay_domain: eth
+  stimulus: lifecycle/transfer/error-recovery stimulus on eth (eth_mut4_rx_avail_false)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_eth_prefix_irq_clear_broken
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_contract.qnt
+  main: eth_prefix_legacy_irq_clear_broken
+  property: invInductive
+  replay_domain: eth
+  stimulus: lifecycle/transfer/error-recovery stimulus on eth (eth_prefix_legacy_irq_clear_broken)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_eth_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/eth/eth_conc.qnt
+  main: eth_conc_current
+  property: invAllConc
+  replay_domain: eth
+  stimulus: concurrent/ISR interleaving stimulus on eth (eth_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_dma_mut1_double_acquire
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dma/dma_contract.qnt
+  main: dma_mut1_double_acquire
+  property: invInductive
+  replay_domain: dma
+  stimulus: lifecycle/transfer/error-recovery stimulus on dma (dma_mut1_double_acquire)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dma_mut2_start_busy_overwrite
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dma/dma_contract.qnt
+  main: dma_mut2_start_busy_overwrite
+  property: invInductive
+  replay_domain: dma
+  stimulus: lifecycle/transfer/error-recovery stimulus on dma (dma_mut2_start_busy_overwrite)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dma_mut3_count_kept_after_cpl
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dma/dma_contract.qnt
+  main: dma_mut3_count_kept_after_cpl
+  property: invInductive
+  replay_domain: dma
+  stimulus: lifecycle/transfer/error-recovery stimulus on dma (dma_mut3_count_kept_after_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dma_mut4_status_always_idle
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dma/dma_contract.qnt
+  main: dma_mut4_status_always_idle
+  property: invInductive
+  replay_domain: dma
+  stimulus: lifecycle/transfer/error-recovery stimulus on dma (dma_mut4_status_always_idle)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_dma_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/dma/dma_conc.qnt
+  main: dma_conc_current_unprot
+  property: invAllConc
+  replay_domain: dma
+  stimulus: concurrent/ISR interleaving stimulus on dma (dma_conc_current_unprot)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_timer_live
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: liveness_ce
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_liveness_probe
+  property: temporal:propTimerOverflows
+  replay_domain: timer
+  stimulus: loop/progress stimulus on timer (timer_liveness_probe) with bounded fairness / deadline window
+  observable_assertion: liveness/deadline property temporal:propTimerOverflows violated under mutant; passes on baseline within bounded loop
+- id: hal_timer_mut1_oneshot_not_stopped
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_mut1_oneshot_not_stopped
+  property: invInductive
+  replay_domain: timer
+  stimulus: lifecycle/transfer/error-recovery stimulus on timer (timer_mut1_oneshot_not_stopped)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_timer_mut2_req_overrun
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_mut2_req_overrun
+  property: invInductive
+  replay_domain: timer
+  stimulus: lifecycle/transfer/error-recovery stimulus on timer (timer_mut2_req_overrun)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_timer_mut3_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_mut3_unmasked_cb
+  property: invInductive
+  replay_domain: timer
+  stimulus: lifecycle/transfer/error-recovery stimulus on timer (timer_mut3_unmasked_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_timer_mut4_disable_leak_req
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_mut4_disable_leak_req
+  property: invInductive
+  replay_domain: timer
+  stimulus: lifecycle/transfer/error-recovery stimulus on timer (timer_mut4_disable_leak_req)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_timer_mut5_setperiod_counter_exceeds
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/timer/timer_contract.qnt
+  main: timer_mut5_setperiod_counter_exceeds
+  property: invInductive
+  replay_domain: timer
+  stimulus: lifecycle/transfer/error-recovery stimulus on timer (timer_mut5_setperiod_counter_exceeds)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_pwm_mut1_no_peer_check
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_mut1_no_peer_check
+  property: invInductive
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_mut1_no_peer_check)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_pwm_mut2_no_autostart
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_mut2_no_autostart
+  property: invInductive
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_mut2_no_autostart)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_pwm_mut3_fini_leak
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_mut3_fini_leak
+  property: invInductive
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_mut3_fini_leak)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_pwm_prefix_unitconv
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_current_unitconv
+  property: invUnitConversion
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_current_unitconv)
+  observable_assertion: mutant backend fails assertion (invUnitConversion); baseline backend passes
+- id: hal_pwm_prefix_fini_assert
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_prefix_fini_assert
+  property: invB1Lifecycle
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_prefix_fini_assert)
+  observable_assertion: mutant backend fails assertion (invB1Lifecycle); baseline backend passes
+- id: hal_pwm_prefix_zero_freq
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_prefix_zero_freq
+  property: invUnitConversion
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_prefix_zero_freq)
+  observable_assertion: mutant backend fails assertion (invUnitConversion); baseline backend passes
+- id: hal_pwm_prefix_drop_isr
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_contract.qnt
+  main: pwm_prefix_drop_isr
+  property: invIsrForward
+  replay_domain: pwm
+  stimulus: lifecycle/transfer/error-recovery stimulus on pwm (pwm_prefix_drop_isr)
+  observable_assertion: mutant backend fails assertion (invIsrForward); baseline backend passes
+- id: hal_pwm_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/pwm/pwm_conc.qnt
+  main: pwm_conc_current_unprot
+  property: invAllConc
+  replay_domain: pwm
+  stimulus: concurrent/ISR interleaving stimulus on pwm (pwm_conc_current_unprot)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_gpio_mut1_toggle_becomes_set
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_mut1_toggle_becomes_set
+  property: invInductive
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_mut1_toggle_becomes_set)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_gpio_mut2_write_ignores_mask
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_mut2_write_ignores_mask
+  property: invInductive
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_mut2_write_ignores_mask)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_gpio_mut3_dir_ignores_mask
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_mut3_dir_ignores_mask
+  property: invInductive
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_mut3_dir_ignores_mask)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_gpio_mut4_oas_ignores_cap
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_mut4_oas_ignores_capability
+  property: invInductive
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_mut4_oas_ignores_capability)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_gpio_prefix_oas_assert_toggle
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_prefix_oas_assert_toggle
+  property: invOasCapRespected
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_prefix_oas_assert_toggle)
+  observable_assertion: mutant backend fails assertion (invOasCapRespected); baseline backend passes
+- id: hal_gpio_prefix_switch_dir_trunc
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_contract.qnt
+  main: gpio_prefix_switch_dir_trunc
+  property: invDirRef
+  replay_domain: gpio
+  stimulus: lifecycle/transfer/error-recovery stimulus on gpio (gpio_prefix_switch_dir_trunc)
+  observable_assertion: mutant backend fails assertion (invDirRef); baseline backend passes
+- id: hal_gpio_conc_current
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/gpio/gpio_conc.qnt
+  main: gpio_conc_current_rmw
+  property: invInductive
+  replay_domain: gpio
+  stimulus: concurrent/ISR interleaving stimulus on gpio (gpio_conc_current_rmw)
+  observable_assertion: baseline preserves invInductive; unprotected/mutant concurrency violates invInductive
+- id: hal_wdt_opt_disable_always_ok
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/wdt/wdt_contract.qnt
+  main: wdt_opt_disable_always_ok
+  property: invW3DisableTruthful
+  replay_domain: wdt
+  stimulus: lifecycle/transfer/error-recovery stimulus on wdt (wdt_opt_disable_always_ok)
+  observable_assertion: mutant backend fails assertion (invW3DisableTruthful); baseline backend passes
+- id: hal_wdt_mut1_enable_without_init
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/wdt/wdt_contract.qnt
+  main: wdt_mut1_enable_without_init
+  property: invInductive
+  replay_domain: wdt
+  stimulus: lifecycle/transfer/error-recovery stimulus on wdt (wdt_mut1_enable_without_init)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_wdt_mut2_feed_at_expiry
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/wdt/wdt_contract.qnt
+  main: wdt_mut2_feed_at_expiry
+  property: invInductive
+  replay_domain: wdt
+  stimulus: lifecycle/transfer/error-recovery stimulus on wdt (wdt_mut2_feed_at_expiry)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_wdt_mut3_disable_ignores_cap
+  tier: periph_contract_conc
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/wdt/wdt_contract.qnt
+  main: wdt_mut3_disable_ignores_capability
+  property: invInductive
+  replay_domain: wdt
+  stimulus: lifecycle/transfer/error-recovery stimulus on wdt (wdt_mut3_disable_ignores_capability)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_debug_stream_mut1_partial_write
+  tier: debug_stream
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+  main: dbg_mut1_partial_write
+  property: invInductive
+  replay_domain: debug_stream
+  stimulus: lifecycle/transfer/error-recovery stimulus on debug_stream (dbg_mut1_partial_write)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_debug_stream_mut2_data_len_nonzero
+  tier: debug_stream
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/debug_stream/debug_stream_contract.qnt
+  main: dbg_mut2_data_length_nonzero
+  property: invInductive
+  replay_domain: debug_stream
+  stimulus: lifecycle/transfer/error-recovery stimulus on debug_stream (dbg_mut2_data_length_nonzero)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_prefix_legacy_v1
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_prefix_legacy_v1
+  property: invNoQueueDeadlock
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_prefix_legacy_v1)
+  observable_assertion: mutant backend fails assertion (invNoQueueDeadlock); baseline backend passes
+- id: hal_mux_i2c_current_legacy_v2
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_current_legacy_v2
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_current_legacy_v2)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut1_no_internal_irq
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut1_no_internal_irq
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut1_no_internal_irq)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut2_no_release_on_stop
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut2_no_release_on_stop
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut2_no_release_on_stop)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut3_double_enqueue
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut3_double_enqueue
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut3_double_enqueue)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut4_queued_not_busy
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut4_queued_not_busy
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut4_queued_not_busy)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut5_zero_count_after_rel
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut5_zero_count_after_rel
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut5_zero_count_after_rel)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut6_queued_no_start
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut6_queued_no_start
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut6_queued_no_start)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut7_no_release_nak_nostop
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut7_no_release_nak_nostop
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut7_no_release_nak_nostop)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut8_unmasked_err_cb
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut8_unmasked_err_cb
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut8_unmasked_err_cb)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut9_foreign_irq_clear
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut9_foreign_irq_clear
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut9_foreign_irq_clear)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut10_stale_isr_target
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut10_stale_isr_target
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut10_stale_isr_target)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut11_fini_leaves_waiter
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut11_fini_leaves_waiter
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut11_fini_leaves_waiter)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_mut12_fini_no_handoff
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c.qnt
+  main: mux_mut12_fini_no_handoff
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mux_mut12_fini_no_handoff)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_i2c_conc_current
+  tier: common_wrapper
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/multiplex_i2c_conc.qnt
+  main: multiplex_i2c_conc_current
+  property: invAllConc
+  replay_domain: i2c
+  stimulus: concurrent/ISR interleaving stimulus on i2c (multiplex_i2c_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_mux_spi_current_autocs
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_current_autocs
+  property: invAllFixed
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_current_autocs)
+  observable_assertion: mutant backend fails assertion (invAllFixed); baseline backend passes
+- id: hal_mux_spi_current_softcs
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_current_softcs
+  property: invAllFixed
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_current_softcs)
+  observable_assertion: mutant backend fails assertion (invAllFixed); baseline backend passes
+- id: hal_mux_spi_bug_autocs_repeat
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_bug_autocs_repeat
+  property: invCsOwnerSafe
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_bug_autocs_repeat)
+  observable_assertion: mutant backend fails assertion (invCsOwnerSafe); baseline backend passes
+- id: hal_mux_spi_bug_reconf_irq
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_bug_reconf_irq
+  property: invNoDeadlock
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_bug_reconf_irq)
+  observable_assertion: mutant backend fails assertion (invNoDeadlock); baseline backend passes
+- id: hal_mux_spi_bug_softcs_mask
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_bug_softcs_mask
+  property: invCsOwnerSafe
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_bug_softcs_mask)
+  observable_assertion: mutant backend fails assertion (invCsOwnerSafe); baseline backend passes
+- id: hal_mux_spi_bug_stale_cpl
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/multiplex_spi.qnt
+  main: multiplex_spi_bug_stale_cpl
+  property: invNoStaleCpl
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (multiplex_spi_bug_stale_cpl)
+  observable_assertion: mutant backend fails assertion (invNoStaleCpl); baseline backend passes
+- id: hal_f2r_usart_current_raw
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_current_raw
+  property: invNoSpuriousIrq
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_current_raw)
+  observable_assertion: mutant backend fails assertion (invNoSpuriousIrq); baseline backend passes
+- id: hal_f2r_usart_mut1_no_disable_rx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut1_no_disable_rx_irq
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_mut1_no_disable_rx_irq)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_usart_mut2_cancel_rx_keeps_irq
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut2_cancel_rx_keeps_irq
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_mut2_cancel_rx_keeps_irq)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_usart_mut3_no_disable_tx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut3_no_disable_tx_irq
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_mut3_no_disable_tx_irq)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_usart_bug_fini_stale
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_bug_fini_stale
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_bug_fini_stale)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_usart_bug_irq_disable_active
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_bug_irq_disable_active
+  property: invInductive
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_bug_irq_disable_active)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_usart_conc_current
+  tier: common_wrapper
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart_conc.qnt
+  main: fifo2req_usart_conc_current
+  property: invAllConc
+  replay_domain: usart
+  stimulus: concurrent/ISR interleaving stimulus on usart (fifo2req_usart_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_f2r_usart_mut6_drop_last_rx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: liveness_ce
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut6_drop_last_rx
+  property: temporal:propF2rRxReadyCompletes
+  replay_domain: usart
+  stimulus: loop/progress stimulus on usart (fifo2req_mut6_drop_last_rx) with bounded fairness / deadline window
+  observable_assertion: liveness/deadline property temporal:propF2rRxReadyCompletes violated under mutant; passes on baseline within bounded loop
+- id: hal_f2r_usart_mut_rx_swap
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut_rx_swap
+  property: invRxDataAll
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_mut_rx_swap)
+  observable_assertion: mutant backend fails assertion (invRxDataAll); baseline backend passes
+- id: hal_f2r_usart_mut_rx_drop_last
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: liveness_ce
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut_rx_drop_last
+  property: temporal:propRxDataReadyCompletes
+  replay_domain: usart
+  stimulus: loop/progress stimulus on usart (fifo2req_mut_rx_drop_last) with bounded fairness / deadline window
+  observable_assertion: liveness/deadline property temporal:propRxDataReadyCompletes violated under mutant; passes on baseline within bounded
+    loop
+- id: hal_f2r_spi_current
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_current
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_current)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_mut1_no_disable_rx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_mut1_no_disable_rx
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_mut1_no_disable_rx)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_mut2_cancel_keeps_rx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_mut2_cancel_keeps_rx
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_mut2_cancel_keeps_rx)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_mut3_no_disable_tx
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_mut3_no_disable_tx
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_mut3_no_disable_tx)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_mut4_zero_count_on_cpl
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_mut4_zero_count_on_cpl
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_mut4_zero_count_on_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_bug_fini_stale
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_bug_fini_stale
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_bug_fini_stale)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_bug_non_cpl_masked
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi.qnt
+  main: fifo2req_spi_bug_non_cpl_masked
+  property: invInductive
+  replay_domain: spi
+  stimulus: lifecycle/transfer/error-recovery stimulus on spi (fifo2req_spi_bug_non_cpl_masked)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_f2r_spi_conc_current
+  tier: common_wrapper
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/spi/fifo2req_spi_conc.qnt
+  main: fifo2req_spi_conc_current
+  property: invAllConc
+  replay_domain: spi
+  stimulus: concurrent/ISR interleaving stimulus on spi (fifo2req_spi_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_exti_gpio_prefix
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/exti/exti_gpio.qnt
+  main: exti_gpio
+  property: invNoPartialCommit
+  replay_domain: exti
+  stimulus: lifecycle/transfer/error-recovery stimulus on exti (exti_gpio)
+  observable_assertion: mutant backend fails assertion (invNoPartialCommit); baseline backend passes
+- id: hal_exti_gpio_mut1_dispatch_null
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/exti/exti_gpio.qnt
+  main: eg_mut1_dispatch_ignores_null
+  property: invInductive
+  replay_domain: exti
+  stimulus: lifecycle/transfer/error-recovery stimulus on exti (eg_mut1_dispatch_ignores_null)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_exti_gpio_mut2_prio_mismatch
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/exti/exti_gpio.qnt
+  main: eg_mut2_prio_mismatch_accepted
+  property: invInductive
+  replay_domain: exti
+  stimulus: lifecycle/transfer/error-recovery stimulus on exti (eg_mut2_prio_mismatch_accepted)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_exti_gpio_mut3_config_no_rmw
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/exti/exti_gpio.qnt
+  main: eg_mut3_config_mode_no_rmw
+  property: invInductive
+  replay_domain: exti
+  stimulus: lifecycle/transfer/error-recovery stimulus on exti (eg_mut3_config_mode_no_rmw)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_exti_gpio_conc_current
+  tier: common_wrapper
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/exti/exti_gpio_conc.qnt
+  main: exti_gpio_conc_current
+  property: invAllConc
+  replay_domain: exti
+  stimulus: concurrent/ISR interleaving stimulus on exti (exti_gpio_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_mreq_i2c_prefix
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mrequest_i2c
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mrequest_i2c)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mreq_i2c_mut1_no_dimof_check
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_mut1_no_dimof_check
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_mut1_no_dimof_check)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mreq_i2c_mut2_no_memset
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_mut2_no_memset
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_mut2_no_memset)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mreq_i2c_mut3_unmasked_cpl
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_mut3_unmasked_cpl
+  property: invInductive
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_mut3_unmasked_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mreq_i2c_bug_zero_second
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_bug_zero_second
+  property: invZeroNoAlias
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_bug_zero_second)
+  observable_assertion: mutant backend fails assertion (invZeroNoAlias); baseline backend passes
+- id: hal_mreq_i2c_bug_fini_stale_irq
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_bug_fini_stale_irq
+  property: invUserIrqGate
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_bug_fini_stale_irq)
+  observable_assertion: mutant backend fails assertion (invUserIrqGate); baseline backend passes
+- id: hal_mreq_i2c_bug_tx_irq_leak
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_bug_tx_irq_leak
+  property: invUserIrqGate
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_bug_tx_irq_leak)
+  observable_assertion: mutant backend fails assertion (invUserIrqGate); baseline backend passes
+- id: hal_mreq_i2c_bug_irq_dis_cpl_busy
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_bug_irq_dis_cpl_busy
+  property: invWireOk
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_bug_irq_dis_cpl_busy)
+  observable_assertion: mutant backend fails assertion (invWireOk); baseline backend passes
+- id: hal_mreq_i2c_bug_seg2_reject_no_notify
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c.qnt
+  main: mreq_bug_seg2_reject_no_notify
+  property: invReqTerminal
+  replay_domain: i2c
+  stimulus: lifecycle/transfer/error-recovery stimulus on i2c (mreq_bug_seg2_reject_no_notify)
+  observable_assertion: mutant backend fails assertion (invReqTerminal); baseline backend passes
+- id: hal_flash_conc_mut_unmasked_cb
+  tier: periph_contract_conc
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/flash/flash_conc.qnt
+  main: flash_conc_mut_unmasked_cb
+  property: invNoUnmaskedCb
+  replay_domain: flash
+  stimulus: concurrent/ISR interleaving stimulus on flash (flash_conc_mut_unmasked_cb)
+  observable_assertion: baseline preserves invNoUnmaskedCb; unprotected/mutant concurrency violates invNoUnmaskedCb
+- id: hal_mreq_i2c_conc_current
+  tier: common_wrapper
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/i2c/mrequest_i2c_conc.qnt
+  main: mrequest_i2c_conc_current
+  property: invAllConc
+  replay_domain: i2c
+  stimulus: concurrent/ISR interleaving stimulus on i2c (mrequest_i2c_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_rtc_prefix
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rtc/rtc_common.qnt
+  main: rtc_common_spec
+  property: invInductive
+  replay_domain: rtc
+  stimulus: lifecycle/transfer/error-recovery stimulus on rtc (rtc_common_spec)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_rtc_mut1_mday_32
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rtc/rtc_common.qnt
+  main: rtc_mut1_mday_32
+  property: invMdayDomain
+  replay_domain: rtc
+  stimulus: lifecycle/transfer/error-recovery stimulus on rtc (rtc_mut1_mday_32)
+  observable_assertion: mutant backend fails assertion (invMdayDomain); baseline backend passes
+- id: hal_rtc_mut2_year_split_1970
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rtc/rtc_common.qnt
+  main: rtc_mut2_year_split_1970
+  property: invValidYearSplit
+  replay_domain: rtc
+  stimulus: lifecycle/transfer/error-recovery stimulus on rtc (rtc_mut2_year_split_1970)
+  observable_assertion: mutant backend fails assertion (invValidYearSplit); baseline backend passes
+- id: hal_f2r_usart_rx_cpl_witness
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_usart_rx_data
+  property: invNoRxCplDeliveredWitness
+  replay_domain: usart
+  stimulus: drive usart model fifo2req_usart_rx_data along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated invNoRxCplDeliveredWitness violated on fifo2req_usart_rx_data)
+- id: hal_f2r_usart_rx_canceled_witness
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_usart_rx_data
+  property: invNoRxCanceledWitness
+  replay_domain: usart
+  stimulus: drive usart model fifo2req_usart_rx_data along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated invNoRxCanceledWitness violated on fifo2req_usart_rx_data)
+- id: hal_f2r_usart_mut_rx_drop_cpl
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut_rx_drop_cpl
+  property: invRxDataCbAccounting
+  replay_domain: usart
+  stimulus: lifecycle/transfer/error-recovery stimulus on usart (fifo2req_mut_rx_drop_cpl)
+  observable_assertion: mutant backend fails assertion (invRxDataCbAccounting); baseline backend passes
+- id: hal_f2r_usart_mut_rx_drop_cpl_live
+  tier: common_wrapper
+  backend: pc_c_wrapper_mock
+  oracle_kind: liveness_ce
+  file: test/spec/quint/hal/usart/fifo2req_usart.qnt
+  main: fifo2req_mut_rx_drop_cpl
+  property: temporal:propRxDataReadyCompletes
+  replay_domain: usart
+  stimulus: loop/progress stimulus on usart (fifo2req_mut_rx_drop_cpl) with bounded fairness / deadline window
+  observable_assertion: liveness/deadline property temporal:propRxDataReadyCompletes violated under mutant; passes on baseline within bounded
+    loop
+- id: hal_cm_systimer_normal_mut_icsr_rmw
+  tier: cortex_m_systimer
+  backend: pc_reg_model_or_baremetal_timer
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+  main: cm_systimer_normal_mut_icsr_rmw
+  property: invNormalTimerExactClock
+  replay_domain: arch
+  stimulus: lifecycle/transfer/error-recovery stimulus on arch (cm_systimer_normal_mut_icsr_rmw)
+  observable_assertion: mutant backend fails assertion (invNormalTimerExactClock); baseline backend passes
+- id: hal_cm_systimer_tick_mut_nostart
+  tier: cortex_m_systimer
+  backend: pc_reg_model_or_baremetal_timer
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+  main: cm_systimer_tick_mut_nostart
+  property: invTickModeContract
+  replay_domain: arch
+  stimulus: lifecycle/transfer/error-recovery stimulus on arch (cm_systimer_tick_mut_nostart)
+  observable_assertion: mutant backend fails assertion (invTickModeContract); baseline backend passes
+- id: hal_sdio_mut1_req_uninit
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_contract.qnt
+  main: sdio_mut1_req_uninit
+  property: invInductive
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_mut1_req_uninit)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_sdio_mut2_data_before_resp
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_contract.qnt
+  main: sdio_mut2_data_before_resp
+  property: invInductive
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_mut2_data_before_resp)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_sdio_mut3_leak_buf
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_contract.qnt
+  main: sdio_mut3_leak_buf
+  property: invInductive
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_mut3_leak_buf)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_sdio_mut4_unaligned_data
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_contract.qnt
+  main: sdio_mut4_unaligned_data
+  property: invInductive
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_mut4_unaligned_data)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_sdio_probe_current_sdv2
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_current_sdv2
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_current_sdv2)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_current_mmc_cmd8
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_current_mmc_cmd8
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_current_mmc_cmd8)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_current_mmc_select
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_current_mmc_select
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_current_mmc_select)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_current_sd_8bit
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_current_sd_8bit
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_current_sd_8bit)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_mut1_mmc_cmd0
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_mut1_mmc_cmd0
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_mut1_mmc_cmd0)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_mut2_acmd_no_cmd55
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe.qnt
+  main: sdio_probe_mut2_acmd_no_cmd55
+  property: invAllProbeSafe
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_probe_mut2_acmd_no_cmd55)
+  observable_assertion: mutant backend fails assertion (invAllProbeSafe); baseline backend passes
+- id: hal_sdio_probe_conc_current
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_probe_conc.qnt
+  main: sdio_probe_conc_current
+  property: invAllConc
+  replay_domain: sdio
+  stimulus: concurrent/ISR interleaving stimulus on sdio (sdio_probe_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_swi_mut1_no_null_check
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_mut1_no_null_check
+  property: invInductive
+  replay_domain: swi
+  stimulus: lifecycle/transfer/error-recovery stimulus on swi (swi_mut1_no_null_check)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_swi_mut2_oob_silent_ok
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_mut2_oob_silent_ok
+  property: invInductive
+  replay_domain: swi
+  stimulus: lifecycle/transfer/error-recovery stimulus on swi (swi_mut2_oob_silent_ok)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_swi_wit_retrig_consume
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_contract
+  property: noWitSwiRetrigConsume
+  replay_domain: swi
+  stimulus: drive swi model swi_contract along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated noWitSwiRetrigConsume violated on swi_contract)
+- id: hal_swi_mut3_exit_clears_pend0
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_mut3_exit_clears_pend0
+  property: invInductive
+  replay_domain: swi
+  stimulus: lifecycle/transfer/error-recovery stimulus on swi (swi_mut3_exit_clears_pend0)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_swi_mut3_wit_nested
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_mut3_exit_clears_pend0
+  property: noWitSwiNested
+  replay_domain: swi
+  stimulus: init(swi0,swi1) -> trigger(swi1) -> isr_enter(swi1) -> trigger(swi0) -> check pending/nesting under MUT_ID=3
+  observable_assertion: 'witness reached: inIsr != -1 && (pend0 || pend1) on swi_mut3_exit_clears_pend0 (not forced to baseline)'
+  mut_id: 3
+  force_baseline: false
+- id: hal_swi_conc_current
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/swi/swi_conc.qnt
+  main: swi_conc_current_unprotected
+  property: invNoTornPair
+  replay_domain: swi
+  stimulus: concurrent/ISR interleaving stimulus on swi (swi_conc_current_unprotected)
+  observable_assertion: baseline preserves invNoTornPair; unprotected/mutant concurrency violates invNoTornPair
+- id: hal_usb_mut1_no_completion
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_mut1_no_completion
+  property: invInductive
+  replay_domain: usb
+  stimulus: lifecycle/transfer/error-recovery stimulus on usb (usb_mut1_no_completion)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usb_wit_cb_resub
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_contract
+  property: noWitUsbCbResub
+  replay_domain: usb
+  stimulus: drive usb model usb_contract along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated noWitUsbCbResub violated on usb_contract)
+- id: hal_usb_wit_reset_abort
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_contract
+  property: noWitUsbResetAbort
+  replay_domain: usb
+  stimulus: drive usb model usb_contract along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated noWitUsbResetAbort violated on usb_contract)
+- id: hal_usb_wit_ep0_ep1_coexist
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_contract
+  property: noWitUsbEp0Ep1Coexist
+  replay_domain: usb
+  stimulus: drive usb model usb_contract along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated noWitUsbEp0Ep1Coexist violated on usb_contract)
+- id: hal_usb_mut2_setup_swallows_ep1_cpl
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_mut2_setup_swallows_ep1_cpl
+  property: invInductive
+  replay_domain: usb
+  stimulus: lifecycle/transfer/error-recovery stimulus on usb (usb_mut2_setup_swallows_ep1_cpl)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usb_mut3_stale_gen_misdelivery
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usb/usb_contract.qnt
+  main: usb_mut3_stale_gen_misdelivery
+  property: invInductive
+  replay_domain: usb
+  stimulus: lifecycle/transfer/error-recovery stimulus on usb (usb_mut3_stale_gen_misdelivery)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_usb_conc_current
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/usb/usb_conc.qnt
+  main: usb_conc_current_unguarded
+  property: invInductive
+  replay_domain: usb
+  stimulus: concurrent/ISR interleaving stimulus on usb (usb_conc_current_unguarded)
+  observable_assertion: baseline preserves invInductive; unprotected/mutant concurrency violates invInductive
+- id: hal_mux_rng_prefix
+  tier: sdio_swi_usb_rng
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng.qnt
+  main: multiplex_rng
+  property: invInductive
+  replay_domain: rng
+  stimulus: lifecycle/transfer/error-recovery stimulus on rng (multiplex_rng)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_rng_mut1_no_reentry
+  tier: sdio_swi_usb_rng
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng.qnt
+  main: rng_mut1_no_reentry_check
+  property: invInductive
+  replay_domain: rng
+  stimulus: lifecycle/transfer/error-recovery stimulus on rng (rng_mut1_no_reentry_check)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_rng_mut2_release_no_serve
+  tier: sdio_swi_usb_rng
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng.qnt
+  main: rng_mut2_release_no_serve_waiter
+  property: invInductive
+  replay_domain: rng
+  stimulus: lifecycle/transfer/error-recovery stimulus on rng (rng_mut2_release_no_serve_waiter)
+  observable_assertion: mutant backend fails assertion (invInductive); baseline backend passes
+- id: hal_mux_rng_mut3_silent_start_fail
+  tier: sdio_swi_usb_rng
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng.qnt
+  main: rng_mut3_silent_start_fail
+  property: invNoDeadlock
+  replay_domain: rng
+  stimulus: lifecycle/transfer/error-recovery stimulus on rng (rng_mut3_silent_start_fail)
+  observable_assertion: mutant backend fails assertion (invNoDeadlock); baseline backend passes
+- id: hal_mux_rng_mut4_fini_no_guard
+  tier: sdio_swi_usb_rng
+  backend: pc_c_wrapper_mock
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng.qnt
+  main: rng_mut4_fini_no_guard
+  property: invNoUseAfterFini
+  replay_domain: rng
+  stimulus: lifecycle/transfer/error-recovery stimulus on rng (rng_mut4_fini_no_guard)
+  observable_assertion: mutant backend fails assertion (invNoUseAfterFini); baseline backend passes
+- id: hal_mux_rng_conc_current
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
+  main: multiplex_rng_conc_current
+  property: invAllConc
+  replay_domain: rng
+  stimulus: concurrent/ISR interleaving stimulus on rng (multiplex_rng_conc_current)
+  observable_assertion: baseline preserves invAllConc; unprotected/mutant concurrency violates invAllConc
+- id: hal_sdio_mut5_masked_irq_deliver
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/sdio/sdio_contract.qnt
+  main: sdio_mut5_masked_irq_deliver
+  property: invIrqSafety
+  replay_domain: sdio
+  stimulus: lifecycle/transfer/error-recovery stimulus on sdio (sdio_mut5_masked_irq_deliver)
+  observable_assertion: mutant backend fails assertion (invIrqSafety); baseline backend passes
+- id: hal_mux_rng_conc_mut_silent_fail
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_concurrency
+  oracle_kind: mutant_detect
+  file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
+  main: multiplex_rng_conc_mut_silent_fail
+  property: invNoSilentFail
+  replay_domain: rng
+  stimulus: concurrent/ISR interleaving stimulus on rng (multiplex_rng_conc_mut_silent_fail)
+  observable_assertion: baseline preserves invNoSilentFail; unprotected/mutant concurrency violates invNoSilentFail
+- id: hal_swi_wit_oob
+  tier: sdio_swi_usb_rng
+  backend: pc_mock_contract
+  oracle_kind: reach_witness
+  file: test/spec/quint/hal/swi/swi_contract.qnt
+  main: swi_contract
+  property: noWitSwiOob
+  replay_domain: swi
+  stimulus: drive swi model swi_contract along witness path until target reachability state
+  observable_assertion: witness predicate satisfied (negated noWitSwiOob violated on swi_contract)

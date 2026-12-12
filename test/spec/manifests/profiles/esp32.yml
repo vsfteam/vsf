@@ -1,0 +1,27 @@
+# Example Board HAL Profile: Espressif ESP32
+board: esp32
+arch: xtensa-lx6
+profile: contract
+peripherals:
+  - adc
+  - dac
+  - dma
+  - eth
+  - flash
+  - gpio
+  - i2c
+  - i2s
+  - pm
+  - pwm
+  - rng
+  - rtc
+  - sdio
+  - spi
+  - timer
+  - usart
+  - wdt
+loopback:
+  spi: true
+  usart: true
+  i2c: true
+  adc_dac: true
