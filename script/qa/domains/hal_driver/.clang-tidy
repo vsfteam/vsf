@@ -1,0 +1,35 @@
+---
+# VSF HAL Driver Domain Overlay (inherits root .clang-tidy)
+InheritParentConfig: true
+
+Checks: 'bugprone-unsafe-functions'
+
+CheckOptions:
+  - key: bugprone-unsafe-functions.ReportDefaultFunctions
+    value: 'false'
+  - key: bugprone-unsafe-functions.ReportMoreUnsafeFunctions
+    value: 'false'
+  - key: bugprone-unsafe-functions.CustomFunctions
+    value: >-
+      ^xTaskCreate.*$,,>forbidden in HAL LV0 driver: do not create RTOS threads;
+      ^pthread_create$,,>forbidden in HAL LV0 driver: do not create POSIX threads;
+      ^vsf_thread_.*$,,>forbidden in HAL LV0 driver: do not start VSF threads;
+      ^CreateThread$,,>forbidden in HAL LV0 driver: do not create OS threads;
+      ^_beginthreadex$,,>forbidden in HAL LV0 driver: do not create OS threads;
+      ^k_thread_create$,,>forbidden in HAL LV0 driver: do not create kernel threads;
+      ^osThread(New|Create)$,,>forbidden in HAL LV0 driver: do not create CMSIS threads;
+      ^vTaskDelay.*$,,>forbidden in HAL LV0 driver: do not call blocking delay;
+      ^vsf_delay_.*$,,>forbidden in HAL LV0 driver: do not call blocking delay;
+      ^esp_rom_delay_us$,,>forbidden in HAL LV0 driver: do not busy-delay in driver;
+      ^HAL_Delay$,,>forbidden in HAL LV0 driver: do not call blocking delay;
+      ^delay_(ms|us)$,,>forbidden in HAL LV0 driver: do not call blocking delay;
+      ^(u|m|nano)sleep$,,>forbidden in HAL LV0 driver: do not call blocking sleep;
+      ^Sleep$,,>forbidden in HAL LV0 driver: do not call blocking sleep;
+      ^k_(u|m)?sleep$,,>forbidden in HAL LV0 driver: do not call blocking sleep;
+      ^(malloc|calloc|realloc|free)$,,>forbidden in HAL LV0 driver: dynamic heap allocation forbidden;
+      ^pvPortMalloc$,,>forbidden in HAL LV0 driver: dynamic heap allocation forbidden;
+      ^vPortFree$,,>forbidden in HAL LV0 driver: dynamic heap free forbidden;
+      ^vsf_heap_(malloc|calloc|realloc|free).*$,,>forbidden in HAL LV0 driver: dynamic heap allocation forbidden;
+      ^(__builtin_)?alloca$,,>forbidden in HAL LV0 driver: dynamic stack alloca forbidden;
+      ^(printf|vprintf|fprintf|puts|putchar)$,,>forbidden in HAL LV0 driver: blocking stdio forbidden in driver;
+...

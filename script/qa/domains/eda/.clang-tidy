@@ -1,0 +1,4 @@
+---
+# VSF EDA 事件驱动域配置（继承根 .clang-tidy）
+InheritParentConfig: true
+...

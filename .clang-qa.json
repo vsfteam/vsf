@@ -1,0 +1,48 @@
+{
+  "domains": {
+    "hal_driver": {
+      "description": "VSF HAL LV0 drivers (in-tree and external chip HAL repos)",
+      "paths": [
+        "**/hal/driver/**/*.c",
+        "**/priv_hal*/**/*.c",
+        "**/vsf_priv_hal*/**/*.c",
+        "**/common/driver.c",
+        "**/common/__common.c",
+        "**/common/adc/**/*.c",
+        "**/common/can/**/*.c",
+        "**/common/dac/**/*.c",
+        "**/common/dma/**/*.c",
+        "**/common/eth/**/*.c",
+        "**/common/exti/**/*.c",
+        "**/common/flash/**/*.c",
+        "**/common/gpio/**/*.c",
+        "**/common/i2c/**/*.c",
+        "**/common/i2s/**/*.c",
+        "**/common/pm/**/*.c",
+        "**/common/pwm/**/*.c",
+        "**/common/qspi/**/*.c",
+        "**/common/rng/**/*.c",
+        "**/common/rtc/**/*.c",
+        "**/common/sdio/**/*.c",
+        "**/common/spi/**/*.c",
+        "**/common/timer/**/*.c",
+        "**/common/uart/**/*.c",
+        "**/common/usart/**/*.c",
+        "**/common/usb/**/*.c",
+        "**/common/wdt/**/*.c"
+      ],
+      "exclude": ["**/vendor/**", "**/3rd-party/**", "**/raw/**", "**/test/**"],
+      "tidy_config": "script/qa/domains/hal_driver/.clang-tidy",
+      "query_files": ["script/qa/domains/hal_driver/rules.clang-query"],
+      "selftest_dir": "test/qa/hal_driver"
+    },
+    "eda": {
+      "description": "VSF EDA event-driven handler constraints",
+      "paths": ["**/source/component/**/*.c", "**/application*/**/*.c"],
+      "exclude": ["**/vendor/**", "**/3rd-party/**", "**/raw/**", "**/test/**"],
+      "tidy_config": "script/qa/domains/eda/.clang-tidy",
+      "query_files": ["script/qa/domains/eda/rules.clang-query"],
+      "selftest_dir": "test/qa/eda"
+    }
+  }
+}

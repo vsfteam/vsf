@@ -1,0 +1,60 @@
+name: vsf clang qa
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'source/hal/driver/**'
+      - 'script/qa/**'
+      - 'test/qa/**'
+      - '.clang-tidy'
+      - '.clang-query'
+      - '.clang-qa.json'
+      - '.github/workflows/clang-qa.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/hal/driver/**'
+      - 'script/qa/**'
+      - 'test/qa/**'
+      - '.clang-tidy'
+      - '.clang-query'
+      - '.clang-qa.json'
+      - '.github/workflows/clang-qa.yml'
+  workflow_dispatch:
+
+jobs:
+  clang-qa:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Install Clang, clang-tidy, and clang-query
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang clang-tidy clang-tools ninja-build cmake
+
+      - name: Run VSF QA gate self-test (path routing + AST positive/negative cases)
+        run: |
+          python3 test/qa/test_qa.py
+
+      - name: Generate compile_commands.json for host build
+        run: |
+          cmake -S test -B build/qa -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Run VSF QA gate on verified baseline + PR-modified files
+        run: |
+          python3 script/qa/run_qa.py -p build/qa \
+            source/hal/driver/common/i2c/mrequest_i2c.c \
+            source/hal/driver/common/usart/fifo2req_usart.c \
+            source/hal/driver/common/gpio/exti_gpio.c
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 script/qa/run_qa.py -p build/qa \
+              --git-diff "origin/${{ github.base_ref }}"
+          fi

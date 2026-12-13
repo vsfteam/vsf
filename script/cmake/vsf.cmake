@@ -13,6 +13,7 @@ set(VSF_SRC_PATH "${__vsf_path}/source")
 set(VSF_CMAKE_ROOT "${__vsf_path}/script/cmake")
 
 include(${VSF_CMAKE_ROOT}/extensions.cmake)
+include(${VSF_CMAKE_ROOT}/vsf_qa.cmake)
 
 if(NOT DEFINED VSF_LIB_NAME)
     set(VSF_LIB_NAME vsf)
