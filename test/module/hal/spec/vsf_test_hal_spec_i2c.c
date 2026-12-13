@@ -70,10 +70,55 @@ static const vsf_spec_step_t __steps_error_nack_releases_ownership[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_master_rx_length_boundaries_1_2_3_fifo[] = {
+    VSF_SPEC_STEP_CUSTOM(1, 0),
+    VSF_SPEC_STEP_INIT(100000u),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
+    /* Seed peer/mock slave buffer with 33B pattern before Master RX boundary sweep */
+    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    /* Classic I2C hardware state-machine branches (1B / 2B / >=3B) + FIFO boundaries (7/8/9, 15/16/17, 31/32/33B) */
+    VSF_SPEC_STEP_START_XFER(1, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(1),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(2, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(2),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(3, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(3),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(7, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(8, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(9, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(16, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(17, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(31, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(32, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
+    /* Configure Fast Mode (400kHz), enable/disable/fini, then re-init at Standard Mode (100kHz) */
+    VSF_SPEC_STEP_INIT(400000u),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+    VSF_SPEC_STEP_INIT(100000u),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_i2c_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
     { "master_request_complete_and_busy_clear", __steps_master_request_complete_and_busy_clear, (uint16_t)dimof(__steps_master_request_complete_and_busy_clear) },
     { "error_nack_releases_ownership", __steps_error_nack_releases_ownership, (uint16_t)dimof(__steps_error_nack_releases_ownership) },
+    { "master_rx_length_boundaries_1_2_3_fifo", __steps_master_rx_length_boundaries_1_2_3_fifo, (uint16_t)dimof(__steps_master_rx_length_boundaries_1_2_3_fifo) },
+    { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/

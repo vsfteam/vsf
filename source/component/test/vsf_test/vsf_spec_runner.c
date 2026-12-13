@@ -819,6 +819,12 @@ static void __vsf_spec_finish_case(vsf_spec_runner_t *runner, vsf_test_ctx_t *ct
                             (unsigned long)state->regs[3]);
     }
 
+    if ((state->cov_bitmap != 0ULL) && (ctx != NULL)) {
+        VSF_TEST_METRIC_CTX(ctx, "cov_bitmap", "0x%08lx%08lx",
+                            (unsigned long)(state->cov_bitmap >> 32u),
+                            (unsigned long)(state->cov_bitmap & 0xFFFFFFFFu));
+    }
+
     if (runner->sync_disarm != NULL) {
         runner->sync_disarm(state, runner->sync_target);
     }
@@ -888,7 +894,15 @@ void vsf_spec_run_case(vsf_spec_runner_t *runner, vsf_test_ctx_t *ctx, const vsf
     if ((eng == NULL) || (setjmp(local_jmp) == 0)) {
 #endif
         for (uint16_t idx = 0u; idx < spec_case->step_count; idx++) {
+            uint8_t step_op = spec_case->steps[idx].op;
+            uint32_t prev_bits = ((uint32_t)state->inited << 0u) | ((uint32_t)state->enabled << 1u) |
+                                 ((uint32_t)state->xfer_active << 2u) | ((uint32_t)(state->busy != 0u) << 3u);
             __vsf_spec_exec_single_step(runner, ctx, ops, inst_ptr, spec_case, state, &idx, &loop);
+            uint32_t next_bits = ((uint32_t)state->inited << 0u) | ((uint32_t)state->enabled << 1u) |
+                                 ((uint32_t)state->xfer_active << 2u) | ((uint32_t)(state->busy != 0u) << 3u) |
+                                 ((uint32_t)(state->last_err != VSF_ERR_NONE) << 4u);
+            uint32_t edge = (prev_bits << 4u) ^ ((uint32_t)step_op * 5u) ^ (next_bits << 1u);
+            state->cov_bitmap |= (1ULL << (edge & 63u));
             if (ctx->finished) {
                 break;
             }

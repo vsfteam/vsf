@@ -227,6 +227,70 @@ static const vsf_spec_step_t __steps_callback_reentrancy_chain[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_null_tx_rx_and_inplace_transfer[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* arg1=1: TX-only (rx=NULL), arg1=2: RX-only (tx=NULL), arg1=3: in-place (tx==rx) */
+    VSF_SPEC_STEP_START_XFER(15, 1),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 2),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 3),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
+    /* First configure non-default Mode 3 + LSB_FIRST, then fini and re-init default Mode 0 + MSB_FIRST */
+    VSF_SPEC_STEP_CUSTOM(8, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_START_XFER(7, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(8, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(9, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(16, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(17, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(31, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(32, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
@@ -238,6 +302,9 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "seeded_random_lengths_1_to_65", __steps_seeded_random_lengths_1_to_65, (uint16_t)dimof(__steps_seeded_random_lengths_1_to_65), (uint16_t)dimof(__pool_spi_rand_len_1_65), __pool_spi_rand_len_1_65 },
     { "param_equiv_loopback_unaligned", __steps_param_equiv_loopback_unaligned, (uint16_t)dimof(__steps_param_equiv_loopback_unaligned), 0u, NULL },
     { "callback_reentrancy_chain", __steps_callback_reentrancy_chain, (uint16_t)dimof(__steps_callback_reentrancy_chain), 0u, NULL },
+    { "null_tx_rx_and_inplace_transfer", __steps_null_tx_rx_and_inplace_transfer, (uint16_t)dimof(__steps_null_tx_rx_and_inplace_transfer), 0u, NULL },
+    { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation), 0u, NULL },
+    { "fifo_boundary_lengths_7_8_9_15_16_17_31_32_33", __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33, (uint16_t)dimof(__steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -303,7 +370,16 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_START_XFER: {
         uint32_t off = (state->buf_offset < 4u) ? (uint32_t)state->buf_offset : 0u;
         state->tx_len = step->arg0;
-        return vsf_spi_request_transfer(dev, &state->tx_buf[off], &state->rx_buf[off], step->arg0);
+        void *tx_ptr = &state->tx_buf[off];
+        void *rx_ptr = &state->rx_buf[off];
+        if (step->arg1 == 1u) {
+            rx_ptr = NULL;
+        } else if (step->arg1 == 2u) {
+            tx_ptr = NULL;
+        } else if (step->arg1 == 3u) {
+            tx_ptr = rx_ptr;
+        }
+        return vsf_spi_request_transfer(dev, tx_ptr, rx_ptr, step->arg0);
     }
     case VSF_SPEC_OP_CANCEL: return vsf_spi_cancel_transfer(dev);
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_spi_status(dev).is_busy;
@@ -317,6 +393,18 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
             state->buf_offset = (uint8_t)(step->arg1 & 3u);
         } else if (step->arg0 == 7u) {
             state->custom_buf[0] = (uint8_t)step->arg1;
+        } else if (step->arg0 == 8u) {
+            /* Dirty non-default config: Mode 3 + LSB_FIRST */
+            vsf_spi_cfg_t cfg = {
+                .mode = VSF_SPI_MASTER | VSF_SPI_DATASIZE_8 | VSF_SPI_CS_SOFTWARE_MODE | VSF_SPI_MODE_3 | VSF_SPI_LSB_FIRST,
+                .clock_hz = state->clock_hz,
+                .isr = { __vsf_hal_spec_spi_isr, state, vsf_arch_prio_0 },
+            };
+            vsf_err_t err = vsf_spi_init(dev, &cfg);
+            if (err == VSF_ERR_NONE) {
+                state->inited = 1u;
+            }
+            return err;
         } else if (step->arg0 == 2u) {
             if (state->role == (uint32_t)VSF_SPEC_ROLE_SLAVE) {
 #ifdef VSF_HW_SPI_CTRL_GET_SLAVE_ARMED
