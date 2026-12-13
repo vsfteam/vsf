@@ -90,3 +90,14 @@ add_executable(test_spec_runner_unit
 configure_hal_spec_target(test_spec_runner_unit)
 add_test(NAME spec_runner_unit COMMAND test_spec_runner_unit)
 set_tests_properties(spec_runner_unit PROPERTIES TIMEOUT 30 LABELS "module;hal;hal_spec;unit")
+
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+    add_test(NAME hal_spec_param_fuzzer
+        COMMAND ${Python3_EXECUTABLE}
+            "${VSF_ROOT}/test/spec/scripts/vsf_param_fuzzer.py"
+            --self-test
+            --bin $<TARGET_FILE:test_hal_spec_all>
+    )
+    set_tests_properties(hal_spec_param_fuzzer PROPERTIES TIMEOUT 30 LABELS "module;hal;hal_spec;fuzz")
+endif()
