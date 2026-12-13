@@ -126,7 +126,10 @@ def translate_spi_itf(
             continue
 
         # Transfer start: non-active -> active
-        if p_rs != "active" and c_rs == "active" and enabled:
+        if p_rs not in ("active", "cancelling") and c_rs == "active" and enabled:
+            if active_len > 0:
+                steps.extend([SpecStep("CANCEL", 0, 0), SpecStep("EXPECT_BUSY", 0, 0)])
+                active_len = 0
             sym_cnt = itf_int(cur.get("reqCount", 1), 1)
             active_len = _pick_concrete_len(sym_cnt, rng, max_len=65)
             off = rng.randint(0, 3)
@@ -140,25 +143,22 @@ def translate_spi_itf(
             ])
             continue
 
-        # Transfer completion: active -> done_cpl
-        if p_rs == "active" and c_rs == "done_cpl" and active_len > 0:
-            if is_mock:
-                steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
-            steps.extend([
-                SpecStep("WAIT_CB", 500, 0),
-                SpecStep("EXPECT_DATA", active_len, 0),
-                SpecStep("EXPECT_BUSY", 0, 0),
-            ])
-            active_len = 0
-            continue
-
-        # Transfer cancel: active -> cancelled
-        if p_rs == "active" and c_rs == "cancelled" and active_len > 0:
-            steps.extend([
-                SpecStep("CANCEL", 0, 0),
-                SpecStep("EXPECT_ERR", 0, 0),
-                SpecStep("EXPECT_BUSY", 0, 0),
-            ])
+        # Transfer end: active/cancelling -> done_cpl / cancelled / done_err / none
+        if p_rs in ("active", "cancelling") and c_rs not in ("active", "cancelling") and active_len > 0:
+            if c_rs == "done_cpl":
+                if is_mock:
+                    steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+                steps.extend([
+                    SpecStep("WAIT_CB", 500, 0),
+                    SpecStep("EXPECT_DATA", active_len, 0),
+                    SpecStep("EXPECT_BUSY", 0, 0),
+                ])
+            else:
+                steps.extend([
+                    SpecStep("CANCEL", 0, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("EXPECT_BUSY", 0, 0),
+                ])
             active_len = 0
             continue
 
