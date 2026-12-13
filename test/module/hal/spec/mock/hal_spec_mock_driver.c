@@ -1370,6 +1370,9 @@ static vsf_err_t __m_usart_req_rx(vsf_usart_t *p, void *b, uint_fast32_t cnt)
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_USART_REQ_DISABLED)) {
         return VSF_ERR_FAIL;
     }
+    if (m->rx_active != 0u) {
+        return VSF_ERR_BUSY;
+    }
     m->rx_buf = (uint8_t *)b;
     m->rx_cnt = (uint32_t)cnt;
     m->rx_active = 1u;
@@ -1381,6 +1384,9 @@ static vsf_err_t __m_usart_req_tx(vsf_usart_t *p, void *b, uint_fast32_t cnt)
     mock_usart_t *m = (mock_usart_t *)p;
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_USART_REQ_DISABLED)) {
         return VSF_ERR_FAIL;
+    }
+    if (m->tx_active != 0u) {
+        return VSF_ERR_BUSY;
     }
     m->tx_buf = (const uint8_t *)b;
     m->tx_cnt = (uint32_t)cnt;

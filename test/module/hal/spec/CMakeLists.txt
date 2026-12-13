@@ -100,4 +100,12 @@ if(Python3_FOUND)
             --bin $<TARGET_FILE:test_hal_spec_all>
     )
     set_tests_properties(hal_spec_param_fuzzer PROPERTIES TIMEOUT 30 LABELS "module;hal;hal_spec;fuzz")
+
+    add_test(NAME hal_spec_quint_itf_replay
+        COMMAND ${Python3_EXECUTABLE}
+            "${VSF_ROOT}/test/spec/scripts/quint_itf_to_vt_seq.py"
+            --self-test
+            --bin $<TARGET_FILE:test_hal_spec_all>
+    )
+    set_tests_properties(hal_spec_quint_itf_replay PROPERTIES TIMEOUT 60 LABELS "module;hal;hal_spec;itf")
 endif()
