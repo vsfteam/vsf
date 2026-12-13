@@ -3900,3 +3900,28 @@ entries:
     backend: tlc
     expect: violation
     source: "Wave 2 Phase D1"
+
+  # =========================================================================
+  # source/hal/driver/common/spi/fifo2req_spi.c — cancel FIFO flush model
+  # =========================================================================
+  - id: fifo2req_spi_cancel_flush_safety
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_cancel_fifo.qnt
+    main: cancel_flush
+    init: init
+    step: step
+    invariants: [nextRequestOwnsData]
+    backend: tlc
+    expect: pass
+    source: "source/hal/driver/common/spi/fifo2req_spi.c"
+
+  - id: fifo2req_spi_cancel_retain_mut
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_cancel_fifo.qnt
+    main: cancel_retain
+    init: init
+    step: step
+    invariants: [nextRequestOwnsData]
+    backend: tlc
+    expect: violation
+    source: "source/hal/driver/common/spi/fifo2req_spi.c"

@@ -1,0 +1,18 @@
+/*@ requires \valid(fifo2req_spi_ptr) && fifo2req_spi_ptr == spi_proof_adapter;
+    requires \valid(fifo2req_spi_ptr->spi);
+    assigns fifo2req_spi_ptr->in, fifo2req_spi_ptr->out,
+            fifo2req_spi_ptr->tx_transferred_count, fifo2req_spi_ptr->rx_transferred_count,
+            spi_proof_hw_irq, spi_proof_irq_on;
+    ensures success: \result == VSF_ERR_NONE;
+    ensures rx_released: fifo2req_spi_ptr->in.cnt == 0 && fifo2req_spi_ptr->in.offset == 0
+                      && fifo2req_spi_ptr->in.buffer_ptr == \null;
+    ensures tx_released: fifo2req_spi_ptr->out.cnt == 0 && fifo2req_spi_ptr->out.offset == 0
+                      && fifo2req_spi_ptr->out.buffer_ptr == \null;
+    ensures tx_progress: fifo2req_spi_ptr->tx_transferred_count ==
+        \old(fifo2req_spi_ptr->out.cnt > 0 ? fifo2req_spi_ptr->out.offset : fifo2req_spi_ptr->tx_transferred_count);
+    ensures rx_progress: fifo2req_spi_ptr->rx_transferred_count ==
+        \old(fifo2req_spi_ptr->in.cnt > 0 ? fifo2req_spi_ptr->in.offset : fifo2req_spi_ptr->rx_transferred_count);
+    ensures fifo_irqs_disabled: spi_proof_hw_irq ==
+        (\old(spi_proof_hw_irq) & ~(VSF_SPI_IRQ_MASK_RX | VSF_SPI_IRQ_MASK_TX));
+    ensures irq_level_restored: spi_proof_irq_on == \old(spi_proof_irq_on);
+*/

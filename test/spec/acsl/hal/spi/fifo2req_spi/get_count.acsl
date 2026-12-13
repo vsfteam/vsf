@@ -1,0 +1,10 @@
+/*@ requires \valid(fifo2req_spi_ptr) && \valid(fifo2req_spi_ptr->spi);
+    requires tx_count == \null || (\valid(tx_count) && \separated(tx_count, fifo2req_spi_ptr));
+    requires rx_count == \null || (\valid(rx_count) && \separated(rx_count, fifo2req_spi_ptr));
+    requires tx_count == \null || rx_count == \null || tx_count == rx_count || \separated(tx_count, rx_count);
+    assigns *tx_count, *rx_count, spi_proof_irq_on;
+    ensures tx_readback: tx_count != \null && tx_count != rx_count ==>
+        *tx_count == \old(fifo2req_spi_ptr->tx_transferred_count);
+    ensures rx_readback: rx_count != \null ==> *rx_count == \old(fifo2req_spi_ptr->rx_transferred_count);
+    ensures irq_level_restored: spi_proof_irq_on == \old(spi_proof_irq_on);
+*/
