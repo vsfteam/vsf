@@ -29,3 +29,7 @@ hal_cm_systimer_normal_mut_icsr_rmw
 hal_cm_systimer_tick
 hal_cm_systimer_tick_mut_nostart
 hal_cm_systimer_none
+
+# SPI fifo2req cancel FIFO flush
+fifo2req_spi_cancel_flush_safety
+fifo2req_spi_cancel_retain_mut

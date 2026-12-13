@@ -3590,3 +3590,83 @@ source: "vsf_menusys"
     backend: tlc
     expect: violation
     source: "vsf_menusys"
+
+  # =========================================================================
+  # source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c
+  # =========================================================================
+  - id: vsf_winusb_hcd_safety
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_no_fifo_order
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_no_fifo_order
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_early_msg_processed
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_early_msg_processed
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_no_io_lock
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_no_io_lock
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_free_dev_early
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_free_dev_early
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_sync_free_uaf
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_sync_free_uaf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  - id: vsf_winusb_hcd_mut_urb_list_wrong_node
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.qnt
+    main: vsf_winusb_hcd_urb_list_wrong_node
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
