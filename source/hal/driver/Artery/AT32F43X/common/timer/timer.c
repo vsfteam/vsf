@@ -53,10 +53,15 @@
 #define __VSF_HW_TMR_CTRL1_TMREN_BIT            (1UL << 0)  /* Counter enable */
 #define __VSF_HW_TMR_CTRL1_OVFS_BIT             (1UL << 2)  /* Overflow request source (counter only) */
 #define __VSF_HW_TMR_CTRL1_OCMEN_BIT            (1UL << 3)  /* One-cycle (oneshot) mode */
+#define __VSF_HW_TMR_CTRL1_PMEN_BIT             (1UL << 10) /* Plus mode (32-bit) enable */
 #define __VSF_HW_TMR_IDEN_OVFIEN_BIT            (1UL << 0)  /* Overflow interrupt enable */
+#define __VSF_HW_TMR_IDEN_C1IEN_BIT             (1UL << 1)  /* Channel 1 compare interrupt enable */
 #define __VSF_HW_TMR_ISTS_OVFIF_BIT             (1UL << 0)  /* Overflow interrupt flag */
+#define __VSF_HW_TMR_ISTS_C1IF_BIT              (1UL << 1)  /* Channel 1 compare interrupt flag */
 #define __VSF_HW_TMR_SWEVT_OVFSWTR_BIT          (1UL << 0)  /* Software overflow event trigger */
 
+#define __VSF_HW_TMR_IRQ_ALL_BITS_MASK          (VSF_TIMER_IRQ_MASK_OVERFLOW \
+                                                | VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE)
 #define __VSF_HW_TMR_MAX_DIV                    0xFFFFU
 #define __VSF_HW_TMR_MAX_16BIT_PERIOD           0x10000ULL
 #define __VSF_HW_TMR_BITLEN_16                  16U
@@ -131,7 +136,8 @@ vsf_err_t VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_init)(
     }
 
     tmr_type *reg = timer_ptr->hw.reg;
-    reg->ctrl1 = __VSF_HW_TMR_CTRL1_OVFS_BIT;
+    reg->ctrl1 = __VSF_HW_TMR_CTRL1_OVFS_BIT
+               | ((timer_ptr->hw.bitlen > __VSF_HW_TMR_BITLEN_16) ? __VSF_HW_TMR_CTRL1_PMEN_BIT : 0U);
     reg->iden  = 0U;
     reg->div   = div - 1U;
     reg->pr    = cfg_ptr->period - 1U;
@@ -203,12 +209,16 @@ void VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_irq_enable)(
     vsf_timer_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(timer_ptr != NULL);
-    VSF_HAL_ASSERT((irq_mask & ~VSF_TIMER_IRQ_ALL_BITS_MASK) == 0);
+    VSF_HAL_ASSERT((irq_mask & ~__VSF_HW_TMR_IRQ_ALL_BITS_MASK) == 0);
 
     timer_ptr->irq.mask |= irq_mask;
     if ((irq_mask & VSF_TIMER_IRQ_MASK_OVERFLOW) != 0) {
         timer_ptr->hw.reg->ists = ~__VSF_HW_TMR_ISTS_OVFIF_BIT;
         timer_ptr->hw.reg->iden |= __VSF_HW_TMR_IDEN_OVFIEN_BIT;
+    }
+    if ((irq_mask & VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE) != 0) {
+        timer_ptr->hw.reg->ists = ~__VSF_HW_TMR_ISTS_C1IF_BIT;
+        timer_ptr->hw.reg->iden |= __VSF_HW_TMR_IDEN_C1IEN_BIT;
     }
 }
 
@@ -217,11 +227,14 @@ void VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_irq_disable)(
     vsf_timer_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(timer_ptr != NULL);
-    VSF_HAL_ASSERT((irq_mask & ~VSF_TIMER_IRQ_ALL_BITS_MASK) == 0);
+    VSF_HAL_ASSERT((irq_mask & ~__VSF_HW_TMR_IRQ_ALL_BITS_MASK) == 0);
 
     timer_ptr->irq.mask &= ~irq_mask;
     if ((irq_mask & VSF_TIMER_IRQ_MASK_OVERFLOW) != 0) {
         timer_ptr->hw.reg->iden &= ~__VSF_HW_TMR_IDEN_OVFIEN_BIT;
+    }
+    if ((irq_mask & VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE) != 0) {
+        timer_ptr->hw.reg->iden &= ~__VSF_HW_TMR_IDEN_C1IEN_BIT;
     }
 }
 
@@ -237,6 +250,11 @@ vsf_timer_irq_mask_t VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_irq_clear)(
         ((reg->ists & __VSF_HW_TMR_ISTS_OVFIF_BIT) != 0U)) {
         reg->ists = ~__VSF_HW_TMR_ISTS_OVFIF_BIT;
         pending |= VSF_TIMER_IRQ_MASK_OVERFLOW;
+    }
+    if (((irq_mask & VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE) != 0) &&
+        ((reg->ists & __VSF_HW_TMR_ISTS_C1IF_BIT) != 0U)) {
+        reg->ists = ~__VSF_HW_TMR_ISTS_C1IF_BIT;
+        pending |= VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE;
     }
     return pending;
 }
@@ -256,11 +274,14 @@ vsf_timer_capability_t VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_capability)
 ) {
     VSF_HAL_ASSERT(timer_ptr != NULL);
     return (vsf_timer_capability_t) {
-        .irq_mask               = VSF_TIMER_IRQ_MASK_OVERFLOW,
+        .irq_mask               = VSF_TIMER_IRQ_MASK_OVERFLOW
+                                | ((timer_ptr->hw.channel_num > 0U)
+                                    ? VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE
+                                    : (vsf_timer_irq_mask_t)0),
         .timer_bitlen           = timer_ptr->hw.bitlen,
         .channel_cnt            = timer_ptr->hw.channel_num,
         .support_pwm            = 0,
-        .support_output_compare = 0,
+        .support_output_compare = (timer_ptr->hw.channel_num > 0U) ? 1 : 0,
         .support_input_capture  = 0,
         .support_one_pulse      = 0,
     };
@@ -306,8 +327,19 @@ vsf_err_t VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX, _timer_channel_config)(
     VSF_HAL_ASSERT(timer_ptr != NULL);
     VSF_HAL_ASSERT(channel_cfg_ptr != NULL);
 
-    if ((channel >= timer_ptr->hw.channel_num) ||
-        ((channel_cfg_ptr->mode & VSF_TIMER_CHANNEL_MODE_MASK) != VSF_TIMER_CHANNEL_MODE_BASE)) {
+    if (channel >= timer_ptr->hw.channel_num) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
+
+    vsf_timer_channel_mode_t ch_mode = channel_cfg_ptr->mode & VSF_TIMER_CHANNEL_MODE_MASK;
+    if (ch_mode == VSF_TIMER_CHANNEL_MODE_OUTPUT_COMPARE) {
+        if (channel != 0U) {
+            return VSF_ERR_NOT_SUPPORT;
+        }
+        timer_ptr->hw.reg->c1dt = channel_cfg_ptr->pulse;
+        return VSF_ERR_NONE;
+    }
+    if (ch_mode != VSF_TIMER_CHANNEL_MODE_BASE) {
         return VSF_ERR_INVALID_PARAMETER;
     }
 
@@ -354,16 +386,26 @@ static void VSF_MCONNECT(__, VSF_TIMER_CFG_IMP_PREFIX, _timer_irqhandler)(
 
     tmr_type *reg = timer_ptr->hw.reg;
     uint32_t active = reg->ists & reg->iden;
+    vsf_timer_irq_mask_t dispatch_mask = 0;
+
     if ((active & __VSF_HW_TMR_ISTS_OVFIF_BIT) != 0U) {
         reg->ists = ~__VSF_HW_TMR_ISTS_OVFIF_BIT;
-        if (((timer_ptr->irq.mask & VSF_TIMER_IRQ_MASK_OVERFLOW) != 0) &&
-            (timer_ptr->irq.isr.handler_fn != NULL)) {
-            timer_ptr->irq.isr.handler_fn(
-                timer_ptr->irq.isr.target_ptr,
-                (vsf_timer_t *)timer_ptr,
-                VSF_TIMER_IRQ_MASK_OVERFLOW
-            );
+        if ((timer_ptr->irq.mask & VSF_TIMER_IRQ_MASK_OVERFLOW) != 0) {
+            dispatch_mask |= VSF_TIMER_IRQ_MASK_OVERFLOW;
         }
+    }
+    if ((active & __VSF_HW_TMR_ISTS_C1IF_BIT) != 0U) {
+        reg->ists = ~__VSF_HW_TMR_ISTS_C1IF_BIT;
+        if ((timer_ptr->irq.mask & VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE) != 0) {
+            dispatch_mask |= VSF_TIMER_IRQ_MASK_CHANNEL_0_OUTPUT_COMPARE;
+        }
+    }
+    if ((dispatch_mask != 0) && (timer_ptr->irq.isr.handler_fn != NULL)) {
+        timer_ptr->irq.isr.handler_fn(
+            timer_ptr->irq.isr.target_ptr,
+            (vsf_timer_t *)timer_ptr,
+            dispatch_mask
+        );
     }
 }
 
