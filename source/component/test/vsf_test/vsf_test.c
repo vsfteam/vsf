@@ -650,4 +650,39 @@ void vsf_test_delay_ms(uint32_t ms)
     vsf_test_delay_ms_ctx(NULL, ms);
 }
 
+#if VSF_TEST_CFG_LONGJMP == ENABLED
+void vsf_test_assert_trap_arm(vsf_test_t *test, jmp_buf *env)
+{
+    vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    if (eng != NULL) {
+        eng->assert_trap_jmp = env;
+        eng->assert_trap_expr = NULL;
+        eng->assert_trap_file = NULL;
+        eng->assert_trap_line = 0u;
+    }
+}
+
+void vsf_test_assert_trap_disarm(vsf_test_t *test)
+{
+    vsf_test_t *eng = (test != NULL) ? test : __vsf_test_active;
+    if (eng != NULL) {
+        eng->assert_trap_jmp = NULL;
+    }
+}
+
+bool vsf_test_on_assert_fail(const char *file, uint32_t line, const char *expr)
+{
+    vsf_test_t *eng = __vsf_test_active;
+    if ((eng != NULL) && (eng->assert_trap_jmp != NULL)) {
+        jmp_buf *target = eng->assert_trap_jmp;
+        eng->assert_trap_jmp = NULL;
+        eng->assert_trap_file = file;
+        eng->assert_trap_line = line;
+        eng->assert_trap_expr = expr;
+        longjmp(*target, 1);
+    }
+    return false;
+}
+#endif
+
 #endif /* VSF_USE_TEST == ENABLED */

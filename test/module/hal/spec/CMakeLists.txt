@@ -72,6 +72,7 @@ add_executable(test_hal_spec_all
     ${VSF_HAL_SPEC_COMMON_SOURCES}
 )
 configure_hal_spec_target(test_hal_spec_all)
+target_compile_definitions(test_hal_spec_all PRIVATE VSF_SPEC_BUF_SIZE=4096u)
 add_test(NAME hal_spec_all COMMAND test_hal_spec_all --run "*")
 set_tests_properties(hal_spec_all PROPERTIES TIMEOUT 30 LABELS "module;hal;hal_spec")
 
