@@ -242,12 +242,14 @@ module flash_contract_core {
       sec0' = sec0, sec1' = sec1,
       opState' = "idle", opType' = "none", opCurSec' = 0, opEndSec' = 0, opMulti' = false,
       bufOwned' = false, inCallback' = false,
-      irqErase' = false, irqWrite' = false, irqRead' = false, irqErr' = false,
+      irqErase' = if (MUT_ID == 6 and life == "inited") irqErase else false,
+      irqWrite' = false, irqRead' = false, irqErr' = false,
       lastEv' = "none",
       reqEpoch' = 0, stalePending' = false, staleEpoch' = 0,
       lastReject' = false, lastCbResubmit' = false,
       syncCbHappened' = syncCbHappened, paramViolation' = paramViolation,
-      bufViolation' = bufViolation, irqViolation' = irqViolation,
+      bufViolation' = bufViolation,
+      irqViolation' = (irqViolation or (MUT_ID == 6 and life == "inited" and irqErase)),
       busyViolation' = busyViolation, eraseOrderViolation' = eraseOrderViolation,
       disableLeakViolation' = disableLeakViolation, staleViolation' = staleViolation,
       stepRefines' = (stepRefines and absFlashStepValid(absView, nextAbs)),
@@ -1009,5 +1011,15 @@ module flash_mut5_unmasked_cb {
     P_DISABLE_INFLIGHT = "abort", P_ALLOW_SYNC_CB = false, P_SYNC_ERR_NO_IRQ = true,
     P_REENTER_REJECT = true, P_MULTI_NEED_IRQ = true, P_BUSY_HONEST = true,
     P_REQUIRE_ERASE_BEFORE_WRITE = true, P_STRICT_PRECOND = true, P_EPOCH_GUARD = true, MUT_ID = 5
+  ).*
+}
+
+// MUT 6: direct re-init without fini leaks enabled irqErase -> caught by invIrqAndAsync
+module flash_mut6_direct_reinit_leaks_irq {
+  import flash_contract_core(
+    P_CAP_UNALIGNED_WRITE = false, P_CAP_UNALIGNED_READ = true,
+    P_DISABLE_INFLIGHT = "abort", P_ALLOW_SYNC_CB = false, P_SYNC_ERR_NO_IRQ = true,
+    P_REENTER_REJECT = true, P_MULTI_NEED_IRQ = true, P_BUSY_HONEST = true,
+    P_REQUIRE_ERASE_BEFORE_WRITE = true, P_STRICT_PRECOND = true, P_EPOCH_GUARD = true, MUT_ID = 6
   ).*
 }

@@ -98,10 +98,12 @@ module spi_contract_core {
       life' = "inited", inited' = true, softCs' = scs, csActive' = false,
       txFifo' = 0, rxFifo' = 0,
       reqState' = "none", reqCount' = 0, transferred' = 0, reportedCount' = 0, bufOwned' = false,
-      irqCpl' = false, irqTxCpl' = false, irqFifo' = false, irqErr' = false,
+      irqCpl' = if (MUT_ID == 7 and life == "inited") irqCpl else false,
+      irqTxCpl' = false, irqFifo' = false, irqErr' = false,
       lastEv' = "none", reqEpoch' = 0, stalePending' = false, staleEpoch' = 0,
       lastReject' = false, lastCbResubmit' = false,
-      syncCbHappened' = syncCbHappened, bufViolation' = bufViolation, irqViolation' = irqViolation,
+      syncCbHappened' = syncCbHappened, bufViolation' = bufViolation,
+      irqViolation' = (irqViolation or (MUT_ID == 7 and life == "inited" and irqCpl)),
       paramViolation' = paramViolation, countViolation' = countViolation, staleViolation' = staleViolation,
       stepRefines' = (stepRefines and absSpiStepValid(absView, nextAbs)),
     }
@@ -640,5 +642,14 @@ module spi_mut6_zero_count_on_cpl {
     P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
     P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
     P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 6
+  ).*
+}
+
+// 变异 7: 不经 fini 直接重 init 泄漏已使能的 irqCpl
+module spi_mut7_direct_reinit_leaks_irq {
+  import spi_contract_core(
+    P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
+    P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
+    P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 7
   ).*
 }
