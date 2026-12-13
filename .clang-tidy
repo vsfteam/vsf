@@ -1,0 +1,31 @@
+---
+# VSF Repository-Wide Clang-Tidy Baseline (.clang-tidy)
+# Automatically discovered by clang-tidy and IDE clangd across the entire repo.
+# Domain-specific overlays (e.g. script/qa/domains/hal_driver/.clang-tidy)
+# inherit this baseline via `InheritParentConfig: true`.
+
+Checks: >-
+  -*,
+  bugprone-assert-side-effect,
+  bugprone-branch-clone,
+  bugprone-infinite-loop,
+  bugprone-signed-char-misuse,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memset-usage,
+  bugprone-suspicious-semicolon,
+  clang-analyzer-core.DivideZero,
+  clang-analyzer-core.NullDereference,
+  clang-analyzer-core.UndefinedBinaryOperatorResult,
+  clang-analyzer-core.uninitialized.Assign,
+  clang-analyzer-core.uninitialized.Branch,
+  clang-analyzer-deadcode.DeadStores
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: ''
+
+CheckOptions:
+  - key: bugprone-assert-side-effect.AssertMacros
+    value: 'assert,VSF_ASSERT,VSF_HAL_ASSERT'
+  - key: bugprone-assert-side-effect.CheckFunctionCalls
+    value: 'true'
+...

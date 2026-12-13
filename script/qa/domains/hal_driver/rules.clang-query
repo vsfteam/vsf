@@ -1,0 +1,212 @@
+# =============================================================================
+# VSF HAL LV0 驱动 Clang AST 规则（支持多行缩进与中文说明）
+#
+# 运行在真实预处理器宏展开后的 Clang AST 上（不依赖脆弱正则）。
+# 确有极少数合理硬件例外时，可在告警行或上一行写显式豁免：
+#   // vsf-qa: allow-<规则ID> (<具体原因>)
+# =============================================================================
+
+set output diag
+
+# -----------------------------------------------------------------------------
+# 规则 1: unbounded-wait（全局生效，含 *_fifo_*）
+# 意图: 禁止无超时上界的死循环等待硬件寄存器或全局标志位
+# 禁止: while (REG->SR & BUSY); / while (!g_done) {} / for (;;) / for (i=0; flag; i++)
+# 允许: 条件中明确检查计数器上界 (<, <=, >, >=) 或递减计数器 (limit--)
+# -----------------------------------------------------------------------------
+# rule-msg: unbounded-wait: 禁止无超时上界的等待循环（条件中必须包含有界计数器比较或递减）
+m whileStmt(
+    isExpansionInMainFile(),
+    unless(allOf(
+      hasCondition(hasDescendant(binaryOperator(anyOf(
+        hasOperatorName("<"), hasOperatorName("<="),
+        hasOperatorName(">"), hasOperatorName(">=")
+      )))),
+      anyOf(
+        hasDescendant(unaryOperator(anyOf(hasOperatorName("++"), hasOperatorName("--")))),
+        hasDescendant(binaryOperator(anyOf(hasOperatorName("+="), hasOperatorName("-="))))
+      )
+    )),
+    unless(hasCondition(hasDescendant(unaryOperator(anyOf(
+      hasOperatorName("++"), hasOperatorName("--")
+    ))))),
+    anyOf(
+      hasCondition(expr(ignoringParenImpCasts(integerLiteral(equals(1))))),
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(nullStmt()),
+      hasBody(compoundStmt(statementCountIs(0)))
+    )
+  ).bind("unbounded-wait")
+
+m doStmt(
+    isExpansionInMainFile(),
+    unless(allOf(
+      hasCondition(hasDescendant(binaryOperator(anyOf(
+        hasOperatorName("<"), hasOperatorName("<="),
+        hasOperatorName(">"), hasOperatorName(">=")
+      )))),
+      anyOf(
+        hasDescendant(unaryOperator(anyOf(hasOperatorName("++"), hasOperatorName("--")))),
+        hasDescendant(binaryOperator(anyOf(hasOperatorName("+="), hasOperatorName("-="))))
+      )
+    )),
+    unless(hasCondition(hasDescendant(unaryOperator(anyOf(
+      hasOperatorName("++"), hasOperatorName("--")
+    ))))),
+    anyOf(
+      hasCondition(expr(ignoringParenImpCasts(integerLiteral(equals(1))))),
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(nullStmt()),
+      hasBody(compoundStmt(statementCountIs(0)))
+    )
+  ).bind("unbounded-wait")
+
+m forStmt(
+    isExpansionInMainFile(),
+    anyOf(
+      allOf(
+        unless(hasIncrement(stmt())),
+        unless(hasDescendant(unaryOperator(anyOf(hasOperatorName("++"), hasOperatorName("--"))))),
+        unless(hasDescendant(binaryOperator(anyOf(hasOperatorName("+="), hasOperatorName("-=")))))
+      ),
+      allOf(
+        unless(hasCondition(hasDescendant(binaryOperator(anyOf(
+          hasOperatorName("<"), hasOperatorName("<="),
+          hasOperatorName(">"), hasOperatorName(">=")
+        ))))),
+        unless(hasCondition(hasDescendant(unaryOperator(anyOf(
+          hasOperatorName("++"), hasOperatorName("--")
+        ))))),
+        anyOf(
+          hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+          hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage())))))
+        )
+      )
+    )
+  ).bind("unbounded-wait")
+
+# -----------------------------------------------------------------------------
+# 规则 2: non-fifo-hw-wait（仅 *_fifo_* 允许有界硬件轮询）
+# 意图: 除 *_fifo_* 之外的所有 HAL API（request/init/enable/disable/fini/isr 等）
+#       一律禁止在循环中轮询硬件 volatile 寄存器或全局标志（即使带 timeout 也不行）
+# -----------------------------------------------------------------------------
+# rule-msg: non-fifo-hw-wait: 硬件/标志位轮询循环仅允许出现在 *_fifo_* 函数中，其他 HAL API 禁止轮询等待
+m whileStmt(
+    isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(matchesName("fifo")))),
+    anyOf(
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(hasDescendant(ifStmt(hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))))))
+    )
+  ).bind("non-fifo-hw-wait")
+
+m doStmt(
+    isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(matchesName("fifo")))),
+    anyOf(
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(hasDescendant(ifStmt(hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))))))
+    )
+  ).bind("non-fifo-hw-wait")
+
+m forStmt(
+    isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(matchesName("fifo")))),
+    anyOf(
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(hasDescendant(ifStmt(hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))))))
+    )
+  ).bind("non-fifo-hw-wait")
+
+# -----------------------------------------------------------------------------
+# 规则 3: vla-forbidden
+# 意图: 禁止变长数组（如 uint8_t buf[len];），防止单片机栈溢出
+# -----------------------------------------------------------------------------
+# rule-msg: vla-forbidden: HAL 驱动中禁止使用变长数组（VLA），防止栈溢出
+m varDecl(
+    isExpansionInMainFile(),
+    hasType(variableArrayType())
+  ).bind("vla-forbidden")
+
+# -----------------------------------------------------------------------------
+# 规则 4: isr-blocking-rtos-api
+# 意图: 禁止在中断服务函数（*_isr / *_irq / *_IRQHandler）中调用非 FromISR 阻塞 RTOS API
+# -----------------------------------------------------------------------------
+# rule-msg: isr-blocking-rtos-api: 中断上下文禁止调用非 FromISR 的阻塞 RTOS API
+m callExpr(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("(_isr|_irq|_IRQHandler)"))),
+    callee(functionDecl(hasAnyName(
+      "xSemaphoreTake", "xSemaphoreGive",
+      "xQueueSend", "xQueueSendToBack", "xQueueSendToFront", "xQueueReceive",
+      "xTaskNotify", "xEventGroupSetBits", "vTaskSuspend", "esp_log_write"
+    )))
+  ).bind("isr-blocking-rtos-api")
+
+# -----------------------------------------------------------------------------
+# 规则 5: silent-stub-return-none
+# 意图: 禁止非 static 的 HAL API 写成裸 `return VSF_ERR_NONE;` 静默空桩
+# 正确: 未实现接口应先 VSF_HAL_ASSERT(0); 再 return VSF_ERR_NOT_SUPPORT;
+# -----------------------------------------------------------------------------
+# rule-msg: silent-stub-return-none: 禁止静默返回 VSF_ERR_NONE/0 的空桩函数（未实现应断言并返回 VSF_ERR_NOT_SUPPORT）
+m functionDecl(
+    isExpansionInMainFile(),
+    isDefinition(),
+    unless(isStaticStorageClass()),
+    hasBody(compoundStmt(
+      statementCountIs(1),
+      has(returnStmt(hasReturnValue(expr(ignoringParenImpCasts(anyOf(
+        integerLiteral(equals(0)),
+        declRefExpr(to(enumConstantDecl(hasName("VSF_ERR_NONE"))))
+      ))))))
+    ))
+  ).bind("silent-stub-return-none")
+
+# -----------------------------------------------------------------------------
+# 规则 6: hal-mutable-static
+# 意图: HAL 驱动必须多实例安全，禁止可变全局/静态变量（含函数内 static 局部变量）
+# 允许:
+#   1. const 常量或 const 查表数组（如 static const uint32_t k_tbl[]）
+#   2. 具体外设实例对象本身（类型为 vsf_hw_<periph>_t / vsf_real_<periph>_t / vsf_sim_<periph>_t）
+# 豁免: 极少数芯片确需共享硬件锁/全局引用计数（如共用 DMA/时钟控制器锁），
+#       须显式写 // vsf-qa: allow-hal-mutable-static (<具体原因>)
+# -----------------------------------------------------------------------------
+# rule-msg: hal-mutable-static: HAL 驱动禁止可变静态/全局变量（请放入外设实例结构体或改为 const；共享硬件锁请用 vsf-qa 显式豁免）
+m varDecl(
+    isExpansionInMainFile(),
+    isDefinition(),
+    hasGlobalStorage(),
+    unless(hasType(isConstQualified())),
+    unless(hasType(arrayType(hasElementType(isConstQualified())))),
+    unless(hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(recordDecl(
+      matchesName("(^|::)vsf_(hw|real|sim)_[a-z0-9_]+_t$")
+    )))))),
+    unless(hasType(arrayType(hasElementType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(recordDecl(
+      matchesName("(^|::)vsf_(hw|real|sim)_[a-z0-9_]+_t$")
+    ))))))))
+  ).bind("hal-mutable-static")
+
+# -----------------------------------------------------------------------------
+# 规则 7: irq-clear-echo-mask
+# 意图: *_irq_clear() 必须返回清除前硬件实际挂起的中断状态，禁止直接原样 return 入参 irq_mask
+#       （否则无中断挂起时也会谎报所有请求位均已挂起；见提交 dc70f00 修复）
+# -----------------------------------------------------------------------------
+# rule-msg: irq-clear-echo-mask: *_irq_clear 禁止直接原样返回入参 irq_mask（必须先采样硬件实际挂起状态再清除）
+m returnStmt(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(
+      matchesName("_irq_clear$"),
+      unless(hasDescendant(binaryOperator(
+        isAssignmentOperator(),
+        hasLHS(declRefExpr(to(parmVarDecl(matchesName("(^|::)(irq_)?mask$")))))
+      )))
+    )),
+    hasReturnValue(expr(ignoringParenImpCasts(
+      declRefExpr(to(parmVarDecl(matchesName("(^|::)(irq_)?mask$"))))
+    )))
+  ).bind("irq-clear-echo-mask")

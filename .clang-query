@@ -1,0 +1,48 @@
+# =============================================================================
+# VSF 全仓通用 Clang AST 基线规则（.clang-query，中文可读版）
+#
+# 与根目录 .clang-tidy 配套：所有域与基线文件都会自动执行本文件中的通用规则。
+# 领域专属规则（如 HAL 驱动 / EDA 约束）放在 script/qa/domains/<域>/rules.clang-query。
+# 豁免语法: // vsf-qa: allow-<规则ID> (<具体原因>)
+# =============================================================================
+
+set output diag
+
+# -----------------------------------------------------------------------------
+# 规则 1: empty-conditional
+# 意图: 禁止 `if (cond);` 这种空语句条件分支（常见误加分号导致逻辑失效）
+# -----------------------------------------------------------------------------
+# rule-msg: empty-conditional: 禁止空条件分支 `if (cond);`（请检查是否误加分号）
+m ifStmt(
+    isExpansionInMainFile(),
+    hasThen(nullStmt())
+  ).bind("empty-conditional")
+
+# -----------------------------------------------------------------------------
+# 规则 2: extern-prototype-in-c
+# 意图: 禁止在 .c 文件中私自手写非 static 函数原型绕过头文件声明（容易造成签名漂移）
+# -----------------------------------------------------------------------------
+# rule-msg: extern-prototype-in-c: 禁止在 .c 中手写 extern/非 static 函数原型，请通过对应头文件声明
+m functionDecl(
+    isExpansionInMainFile(),
+    unless(isStaticStorageClass()),
+    unless(isDefinition())
+  ).bind("extern-prototype-in-c")
+
+# -----------------------------------------------------------------------------
+# 规则 3: protect-region-escape
+# 意图: vsf_protect_region() / vsf_interrupt_safe() / vsf_forced_sched_safe()
+#       展开为 for(...; region->enter(); region->leave(status))，在块内直接
+#       return 会跳过 leave() 导致中断或调度保护永久未恢复！
+# -----------------------------------------------------------------------------
+# rule-msg: protect-region-escape: 禁止在 vsf_protect_region / vsf_interrupt_safe 块内直接 return（会跳过 leave() 导致关中断泄漏）
+m returnStmt(
+    isExpansionInMainFile(),
+    hasAncestor(forStmt(
+      hasIncrement(hasDescendant(callExpr(
+        callee(expr(ignoringParenImpCasts(
+          memberExpr(member(fieldDecl(hasName("leave"))))
+        )))
+      )))
+    ))
+  ).bind("protect-region-escape")

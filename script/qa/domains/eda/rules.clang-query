@@ -1,0 +1,115 @@
+# =============================================================================
+# VSF EDA 事件驱动域 Clang AST 规则（中文可读版）
+#
+# 适用范围: vsf_eda 事件处理函数（*_evthandler / *_on_timer）
+# 核心原则: EDA 运行在协作式共享栈上，事件处理函数必须非阻塞、快速返回。
+# 豁免语法: // vsf-qa: allow-<规则ID> (<具体原因>)
+# =============================================================================
+
+set output diag
+
+# -----------------------------------------------------------------------------
+# 规则 1: eda-blocking-delay
+# 意图: 禁止在 EDA 事件处理函数或定时器回调中调用阻塞延时/睡眠 API
+# 正确: 使用 vsf_teda_set_timer() / vsf_callback_timer 异步定时唤醒
+# -----------------------------------------------------------------------------
+# rule-msg: eda-blocking-delay: EDA 事件处理函数禁止调用阻塞延时/睡眠（请改用 vsf_teda_set_timer 异步定时）
+m callExpr(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    callee(functionDecl(hasAnyName(
+      "vTaskDelay", "vTaskDelayUntil",
+      "vsf_delay_ms", "vsf_delay_us",
+      "esp_rom_delay_us", "HAL_Delay",
+      "delay_ms", "delay_us", "usleep", "msleep", "nanosleep", "Sleep"
+    )))
+  ).bind("eda-blocking-delay")
+
+# -----------------------------------------------------------------------------
+# 规则 2: eda-thread-primitive
+# 意图: 禁止在纯 EDA evthandler 中调用仅限独立栈 vsf_thread_t 的阻塞等待原语
+# -----------------------------------------------------------------------------
+# rule-msg: eda-thread-primitive: 纯 EDA evthandler 中禁止调用 vsf_thread_* 阻塞原语（请使用事件驱动回调）
+m callExpr(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("_evthandler"))),
+    callee(functionDecl(hasAnyName(
+      "vsf_thread_wait", "vsf_thread_wfe",
+      "vsf_thread_delay", "vsf_thread_delay_ms", "vsf_thread_delay_us",
+      "vsf_thread_sem_pend", "vsf_thread_mutex_enter", "vsf_thread_trig_pend"
+    )))
+  ).bind("eda-thread-primitive")
+
+# -----------------------------------------------------------------------------
+# 规则 3: eda-unbounded-wait
+# 意图: 禁止在 EDA 事件处理函数中用无上界循环轮询等待标志位或硬件状态
+# -----------------------------------------------------------------------------
+# rule-msg: eda-unbounded-wait: EDA 事件处理函数禁止无上界忙等循环（会饿死同优先级所有任务）
+m whileStmt(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    unless(allOf(
+      hasCondition(hasDescendant(binaryOperator(anyOf(
+        hasOperatorName("<"), hasOperatorName("<="),
+        hasOperatorName(">"), hasOperatorName(">=")
+      )))),
+      anyOf(
+        hasDescendant(unaryOperator(anyOf(hasOperatorName("++"), hasOperatorName("--")))),
+        hasDescendant(binaryOperator(anyOf(hasOperatorName("+="), hasOperatorName("-="))))
+      )
+    )),
+    unless(hasCondition(hasDescendant(unaryOperator(anyOf(
+      hasOperatorName("++"), hasOperatorName("--")
+    ))))),
+    anyOf(
+      hasCondition(expr(ignoringParenImpCasts(integerLiteral(equals(1))))),
+      hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
+      hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
+      hasBody(nullStmt()),
+      hasBody(compoundStmt(statementCountIs(0)))
+    )
+  ).bind("eda-unbounded-wait")
+
+# -----------------------------------------------------------------------------
+# 规则 4: eda-vla-forbidden
+# 意图: EDA 共享主协作栈，禁止使用变长数组（VLA）导致栈溢出
+# -----------------------------------------------------------------------------
+# rule-msg: eda-vla-forbidden: EDA 事件处理函数禁止使用变长数组（VLA）
+m varDecl(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    hasType(variableArrayType())
+  ).bind("eda-vla-forbidden")
+
+# -----------------------------------------------------------------------------
+# 规则 5: eda-sync-nonnegative-success
+# 意图: VSF_ERR_NOT_READY = 1 (> 0), VSF_ERR_NONE = 0。
+#       禁止用 `vsf_eda_sync_decrease(...) >= 0`（或 sem/mutex/crit 宏展开）当作已获取成功！
+# 正确: 必须精确判断 `== VSF_ERR_NONE`（或 `== VSF_SYNC_GET`）
+# -----------------------------------------------------------------------------
+# rule-msg: eda-sync-nonnegative-success: 禁止用 >= 0 判断同步原语获取成功（VSF_ERR_NOT_READY == 1 > 0，请判 == VSF_ERR_NONE）
+m binaryOperator(
+    isExpansionInMainFile(),
+    hasOperatorName(">="),
+    hasLHS(expr(ignoringParenImpCasts(callExpr(
+      callee(functionDecl(hasAnyName(
+        "vsf_eda_sync_decrease", "vsf_eda_sync_decrease_ex",
+        "vsf_eda_sem_pend", "vsf_eda_mutex_enter", "vsf_eda_crit_enter"
+      )))
+    )))),
+    hasRHS(expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
+  ).bind("eda-sync-nonnegative-success")
+
+# -----------------------------------------------------------------------------
+# 规则 6: eda-zero-tick-timer
+# 意图: 禁止给 vsf_teda_set_timer / _ms / _us 传入字面量 0（相对零周期定时语义非法或立即抖动）
+# -----------------------------------------------------------------------------
+# rule-msg: eda-zero-tick-timer: 禁止给 vsf_teda_set_timer* 传入字面量 0（请改用 vsf_eda_post_evt 或非零延时）
+m callExpr(
+    isExpansionInMainFile(),
+    callee(functionDecl(hasAnyName(
+      "vsf_teda_set_timer", "vsf_teda_set_timer_ex",
+      "vsf_teda_set_timer_ms", "vsf_teda_set_timer_us"
+    ))),
+    hasArgument(0, expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
+  ).bind("eda-zero-tick-timer")
