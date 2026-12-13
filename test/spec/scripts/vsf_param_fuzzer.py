@@ -285,6 +285,144 @@ def parse_cov_bitmap(output: str) -> int:
     return acc
 
 
+class SpiSpecOracle:
+    """Pure-Python reference state machine mirroring spi_contract.qnt for
+    lockstep differential testing against real/mock C HAL drivers via vt seq."""
+
+    def __init__(self) -> None:
+        self.inited = False
+        self.enabled = False
+        self.busy = False
+        self.cb_cnt = 0
+
+    def generate_differential_seq(
+        self,
+        rng: random.Random,
+        num_ops: int = 12,
+        is_mock: bool = True,
+    ) -> List[SpecStep]:
+        steps: List[SpecStep] = []
+        # Always start from a clean init so driver & oracle begin synchronized
+        steps.extend([
+            SpecStep("INIT", 0, 0),
+            SpecStep("EXPECT_ERR", 0, 0),
+            SpecStep("IRQ_ENABLE", 0, 1),
+        ])
+        self.inited = True
+        self.enabled = False
+        self.busy = False
+        self.cb_cnt = 0
+
+        boundary_pool = (1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
+        for _ in range(num_ops):
+            if not self.enabled:
+                # Choose between enabling or illegally requesting transfer while disabled (differential negative test)
+                action = rng.choices(("enable", "xfer_disabled"), weights=(3, 2))[0]
+                if action == "enable":
+                    steps.extend([
+                        SpecStep("ENABLE", 0, 0),
+                        SpecStep("EXPECT_ERR", 0, 0),
+                        SpecStep("EXPECT_BUSY", 0, 0),
+                    ])
+                    self.enabled = True
+                else:
+                    length = rng.choice(boundary_pool)
+                    # Spec requires START_XFER while disabled to fail (err != 0 -> VSF_ERR_NOT_READY / invalid)
+                    # On VSF mock/driver, START_XFER while disabled returns VSF_ERR_NOT_READY (-4) and busy stays 0.
+                    steps.extend([
+                        SpecStep("START_XFER", length, 0),
+                        SpecStep("EXPECT_BUSY", 0, 0),
+                    ])
+            else:
+                action = rng.choices(("xfer_cpl", "xfer_cancel", "disable"), weights=(5, 2, 2))[0]
+                if action == "xfer_cpl":
+                    length = rng.choice(boundary_pool) if rng.random() < 0.7 else rng.randint(1, 128)
+                    off = rng.randint(0, 3)
+                    steps.extend([
+                        SpecStep("CUSTOM", 6, off),
+                        SpecStep("START_XFER", length, 0),
+                        SpecStep("EXPECT_ERR", 0, 0),
+                    ])
+                    if is_mock:
+                        steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+                    self.cb_cnt += 1
+                    steps.extend([
+                        SpecStep("WAIT_CB", 500, 0),
+                        SpecStep("EXPECT_CB_CNT", self.cb_cnt, 0),
+                        SpecStep("EXPECT_DATA", length, 0),
+                        SpecStep("EXPECT_BUSY", 0, 0),
+                    ])
+                elif action == "xfer_cancel":
+                    length = rng.choice(boundary_pool)
+                    steps.extend([
+                        SpecStep("CUSTOM", 6, 0),
+                        SpecStep("START_XFER", length, 0),
+                        SpecStep("EXPECT_ERR", 0, 0),
+                        SpecStep("CANCEL", 0, 0),
+                        SpecStep("EXPECT_ERR", 0, 0),
+                        SpecStep("EXPECT_BUSY", 0, 0),
+                    ])
+                else:
+                    steps.extend([
+                        SpecStep("DISABLE", 0, 0),
+                        SpecStep("EXPECT_ERR", 0, 0),
+                    ])
+                    self.enabled = False
+
+        steps.append(SpecStep("CUSTOM", 6, 0))
+        if self.enabled:
+            steps.append(SpecStep("DISABLE", 0, 0))
+        steps.append(SpecStep("FINI", 0, 0))
+        return steps
+
+
+def run_differential_oracle_check(
+    binary_path: str,
+    seed: int = 0x20261213,
+    trials: int = 6,
+) -> Tuple[bool, bool]:
+    """Run lockstep Python-spec-vs-C-driver differential testing on both
+    the clean driver (must PASS) and a buggy mutant (must CATCH)."""
+    rng = random.Random(seed)
+    clean_cmds: List[str] = []
+    for _ in range(trials):
+        oracle = SpiSpecOracle()
+        steps = oracle.generate_differential_seq(rng, num_ops=8, is_mock=True)
+        clean_cmds.extend(format_vt_seq_commands("spi", "spi0", steps))
+    clean_ok, clean_out = run_vt_seq_on_binary(binary_path, clean_cmds)
+    if not clean_ok:
+        raise AssertionError(f"Differential oracle failed on clean driver:\n{clean_out}")
+
+    # Differential mutant-kill check: spi_mut1_req_disabled illegally accepts START_XFER while disabled
+    mutant_steps = [
+        SpecStep("INIT", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, 1),
+        SpecStep("START_XFER", 15, 0),
+        SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("FINI", 0, 0),
+    ]
+    mutant_cmds = format_vt_seq_commands("spi", "spi0", mutant_steps)
+    mutant_ok, _ = run_vt_seq_on_binary(binary_path, mutant_cmds, extra_args=("--mutant", "spi_mut1_req_disabled"))
+    mutant_killed = not mutant_ok
+    return clean_ok, mutant_killed
+
+
+def run_metamorphic_split_check(binary_path: str, pairs: Sequence[Tuple[int, int]]) -> bool:
+    """Metamorphic split-equivalence: verify contiguous (L1+L2) transfer and split
+    (L1 then L2) transfers both preserve full data integrity and guard canaries."""
+    cmds: List[str] = []
+    for l1, l2 in pairs:
+        s_whole = build_spi_seq([(l1 + l2, 1)], is_mock=True)
+        s_split = build_spi_seq([(l1, 1), (l2, 2)], is_mock=True)
+        cmds.extend(format_vt_seq_commands("spi", "spi0", s_whole))
+        cmds.extend(format_vt_seq_commands("spi", "spi0", s_split))
+    ok, out = run_vt_seq_on_binary(binary_path, cmds)
+    if not ok:
+        raise AssertionError(f"Metamorphic split-equivalence failed:\n{out}")
+    return True
+
+
 def run_cov_guided_fuzz(
     binary_path: str,
     domain: str,
@@ -515,6 +653,15 @@ def run_self_test(binary_path: Optional[str]) -> int:
         ok, edge_cnt, interesting = run_cov_guided_fuzz(binary_path, "spi", "spi0", rounds=8)
         assert ok and edge_cnt > 0, f"coverage-guided fuzz failed: ok={ok} edges={edge_cnt}"
         print(f"  OK: coverage-guided greybox fuzzing PASS (edges={edge_cnt}, interesting_seeds={interesting})")
+
+        # Lockstep Spec-vs-Implementation differential testing + mutant-kill proof
+        clean_ok, mutant_killed = run_differential_oracle_check(binary_path, seed=0x20261213, trials=6)
+        assert clean_ok and mutant_killed, f"differential oracle check failed: clean={clean_ok} mutant_killed={mutant_killed}"
+        print("  OK: lockstep spec differential oracle PASS (clean=PASS, spi_mut1_req_disabled=KILLED)")
+
+        # Metamorphic split-equivalence ([A|B] vs A + B) across FIFO boundaries
+        assert run_metamorphic_split_check(binary_path, [(7, 8), (15, 17), (31, 33)])
+        print("  OK: metamorphic split-equivalence ((7+8), (15+17), (31+33)) PASS")
 
     print("[self-test] ALL PASSED")
     return 0
