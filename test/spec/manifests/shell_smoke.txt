@@ -1,0 +1,15 @@
+# PR TLC smoke entry list for test/spec/manifests/shell.yml
+vsf_linux_crypto_safety
+vsf_linux_crypto_mut_skip_first_rollback
+vsf_linux_proc_sig_safety
+vsf_linux_proc_sig_mut_mod_dwork_lock_leak
+vsf_linux_pthread_safety
+vsf_linux_pthread_mut_rwlock_unlock_wrong_eda
+vsf_linux_fd_safety
+vsf_linux_fd_mut_dup2_self_uaf
+vsf_linux_socket_base
+vsf_linux_socket_mut_inet_double_delete
+vsf_linux_stdlib_base
+vsf_linux_stdlib_mut_realloc_oom_free
+vsf_linux_core_devs_contract
+vsf_linux_core_devs_mut_drv_dereg_uaf

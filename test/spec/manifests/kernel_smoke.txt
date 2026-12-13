@@ -1,0 +1,13 @@
+# PR TLC smoke entry list for test/spec/manifests/kernel.yml
+vsf_callback_timer_no_isr
+vsf_callback_timer_full
+vsf_thread_nf_safety
+vsf_thread_full_stale_pend
+vsf_task_fsm_pt_base
+vsf_task_fsm_pt_m_leak_on_fini
+vsf_kernel_simple_shell_inv
+vsf_kernel_simple_shell_mut_bmpevt_hardcoded_poll_evt
+vsf_eda_queue_live
+vsf_eda_queue_m_overwrite
+vsf_kernel_e2e_live
+vsf_kernel_e2e_m_frame_leak

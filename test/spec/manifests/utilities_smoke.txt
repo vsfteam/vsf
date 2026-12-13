@@ -1,0 +1,7 @@
+# PR TLC smoke entry list for test/spec/manifests/utilities.yml
+vsf_bitmap_safety
+vsf_bitmap_m_clear_range_noop
+vsf_simple_sprintf_base
+vsf_simple_sprintf_cur_pct
+vsf_simple_sscanf_base
+vsf_simple_sscanf_m_init_skip

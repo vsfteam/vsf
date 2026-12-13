@@ -64,27 +64,22 @@ jobs:
             echo "Validating $m"
             python3 test/spec/scripts/spec_regress.py "$m" --repo-root . --list > /dev/null
           done
-          python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml \
-            --repo-root . \
-            --only-file test/spec/manifests/hal_smoke.txt \
-            --list > /dev/null
-          python3 test/spec/scripts/spec_regress.py test/spec/manifests/component.yml \
-            --repo-root . \
-            --only-file test/spec/manifests/component_smoke.txt \
-            --list > /dev/null
+          for domain in hal component utilities service kernel shell; do
+            python3 test/spec/scripts/spec_regress.py "test/spec/manifests/${domain}.yml" \
+              --repo-root . \
+              --only-file "test/spec/manifests/${domain}_smoke.txt" \
+              --list > /dev/null
+          done
 
       - name: Run PR TLC smoke (positive + representative mutations)
         run: |
-          python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml \
-            --repo-root . \
-            --log-dir build/spec_regress_logs \
-            --timeout 180 \
-            --only-file test/spec/manifests/hal_smoke.txt
-          python3 test/spec/scripts/spec_regress.py test/spec/manifests/component.yml \
-            --repo-root . \
-            --log-dir build/spec_regress_component_logs \
-            --timeout 180 \
-            --only-file test/spec/manifests/component_smoke.txt
+          for domain in hal component utilities service kernel shell; do
+            python3 test/spec/scripts/spec_regress.py "test/spec/manifests/${domain}.yml" \
+              --repo-root . \
+              --log-dir "build/spec_regress_${domain}_logs" \
+              --timeout 180 \
+              --only-file "test/spec/manifests/${domain}_smoke.txt"
+          done
 
       - name: Build C driver ITF replay harness (ASan + UBSan)
         run: |

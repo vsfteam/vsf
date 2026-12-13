@@ -1,0 +1,11 @@
+# PR TLC smoke entry list for test/spec/manifests/service.yml
+vsf_fifo_base
+vsf_fifo_two_producers
+vsf_pool_base
+vsf_pool_m1_double_alloc
+vsf_json_safety
+vsf_json_d_escquote
+vsf_dynarr_base
+vsf_dynarr_m1_early_publish_len
+vsf_stream_fifo_safety
+vsf_stream_m_no_clear
