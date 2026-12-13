@@ -86,8 +86,10 @@ typedef struct VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_t) {
         i2c_slave_dev_handle_t  dev;
         uint8_t                 *rx_buf;
         uint16_t                req_count;
+        uint16_t                tx_count;
         uint16_t                transferred;
         volatile bool           rx_pending;
+        volatile bool           tx_pending;
     } slave;
     struct {
         SemaphoreHandle_t       req_sem;
@@ -315,7 +317,9 @@ static bool IRAM_ATTR __vsf_hw_i2c_slave_rx_cb(
         }
         i2c_ptr->slave.rx_buf = NULL;
         i2c_ptr->slave.rx_pending = false;
-        i2c_ptr->state.is_busy = false;
+        if (!i2c_ptr->slave.tx_pending) {
+            i2c_ptr->state.is_busy = false;
+        }
         i2c_ptr->slave.transferred = copy_len;
         __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_SLAVE_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_SLAVE_RX);
     }
@@ -323,6 +327,32 @@ static bool IRAM_ATTR __vsf_hw_i2c_slave_rx_cb(
     vsf_hal_irq_leave(irq_state);
     return false;
 }
+
+#if !__VSF_HW_I2C_SLAVE_V1
+static bool IRAM_ATTR __vsf_hw_i2c_slave_tx_cb(
+    i2c_slave_dev_handle_t i2c_slave,
+    const i2c_slave_request_event_data_t *evt_data,
+    void *arg
+) {
+    VSF_UNUSED_PARAM(i2c_slave);
+    VSF_UNUSED_PARAM(evt_data);
+    vsf_hw_i2c_t *i2c_ptr = (vsf_hw_i2c_t *)arg;
+
+    uintptr_t irq_state = vsf_hal_irq_enter();
+    if (i2c_ptr->slave.tx_pending) {
+        i2c_ptr->slave.tx_pending = false;
+        i2c_ptr->slave.transferred = i2c_ptr->slave.tx_count;
+        if (!i2c_ptr->slave.rx_pending) {
+            i2c_ptr->state.is_busy = false;
+            __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_SLAVE_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_SLAVE_TX);
+        } else {
+            __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_SLAVE_TX);
+        }
+    }
+    vsf_hal_irq_leave(irq_state);
+    return false;
+}
+#endif
 
 static void __vsf_hw_i2c_teardown(vsf_hw_i2c_t *i2c_ptr)
 {
@@ -442,6 +472,7 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
 #if __VSF_HW_I2C_SLAVE_V1
             .on_recv_done = __vsf_hw_i2c_slave_rx_cb,
 #else
+            .on_request = __vsf_hw_i2c_slave_tx_cb,
             .on_receive = __vsf_hw_i2c_slave_rx_cb,
 #endif
         };
@@ -455,6 +486,7 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
     i2c_ptr->worker.in_flight = false;
     i2c_ptr->worker.cancel_requested = false;
     i2c_ptr->slave.rx_pending = false;
+    i2c_ptr->slave.tx_pending = false;
     return VSF_ERR_NONE;
 }
 
@@ -652,11 +684,6 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_slave_request)(
 #if __VSF_HW_I2C_SLAVE_V1
         esp_err_t err = i2c_slave_transmit(i2c_ptr->slave.dev, buffer_ptr, (int)count, VSF_HW_I2C_TIMEOUT_MS);
         uint16_t tx_done = (uint16_t)count;
-#else
-        uint32_t written = 0;
-        esp_err_t err = i2c_slave_write(i2c_ptr->slave.dev, buffer_ptr, (uint32_t)count, &written, VSF_HW_I2C_TIMEOUT_MS);
-        uint16_t tx_done = (uint16_t)written;
-#endif
         if (err == ESP_OK) {
             i2c_ptr->slave.transferred = tx_done;
             if (!i2c_ptr->slave.rx_pending) {
@@ -667,6 +694,21 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_slave_request)(
             }
             return VSF_ERR_NONE;
         }
+#else
+        /* Under ESP-IDF slave v2, i2c_slave_write() only queues bytes into the
+         * TX FIFO/ringbuffer and returns immediately before the master clocks
+         * SCL. Arm tx_pending and defer SLAVE_TRANSFER_COMPLETE to on_request. */
+        uint32_t written = 0;
+        i2c_ptr->slave.tx_count = (uint16_t)count;
+        i2c_ptr->slave.tx_pending = true;
+        i2c_ptr->state.is_busy = true;
+        esp_err_t err = i2c_slave_write(i2c_ptr->slave.dev, buffer_ptr, (uint32_t)count, &written, VSF_HW_I2C_TIMEOUT_MS);
+        if (err == ESP_OK) {
+            i2c_ptr->slave.tx_count = (uint16_t)written;
+            return VSF_ERR_NONE;
+        }
+        i2c_ptr->slave.tx_pending = false;
+#endif
         if (!i2c_ptr->slave.rx_pending) {
             i2c_ptr->state.is_busy = false;
         }
