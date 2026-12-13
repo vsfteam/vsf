@@ -515,6 +515,7 @@ void VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_fini)(VSF_MCONNECT(VSF_SPI_CFG_IM
     }
     spi_ptr->state.is_enabled = false;
     spi_ptr->state.is_busy = false;
+    spi_ptr->irq_mask = 0;
     __vsf_hw_spi_teardown(spi_ptr);
 }
 
@@ -564,7 +565,8 @@ vsf_spi_irq_mask_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
                                                 vsf_spi_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != spi_ptr);
-    return irq_mask;
+    VSF_UNUSED_PARAM(irq_mask);
+    return 0;
 }
 
 vsf_spi_status_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,

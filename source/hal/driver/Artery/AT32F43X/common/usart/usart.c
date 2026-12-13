@@ -277,12 +277,12 @@ vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_init)(
         reg->ctrl1_bit.uen = 0;
     }
 
-    reg->ctrl1 = (reg->ctrl1 & ~__VSF_HW_USART_CTRL1_MASK) | (cfg_ptr->mode & __VSF_HW_USART_CTRL1_MASK);
-    reg->ctrl2 = (reg->ctrl2 & ~(__VSF_HW_USART_CTRL2_MASK >> __VSF_HW_USART_CTRL2_SHIFT_BITS))
-               | ((cfg_ptr->mode & __VSF_HW_USART_CTRL2_MASK) >> __VSF_HW_USART_CTRL2_SHIFT_BITS);
-    reg->ctrl3 = (reg->ctrl3 & ~(__VSF_HW_USART_CTRL3_MASK << __VSF_HW_USART_CTRL3_SHIFT_BITS))
-               | ((cfg_ptr->mode & __VSF_HW_USART_CTRL3_MASK) << __VSF_HW_USART_CTRL3_SHIFT_BITS);
+    reg->ctrl1 = (cfg_ptr->mode & __VSF_HW_USART_CTRL1_MASK);
+    reg->ctrl2 = ((cfg_ptr->mode & __VSF_HW_USART_CTRL2_MASK) >> __VSF_HW_USART_CTRL2_SHIFT_BITS);
+    reg->ctrl3 = ((cfg_ptr->mode & __VSF_HW_USART_CTRL3_MASK) << __VSF_HW_USART_CTRL3_SHIFT_BITS);
     reg->baudr = div;
+    /* Clear rc_w0 status flags while preserving TDC (bit 6, reset=1 means TX idle) */
+    reg->sts = VSF_USART_IRQ_MASK_TX_IDLE;
 
     if (enabled) {
         reg->ctrl1_bit.uen = 1;
@@ -290,6 +290,8 @@ vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_init)(
 
     vsf_usart_isr_t *isr_ptr = &cfg_ptr->isr;
     usart_ptr->irq.isr = *isr_ptr;
+    usart_ptr->irq.mask = 0;
+    NVIC_ClearPendingIRQ(usart_ptr->hw.irqn);
     if (isr_ptr->handler_fn != NULL) {
         NVIC_SetPriority(usart_ptr->hw.irqn, (uint32_t)isr_ptr->prio);
         NVIC_EnableIRQ(usart_ptr->hw.irqn);
@@ -565,7 +567,7 @@ vsf_usart_capability_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_capability)
                                      | VSF_USART_IRQ_MASK_PARITY_ERR
                                      | VSF_USART_IRQ_MASK_BREAK_ERR,
         .max_baudrate                = clk_hz >> 4,
-        .min_baudrate                = (clk_hz + 0xFFFF) >> 16,
+        .min_baudrate                = (clk_hz + 0xFFFEu) / 0xFFFFu,
         .min_data_bits               = 7,
         .max_data_bits               = 8,
         .txfifo_depth                = 1,

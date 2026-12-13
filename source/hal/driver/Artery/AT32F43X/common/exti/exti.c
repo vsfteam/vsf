@@ -117,6 +117,13 @@ void VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_fini)(
     VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_t) *exti_ptr
 ) {
     VSF_HAL_ASSERT(NULL != exti_ptr);
+    exint_type *reg = exti_ptr->reg;
+    reg->inten = 0u;
+    reg->intsts = VSF_HW_EXTI_CHANNEL_MASK;
+    for (int i = 0; i < dimof(exti_ptr->irq); i++) {
+        NVIC_DisableIRQ(exti_ptr->irq[i].irqn);
+        NVIC_ClearPendingIRQ(exti_ptr->irq[i].irqn);
+    }
 }
 
 vsf_exti_status_t VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_status)(
@@ -181,7 +188,8 @@ static void VSF_MCONNECT(__, VSF_EXTI_CFG_IMP_PREFIX, _exti_irqhandler)(
     VSF_HAL_ASSERT(irq_idx < dimof(exti_ptr->irq));
 
     VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_irq_t) *irq = &exti_ptr->irq[irq_idx];
-    vsf_exti_channel_mask_t irq_status = VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_irq_clear)(exti_ptr, irq->channel_mask);
+    vsf_exti_channel_mask_t enabled_mask = irq->channel_mask & exti_ptr->reg->inten;
+    vsf_exti_channel_mask_t irq_status = VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_irq_clear)(exti_ptr, enabled_mask);
 
     if ((irq_status != 0) && (irq->handler_fn != NULL)) {
         irq->handler_fn(irq->target_ptr, (vsf_exti_t *)exti_ptr, irq_status);

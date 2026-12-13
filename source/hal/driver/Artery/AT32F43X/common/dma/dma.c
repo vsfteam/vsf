@@ -168,7 +168,11 @@ void VSF_MCONNECT(VSF_DMA_CFG_IMP_PREFIX, _dma_channel_release)(VSF_MCONNECT(VSF
     dmamux_channel_type *mux_channel_reg = VSF_HW_DMAMUX_CHANNEL_REG(reg, channel);
     channel_reg->ctrl = 0;
     mux_channel_reg->muxctrl = 0;
+    reg->clr = VSF_HW_DMA_CH_CLR_ALL_MASK << VSF_HW_DMA_CH_STS_SHIFT(channel);
+    dma_ptr->channels[channel].remain_count = 0;
+    dma_ptr->channels[channel].cur_count = 0;
     NVIC_DisableIRQ(dma_ptr->channels[channel].irqn);
+    NVIC_ClearPendingIRQ(dma_ptr->channels[channel].irqn);
 }
 
 vsf_err_t VSF_MCONNECT(VSF_DMA_CFG_IMP_PREFIX,
@@ -215,11 +219,15 @@ vsf_err_t VSF_MCONNECT(VSF_DMA_CFG_IMP_PREFIX,
         break;
     }
 
-    mux_channel_reg->muxctrl |= (((uint32_t)cfg_ptr->mode >> VSF_HW_DMAMUX_MODE_SRC_SHIFT)
+    uint32_t dmamux_mode = (uint32_t)(cfg_ptr->mode & (VSF_DMA_EVENT | VSF_DMA_SYNC_RISING_AND_FALLING));
+    uint32_t reqcnt_enc = (cfg_ptr->sync_reqcnt > 0u) ? ((uint32_t)(cfg_ptr->sync_reqcnt - 1u) & 0x1Fu) : 0u;
+    mux_channel_reg->muxctrl |= ((dmamux_mode >> VSF_HW_DMAMUX_MODE_SRC_SHIFT)
                                  << VSF_HW_DMAMUX_CTRL_MODE_SHIFT) |
-                                ((uint32_t)cfg_ptr->sync_reqcnt << VSF_HW_DMAMUX_CTRL_REQCNT_SHIFT) |
+                                (reqcnt_enc << VSF_HW_DMAMUX_CTRL_REQCNT_SHIFT) |
                                 ((uint32_t)cfg_ptr->sync_signal << VSF_HW_DMAMUX_CTRL_SYNCSEL_SHIFT);
 
+    reg->clr = VSF_HW_DMA_CH_CLR_ALL_MASK << VSF_HW_DMA_CH_STS_SHIFT(channel);
+    NVIC_ClearPendingIRQ(ch->irqn);
     uint32_t ctrl = (mode & VSF_HW_DMA_CTRL_CONFIG_MASK) | cfg_ptr->irq_mask;
     channel_reg->ctrl = ctrl;
 
@@ -353,7 +361,9 @@ static vsf_dma_irq_mask_t VSF_MCONNECT(__, VSF_DMA_CFG_IMP_PREFIX,
     uint32_t sts_mask = reg->sts >> sts_shift;
     vsf_dma_irq_mask_t irq_mask = sts_mask & VSF_DMA_IRQ_ALL_BITS_MASK;
 
-    reg->clr = VSF_HW_DMA_CH_CLR_ALL_MASK << sts_shift;
+    if (irq_mask != 0u) {
+        reg->clr = (uint32_t)irq_mask << sts_shift;
+    }
 
     return irq_mask;
 }

@@ -115,6 +115,7 @@ static void __vsf_hw_timer_teardown(vsf_hw_timer_t *timer_ptr)
         timer_ptr->handle = NULL;
     }
     timer_ptr->state.is_initialized = false;
+    timer_ptr->irq_mask = 0u;
     timer_ptr->pending_irq = 0u;
 }
 
@@ -303,6 +304,10 @@ vsf_err_t VSF_MCONNECT(VSF_TIMER_CFG_IMP_PREFIX,
     }
     timer_ptr->cfg.period = period;
     if (timer_ptr->handle != NULL) {
+        uint64_t cur_cnt = 0ULL;
+        if ((gptimer_get_raw_count(timer_ptr->handle, &cur_cnt) == ESP_OK) && (cur_cnt >= (uint64_t)period)) {
+            (void)gptimer_set_raw_count(timer_ptr->handle, 0ULL);
+        }
         gptimer_alarm_config_t alarm_cfg = {
             .alarm_count = (uint64_t)period,
             .reload_count = 0ULL,
