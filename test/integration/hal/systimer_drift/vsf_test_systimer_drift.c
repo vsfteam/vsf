@@ -588,7 +588,7 @@ static void __run_sim_case_0_idle(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *o
     VSF_TEST_ASSERT_RANGE_CTX(ctx, drift.drift_ppm, -100, 100);
 }
 
-static void __run_sim_case_1_fixed_tick(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
+static void __run_sim_case_1_periodic_rearm(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
 {
     long win_ms = __systimer_clamp_long(vsf_test_param_get_int_ctx(ctx, "window_ms", __SYSTIMER_DRIFT_DEFAULT_ACTIVE_MS),
                                         100L, 60000L);
@@ -958,7 +958,7 @@ static void __vsf_test_systimer_drift_run(vsf_test_ctx_t *ctx, uint16_t case_idx
 #if __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW
         __run_board_case_1_or_2(ctx, &obs, false);
 #else
-        __run_sim_case_1_fixed_tick(ctx, &obs);
+        __run_sim_case_1_periodic_rearm(ctx, &obs);
 #endif
         break;
     case 2u:
