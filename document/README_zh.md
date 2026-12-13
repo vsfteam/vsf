@@ -22,3 +22,5 @@
 - [独立堆栈线程任务](kernel/thread/README_zh.md)
 ### 2.2 [组件](component/README_zh.md)
 - [块设备 mal](component/mal/README_zh.md)
+### 2.3 移植与测试
+- [新板/新芯片移植与分级验收指南](board_porting_and_verification_guide.md)
