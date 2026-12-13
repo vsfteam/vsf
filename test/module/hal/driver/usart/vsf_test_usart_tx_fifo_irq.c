@@ -92,6 +92,8 @@ void vsf_test_usart_tx_fifo_irq_run(vsf_test_ctx_t *ctx, uint16_t case_idx, cons
                              (unsigned)cap.txfifo_depth);
     }
     VSF_TEST_ASSERT(cap.txfifo_depth > 0);
+    VSF_TEST_ASSERT(cap.max_baudrate >= cap.min_baudrate);
+    VSF_TEST_ASSERT(cap.max_data_bits >= 8u);
     uint32_t total = (uint32_t)cap.txfifo_depth * p->refill_target;
     static uint8_t buf[VSF_TEST_USART_TX_FIFO_IRQ_BUF_SIZE];
     if (total > sizeof(buf)) {
@@ -168,6 +170,44 @@ void vsf_test_usart_tx_fifo_irq_run(vsf_test_ctx_t *ctx, uint16_t case_idx, cons
     while (fsm_rt_cpl != vsf_usart_disable(usart)) {
     }
     VSF_TEST_TRACE_DEBUG("usart_tx_fifo_irq:vsf_usart_fini" VSF_TRACE_CFG_LINEEND);
+    vsf_usart_fini(usart);
+
+    /* Warm re-init check: verify second init/enable/TX-FIFO-IRQ cycle completes cleanly. */
+    uint32_t reinit_total = (total > cap.txfifo_depth) ? (uint32_t)cap.txfifo_depth * 2u : total;
+    if (reinit_total > total) {
+        reinit_total = total;
+    }
+    __vsf_test_usart_tx_fifo_irq_data.src       = buf;
+    __vsf_test_usart_tx_fifo_irq_data.remaining = reinit_total;
+    __vsf_test_usart_tx_fifo_irq_data.isr_count = 0;
+    __vsf_test_usart_tx_fifo_irq_data.done      = false;
+
+    err = vsf_usart_init(usart, &(vsf_usart_cfg_t){
+        .mode     = (VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT
+                  | VSF_USART_NO_PARITY    | VSF_USART_TX_ENABLE
+                  | VSF_USART_TX_FIFO_THRESHOLD_HALF_EMPTY) | custom_mode,
+        .baudrate = baudrate,
+        .isr      = { .handler_fn = __tx_fifo_isr, .target_ptr = NULL,
+                      .prio       = VSF_TEST_USART_TX_FIFO_IRQ_PRIO },
+    });
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    while (fsm_rt_cpl != vsf_usart_enable(usart)) {
+    }
+    prefill_request = cap.txfifo_depth;
+    if (prefill_request > __vsf_test_usart_tx_fifo_irq_data.remaining) {
+        prefill_request = (uint_fast16_t)__vsf_test_usart_tx_fifo_irq_data.remaining;
+    }
+    wrote = vsf_usart_txfifo_write(usart, (void *)__vsf_test_usart_tx_fifo_irq_data.src, prefill_request);
+    __vsf_test_usart_tx_fifo_irq_data.src       += wrote;
+    __vsf_test_usart_tx_fifo_irq_data.remaining -= wrote;
+    vsf_usart_irq_enable(usart, VSF_USART_IRQ_MASK_TX);
+    for (uint32_t iter = 0; (iter < VSF_TEST_USART_TX_FIFO_IRQ_POLL_MAX_ITER) && !__vsf_test_usart_tx_fifo_irq_data.done; iter++) {
+        vsf_test_delay_ms(1u);
+    }
+    VSF_TEST_ASSERT(__vsf_test_usart_tx_fifo_irq_data.done);
+    VSF_TEST_ASSERT(__vsf_test_usart_tx_fifo_irq_data.isr_count > 0);
+    while (fsm_rt_cpl != vsf_usart_disable(usart)) {
+    }
     vsf_usart_fini(usart);
 
     VSF_TEST_TRACE_INFO("usart_tx_fifo_irq:pass (refill_target=%u isr=%lu total=%lu)" VSF_TRACE_CFG_LINEEND,

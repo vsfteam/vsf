@@ -49,6 +49,7 @@ void vsf_test_pwm_basic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *
         VSF_TEST_TRACE_ERROR("pwm_basic:min_freq is 0 (value=%u)" VSF_TRACE_CFG_LINEEND, (unsigned)cap.min_freq);
     }
     VSF_TEST_ASSERT(cap.min_freq > 0);
+    VSF_TEST_ASSERT(cap.max_freq >= cap.min_freq);
 
     vsf_err_t err = vsf_pwm_init(pwm, &(vsf_pwm_cfg_t){
                                           .freq = VSF_TEST_PWM_BASIC_FREQ_HZ,
@@ -57,6 +58,12 @@ void vsf_test_pwm_basic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *
         VSF_TEST_TRACE_ERROR("PWM:BASIC: vsf_pwm_init failed (err=%d) (freq=%lu)" VSF_TRACE_CFG_LINEEND, (int)err,
                              (unsigned long)VSF_TEST_PWM_BASIC_FREQ_HZ);
     }
+    VSF_TEST_ASSERT_ERR_NONE(err);
+
+    /* Boundary duty checks: 0% and 100% duty must be accepted without error. */
+    err = vsf_pwm_set(pwm, VSF_TEST_PWM_BASIC_CHANNEL, VSF_TEST_PWM_BASIC_PERIOD, 0u);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    err = vsf_pwm_set(pwm, VSF_TEST_PWM_BASIC_CHANNEL, VSF_TEST_PWM_BASIC_PERIOD, VSF_TEST_PWM_BASIC_PERIOD);
     VSF_TEST_ASSERT_ERR_NONE(err);
 
     err = vsf_pwm_set(pwm, VSF_TEST_PWM_BASIC_CHANNEL, VSF_TEST_PWM_BASIC_PERIOD, VSF_TEST_PWM_BASIC_DUTY);
@@ -80,6 +87,21 @@ void vsf_test_pwm_basic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *
 
     while (fsm_rt_cpl != vsf_pwm_disable(pwm)) {
     }
+    vsf_pwm_fini(pwm);
+
+    /* Warm re-init check: verify second init/set/enable/disable/fini cycle succeeds cleanly. */
+    err = vsf_pwm_init(pwm, &(vsf_pwm_cfg_t){
+                                .freq = VSF_TEST_PWM_BASIC_FREQ_HZ,
+                            });
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    err = vsf_pwm_set(pwm, VSF_TEST_PWM_BASIC_CHANNEL, VSF_TEST_PWM_BASIC_PERIOD, VSF_TEST_PWM_BASIC_DUTY);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    while (fsm_rt_cpl != vsf_pwm_enable(pwm)) {
+    }
+    VSF_TEST_ASSERT(vsf_pwm_get_freq(pwm) > 0u);
+    while (fsm_rt_cpl != vsf_pwm_disable(pwm)) {
+    }
+    vsf_pwm_fini(pwm);
 
     VSF_TEST_TRACE_INFO("PWM:BASIC: PASS (freq=%u)" VSF_TRACE_CFG_LINEEND, (unsigned)freq);
 }

@@ -56,6 +56,10 @@
 #   define VSF_TEST_DMA_MEM2MEM_BUF_SIZE        32
 #endif
 
+#ifndef VSF_TEST_DMA_MEM2MEM_BUF_ATTR
+#   define VSF_TEST_DMA_MEM2MEM_BUF_ATTR
+#endif
+
 #ifndef VSF_TEST_DMA_MEM2MEM_PARAMS_INIT
 #   define VSF_TEST_DMA_MEM2MEM_PARAMS_INIT     { .idx = 0, .expect_pass = true }
 #endif

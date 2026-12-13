@@ -50,6 +50,9 @@ void vsf_test_wdt_basic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *
                              (unsigned)VSF_TEST_WDT_BASIC_SUPPORT_DISABLE, (unsigned)cap.support_disable);
     }
     VSF_TEST_ASSERT(cap.support_disable == VSF_TEST_WDT_BASIC_SUPPORT_DISABLE);
+    if (cap.max_timeout_ms != 0u) {
+        VSF_TEST_ASSERT(cap.max_timeout_ms >= 500u);
+    }
 
     VSF_TEST_TRACE_DEBUG("WDT:BASIC: vsf_wdt_init (max_ms=500)" VSF_TRACE_CFG_LINEEND);
     vsf_err_t err = vsf_wdt_init(wdt, &(vsf_wdt_cfg_t){
@@ -76,6 +79,21 @@ void vsf_test_wdt_basic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *
 #if VSF_TEST_WDT_BASIC_SUPPORT_DISABLE
     while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {
     }
+    vsf_wdt_fini(wdt);
+
+    /* Warm re-init check: re-init + enable + feed + disable + fini must succeed cleanly. */
+    err = vsf_wdt_init(wdt, &(vsf_wdt_cfg_t){
+                                .mode = VSF_TEST_WDT_BASIC_MODE,
+                                .max_ms = 500,
+                                .min_ms = 0,
+                            });
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    while (fsm_rt_cpl != vsf_wdt_enable(wdt)) {
+    }
+    vsf_wdt_feed(wdt);
+    while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {
+    }
+    vsf_wdt_fini(wdt);
 #endif
 
     VSF_TEST_TRACE_INFO("WDT:BASIC: PASS (feed_count=%u)" VSF_TRACE_CFG_LINEEND, (unsigned)p->feed_count);

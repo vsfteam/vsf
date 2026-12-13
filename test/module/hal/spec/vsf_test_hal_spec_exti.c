@@ -52,9 +52,27 @@ static const vsf_spec_step_t __steps_irq_mask_isolation_on_unmasked_trigger[] = 
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_warm_reinit_clears_stale_pending[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_IRQ_DISABLE(0x01u),
+    VSF_SPEC_STEP_CUSTOM(1, 1),
+    VSF_SPEC_STEP_FINI(),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(0x01u),
+    VSF_SPEC_STEP_EXPECT_CB(0),
+    VSF_SPEC_STEP_CUSTOM(1, 1),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_IRQ_DISABLE(0x01u),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_exti_cases[] = {
     { "lifecycle_init_config_trigger_fini", __steps_lifecycle_init_config_trigger_fini, (uint16_t)dimof(__steps_lifecycle_init_config_trigger_fini) },
     { "irq_mask_isolation_on_unmasked_trigger", __steps_irq_mask_isolation_on_unmasked_trigger, (uint16_t)dimof(__steps_irq_mask_isolation_on_unmasked_trigger) },
+    { "warm_reinit_clears_stale_pending", __steps_warm_reinit_clears_stale_pending, (uint16_t)dimof(__steps_warm_reinit_clears_stale_pending) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/

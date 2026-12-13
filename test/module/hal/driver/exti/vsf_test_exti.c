@@ -227,8 +227,30 @@ void vsf_test_exti_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst,
 
     vsf_exti_fini(exti);
 
-    VSF_TEST_METRIC("exti_irqs", "%u", (unsigned)__vsf_test_exti_data.irq_count);
-    VSF_TEST_TRACE_INFO("exti:pass (count=%u)" VSF_TRACE_CFG_LINEEND, (unsigned)__vsf_test_exti_data.irq_count);
+    /* Warm re-init check: stale pending flag latched while disabled must not fire on re-init. */
+    __vsf_test_exti_data.irq_count = 0u;
+    __vsf_test_exti_data.last_mask = 0u;
+    err = vsf_exti_init(exti);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    err = vsf_exti_config_channels(exti, ch0_mask, &ch_cfg);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    err = vsf_exti_irq_enable(exti, ch0_mask);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    vsf_test_delay_ms(2u);
+    VSF_TEST_ASSERT_EQ(__vsf_test_exti_data.irq_count, 0u);
+
+    err = vsf_exti_trigger(exti, ch0_mask);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    VSF_TEST_WAIT_UNTIL(__vsf_test_exti_data.irq_count == 1u, VSF_TEST_EXTI_WAIT_MS);
+    VSF_TEST_ASSERT((__vsf_test_exti_data.last_mask & ch0_mask) == ch0_mask);
+
+    err = vsf_exti_irq_disable(exti, ch0_mask);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    vsf_exti_fini(exti);
+
+    VSF_TEST_METRIC("exti_irqs", "%u", (unsigned)(expected_count + __vsf_test_exti_data.irq_count));
+    VSF_TEST_TRACE_INFO("exti:pass (count=%u)" VSF_TRACE_CFG_LINEEND,
+                        (unsigned)(expected_count + __vsf_test_exti_data.irq_count));
 }
 
 #endif /* (VSF_TEST_EXTI_ENABLE == ENABLED) && (VSF_HAL_USE_EXTI == ENABLED) */
