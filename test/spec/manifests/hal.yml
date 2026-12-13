@@ -3036,6 +3036,127 @@ entries:
     expect: pass
     source: "HAL arch spec cortex_m_systimer (IMPL_NONE)"
 
+  - id: hal_mcu_boot_reset_contract
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: pass
+    source: "HAL arch spec mcu_boot_reset"
+
+  - id: hal_mcu_boot_reset_mut1_no_clear_reset_flags
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut1_no_clear_reset_flags
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut1: no clear reset flags)"
+
+  - id: hal_mcu_boot_reset_mut2_por_trusts_garbage_noinit
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut2_por_trusts_garbage_noinit
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut2: POR trusts garbage noinit)"
+
+  - id: hal_mcu_boot_reset_mut3_persist_not_consumed
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut3_persist_not_consumed
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut3: persist not consumed)"
+
+  - id: hal_mcu_boot_reset_mut4_jump_with_systick_on
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut4_jump_with_systick_on
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut4: jump with SysTick on)"
+
+  - id: hal_mcu_boot_reset_mut5_pll_before_flash_wait
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut5_pll_before_flash_wait
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut5: PLL before Flash WS)"
+
+  - id: hal_mcu_boot_reset_mut6_no_i2c_bus_recover
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut6_no_i2c_bus_recover
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut6: no I2C bus recover)"
+
+  - id: hal_mcu_boot_reset_mut7_orphan_dma_after_sw_reset
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset_mut7_orphan_dma_after_sw_reset
+    init: init
+    step: step
+    invariants: [invContract]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (mut7: orphan DMA after SW reset)"
+
+  - id: hal_mcu_boot_reset_wit_composite_reset
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset
+    init: init
+    step: step
+    invariants: [noWitCompositeReset]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (witness: POR->READY->WDT->READY->SW->READY)"
+
+  - id: hal_mcu_boot_reset_wit_handover
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset
+    init: init
+    step: step
+    invariants: [noWitHandover]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (witness: Bootloader->App handover)"
+
+  - id: hal_mcu_boot_reset_wit_mid_xfer_recover
+    repo: vsf
+    file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
+    main: mcu_boot_reset
+    init: init
+    step: step
+    invariants: [noWitMidXferRecover]
+    backend: tlc
+    expect: violation
+    source: "HAL arch spec mcu_boot_reset (witness: mid-xfer reset->recover->next xfer)"
+
   - id: hal_sdio_contract
     repo: vsf
     file: test/spec/quint/hal/sdio/sdio_contract.qnt

@@ -45,6 +45,9 @@ typedef enum vsf_arch_spec_custom_op_t {
     VSF_ARCH_SPEC_OP_SYSTIMER_MONOTONIC_FREQ = 8u,
     VSF_ARCH_SPEC_OP_BAREMETAL_SYSTIMER_SET = 9u,
     VSF_ARCH_SPEC_OP_SYSTIMER_WRAP_EXPIRED = 10u,
+    VSF_ARCH_SPEC_OP_BOOT_RESET_PERSIST = 11u,
+    VSF_ARCH_SPEC_OP_BOOT_RESET_HANDOVER = 12u,
+    VSF_ARCH_SPEC_OP_BOOT_RESET_MID_XFER = 13u,
 } vsf_arch_spec_custom_op_t;
 
 typedef enum vsf_arch_spec_trace_kind_t {

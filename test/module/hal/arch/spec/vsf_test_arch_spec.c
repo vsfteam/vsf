@@ -19,6 +19,7 @@
 
 #include "./vsf_test_arch_spec.h"
 
+#include "component/test/vsf_test/vsf_test_internal.h"
 #include "hal/arch/vsf_arch.h"
 
 #if VSF_USE_KERNEL == ENABLED
@@ -129,6 +130,54 @@ typedef struct vsf_arch_spec_swi_slot_t {
     uint8_t trigger_next;
 } vsf_arch_spec_swi_slot_t;
 
+typedef struct boot_reset_mock_persist_t {
+    vsf_test_persist_record_t slot;
+    bool load_ok;
+    bool save_ok;
+    vsf_test_reset_reason_t reason;
+    uint32_t save_calls;
+    uint32_t clear_calls;
+    uint32_t reboot_calls;
+    jmp_buf reboot_jmp;
+    bool reboot_jmp_armed;
+    char out_buf[512];
+    size_t out_len;
+} boot_reset_mock_persist_t;
+
+typedef struct boot_reset_handover_t {
+    uintptr_t sp;
+    uint32_t vtor;
+    uint32_t primask;
+    uint32_t systick_ctrl;
+    uint32_t nvic_iser_mask;
+    uint32_t nvic_ispr_mask;
+    uint32_t vectactive;
+} boot_reset_handover_t;
+
+typedef struct boot_reset_mock_dev_t {
+    uint8_t inited;
+    uint8_t enabled;
+    uint8_t xfer_active;
+    uint8_t stale_pending;
+    uint32_t irq_mask;
+    uint32_t init_calls;
+    uint32_t fini_calls;
+    uint32_t enable_calls;
+    uint32_t disable_calls;
+    uint32_t cancel_calls;
+    uint32_t irq_dis_calls;
+    uint32_t xfer_calls;
+    uint8_t rx_shadow[64];
+    vsf_spec_state_t *last_state;
+} boot_reset_mock_dev_t;
+
+typedef struct boot_reset_mid_xfer_ctx_t {
+    vsf_spec_runner_t *spec_runner;
+    const vsf_spec_ops_t *ops;
+    const vsf_spec_case_t *active_case;
+    boot_reset_mock_dev_t *dev;
+} boot_reset_mid_xfer_ctx_t;
+
 /*============================ PROTOTYPES ====================================*/
 
 static void __vsf_test_arch_spec_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
@@ -139,6 +188,10 @@ static bool __vsf_arch_spec_cleanup(void *inst_ptr, vsf_spec_state_t *state, uin
 /*============================ LOCAL VARIABLES ===============================*/
 
 static vsf_arch_spec_env_t __vsf_arch_spec_env;
+static volatile uint32_t __boot_spec_data_word = 0x5A3C96E1u;
+static volatile uint8_t __boot_spec_data_byte = 0xA5u;
+static volatile uint32_t __boot_spec_bss_words[4];
+static volatile uint8_t __boot_spec_bss_byte;
 
 #if __VSF_ARCH_SPEC_HAS_CM_SWI
 static vsf_arch_spec_swi_slot_t __vsf_arch_spec_slots[__VSF_ARCH_SPEC_SWI_COUNT];
@@ -184,6 +237,18 @@ static const vsf_spec_step_t __steps_systimer_wrap_and_expired_deadline[] = {
     VSF_SPEC_STEP_CUSTOM(VSF_ARCH_SPEC_OP_SYSTIMER_WRAP_EXPIRED, 0u),
 };
 
+static const vsf_spec_step_t __steps_boot_reset_persist_cold_vs_warm[] = {
+    VSF_SPEC_STEP_CUSTOM(VSF_ARCH_SPEC_OP_BOOT_RESET_PERSIST, 0u),
+};
+
+static const vsf_spec_step_t __steps_boot_reset_handover_hygiene[] = {
+    VSF_SPEC_STEP_CUSTOM(VSF_ARCH_SPEC_OP_BOOT_RESET_HANDOVER, 0u),
+};
+
+static const vsf_spec_step_t __steps_boot_reset_mid_xfer_recovery[] = {
+    VSF_SPEC_STEP_CUSTOM(VSF_ARCH_SPEC_OP_BOOT_RESET_MID_XFER, 0u),
+};
+
 static const vsf_spec_case_t __vsf_arch_spec_cases[] = {
     { "irq_preempt_order", __steps_irq_preempt_order, (uint16_t)dimof(__steps_irq_preempt_order) },
     { "irq_non_preempt_reverse_same", __steps_irq_non_preempt_reverse_same,
@@ -198,6 +263,12 @@ static const vsf_spec_case_t __vsf_arch_spec_cases[] = {
       (uint16_t)dimof(__steps_timer_baremetal_systimer_set) },
     { "systimer_wrap_and_expired_deadline", __steps_systimer_wrap_and_expired_deadline,
       (uint16_t)dimof(__steps_systimer_wrap_and_expired_deadline) },
+    { "boot_reset_persist_cold_vs_warm", __steps_boot_reset_persist_cold_vs_warm,
+      (uint16_t)dimof(__steps_boot_reset_persist_cold_vs_warm) },
+    { "boot_reset_handover_hygiene", __steps_boot_reset_handover_hygiene,
+      (uint16_t)dimof(__steps_boot_reset_handover_hygiene) },
+    { "boot_reset_mid_xfer_recovery", __steps_boot_reset_mid_xfer_recovery,
+      (uint16_t)dimof(__steps_boot_reset_mid_xfer_recovery) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -877,6 +948,579 @@ static void __arch_spec_run_systimer_wrap_and_expired_deadline(vsf_spec_state_t 
 #endif
 }
 
+static int __boot_persist_write(void *target, const void *buf, uint32_t len)
+{
+    boot_reset_mock_persist_t *m = (boot_reset_mock_persist_t *)target;
+    if ((m == NULL) || (buf == NULL) || (len == 0u)) {
+        return 0;
+    }
+    size_t avail = sizeof(m->out_buf) - 1u - m->out_len;
+    size_t copy_len = ((size_t)len < avail) ? (size_t)len : avail;
+    if (copy_len > 0u) {
+        memcpy(m->out_buf + m->out_len, buf, copy_len);
+        m->out_len += copy_len;
+        m->out_buf[m->out_len] = '\0';
+    }
+    return (int)len;
+}
+
+static vsf_test_reset_reason_t __boot_persist_reset_reason(void *target)
+{
+    const boot_reset_mock_persist_t *m = (const boot_reset_mock_persist_t *)target;
+    return (m != NULL) ? m->reason : VSF_TEST_RESET_COLD;
+}
+
+static bool __boot_persist_load(void *target, vsf_test_persist_record_t *out)
+{
+    const boot_reset_mock_persist_t *m = (const boot_reset_mock_persist_t *)target;
+    if ((m == NULL) || (out == NULL) || !m->load_ok) {
+        return false;
+    }
+    *out = m->slot;
+    return true;
+}
+
+static bool __boot_persist_save(void *target, const vsf_test_persist_record_t *rec)
+{
+    boot_reset_mock_persist_t *m = (boot_reset_mock_persist_t *)target;
+    if ((m == NULL) || (rec == NULL) || !m->save_ok) {
+        return false;
+    }
+    m->save_calls++;
+    m->slot = *rec;
+    return true;
+}
+
+static void __boot_persist_clear(void *target)
+{
+    boot_reset_mock_persist_t *m = (boot_reset_mock_persist_t *)target;
+    if (m != NULL) {
+        m->clear_calls++;
+        memset(&m->slot, 0, sizeof(m->slot));
+    }
+}
+
+static void __boot_persist_reboot(void *target)
+{
+    boot_reset_mock_persist_t *m = (boot_reset_mock_persist_t *)target;
+    if (m != NULL) {
+        m->reboot_calls++;
+        if (m->reboot_jmp_armed) {
+            m->reboot_jmp_armed = false;
+            longjmp(m->reboot_jmp, 1);
+        }
+    }
+}
+
+static void __boot_persist_invoke_reboot(boot_reset_mock_persist_t *m, vsf_test_ctx_t *fake_ctx, uint8_t fault_code,
+                                         const char *detail)
+{
+    m->reboot_jmp_armed = true;
+    if (setjmp(m->reboot_jmp) == 0) {
+        vsf_test_reboot_ctx(fake_ctx, fault_code, __FILE__, (uint32_t)__LINE__, __func__, detail);
+    }
+}
+
+static void __boot_persist_dummy_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
+{
+    VSF_UNUSED_PARAM(runner);
+    VSF_UNUSED_PARAM(case_idx);
+    VSF_UNUSED_PARAM(inst_arg);
+    VSF_UNUSED_PARAM(kv);
+}
+
+static void __arch_spec_run_boot_reset_persist(vsf_spec_state_t *state)
+{
+    vsf_test_ctx_t *ctx = state->runner;
+    static const vsf_test_suite_t mock_suite = {
+        .name = "boot_mock_suite",
+        .tags = "unit,boot",
+        .exec_mode = VSF_TEST_EXEC_SYNC,
+        .case_count = 6u,
+        .run_fn = __boot_persist_dummy_run,
+    };
+
+    boot_reset_mock_persist_t m;
+    memset(&m, 0, sizeof(m));
+    m.load_ok = true;
+    m.save_ok = true;
+
+    const vsf_test_port_t mock_port = {
+        .target = &m,
+        .write = __boot_persist_write,
+        .reset_reason = __boot_persist_reset_reason,
+        .reboot = __boot_persist_reboot,
+        .persist_load = __boot_persist_load,
+        .persist_save = __boot_persist_save,
+        .persist_clear = __boot_persist_clear,
+    };
+
+    vsf_test_t eng;
+
+    /* 1. Cold POR with uninitialized SRAM garbage must be rejected cleanly. */
+    memset(&m.slot, 0xA5, sizeof(m.slot));
+    m.reason = VSF_TEST_RESET_COLD;
+    memset(&eng, 0, sizeof(eng));
+    eng.port = &mock_port;
+    eng.initialized = true;
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng.fault_count, 0u);
+    VSF_TEST_ASSERT_CTX(ctx, !eng.has_last_fault);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.out_len, 0u);
+
+    /* 2. Valid magic/version with corrupted CRC32 must be rejected cleanly. */
+    memset(&m.slot, 0, sizeof(m.slot));
+    vsf_test_persist_mark_start(&eng, &mock_suite, 2u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.magic, VSF_TEST_PERSIST_MAGIC);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.in_progress, 1u);
+    m.slot.crc32 ^= 0x00010001u;
+    memset(&eng, 0, sizeof(eng));
+    eng.port = &mock_port;
+    eng.initialized = true;
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng.fault_count, 0u);
+    VSF_TEST_ASSERT_CTX(ctx, !eng.has_last_fault);
+
+    /* 3. Corrupted magic or unsupported version must be rejected cleanly. */
+    memset(&m.slot, 0, sizeof(m.slot));
+    vsf_test_persist_mark_start(&eng, &mock_suite, 2u);
+    m.slot.magic ^= 1u;
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng));
+    m.slot.magic = VSF_TEST_PERSIST_MAGIC;
+    m.slot.version = VSF_TEST_PERSIST_VERSION + 1u;
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng));
+
+    /* 4. Warm WDT reset survival and consume-once clearing (prevents infinite boot loop). */
+    m.out_len = 0u;
+    m.out_buf[0] = '\0';
+    m.save_calls = 0u;
+    memset(&eng, 0, sizeof(eng));
+    eng.port = &mock_port;
+    eng.initialized = true;
+    vsf_test_persist_mark_start(&eng, &mock_suite, 3u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.in_progress, 1u);
+
+    vsf_test_t eng_warm;
+    memset(&eng_warm, 0, sizeof(eng_warm));
+    eng_warm.port = &mock_port;
+    eng_warm.initialized = true;
+    m.reason = VSF_TEST_RESET_WDT;
+    VSF_TEST_ASSERT_CTX(ctx, vsf_test_fault_check(&eng_warm));
+    VSF_TEST_ASSERT_CTX(ctx, eng_warm.has_last_fault);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_warm.last_fault.case_idx, 3u);
+    VSF_TEST_ASSERT_CTX(ctx, strcmp(eng_warm.last_fault.suite_name, "boot_mock_suite") == 0);
+    VSF_TEST_ASSERT_CTX(ctx, vsf_test_is_faulted(&eng_warm, "boot_mock_suite", 3u));
+    VSF_TEST_ASSERT_CTX(ctx, strstr(m.out_buf, "@VT FAULT") != NULL);
+    VSF_TEST_ASSERT_CTX(ctx, strstr(m.out_buf, "reason=wdt") != NULL);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.in_progress, 0u);
+
+    m.out_len = 0u;
+    m.out_buf[0] = '\0';
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng_warm));
+
+    vsf_test_t eng_next;
+    memset(&eng_next, 0, sizeof(eng_next));
+    eng_next.port = &mock_port;
+    eng_next.initialized = true;
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng_next));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_next.fault_count, 0u);
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_is_faulted(&eng_next, "boot_mock_suite", 3u));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.out_len, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_next.persist_seq, eng_warm.persist_seq);
+    VSF_TEST_ASSERT_CTX(ctx, eng_next.persist_seq >= 1u);
+
+    /* 5. Warm SW fault survival via vsf_test_reboot_ctx, consume-once, and fault_clear. */
+    m.out_len = 0u;
+    m.out_buf[0] = '\0';
+    m.reboot_calls = 0u;
+    vsf_test_ctx_t fake_ctx;
+    memset(&fake_ctx, 0, sizeof(fake_ctx));
+    fake_ctx.engine = &eng_next;
+    fake_ctx.suite = &mock_suite;
+    fake_ctx.case_idx = 5u;
+    __boot_persist_invoke_reboot(&m, &fake_ctx, 0x42u, "sw_fault_sim");
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.reboot_calls, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.in_progress, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.fault_code, 0x42u);
+
+    vsf_test_t eng_sw;
+    memset(&eng_sw, 0, sizeof(eng_sw));
+    eng_sw.port = &mock_port;
+    eng_sw.initialized = true;
+    m.reason = VSF_TEST_RESET_FAULT;
+    VSF_TEST_ASSERT_CTX(ctx, vsf_test_fault_check(&eng_sw));
+    VSF_TEST_ASSERT_CTX(ctx, eng_sw.has_last_fault);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_sw.last_fault.case_idx, 5u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_sw.last_fault.fault_code, 0x42u);
+    VSF_TEST_ASSERT_CTX(ctx, strcmp(eng_sw.last_fault.detail, "sw_fault_sim") == 0);
+    VSF_TEST_ASSERT_CTX(ctx, strstr(m.out_buf, "reason=fault") != NULL);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, m.slot.in_progress, 0u);
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_fault_check(&eng_sw));
+
+    vsf_test_fault_clear(&eng_sw);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, eng_sw.fault_count, 0u);
+    VSF_TEST_ASSERT_CTX(ctx, !eng_sw.has_last_fault);
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_test_is_faulted(&eng_sw, "boot_mock_suite", 5u));
+}
+
+static bool __boot_reset_verify_handover(const boot_reset_handover_t *h)
+{
+    if (h == NULL) {
+        return false;
+    }
+    if ((h->sp == 0u) || ((h->sp & 7u) != 0u)) {
+        return false;
+    }
+    if ((h->vtor & 0x7Fu) != 0u) {
+        return false;
+    }
+    if ((h->primask != 0u) || (h->systick_ctrl != 0u) || (h->nvic_iser_mask != 0u) || (h->nvic_ispr_mask != 0u) ||
+        (h->vectactive != 0u)) {
+        return false;
+    }
+    return true;
+}
+
+static void __arch_spec_run_boot_reset_handover(vsf_spec_state_t *state)
+{
+    vsf_test_ctx_t *ctx = state->runner;
+
+    /* 1. Startup 8-byte stack alignment invariant. */
+    volatile uint64_t stack_probe = 0u;
+    VSF_TEST_ASSERT_EQ_CTX(ctx, ((uintptr_t)&stack_probe) & 7u, 0u);
+
+    /* 2. .data non-zero initialization and writability. */
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_data_word, 0x5A3C96E1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_data_byte, 0xA5u);
+    __boot_spec_data_word = 0xA5C3691Eu;
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_data_word, 0xA5C3691Eu);
+    __boot_spec_data_word = 0x5A3C96E1u;
+
+    /* 3. .bss zero-initialization and writability. */
+    for (size_t i = 0u; i < dimof(__boot_spec_bss_words); i++) {
+        VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_bss_words[i], 0u);
+    }
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_bss_byte, 0u);
+    __boot_spec_bss_words[0] = 0x12345678u;
+    __boot_spec_bss_byte = 0x5Au;
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_bss_words[0], 0x12345678u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __boot_spec_bss_byte, 0x5Au);
+    __boot_spec_bss_words[0] = 0u;
+    __boot_spec_bss_byte = 0u;
+
+    /* 4. Portable handover state contract validation (clean accepted, dirty/misaligned rejected). */
+    boot_reset_handover_t clean = {
+        .sp = (uintptr_t)&stack_probe,
+        .vtor = 0x08000000u,
+        .primask = 0u,
+        .systick_ctrl = 0u,
+        .nvic_iser_mask = 0u,
+        .nvic_ispr_mask = 0u,
+        .vectactive = 0u,
+    };
+    VSF_TEST_ASSERT_CTX(ctx, __boot_reset_verify_handover(&clean));
+
+    boot_reset_handover_t bad_sp = clean;
+    bad_sp.sp += 4u;
+    VSF_TEST_ASSERT_CTX(ctx, !__boot_reset_verify_handover(&bad_sp));
+
+    boot_reset_handover_t bad_vtor = clean;
+    bad_vtor.vtor = 0x08000040u;
+    VSF_TEST_ASSERT_CTX(ctx, !__boot_reset_verify_handover(&bad_vtor));
+
+    boot_reset_handover_t bad_systick = clean;
+    bad_systick.systick_ctrl = 0x07u;
+    VSF_TEST_ASSERT_CTX(ctx, !__boot_reset_verify_handover(&bad_systick));
+
+    boot_reset_handover_t bad_nvic_pending = clean;
+    bad_nvic_pending.nvic_ispr_mask = 0x01u;
+    VSF_TEST_ASSERT_CTX(ctx, !__boot_reset_verify_handover(&bad_nvic_pending));
+
+    boot_reset_handover_t bad_primask = clean;
+    bad_primask.primask = 1u;
+    VSF_TEST_ASSERT_CTX(ctx, !__boot_reset_verify_handover(&bad_primask));
+
+#if !defined(__RTOS__) && ((defined(__ARM_ARCH_PROFILE) && (__ARM_ARCH_PROFILE == 'M')) || \
+                           (defined(__TARGET_PROFILE_M) && __TARGET_PROFILE_M))
+    uint32_t hw_sp = ((__get_CONTROL() & 2u) != 0u) ? __get_PSP() : __get_MSP();
+    VSF_TEST_ASSERT_EQ_CTX(ctx, hw_sp & 7u, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, __get_PRIMASK(), 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, SCB->ICSR & SCB_ICSR_VECTACTIVE_Msk, 0u);
+#if defined(__VTOR_PRESENT) && (__VTOR_PRESENT == 1)
+    uint32_t hw_vtor = SCB->VTOR;
+    VSF_TEST_ASSERT_EQ_CTX(ctx, hw_vtor & 0x7Fu, 0u);
+    const uint32_t *vec = (const uint32_t *)(uintptr_t)hw_vtor;
+    VSF_TEST_ASSERT_EQ_CTX(ctx, vec[0] & 7u, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, vec[1] & 1u, 1u);
+#endif
+    if ((SysTick->CTRL & SysTick_CTRL_ENABLE_Msk) != 0u) {
+        VSF_TEST_ASSERT_CTX(ctx, SysTick->LOAD > 0u);
+    }
+    VSF_TEST_METRIC_CTX(ctx, "handover_mode", "%s", "cortex_m_hw");
+#else
+    VSF_TEST_METRIC_CTX(ctx, "handover_mode", "%s", "host_portable_mock");
+#endif
+}
+
+static int __boot_mid_xfer_write(void *target, const void *buf, uint32_t len)
+{
+    VSF_UNUSED_PARAM(target);
+    VSF_UNUSED_PARAM(buf);
+    return (int)len;
+}
+
+static void __boot_mid_xfer_sim_hook(const char *periph_name, void *inst_ptr, uint32_t event_type)
+{
+    VSF_UNUSED_PARAM(periph_name);
+    boot_reset_mock_dev_t *dev = (boot_reset_mock_dev_t *)inst_ptr;
+    if ((dev == NULL) || (dev->last_state == NULL)) {
+        return;
+    }
+    if (event_type == (uint32_t)VSF_SPEC_SIM_CPL) {
+        vsf_spec_state_t *st = dev->last_state;
+        uint32_t off = (st->buf_offset < 4u) ? (uint32_t)st->buf_offset : 0u;
+        memcpy(&st->rx_buf[off], &st->tx_buf[off], st->tx_len);
+        st->actual_tx_cnt = st->tx_len;
+        st->actual_rx_cnt = st->tx_len;
+        st->rx_len = st->tx_len;
+        dev->xfer_active = 0u;
+        vsf_spec_on_irq(st, 0x01u, true);
+    }
+}
+
+static vsf_err_t __boot_mid_xfer_exec(void *inst_ptr, vsf_spec_state_t *state, const vsf_spec_resolved_step_t *step,
+                                      const char **skip_reason)
+{
+    VSF_UNUSED_PARAM(skip_reason);
+    boot_reset_mock_dev_t *dev = (boot_reset_mock_dev_t *)inst_ptr;
+    dev->last_state = state;
+
+    switch (step->op) {
+    case VSF_SPEC_OP_INIT:
+        dev->inited = 1u;
+        dev->enabled = 0u;
+        dev->xfer_active = 0u;
+        dev->stale_pending = 0u;
+        dev->irq_mask = 0u;
+        memset(dev->rx_shadow, 0, sizeof(dev->rx_shadow));
+        dev->init_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_FINI:
+        dev->inited = 0u;
+        dev->enabled = 0u;
+        dev->xfer_active = 0u;
+        dev->irq_mask = 0u;
+        dev->fini_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_ENABLE:
+        if (dev->inited == 0u) {
+            return VSF_ERR_FAIL;
+        }
+        dev->enabled = 1u;
+        dev->enable_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_DISABLE:
+        if (dev->xfer_active != 0u) {
+            return VSF_ERR_BUSY;
+        }
+        dev->enabled = 0u;
+        dev->disable_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_ENABLE:
+        dev->irq_mask |= step->arg1;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_DISABLE:
+        dev->irq_mask &= ~step->arg1;
+        dev->irq_dis_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_START_XFER:
+        if ((dev->inited == 0u) || (dev->enabled == 0u) || (dev->stale_pending != 0u)) {
+            return VSF_ERR_FAIL;
+        }
+        state->tx_len = step->arg0;
+        dev->xfer_active = 1u;
+        dev->xfer_calls++;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_CANCEL:
+        dev->cancel_calls++;
+        dev->xfer_active = 0u;
+        dev->stale_pending = 0u;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_EXPECT_BUSY:
+        state->busy = dev->xfer_active;
+        return VSF_ERR_NONE;
+    default:
+        return VSF_ERR_NONE;
+    }
+}
+
+static bool __boot_mid_xfer_cleanup(void *inst_ptr, vsf_spec_state_t *state, uint32_t timeout_ms)
+{
+    VSF_UNUSED_PARAM(timeout_ms);
+    boot_reset_mock_dev_t *dev = (boot_reset_mock_dev_t *)inst_ptr;
+    if (dev == NULL) {
+        return false;
+    }
+    if ((dev->xfer_active != 0u) || ((state != NULL) && (state->xfer_active != 0u))) {
+        dev->cancel_calls++;
+        dev->xfer_active = 0u;
+        dev->stale_pending = 0u;
+        if (state != NULL) {
+            state->xfer_active = 0u;
+            state->busy = 0u;
+        }
+    }
+    if ((dev->irq_mask != 0u) || ((state != NULL) && (state->irq_mask_enabled != 0u))) {
+        dev->irq_dis_calls++;
+        dev->irq_mask = 0u;
+        if (state != NULL) {
+            state->irq_mask_enabled = 0u;
+        }
+    }
+    if ((dev->enabled != 0u) || ((state != NULL) && (state->enabled != 0u))) {
+        dev->disable_calls++;
+        dev->enabled = 0u;
+        if (state != NULL) {
+            state->enabled = 0u;
+        }
+    }
+    if ((dev->inited != 0u) || ((state != NULL) && (state->inited != 0u))) {
+        dev->fini_calls++;
+        dev->inited = 0u;
+        if (state != NULL) {
+            state->inited = 0u;
+        }
+    }
+    return true;
+}
+
+static void __boot_mid_xfer_suite_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
+{
+    VSF_UNUSED_PARAM(case_idx);
+    VSF_UNUSED_PARAM(kv);
+    const vsf_test_inst_t *inst = (const vsf_test_inst_t *)inst_arg;
+    const boot_reset_mid_xfer_ctx_t *mctx = (const boot_reset_mid_xfer_ctx_t *)inst->handle;
+    vsf_spec_run_case(mctx->spec_runner, runner, mctx->ops, mctx->dev, mctx->active_case);
+}
+
+static void __arch_spec_run_boot_reset_mid_xfer(vsf_spec_state_t *state)
+{
+    vsf_test_ctx_t *ctx = state->runner;
+
+    static const vsf_spec_step_t abort_steps[] = {
+        VSF_SPEC_STEP_INIT(0u),
+        VSF_SPEC_STEP_ENABLE(),
+        VSF_SPEC_STEP_IRQ_ENABLE(0x01u),
+        VSF_SPEC_STEP_START_XFER(32u, 0u),
+        VSF_SPEC_STEP_EXPECT_BUSY(0u), /* fails mid-transfer without DISABLE/FINI */
+    };
+    static const vsf_spec_step_t followup_steps[] = {
+        VSF_SPEC_STEP_INIT(0u),
+        VSF_SPEC_STEP_ENABLE(),
+        VSF_SPEC_STEP_IRQ_ENABLE(0x01u),
+        VSF_SPEC_STEP_START_XFER(24u, 0u),
+        VSF_SPEC_STEP_EXPECT_CPL_EVENT(1u),
+        VSF_SPEC_STEP_WAIT_CB(50u, 0x01u),
+        VSF_SPEC_STEP_EXPECT_CB(1u),
+        VSF_SPEC_STEP_EXPECT_TX_CNT(24u),
+        VSF_SPEC_STEP_EXPECT_DATA(24u),
+        VSF_SPEC_STEP_DISABLE(),
+        VSF_SPEC_STEP_FINI(),
+    };
+    static const vsf_spec_case_t abort_case = { "mid_xfer_abort", abort_steps, (uint16_t)dimof(abort_steps) };
+    static const vsf_spec_case_t followup_case = { "mid_xfer_followup", followup_steps,
+                                                   (uint16_t)dimof(followup_steps) };
+
+    static const vsf_spec_ops_t boot_ops = {
+        .periph_name = "boot_mock",
+        .exec_step = __boot_mid_xfer_exec,
+        .cleanup = __boot_mid_xfer_cleanup,
+    };
+    static const vsf_test_port_t silent_port = {
+        .write = __boot_mid_xfer_write,
+    };
+    static const vsf_test_suite_t local_suite = {
+        .name = "boot_mid_xfer_suite",
+        .tags = "unit,boot",
+        .exec_mode = VSF_TEST_EXEC_SYNC,
+        .case_count = 1u,
+        .run_fn = __boot_mid_xfer_suite_run,
+    };
+
+    static vsf_test_t local_eng;
+    static vsf_spec_runner_t local_runner;
+    static vsf_spec_state_t local_state;
+    boot_reset_mock_dev_t dev;
+    boot_reset_mid_xfer_ctx_t mctx;
+
+    memset(&dev, 0, sizeof(dev));
+    memset(&local_eng, 0, sizeof(local_eng));
+    local_eng.port = &silent_port;
+    local_eng.initialized = true;
+    vsf_spec_runner_init(&local_runner, &local_state);
+    vsf_spec_register_sim_hook(&local_runner, __boot_mid_xfer_sim_hook);
+
+    mctx.spec_runner = &local_runner;
+    mctx.ops = &boot_ops;
+    mctx.dev = &dev;
+    const vsf_test_inst_t local_inst = {
+        .cap_tag = "hal.boot_mock",
+        .name = "boot_mock0",
+        .handle = &mctx,
+    };
+
+    /* Phase 1: Mid-transfer abort without DISABLE/FINI triggers automatic teardown. */
+    mctx.active_case = &abort_case;
+    vsf_test_result_t r1 = vsf_test_run_suite_case(&local_eng, &local_suite, 0u, &local_inst, NULL);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, r1, VSF_TEST_RESULT_FAIL);
+    VSF_TEST_ASSERT_CTX(ctx, !vsf_spec_is_pool_locked(&local_runner));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.cancel_calls, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.irq_dis_calls, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.disable_calls, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.fini_calls, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.inited, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.enabled, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.xfer_active, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.irq_mask, 0u);
+
+    /* Phase 2: Raw non-graceful reset leaving active transfer state without disable/fini,
+     * followed by teardown recovery and an immediate follow-up transfer. */
+    dev.inited = 1u;
+    dev.enabled = 1u;
+    dev.xfer_active = 1u;
+    dev.stale_pending = 1u;
+    dev.irq_mask = 0x0Fu;
+    memset(dev.rx_shadow, 0xDE, sizeof(dev.rx_shadow));
+    local_state.inited = 1u;
+    local_state.enabled = 1u;
+    local_state.xfer_active = 1u;
+    local_state.irq_mask_enabled = 0x0Fu;
+    local_state.cb_cnt = 7u;
+    local_state.evt_count = 3u;
+    local_state.evt_overflow = 1u;
+    memset(local_state.rx_buf, 0xAD, 64u);
+
+    VSF_TEST_ASSERT_CTX(ctx, boot_ops.cleanup(&dev, &local_state, VSF_SPEC_CLEANUP_TIMEOUT_MS));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.inited, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.enabled, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.xfer_active, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.stale_pending, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.irq_mask, 0u);
+
+    mctx.active_case = &followup_case;
+    vsf_test_result_t r2 = vsf_test_run_suite_case(&local_eng, &local_suite, 0u, &local_inst, NULL);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, r2, VSF_TEST_RESULT_PASS);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, local_state.cb_cnt, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, local_state.evt_count, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, local_state.evt_overflow, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, local_state.actual_tx_cnt, 24u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, local_state.actual_rx_cnt, 24u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.inited, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.enabled, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.xfer_active, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(ctx, dev.irq_mask, 0u);
+}
+
 static vsf_err_t __vsf_arch_spec_exec(void *inst_ptr, vsf_spec_state_t *state, const vsf_spec_resolved_step_t *step,
                                       const char **skip_reason)
 {
@@ -920,6 +1564,15 @@ static vsf_err_t __vsf_arch_spec_exec(void *inst_ptr, vsf_spec_state_t *state, c
         break;
     case VSF_ARCH_SPEC_OP_SYSTIMER_WRAP_EXPIRED:
         __arch_spec_run_systimer_wrap_and_expired_deadline(state, skip_reason);
+        break;
+    case VSF_ARCH_SPEC_OP_BOOT_RESET_PERSIST:
+        __arch_spec_run_boot_reset_persist(state);
+        break;
+    case VSF_ARCH_SPEC_OP_BOOT_RESET_HANDOVER:
+        __arch_spec_run_boot_reset_handover(state);
+        break;
+    case VSF_ARCH_SPEC_OP_BOOT_RESET_MID_XFER:
+        __arch_spec_run_boot_reset_mid_xfer(state);
         break;
     default:
         return VSF_ERR_INVALID_PARAMETER;
