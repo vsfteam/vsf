@@ -43,6 +43,10 @@ typedef struct __vsf_cm_t {
 #endif
     } pendsv;
     vsf_arch_prio_t  basepri;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    bool systick_wrapped;
+    bool systick_preempt_rearmed;
+#endif
 #if VSF_ARCH_CFG_CALLSTACK_TRACE == ENABLED
     vsf_arch_text_region_t text_region;
 #endif
@@ -163,9 +167,33 @@ uint32_t vsf_irq_get_priority(int irqn)
 #if     VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER       \
     ||  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
 
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+/* Latch SYST_CSR.COUNTFLAG (cleared on CSR read or CVR write) so wrap state
+ * survives CSR read-modify-write, NVIC exception entry (PENDSTSET cleared
+ * before SysTick_Handler executes CPSID i), and TICKINT=0 periods.
+ */
+static bool __vsf_systick_poll_wrapped(void)
+{
+    if (SYSTICK_CSR & SYSTICK_CSR_COUNTFLAG_MSK) {
+        __vsf_cm.systick_wrapped = true;
+    }
+    return __vsf_cm.systick_wrapped;
+}
+
+static bool __vsf_systick_consume_wrapped(void)
+{
+    bool wrapped = __vsf_cm.systick_wrapped
+                || (0u != (SYSTICK_CSR & SYSTICK_CSR_COUNTFLAG_MSK));
+    __vsf_cm.systick_wrapped = false;
+    return wrapped;
+}
+#endif
+
 vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
 {
-    return SYSTICK_RVR - vsf_systick_get_count();
+    uint32_t rvr = SYSTICK_RVR;
+    uint32_t cvr = SYSTICK_CVR;
+    return (0u == cvr) ? 0u : (vsf_systimer_tick_t)(rvr + 1u - cvr);
 }
 
 void vsf_systimer_clear_int_pending_bit(void)
@@ -175,7 +203,10 @@ void vsf_systimer_clear_int_pending_bit(void)
 
 void vsf_systimer_reset_counter_value(void)
 {
-    vsf_systick_clear_count();
+    SYSTICK_CVR = 0u;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    __vsf_cm.systick_wrapped = false;
+#endif
 }
 
 /*! \brief disable systimer and return over-flow flag status
@@ -185,12 +216,19 @@ void vsf_systimer_reset_counter_value(void)
  */
 bool vsf_systimer_low_level_disable(void)
 {
-    bool result = false;
     vsf_gint_state_t orig = vsf_disable_interrupt();
-        vsf_systick_disable();
-        result = !!(SCB->ICSR & SCB_ICSR_PENDSTSET_Msk);
+        uint32_t csr = SYSTICK_CSR;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+        if (csr & SYSTICK_CSR_COUNTFLAG_MSK) {
+            __vsf_cm.systick_wrapped = true;
+        }
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK;
+        bool result = __vsf_systick_poll_wrapped();
+#else
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK;
+        bool result = !!(SCB->ICSR & SCB_ICSR_PENDSTSET_Msk);
+#endif
     vsf_set_interrupt(orig);
-
     return result;
 }
 
@@ -198,27 +236,130 @@ bool vsf_systimer_low_level_disable(void)
  */
 void vsf_systimer_low_level_enable(void)
 {
-    vsf_systick_enable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        uint32_t csr = SYSTICK_CSR;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+        if (csr & SYSTICK_CSR_COUNTFLAG_MSK) {
+            __vsf_cm.systick_wrapped = true;
+        }
+#endif
+        SYSTICK_CSR = csr | ENABLE_SYSTICK;
+    vsf_set_interrupt(orig);
 }
 
 void vsf_systimer_low_level_int_disable(void)
 {
-    vsf_systick_int_disable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        uint32_t csr = SYSTICK_CSR;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+        if (csr & SYSTICK_CSR_COUNTFLAG_MSK) {
+            __vsf_cm.systick_wrapped = true;
+        }
+#endif
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK_INTERRUPT;
+    vsf_set_interrupt(orig);
 }
 
 void vsf_systimer_low_level_int_enable(void)
 {
-    vsf_systick_int_enable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        uint32_t csr = SYSTICK_CSR;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+        if (csr & SYSTICK_CSR_COUNTFLAG_MSK) {
+            __vsf_cm.systick_wrapped = true;
+        }
+#endif
+        SYSTICK_CSR = csr | ENABLE_SYSTICK_INTERRUPT;
+    vsf_set_interrupt(orig);
 }
+
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+#ifndef VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION
+#   define VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION     0u
+#endif
+
+vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                 vsf_systimer_tick_t *new_reload)
+{
+    vsf_systimer_tick_t req = *new_reload;
+    uint32_t load = (req >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((req > 1u) ? (uint32_t)(req - 1u) : 1u);
+    *new_reload = (vsf_systimer_tick_t)load + 1u;
+
+    /* Snapshot static state & latch BEFORE stopping SysTick so the stopped
+     * window contains only consecutive PPB register accesses (zero SRAM/branch
+     * overhead while stopped).
+     */
+    uint32_t old_rvr = SYSTICK_RVR;
+    uint32_t prev_csr = SYSTICK_CSR;
+    bool latched = __vsf_cm.systick_wrapped
+                || (0u != (prev_csr & SYSTICK_CSR_COUNTFLAG_MSK));
+    __vsf_cm.systick_wrapped = false;
+
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+    uint32_t icsr = SCB->ICSR;
+    uint32_t csr  = SYSTICK_CSR;
+    uint32_t val  = SYSTICK_CVR;
+    SYSTICK_RVR  = load;
+    SYSTICK_CVR  = 0u;
+    SCB->ICSR    = SCB_ICSR_PENDSTCLR_Msk;
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT | ENABLE_SYSTICK;
+
+    if (0u == cur_reload) {
+        return 0u;
+    }
+    bool pending = (0u != (icsr & SCB_ICSR_PENDSTSET_Msk));
+    bool wrapped = latched || pending || (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK));
+    /* If TICKINT was enabled and a wrap occurred yet PENDSTSET is already 0,
+     * NVIC has accepted SysTick_Handler and we preempted it before ovf_ack().
+     * Mark preempt_rearmed so the resuming ISR skips duplicate accounting.
+     */
+    if (wrapped && !pending && (0u != (prev_csr & ENABLE_SYSTICK_INTERRUPT))) {
+        __vsf_cm.systick_preempt_rearmed = true;
+    }
+    uint32_t period = old_rvr + 1u;
+    uint32_t elapsed = (0u == val) ? 0u : (period - val);
+    if (wrapped) {
+        elapsed += period;
+    }
+    elapsed += (uint32_t)VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION;
+    return (vsf_systimer_tick_t)elapsed;
+}
+
+bool vsf_systimer_low_level_ovf_ack(void)
+{
+    if (__vsf_cm.systick_preempt_rearmed) {
+        __vsf_cm.systick_preempt_rearmed = false;
+        return false;
+    }
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+    (void)__vsf_systick_consume_wrapped();
+    return true;
+}
+#endif
 
 bool vsf_systimer_low_level_check_pending(void)
 {
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        bool result = (0u != (SCB->ICSR & SCB_ICSR_PENDSTSET_Msk))
+                   || __vsf_systick_poll_wrapped();
+    vsf_set_interrupt(orig);
+    return result;
+#else
     return !!(SCB->ICSR & SCB_ICSR_PENDSTSET_Msk);
+#endif
 }
 
 void vsf_systimer_set_reload_value(vsf_systimer_tick_t tick_cnt)
 {
-    vsf_systick_set_reload((uint32_t)tick_cnt);
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    uint32_t load = (tick_cnt >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((tick_cnt > 1u) ? (uint32_t)(tick_cnt - 1u) : 1u);
+    SYSTICK_RVR = load;
+#else
+    SYSTICK_RVR = (uint32_t)tick_cnt;
+#endif
 }
 
 VSF_CAL_ROOT VSF_CAL_ISR(SysTick_Handler)
@@ -232,16 +373,16 @@ VSF_CAL_ROOT VSF_CAL_ISR(SysTick_Handler)
 vsf_err_t vsf_systimer_low_level_init(uintmax_t ticks)
 {
     vsf_gint_state_t orig = vsf_disable_interrupt();
-        vsf_systick_cfg (
-            DISABLE_SYSTICK             |
-            SYSTICK_SOURCE_SYSCLK       |
-            ENABLE_SYSTICK_INTERRUPT,
-            (uint32_t)ticks
-        );
-
-        // NVIC_ClearPendingIRQ has no effect on IRQn < 0
-//        NVIC_ClearPendingIRQ(SysTick_IRQn);
-        SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+        SYSTICK_CSR = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+        SYSTICK_RVR = (uint32_t)ticks;
+        SYSTICK_CVR = 0u;
+        SCB->ICSR   = SCB_ICSR_PENDSTCLR_Msk;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+        __vsf_cm.systick_wrapped = false;
+        __vsf_cm.systick_preempt_rearmed = false;
+#endif
+        __DSB();
+        __ISB();
     vsf_set_interrupt(orig);
 
     return VSF_ERR_NONE;
