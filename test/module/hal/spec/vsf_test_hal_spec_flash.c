@@ -63,11 +63,23 @@ static const vsf_spec_step_t __steps_erase_write_read_roundtrip[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_cap_preinit_and_idle_irq_clear[] = {
+    VSF_SPEC_STEP_CUSTOM(98, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(99, VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_flash_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini,
       (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
     { "erase_write_read_roundtrip", __steps_erase_write_read_roundtrip,
       (uint16_t)dimof(__steps_erase_write_read_roundtrip) },
+    { "cap_preinit_and_idle_irq_clear", __steps_cap_preinit_and_idle_irq_clear,
+      (uint16_t)dimof(__steps_cap_preinit_and_idle_irq_clear) },
 };
 #endif
 
@@ -414,6 +426,16 @@ static vsf_err_t __vsf_hal_spec_flash_exec(void *inst_ptr, vsf_spec_state_t *sta
     }
     case VSF_SPEC_OP_EXPECT_BUSY:
         state->busy = (uint8_t)vsf_flash_status(dev).is_busy;
+        return VSF_ERR_NONE;
+    case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 98u) {
+            vsf_flash_capability_t cap = vsf_flash_capability(dev);
+            return ((cap.max_size > 0u) && (cap.erase_sector_size > 0u) && (cap.write_sector_size > 0u))
+                       ? VSF_ERR_NONE
+                       : VSF_ERR_FAIL;
+        } else if (step->arg0 == 99u) {
+            return (vsf_flash_irq_clear(dev, (vsf_flash_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
+        }
         return VSF_ERR_NONE;
     default:
         return VSF_ERR_NONE;

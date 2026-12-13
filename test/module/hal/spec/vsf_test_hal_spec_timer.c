@@ -102,12 +102,48 @@ static const vsf_spec_step_t __steps_bitlen_msb_truth[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_live_period_shrink_no_wrap[] = {
+    VSF_SPEC_STEP_INIT(20000),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_TIMER_IRQ_MASK_OVERFLOW),
+    VSF_SPEC_STEP_CUSTOM(3, 2),
+    VSF_SPEC_STEP_CUSTOM(5, 1000),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_IRQ_DISABLE(VSF_TIMER_IRQ_MASK_OVERFLOW),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_idle_irq_clear_and_direct_reinit[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(6, VSF_TIMER_IRQ_MASK_OVERFLOW),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_TIMER_IRQ_MASK_OVERFLOW),
+    /* Direct warm re-init without fini(): must clear irq_mask so enable() fires 0 callbacks */
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(3, 3),
+    VSF_SPEC_STEP_EXPECT_CB(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_timer_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
     { "overflow_irq_and_mask_isolation", __steps_overflow_irq_and_mask_isolation, (uint16_t)dimof(__steps_overflow_irq_and_mask_isolation) },
     { "warm_reinit_no_stale_irq", __steps_warm_reinit_no_stale_irq, (uint16_t)dimof(__steps_warm_reinit_no_stale_irq) },
     { "oneshot_single_fire_no_repeat", __steps_oneshot_single_fire_no_repeat, (uint16_t)dimof(__steps_oneshot_single_fire_no_repeat) },
     { "bitlen_msb_truth", __steps_bitlen_msb_truth, (uint16_t)dimof(__steps_bitlen_msb_truth) },
+    { "live_period_shrink_no_wrap", __steps_live_period_shrink_no_wrap, (uint16_t)dimof(__steps_live_period_shrink_no_wrap) },
+    { "idle_irq_clear_and_direct_reinit", __steps_idle_irq_clear_and_direct_reinit, (uint16_t)dimof(__steps_idle_irq_clear_and_direct_reinit) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -126,7 +162,8 @@ static vsf_err_t __vsf_hal_spec_timer_exec(void *inst_ptr, vsf_spec_state_t *sta
     vsf_timer_t *dev = (vsf_timer_t *)inst_ptr;
     switch (step->op) {
     case VSF_SPEC_OP_INIT: {
-        vsf_timer_cfg_t cfg = { .period = 1000u, .freq = 1000000u, .isr = { __vsf_hal_spec_timer_isr, state, vsf_arch_prio_0 } };
+        uint32_t per = (step->arg1 > 0u) ? step->arg1 : 1000u;
+        vsf_timer_cfg_t cfg = { .period = per, .freq = 1000000u, .isr = { __vsf_hal_spec_timer_isr, state, vsf_arch_prio_0 } };
         return vsf_timer_init(dev, &cfg);
     }
     case VSF_SPEC_OP_FINI: vsf_timer_fini(dev); return VSF_ERR_NONE;
@@ -142,6 +179,10 @@ static vsf_err_t __vsf_hal_spec_timer_exec(void *inst_ptr, vsf_spec_state_t *sta
                 .pulse = 1000u,
             };
             vsf_err_t err = vsf_timer_channel_config(dev, 0u, &ch_cfg);
+            if (err == VSF_ERR_NOT_SUPPORT) {
+                *skip_reason = "no_oneshot_channel";
+                return VSF_ERR_NONE;
+            }
             if (err != VSF_ERR_NONE) {
                 return err;
             }
@@ -175,6 +216,10 @@ static vsf_err_t __vsf_hal_spec_timer_exec(void *inst_ptr, vsf_spec_state_t *sta
             }
 #endif
             return VSF_ERR_NONE;
+        } else if (step->arg0 == 5u) {
+            return vsf_timer_set_period(dev, step->arg1);
+        } else if (step->arg0 == 6u) {
+            return (vsf_timer_irq_clear(dev, (vsf_timer_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
         }
         return VSF_ERR_NONE;
     default: return VSF_ERR_NONE;

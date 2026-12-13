@@ -103,12 +103,90 @@ static const vsf_spec_step_t __steps_disable_inflight_reject_and_cancel_then_dis
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_boundary_lengths_1_3_15_17[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* 1 byte */
+    VSF_SPEC_STEP_START_XFER(1, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(1),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    /* 3 bytes (odd, < 4B word) */
+    VSF_SPEC_STEP_START_XFER(3, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(2),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(3),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    /* 15 bytes (non-4B-aligned tail & 16B FIFO - 1 boundary) */
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(3),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    /* 17 bytes (16B FIFO + 1 boundary) */
+    VSF_SPEC_STEP_START_XFER(17, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(4),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(17),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_idle_irq_clear_and_direct_reinit[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(3, VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* Direct warm re-init without fini(): must clear stale irq_mask cleanly */
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const uint32_t __pool_spi_rand_len_1_65[] = { 1u, 65u, 1u };
+
+static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_SET_SEED(0x20261213u),
+    VSF_SPEC_STEP_LOOP_BEGIN(16u),
+    VSF_SPEC_STEP_RAND_RANGE(0u, 0u),
+    VSF_SPEC_STEP_RAW(VSF_SPEC_OP_START_XFER, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_RAW(VSF_SPEC_OP_EXPECT_TX_CNT, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_LOOP_END(),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
-    { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
-    { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete) },
-    { "request_transfer_loopback_data", __steps_request_transfer_loopback_data, (uint16_t)dimof(__steps_request_transfer_loopback_data) },
-    { "cancel_transfer_idempotent_no_stale_cb", __steps_cancel_transfer_idempotent_no_stale_cb, (uint16_t)dimof(__steps_cancel_transfer_idempotent_no_stale_cb) },
-    { "disable_inflight_reject_and_cancel_then_disable", __steps_disable_inflight_reject_and_cancel_then_disable, (uint16_t)dimof(__steps_disable_inflight_reject_and_cancel_then_disable) },
+    { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
+    { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
+    { "request_transfer_loopback_data", __steps_request_transfer_loopback_data, (uint16_t)dimof(__steps_request_transfer_loopback_data), 0u, NULL },
+    { "cancel_transfer_idempotent_no_stale_cb", __steps_cancel_transfer_idempotent_no_stale_cb, (uint16_t)dimof(__steps_cancel_transfer_idempotent_no_stale_cb), 0u, NULL },
+    { "disable_inflight_reject_and_cancel_then_disable", __steps_disable_inflight_reject_and_cancel_then_disable, (uint16_t)dimof(__steps_disable_inflight_reject_and_cancel_then_disable), 0u, NULL },
+    { "boundary_lengths_1_3_15_17", __steps_boundary_lengths_1_3_15_17, (uint16_t)dimof(__steps_boundary_lengths_1_3_15_17), 0u, NULL },
+    { "idle_irq_clear_and_direct_reinit", __steps_idle_irq_clear_and_direct_reinit, (uint16_t)dimof(__steps_idle_irq_clear_and_direct_reinit), 0u, NULL },
+    { "seeded_random_lengths_1_to_65", __steps_seeded_random_lengths_1_to_65, (uint16_t)dimof(__steps_seeded_random_lengths_1_to_65), (uint16_t)dimof(__pool_spi_rand_len_1_65), __pool_spi_rand_len_1_65 },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -172,6 +250,8 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_CUSTOM:
         if ((step->arg0 == 1u) && !vsf_spec_is_mock(state->spec_runner) && (state->loopback == 0u)) {
             *skip_reason = "no_loopback";
+        } else if (step->arg0 == 3u) {
+            return (vsf_spi_irq_clear(dev, (vsf_spi_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
         } else if (step->arg0 == 2u) {
             if (state->role == (uint32_t)VSF_SPEC_ROLE_SLAVE) {
 #ifdef VSF_HW_SPI_CTRL_GET_SLAVE_ARMED

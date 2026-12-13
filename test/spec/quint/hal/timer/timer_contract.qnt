@@ -77,7 +77,7 @@ module timer_contract_core {
       oneshot' = os,
       runningTimer' = false,
       oneshotStopped' = false,
-      irqEn' = false,
+      irqEn' = if (MUT_ID == 7 and life == "inited") irqEn else false,
       pending' = false,
       lastEv' = "none",
       chCfgd' = false,
@@ -91,7 +91,7 @@ module timer_contract_core {
       wrapPending' = false,
       lastClearNonzero' = false,
       lastReqStop' = false,
-      irqViolation' = irqViolation,
+      irqViolation' = (irqViolation or (MUT_ID == 7 and life == "inited" and irqEn)),
       reqViolation' = reqViolation,
       countViolation' = countViolation,
     }
@@ -209,7 +209,7 @@ module timer_contract_core {
       setValue' = setValue, setPend' = setPend, wrapPending' = wrapPending,
       lastClearNonzero' = pending,
       lastReqStop' = false,
-      irqViolation' = irqViolation,
+      irqViolation' = (irqViolation or (MUT_ID == 8 and not(pending) and irqEn)),
       reqViolation' = reqViolation,
       countViolation' = countViolation,
     }
@@ -626,6 +626,16 @@ module timer_mut5_setperiod_counter_exceeds {
 // 变异 6: disable / warm re-init 遗留挂起溢出位
 module timer_mut6_warm_reinit_stale_pending {
   import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 6).*
+}
+
+// 变异 7: 不经 fini 直接重 init 泄漏已使能的 irqEn
+module timer_mut7_direct_reinit_leaks_irq {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 7).*
+}
+
+// 变异 8: 空闲态 irq_clear 误返回已使能掩码而非 0
+module timer_mut8_idle_irq_clear_returns_mask {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 8).*
 }
 
 // 活性探针: 前提为「观察窗口内调用方不再写计数器(set_counter/set_period)」——

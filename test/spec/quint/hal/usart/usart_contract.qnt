@@ -245,13 +245,14 @@ module usart_contract_core {
       txFifo' = 0, rxFifo' = 0,
       txReqActive' = false, txReqCount' = 0, txTransferred' = 0, txBufOwned' = false,
       rxReqActive' = false, rxReqCount' = 0, rxTransferred' = 0, rxBufOwned' = false,
-      irqTxCpl' = false, irqRxCpl' = false, irqTxFifo' = false, irqRxFifo' = false, irqErr' = false,
+      irqTxCpl' = if (MUT_ID == 6 and life == "inited") irqTxCpl else false,
+      irqRxCpl' = false, irqTxFifo' = false, irqRxFifo' = false, irqErr' = false,
       lastTxEv' = "none", lastRxEv' = "none", rxErrPending' = false,
       txEpoch' = 0, rxEpoch' = 0, staleDir' = "none", staleEpoch' = 0,
       lastReject' = false, lastCbResubmit' = false,
       syncCbHappened' = syncCbHappened,
       bufViolation' = bufViolation,
-      irqViolation' = irqViolation,
+      irqViolation' = (irqViolation or (MUT_ID == 6 and life == "inited" and irqTxCpl)),
       overflowCorrupt' = overflowCorrupt,
       countViolation' = countViolation,
       staleViolation' = staleViolation,
@@ -1062,5 +1063,15 @@ module usart_mut5_unmasked_tx_cpl {
     P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
     P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
     P_EPOCH_GUARD = true, MUT_ID = 5
+  ).*
+}
+
+// 变异 6: 不经 fini 直接重 init 泄漏已使能的 irqTxCpl
+module usart_mut6_direct_reinit_leaks_irq {
+  import usart_contract_core(
+    P_ERR_ABORT_RX = false, P_REENTER_REJECT = true, P_CANCEL_EMIT_EV = false,
+    P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
+    P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
+    P_EPOCH_GUARD = true, MUT_ID = 6
   ).*
 }

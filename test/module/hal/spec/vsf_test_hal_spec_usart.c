@@ -58,9 +58,82 @@ static const vsf_spec_step_t __steps_request_tx_complete_and_cancel[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_boundary_lengths_1_3_15_17[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
+    VSF_SPEC_STEP_START_XFER(1, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(1),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(3, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(2),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(3),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(3),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(17, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(4),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(17),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_idle_irq_clear_and_direct_reinit[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(99, VSF_USART_IRQ_MASK_TX_CPL),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const uint32_t __pool_usart_rand_len_1_65[] = { 1u, 65u, 1u };
+
+static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
+    VSF_SPEC_STEP_SET_SEED(0x20261213u),
+    VSF_SPEC_STEP_LOOP_BEGIN(16u),
+    VSF_SPEC_STEP_RAND_RANGE(0u, 0u),
+    VSF_SPEC_STEP_RAW(VSF_SPEC_OP_START_XFER, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_RAW(VSF_SPEC_OP_EXPECT_TX_CNT, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_LOOP_END(),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
-    { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
-    { "request_tx_complete_and_cancel", __steps_request_tx_complete_and_cancel, (uint16_t)dimof(__steps_request_tx_complete_and_cancel) },
+    { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
+    { "request_tx_complete_and_cancel", __steps_request_tx_complete_and_cancel, (uint16_t)dimof(__steps_request_tx_complete_and_cancel), 0u, NULL },
+    { "boundary_lengths_1_3_15_17", __steps_boundary_lengths_1_3_15_17, (uint16_t)dimof(__steps_boundary_lengths_1_3_15_17), 0u, NULL },
+    { "idle_irq_clear_and_direct_reinit", __steps_idle_irq_clear_and_direct_reinit, (uint16_t)dimof(__steps_idle_irq_clear_and_direct_reinit), 0u, NULL },
+    { "seeded_random_lengths_1_to_65", __steps_seeded_random_lengths_1_to_65, (uint16_t)dimof(__steps_seeded_random_lengths_1_to_65), (uint16_t)dimof(__pool_usart_rand_len_1_65), __pool_usart_rand_len_1_65 },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -154,6 +227,9 @@ static vsf_err_t __vsf_hal_spec_usart_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_usart_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 99u) {
+            return (vsf_usart_irq_clear(dev, (vsf_usart_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
+        }
         if (step->arg0 == 1u) {
             vsf_usart_capability_t cap = vsf_usart_capability(dev);
             uint32_t rlen = (step->arg1 > 0u) ? step->arg1 : (uint32_t)cap.rxfifo_depth;
