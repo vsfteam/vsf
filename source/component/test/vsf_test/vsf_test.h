@@ -154,6 +154,28 @@ extern "C" {
         }                                                                                                           \
     } while (0)
 
+#if VSF_TEST_CFG_LONGJMP == ENABLED
+#define VSF_TEST_EXPECT_ASSERT_CTX(_ctx, _stmt)                                                        \
+    do {                                                                                               \
+        vsf_test_ctx_t *_vt_ctx = (_ctx);                                                              \
+        vsf_test_t *_vt_eng = (_vt_ctx != NULL) ? _vt_ctx->engine : vsf_test_active();                 \
+        jmp_buf _vt_trap_env;                                                                          \
+        bool _vt_trapped = false;                                                                      \
+        vsf_test_assert_trap_arm(_vt_eng, &_vt_trap_env);                                              \
+        if (setjmp(_vt_trap_env) == 0) {                                                               \
+            _stmt;                                                                                     \
+        } else {                                                                                       \
+            _vt_trapped = true;                                                                        \
+        }                                                                                              \
+        vsf_test_assert_trap_disarm(_vt_eng);                                                          \
+        if (!_vt_trapped) {                                                                            \
+            vsf_test_assert_fail_ctx((_ctx), __FILE__, (uint32_t)__LINE__, __func__,                   \
+                                     "EXPECT_ASSERT(" #_stmt ")", "assert_fired", "no_assert");        \
+        }                                                                                              \
+    } while (0)
+#define VSF_TEST_EXPECT_ASSERT(_stmt) VSF_TEST_EXPECT_ASSERT_CTX(NULL, _stmt)
+#endif
+
 #define VSF_TEST_SKIP_CTX(_ctx, _reason) vsf_test_skip_ctx((_ctx), __FILE__, (uint32_t)__LINE__, __func__, (_reason))
 
 #define VSF_TEST_STEP_CTX(_ctx, _name, _kv_fmt, ...)   vsf_test_step_ctx((_ctx), (_name), (_kv_fmt), ##__VA_ARGS__)
@@ -272,6 +294,10 @@ struct vsf_test_t {
     vsf_test_ctx_t *current_ctx;
 #if VSF_TEST_CFG_LONGJMP == ENABLED
     jmp_buf *active_jmp;
+    jmp_buf *assert_trap_jmp;
+    const char *assert_trap_expr;
+    const char *assert_trap_file;
+    uint32_t assert_trap_line;
 #endif
     uint32_t persist_seq;
     char skip_reason[64];
@@ -318,6 +344,11 @@ extern uint64_t vsf_test_uptime_us_ctx(const vsf_test_t *test);
 extern void vsf_test_delay_ms_ctx(const vsf_test_t *test, uint32_t ms);
 extern bool vsf_test_has_uptime(void);
 extern uint64_t vsf_test_uptime_us(void);
+#if VSF_TEST_CFG_LONGJMP == ENABLED
+extern void vsf_test_assert_trap_arm(vsf_test_t *test, jmp_buf *env);
+extern void vsf_test_assert_trap_disarm(vsf_test_t *test);
+extern bool vsf_test_on_assert_fail(const char *file, uint32_t line, const char *expr);
+#endif
 extern void vsf_test_delay_ms(uint32_t ms);
 
 extern void vsf_test_write_str(vsf_test_t *test, const char *str);

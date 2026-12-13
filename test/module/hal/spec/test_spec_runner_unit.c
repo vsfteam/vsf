@@ -1668,6 +1668,42 @@ static void __test_guard_canary_detects_overrun_and_underrun(void)
     assert(strstr(s_out_buf, "leading canary clobbered") != NULL);
 }
 
+static void __unit_expect_assert_suite_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst_arg, const char *kv)
+{
+    VSF_UNUSED_PARAM(inst_arg);
+    VSF_UNUSED_PARAM(kv);
+    if (case_idx == 0u) {
+        /* Case 0: expected assert fires -> must be trapped cleanly and PASS */
+        VSF_TEST_EXPECT_ASSERT_CTX(ctx, {
+            vsf_test_on_assert_fail(__FILE__, (uint32_t)__LINE__, "ptr != NULL");
+        });
+    } else {
+        /* Case 1: expected assert does NOT fire -> must FAIL */
+        VSF_TEST_EXPECT_ASSERT_CTX(ctx, {
+            volatile int ok = 1;
+            (void)ok;
+        });
+    }
+}
+
+static void __test_expect_assert_trap_captures_and_fails_on_miss(void)
+{
+    static const vsf_test_suite_t trap_suite = {
+        .name = "unit_expect_assert",
+        .tags = "unit",
+        .exec_mode = VSF_TEST_EXEC_SYNC,
+        .case_count = 2u,
+        .run_fn = __unit_expect_assert_suite_run,
+    };
+    __unit_reset();
+    assert(vsf_test_run_suite_case(&s_engine, &trap_suite, 0u, NULL, NULL) == VSF_TEST_RESULT_PASS);
+    assert((s_engine.assert_trap_expr != NULL) && (strcmp(s_engine.assert_trap_expr, "ptr != NULL") == 0));
+
+    __unit_reset();
+    assert(vsf_test_run_suite_case(&s_engine, &trap_suite, 1u, NULL, NULL) == VSF_TEST_RESULT_FAIL);
+    assert(strstr(s_out_buf, "no_assert") != NULL);
+}
+
 int main(void)
 {
     __test_double_wait_cb_and_rx_expect_pat();
@@ -1690,5 +1726,6 @@ int main(void)
     __test_loop_validation_rejections();
     __test_sync_all_6_boundary_cases_and_cleanup();
     __test_guard_canary_detects_overrun_and_underrun();
+    __test_expect_assert_trap_captures_and_fails_on_miss();
     return 0;
 }

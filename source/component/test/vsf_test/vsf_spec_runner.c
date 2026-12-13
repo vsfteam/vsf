@@ -68,8 +68,10 @@ static void __vsf_spec_finish_case(vsf_spec_runner_t *runner, vsf_test_ctx_t *ct
 _Static_assert(offsetof(vsf_spec_state_t, tx_buf) == 0u, "tx_buf must sit at start of vsf_spec_state_t");
 _Static_assert((offsetof(vsf_spec_state_t, rx_buf) % 16u) == 0u, "rx_buf must be 16-byte aligned");
 _Static_assert((offsetof(vsf_spec_state_t, rx_expect_buf) % 16u) == 0u, "rx_expect_buf must be 16-byte aligned");
-_Static_assert(sizeof(((vsf_spec_state_t *)0)->tx_buf) == 256u, "tx_buf must be 256 bytes");
-_Static_assert(sizeof(((vsf_spec_state_t *)0)->rx_buf) == 256u, "rx_buf must be 256 bytes");
+_Static_assert((VSF_SPEC_BUF_SIZE >= 256u) && ((VSF_SPEC_BUF_SIZE % 16u) == 0u),
+               "VSF_SPEC_BUF_SIZE must be >= 256 and 16-byte aligned");
+_Static_assert(sizeof(((vsf_spec_state_t *)0)->tx_buf) == VSF_SPEC_BUF_SIZE, "tx_buf must match VSF_SPEC_BUF_SIZE");
+_Static_assert(sizeof(((vsf_spec_state_t *)0)->rx_buf) == VSF_SPEC_BUF_SIZE, "rx_buf must match VSF_SPEC_BUF_SIZE");
 
 /*============================ IMPLEMENTATION ================================*/
 

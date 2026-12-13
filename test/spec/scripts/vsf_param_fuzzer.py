@@ -773,6 +773,13 @@ def run_self_test(binary_path: Optional[str]) -> int:
         assert ok, f"SPI dense 1..65 vt seq sweep failed:\n{out}"
         print("  OK: SPI exhaustive dense 1..65B (+ unaligned offsets 0..3) PASS")
 
+        # Large-resource multi-KB sparse 2^k+/-1 sweep (511/512/513, 1023/1024/1025, 4092B) with EXPECT_DATA + Guard Canary
+        large_spi = [(511, 1), (512, 0), (513, 2), (1023, 3), (1024, 0), (1025, 1), (4092, 0)]
+        large_steps = build_spi_seq(large_spi, is_mock=True)
+        ok, out = run_vt_seq_on_binary(binary_path, format_vt_seq_commands("spi", "spi0", large_steps))
+        assert ok, f"SPI large multi-KB (511..4092B) sweep failed:\n{out}"
+        print("  OK: SPI large-resource sparse sweep (511/512/513/1023/1024/1025/4092B + Guard Canary) PASS")
+
         # I2C 1B/2B/>=3B + FIFO boundary Master RX sweep
         i2c_lens = [1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33]
         i2c_steps = build_i2c_seq(i2c_lens, is_mock=True)
