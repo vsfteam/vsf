@@ -268,6 +268,28 @@ entries:
     expect: violation
     source: "test/spec/quint/hal/README.md §5.2"
 
+  - id: hal_usart_mut6_direct_reinit_leaks_irq
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut6_direct_reinit_leaks_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "PR #316/#317 direct re-init irq leak"
+
+  - id: hal_usart_mut7_reject_cap_baud_extreme
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_contract.qnt
+    main: usart_mut7_reject_cap_baud_extreme
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "PR #317 capability baudrate extremes"
+
   - id: hal_usart_state_count_reach
     repo: vsf
     file: test/spec/quint/hal/usart/usart_state_count.qnt
@@ -401,6 +423,39 @@ entries:
     backend: tlc
     expect: violation
     source: "verification_records.md 记录 1"
+
+  - id: hal_spi_mut7_direct_reinit_leaks_irq
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut7_direct_reinit_leaks_irq
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "PR #316/#317 direct re-init irq leak"
+
+  - id: hal_spi_mut8_dma_rx_tail_clobber
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut8_dma_rx_tail_clobber
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "PR #317 DMA RX tail guard canary clobber"
+
+  - id: hal_spi_mut9_dirty_config_leak
+    repo: vsf
+    file: test/spec/quint/hal/spi/spi_contract.qnt
+    main: spi_mut9_dirty_config_leak
+    init: init
+    step: step
+    invariants: [invInductive]
+    backend: tlc
+    expect: violation
+    source: "PR #317 dirty-config fini->init leak"
 
   - id: hal_spi_state_count_reach
     repo: vsf

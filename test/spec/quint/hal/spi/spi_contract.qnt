@@ -92,6 +92,7 @@ module spi_contract_core {
 
   action actInit = {
     nondet scs = oneOf(Set(false, true))
+    nondet dirtyPrev = oneOf(Set(false, true))
     val nextAbs = mkAbs("inited", false, "none", 0, 0, 0, 0)
     all {
       life.in(Set("uninit", "inited")),
@@ -104,7 +105,8 @@ module spi_contract_core {
       lastReject' = false, lastCbResubmit' = false,
       syncCbHappened' = syncCbHappened, bufViolation' = bufViolation,
       irqViolation' = (irqViolation or (MUT_ID == 7 and life == "inited" and irqCpl)),
-      paramViolation' = paramViolation, countViolation' = countViolation, staleViolation' = staleViolation,
+      paramViolation' = (paramViolation or (MUT_ID == 9 and life == "uninit" and dirtyPrev)),
+      countViolation' = countViolation, staleViolation' = staleViolation,
       stepRefines' = (stepRefines and absSpiStepValid(absView, nextAbs)),
     }
   }
@@ -245,10 +247,14 @@ module spi_contract_core {
   action actRequestTransfer = {
     nondet cnt = oneOf(0.to(SPI_MAX_COUNT))
     nondet bothNull = oneOf(Set(false, true))
+    // Parameter-domain equivalence class: non-4B-aligned RX length / unaligned buf_offset
+    // (covers 1/3/7/15/17/33B & arbitrary large non-4B-aligned lengths under DMA)
+    nondet rxUnaligned = oneOf(Set(false, true))
     val isReenter = reqState.in(Set("active", "cancelling"))
     val zeroReject = (cnt == 0 and not(P_ALLOW_COUNT_ZERO))
     val nullReject = (bothNull and not(P_ALLOW_BOTH_NULL))
     val conflict = irqFifo
+    val tailCanaryClobber = (MUT_ID == 8 and rxUnaligned and cnt > 0 and not(bothNull))
     val syncDone = P_ALLOW_SYNC_CB and not(isReenter) and cnt > 0 and not(bothNull)
     val nextRs = if (syncDone) "done_cpl" else "active"
     val nextTr = if (syncDone) cnt else 0
@@ -271,7 +277,7 @@ module spi_contract_core {
       reqEpoch' = newEp, stalePending' = stalePending, staleEpoch' = staleEpoch,
       lastReject' = false, lastCbResubmit' = fromCb,
       syncCbHappened' = (syncCbHappened or (syncDone and (irqCpl or irqTxCpl))),
-      bufViolation' = (bufViolation or isReenter),
+      bufViolation' = (bufViolation or isReenter or tailCanaryClobber),
       irqViolation' = (irqViolation or (conflict and not(P_FORBID_MIXED_IRQ))),
       paramViolation' = (paramViolation or bothNull or (cnt == 0)),
       countViolation' = countViolation,
@@ -651,5 +657,23 @@ module spi_mut7_direct_reinit_leaks_irq {
     P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
     P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
     P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 7
+  ).*
+}
+
+// 变异 8: 非 4B 对齐 RX 传输的 32-bit DMA 尾写越界（破坏 Guard Canary）
+module spi_mut8_dma_rx_tail_clobber {
+  import spi_contract_core(
+    P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
+    P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
+    P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 8
+  ).*
+}
+
+// 变异 9: 脏配置（非默认模式/极性）经 fini -> init 后残留污染
+module spi_mut9_dirty_config_leak {
+  import spi_contract_core(
+    P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
+    P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
+    P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 9
   ).*
 }
