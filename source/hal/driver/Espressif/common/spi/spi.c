@@ -132,13 +132,20 @@ static uint8_t __vsf_hw_spi_idf_mode(vsf_spi_mode_t mode)
 
 static bool __vsf_hw_spi_validate_slave_buffers(const void *out_buf, const void *in_buf, uint32_t byte_len)
 {
-    VSF_UNUSED_PARAM(out_buf);
-    VSF_UNUSED_PARAM(in_buf);
-    /* ESP32 SPI slave DMA silicon errata: non-4-byte-aligned RX lengths silently lose the
-     * trailing 1..3 bytes in hardware ("Use DMA but real trans_len is not 4 bytes aligned").
-     * Reject non-4B-aligned lengths explicitly; internal DMA bounce buffers handle arbitrary
-     * user buffer alignment transparently. */
-    return (byte_len > 0U) && ((byte_len & (VSF_HW_SPI_SLAVE_DMA_LENGTH_ALIGN - 1U)) == 0U);
+    if ((byte_len == 0U) || ((byte_len & (VSF_HW_SPI_SLAVE_DMA_LENGTH_ALIGN - 1U)) != 0U)) {
+        return false;
+    }
+    if (in_buf != NULL) {
+        if ((((uintptr_t)in_buf & (VSF_HW_SPI_SLAVE_DMA_BUFFER_ALIGN - 1U)) != 0U) || !esp_ptr_dma_capable(in_buf)) {
+            return false;
+        }
+    }
+    if (out_buf != NULL) {
+        if ((((uintptr_t)out_buf & (VSF_HW_SPI_SLAVE_DMA_BUFFER_ALIGN - 1U)) != 0U) || !esp_ptr_dma_capable(out_buf)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool __vsf_hw_spi_ensure_slave_dma_bufs(vsf_hw_spi_t *spi_ptr, size_t byte_len)
@@ -294,34 +301,23 @@ static void __vsf_hw_spi_task(void *arg)
         size_t bits = (size_t)byte_len * 8U;
 
         if (spi_ptr->state.is_master) {
-            /* ESP32 SPI Master DMA writes RX in 32-bit (4-byte) words; bounce through a
-             * 4-byte-aligned DMA buffer whenever byte_len is not 4B-aligned or caller
-             * rx_buf is unaligned/non-DMA so DMA never overwrites caller tail memory. */
-            void *rx_bounce = NULL;
-            void *rx_target = spi_ptr->xfer.in_buf;
-            if ((rx_target != NULL) &&
-                (((byte_len & 3U) != 0U) || (((uintptr_t)rx_target & 3U) != 0U) || !esp_ptr_dma_capable(rx_target))) {
-                size_t dma_len = (size_t)((byte_len + 3U) & ~3U);
-                rx_bounce = heap_caps_malloc(dma_len, MALLOC_CAP_DMA);
-                if (rx_bounce != NULL) {
-                    rx_target = rx_bounce;
-                }
-            }
+            /* Strict zero-alloc VSF HAL path:
+             * - byte_len <= 4 uses ESP-IDF SPI_TRANS_USE_RXDATA (inline 4B buffer, zero heap alloc, zero tail overwrite).
+             * - byte_len > 4 with rx_buf != NULL was validated in _spi_request_transfer() for 4B DMA alignment. */
+            bool use_inline_rx = (spi_ptr->xfer.in_buf != NULL) && (byte_len <= 4U);
             spi_transaction_t trans = {
+                .flags = use_inline_rx ? SPI_TRANS_USE_RXDATA : 0U,
                 .length = bits,
-                .rxlength = (rx_target != NULL) ? bits : 0,
+                .rxlength = (spi_ptr->xfer.in_buf != NULL) ? bits : 0U,
                 .tx_buffer = spi_ptr->xfer.out_buf,
-                .rx_buffer = rx_target,
+                .rx_buffer = use_inline_rx ? NULL : spi_ptr->xfer.in_buf,
             };
             spi_ptr->master.in_flight = true;
             esp_err_t err = spi_device_transmit(spi_ptr->master.dev, &trans);
             spi_ptr->master.in_flight = false;
 
-            if ((err == ESP_OK) && (rx_bounce != NULL)) {
-                memcpy(spi_ptr->xfer.in_buf, rx_bounce, byte_len);
-            }
-            if (rx_bounce != NULL) {
-                heap_caps_free(rx_bounce);
+            if ((err == ESP_OK) && use_inline_rx) {
+                memcpy(spi_ptr->xfer.in_buf, trans.rx_data, byte_len);
             }
 
             bool cancelled = spi_ptr->xfer.cancelled;
@@ -695,6 +691,13 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
     }
     if (!spi_ptr->state.is_master && !__vsf_hw_spi_validate_slave_buffers(out_buffer_ptr, in_buffer_ptr, byte_len)) {
         return VSF_ERR_INVALID_PARAMETER;
+    }
+    if (spi_ptr->state.is_master && (in_buffer_ptr != NULL) && (byte_len > 4U)) {
+        /* ESP32 Master DMA writes RX in 32-bit words; reject unaligned length/buffer rather
+         * than allocating on the hot path or silently clobbering caller tail memory. */
+        if (((byte_len & 3U) != 0U) || (((uintptr_t)in_buffer_ptr & 3U) != 0U) || !esp_ptr_dma_capable(in_buffer_ptr)) {
+            return VSF_ERR_INVALID_PARAMETER;
+        }
     }
 
     spi_ptr->xfer.out_buf = out_buffer_ptr;
