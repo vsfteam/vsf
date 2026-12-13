@@ -622,3 +622,266 @@ module cm_systimer_mmio_mut_cvr_zero {
     CVR_ZERO_BUG = true
   ).*
 }
+
+// ============================================================================
+// Multi-Priority NVIC Nested Preemption Model (Thread < IRQ_LOW < SysTick < IRQ_HIGH)
+//
+// Models explicit NVIC preemption stack, PRIMASK, SYSTICKACT (hardware active
+// state), and split SysTick_Handler (entry before CPSID i -> account -> unmask
+// -> callback) so IRQ_HIGH can preempt SysTick_Handler BEFORE its first CPSID i
+// as well as AFTER it drops PRIMASK.
+//
+// Parameters:
+//   - GUARD_SYSTICK_ACT  : true = account SYSTICKACT & !stAccounted on preemption
+//                          false = current baseline (exposes P0 #1: SysTick
+//                          active-before-CPSID-i false jump / missed period!)
+//   - ALLOW_TICKINT0_WRAP: true = allow SysTick wrap while TICKINT == 0
+//                          (exposes P0 #2: lost period when TICKINT == 0!)
+// ============================================================================
+
+module cortex_m_systimer_multiprio {
+  const GUARD_SYSTICK_ACT: bool
+  const ALLOW_TICKINT0_WRAP: bool
+
+  pure val PRIO_THREAD   = 0
+  pure val PRIO_IRQ_LOW  = 1
+  pure val PRIO_SYSTICK  = 2
+  pure val PRIO_IRQ_HIGH = 3
+
+  pure val MAX_PERIOD = 4
+  pure val MAX_HW_CLOCK = 16
+
+  var hwClock: int
+  var activeHwCycles: int
+  var csrEn: bool
+  var csrTickInt: bool
+  var rvr: int
+  var cvr: int
+  var pendst: bool
+  var systickAct: bool
+  var primask: bool
+
+  // Preemption stack: head = currently executing context priority
+  var execStack: List[int]
+  // SysTick_Handler PC: 0=idle, 1=entered (before CPSID i!), 2=accounted & unmasked
+  var stPc: int
+  var stAccounted: bool
+
+  var swBase: int
+  var swReload: int
+  var lastObservedTick: int
+  var backwardSeen: bool
+
+  def curPrio: int = execStack.head()
+
+  def calcElapsed(curCvr: int, curRvr: int): int =
+    if (curCvr == 0) 0 else ((curRvr + 1) - curCvr)
+
+  def unaccountedWraps: int =
+    (if (pendst) 1 else 0)
+    + (if (GUARD_SYSTICK_ACT and systickAct and not(stAccounted)) 1 else 0)
+
+  def swReadTick: int =
+    swBase + calcElapsed(cvr, rvr) + (unaccountedWraps * swReload)
+
+  action init = all {
+    hwClock' = 0,
+    activeHwCycles' = 0,
+    csrEn' = true,
+    csrTickInt' = true,
+    rvr' = MAX_PERIOD - 1,
+    cvr' = 0,
+    pendst' = false,
+    systickAct' = false,
+    primask' = false,
+    execStack' = List(PRIO_THREAD),
+    stPc' = 0,
+    stAccounted' = false,
+    swBase' = 0,
+    swReload' = MAX_PERIOD,
+    lastObservedTick' = 0,
+    backwardSeen' = false,
+  }
+
+  // Hardware SysTick ticks 1 cycle
+  action actHwTick = {
+    val nextCvr =
+      if (not(csrEn)) cvr
+      else if (cvr == 0) rvr
+      else if (cvr == 1) 0
+      else (cvr - 1)
+    val wraps = (csrEn and (cvr == 1))
+    all {
+      hwClock < MAX_HW_CLOCK,
+      not(wraps and pendst),
+      if (ALLOW_TICKINT0_WRAP) true else not(wraps and not(csrTickInt)),
+      hwClock' = hwClock + 1,
+      activeHwCycles' = (if (csrEn) (activeHwCycles + 1) else activeHwCycles),
+      cvr' = nextCvr,
+      pendst' = (if (wraps and csrTickInt) true else pendst),
+      csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr,
+      systickAct' = systickAct, primask' = primask,
+      execStack' = execStack, stPc' = stPc, stAccounted' = stAccounted,
+      swBase' = swBase, swReload' = swReload,
+      lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+    }
+  }
+
+  // NVIC accepts SysTick: atomically clears PENDSTSET and sets SYSTICKACT = true,
+  // entering SysTick_Handler BEFORE its first CPSID i (stPc = 1)!
+  action actEnterSysTick = all {
+    pendst,
+    not(primask),
+    curPrio < PRIO_SYSTICK,
+    pendst' = false,
+    systickAct' = true,
+    execStack' = List(PRIO_SYSTICK).concat(execStack),
+    stPc' = 1,
+    stAccounted' = false,
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr, cvr' = cvr,
+    primask' = primask, swBase' = swBase, swReload' = swReload,
+    lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+  }
+
+  // SysTick_Handler step 1 -> 2: CPSID i -> disable TICKINT -> account base -> CPSIE i
+  action actSysTickAccount = {
+    val shouldAdd = not(GUARD_SYSTICK_ACT and stAccounted)
+    val nextBase = swBase + (if (shouldAdd) swReload else 0)
+    all {
+      curPrio == PRIO_SYSTICK,
+      stPc == 1,
+      csrTickInt' = false,
+      swBase' = nextBase,
+      stAccounted' = true,
+      stPc' = 2,
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      csrEn' = csrEn, rvr' = rvr, cvr' = cvr, pendst' = pendst,
+      systickAct' = systickAct, primask' = primask, execStack' = execStack,
+      swReload' = swReload,
+      lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+    }
+  }
+
+  // SysTick_Handler step 2 -> return: evthandler re-arms (or returns), pops stack
+  action actExitSysTick = all {
+    curPrio == PRIO_SYSTICK,
+    stPc == 2,
+    systickAct' = false,
+    execStack' = execStack.tail(),
+    stPc' = 0,
+    stAccounted' = false,
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr, cvr' = cvr,
+    pendst' = pendst, primask' = primask, swBase' = swBase, swReload' = swReload,
+    lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+  }
+
+  // Preempt current context with IRQ_LOW (1) or IRQ_HIGH (3) whenever unmasked
+  // and target priority > curPrio (so IRQ_HIGH CAN preempt SysTick at stPc == 1 or 2!)
+  action actPreemptIrq = {
+    nondet targetPrio = oneOf(Set(PRIO_IRQ_LOW, PRIO_IRQ_HIGH))
+    all {
+      not(primask),
+      targetPrio > curPrio,
+      execStack' = List(targetPrio).concat(execStack),
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr, cvr' = cvr,
+      pendst' = pendst, systickAct' = systickAct, primask' = primask,
+      stPc' = stPc, stAccounted' = stAccounted,
+      swBase' = swBase, swReload' = swReload,
+      lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+    }
+  }
+
+  // Return from IRQ_LOW or IRQ_HIGH
+  action actExitIrq = all {
+    (curPrio == PRIO_IRQ_LOW) or (curPrio == PRIO_IRQ_HIGH),
+    execStack' = execStack.tail(),
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr, cvr' = cvr,
+    pendst' = pendst, systickAct' = systickAct, primask' = primask,
+    stPc' = stPc, stAccounted' = stAccounted,
+    swBase' = swBase, swReload' = swReload,
+    lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+  }
+
+  // Any context calls vsf_systimer_get() (atomic under PRIMASK)
+  action actCallGet = {
+    val t = swReadTick
+    all {
+      (curPrio != PRIO_SYSTICK) or (stPc == 2),
+      backwardSeen' = (backwardSeen or (t < lastObservedTick)),
+      lastObservedTick' = (if (t > lastObservedTick) t else lastObservedTick),
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr, cvr' = cvr,
+      pendst' = pendst, systickAct' = systickAct, primask' = primask,
+      execStack' = execStack, stPc' = stPc, stAccounted' = stAccounted,
+      swBase' = swBase, swReload' = swReload,
+    }
+  }
+
+  // Any context calls vsf_systimer_set() / set_idle() -> low_level_rearm (atomic under PRIMASK)
+  action actCallRearm = {
+    nondet newP = oneOf(Set(2, MAX_PERIOD))
+    val oldPeriod = rvr + 1
+    val elapsed = calcElapsed(cvr, rvr) + (unaccountedWraps * oldPeriod)
+    val nextStAcc = (if (GUARD_SYSTICK_ACT and systickAct) true else stAccounted)
+    all {
+      (curPrio != PRIO_SYSTICK) or (stPc == 2),
+      csrEn' = true,
+      csrTickInt' = true,
+      rvr' = newP - 1,
+      cvr' = 0,
+      pendst' = false,
+      swBase' = swBase + elapsed,
+      swReload' = newP,
+      stAccounted' = nextStAcc,
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      systickAct' = systickAct, primask' = primask,
+      execStack' = execStack, stPc' = stPc,
+      lastObservedTick' = lastObservedTick, backwardSeen' = backwardSeen,
+    }
+  }
+
+  action step = any {
+    actHwTick,
+    actEnterSysTick,
+    actSysTickAccount,
+    actExitSysTick,
+    actPreemptIrq,
+    actExitIrq,
+    actCallGet,
+    actCallRearm,
+  }
+
+  val invMultiPrioMonotonic: bool = not(backwardSeen)
+  val invMultiPrioExactClock: bool = (swReadTick == activeHwCycles)
+  val invMultiPrioAll: bool = invMultiPrioMonotonic and invMultiPrioExactClock
+}
+
+// Positive proof: with SYSTICKACT guard + bounded TICKINT=0 latency,
+// arbitrary 4-level NVIC preemption is 100% monotonic and cycle-exact.
+module cm_systimer_multiprio_safe {
+  import cortex_m_systimer_multiprio(
+    GUARD_SYSTICK_ACT = true,
+    ALLOW_TICKINT0_WRAP = false
+  ).*
+}
+
+// Negative control (reproduces P0 #1): IRQ_HIGH preempts SysTick before CPSID i
+// and calls rearm() -> SysTick resumes and adds NEW reload -> false forward jump!
+module cm_systimer_multiprio_bug_systickact {
+  import cortex_m_systimer_multiprio(
+    GUARD_SYSTICK_ACT = false,
+    ALLOW_TICKINT0_WRAP = false
+  ).*
+}
+
+// Negative control (reproduces P0 #2): wrap while TICKINT == 0 loses a full period!
+module cm_systimer_multiprio_bug_tickint0 {
+  import cortex_m_systimer_multiprio(
+    GUARD_SYSTICK_ACT = true,
+    ALLOW_TICKINT0_WRAP = true
+  ).*
+}
