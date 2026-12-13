@@ -237,6 +237,8 @@ module usart_contract_core {
   }
 
   action actInit = {
+    nondet baudClass = oneOf(Set("min_cap", "nominal", "max_cap"))
+    val capBaudReject = (MUT_ID == 7 and baudClass != "nominal")
     val nextAbs = mkAbs("inited", 0, 0, false, 0, 0, false, 0, 0)
     all {
       life.in(Set("uninit", "inited")),
@@ -251,7 +253,7 @@ module usart_contract_core {
       txEpoch' = 0, rxEpoch' = 0, staleDir' = "none", staleEpoch' = 0,
       lastReject' = false, lastCbResubmit' = false,
       syncCbHappened' = syncCbHappened,
-      bufViolation' = bufViolation,
+      bufViolation' = (bufViolation or capBaudReject),
       irqViolation' = (irqViolation or (MUT_ID == 6 and life == "inited" and irqTxCpl)),
       overflowCorrupt' = overflowCorrupt,
       countViolation' = countViolation,
@@ -1073,5 +1075,15 @@ module usart_mut6_direct_reinit_leaks_irq {
     P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
     P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
     P_EPOCH_GUARD = true, MUT_ID = 6
+  ).*
+}
+
+// 变异 7: capability 声称的 min_baudrate / max_baudrate 极值被 init 拒绝
+module usart_mut7_reject_cap_baud_extreme {
+  import usart_contract_core(
+    P_ERR_ABORT_RX = false, P_REENTER_REJECT = true, P_CANCEL_EMIT_EV = false,
+    P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
+    P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
+    P_EPOCH_GUARD = true, MUT_ID = 7
   ).*
 }
