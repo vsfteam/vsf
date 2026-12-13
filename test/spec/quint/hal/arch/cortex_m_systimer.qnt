@@ -348,3 +348,277 @@ module cm_systimer_none {
     TICK_MODE_HAS_START = true
   ).*
 }
+
+// ============================================================================
+// Fine-Grained MMIO-Interleaving Cortex-M SysTick Model (PR #311 / #312)
+//
+// Splits vsf_systimer_low_level_rearm() into per-MMIO PC steps (rearmPc 0..5)
+// so actHwTick can interleave between ANY two register reads/writes:
+//   - STOP_BEFORE_READ = true  : PR #311 7-instruction stop-read-reload-start
+//   - STOP_BEFORE_READ = false : non-stop pending_before/after (exposes P1.1 & P1.2!)
+//   - RVR_OFFBY1_BUG   = true  : writes RVR = period instead of period - 1 (RC2)
+//   - CVR_ZERO_BUG     = true  : computes RVR - CVR when CVR == 0 (RC3)
+// ============================================================================
+
+module cortex_m_systimer_mmio {
+  const STOP_BEFORE_READ: bool
+  const RVR_OFFBY1_BUG: bool
+  const CVR_ZERO_BUG: bool
+
+  pure val MAX_PERIOD = 4
+  pure val MAX_HW_CLOCK = 16
+
+  var hwClock: int
+  var activeHwCycles: int  // cycles spent while csrEn == true
+  var csrEn: bool
+  var csrTickInt: bool
+  var rvr: int
+  var targetPeriod: int
+  var cvr: int
+  var pendst: bool
+  var irqMasked: bool
+
+  var swBase: int
+  var swReload: int
+
+  // Per-MMIO program counter for vsf_systimer_low_level_rearm():
+  //   0: idle (not in rearm)
+  //   1: stopped (if STOP_BEFORE_READ) or sampled pending_before (if !STOP_BEFORE_READ)
+  //   2: sampled old_rvr & cvr
+  //   3: wrote new RVR & CVR = 0
+  //   4: sampled pending_after (if !STOP_BEFORE_READ) & cleared PENDSTCLR
+  var rearmPc: int
+  var tmpNewPeriod: int
+  var tmpNewLoad: int
+  var tmpOldRvr: int
+  var tmpPendBefore: bool
+  var tmpVal: int
+  var tmpPendAfter: bool
+  var swallowedNewIrq: bool
+
+  def calcElapsed(curCvr: int, curRvr: int): int = {
+    val period = curRvr + 1
+    if (CVR_ZERO_BUG) (curRvr - curCvr)
+    else if (curCvr == 0) 0
+    else (period - curCvr)
+  }
+
+  def swReadTick: int =
+    swBase + calcElapsed(cvr, rvr) + (if (pendst) (rvr + 1) else 0)
+
+  action init = all {
+    hwClock' = 0,
+    activeHwCycles' = 0,
+    csrEn' = true,
+    csrTickInt' = true,
+    rvr' = (if (RVR_OFFBY1_BUG) MAX_PERIOD else (MAX_PERIOD - 1)),
+    targetPeriod' = MAX_PERIOD,
+    cvr' = 0,
+    pendst' = false,
+    irqMasked' = false,
+    swBase' = 0,
+    swReload' = MAX_PERIOD,
+    rearmPc' = 0,
+    tmpNewPeriod' = 0,
+    tmpNewLoad' = 0,
+    tmpOldRvr' = 0,
+    tmpPendBefore' = false,
+    tmpVal' = 0,
+    tmpPendAfter' = false,
+    swallowedNewIrq' = false,
+  }
+
+  // Hardware clock advances 1 cycle (can interleave between ANY two MMIO steps!)
+  action actHwTick = {
+    val nextCvr =
+      if (not(csrEn)) cvr
+      else if (cvr == 0) rvr
+      else if (cvr == 1) 0
+      else (cvr - 1)
+    val wraps = (csrEn and (cvr == 1))
+    all {
+      hwClock < MAX_HW_CLOCK,
+      not(wraps and (pendst or not(csrTickInt))),
+      hwClock' = hwClock + 1,
+      activeHwCycles' = (if (csrEn) (activeHwCycles + 1) else activeHwCycles),
+      cvr' = nextCvr,
+      pendst' = (if (wraps and csrTickInt) true else pendst),
+      csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr,
+      targetPeriod' = targetPeriod, irqMasked' = irqMasked,
+      swBase' = swBase, swReload' = swReload,
+      rearmPc' = rearmPc, tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+      tmpOldRvr' = tmpOldRvr, tmpPendBefore' = tmpPendBefore,
+      tmpVal' = tmpVal, tmpPendAfter' = tmpPendAfter,
+      swallowedNewIrq' = swallowedNewIrq,
+    }
+  }
+
+  // Step 0 -> 1: enter rearm (IRQs masked): stop SysTick OR read pending_before
+  action actRearmStep1 = {
+    nondet newP = oneOf(Set(2, MAX_PERIOD))
+    val load = if (RVR_OFFBY1_BUG) newP else (newP - 1)
+    all {
+      rearmPc == 0,
+      irqMasked' = true,
+      csrEn' = (if (STOP_BEFORE_READ) false else csrEn),
+      tmpNewPeriod' = newP,
+      tmpNewLoad' = load,
+      tmpPendBefore' = (if (STOP_BEFORE_READ) false else pendst),
+      rearmPc' = 1,
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      csrTickInt' = csrTickInt, rvr' = rvr, targetPeriod' = targetPeriod,
+      cvr' = cvr, pendst' = pendst, swBase' = swBase, swReload' = swReload,
+      tmpOldRvr' = tmpOldRvr, tmpVal' = tmpVal, tmpPendAfter' = tmpPendAfter,
+      swallowedNewIrq' = swallowedNewIrq,
+    }
+  }
+
+  // Step 1 -> 2: sample PENDSTSET (if stopped), old_rvr, and CVR
+  action actRearmStep2 = all {
+    rearmPc == 1,
+    tmpPendBefore' = (if (STOP_BEFORE_READ) pendst else tmpPendBefore),
+    tmpOldRvr' = rvr,
+    tmpVal' = cvr,
+    rearmPc' = 2,
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr,
+    targetPeriod' = targetPeriod, cvr' = cvr, pendst' = pendst,
+    irqMasked' = irqMasked, swBase' = swBase, swReload' = swReload,
+    tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+    tmpPendAfter' = tmpPendAfter, swallowedNewIrq' = swallowedNewIrq,
+  }
+
+  // Step 2 -> 3: write SYSTICK_RVR = load; SYSTICK_CVR = 0
+  action actRearmStep3 = all {
+    rearmPc == 2,
+    rvr' = tmpNewLoad,
+    targetPeriod' = tmpNewPeriod,
+    cvr' = 0,
+    rearmPc' = 3,
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, pendst' = pendst,
+    irqMasked' = irqMasked, swBase' = swBase, swReload' = swReload,
+    tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+    tmpOldRvr' = tmpOldRvr, tmpPendBefore' = tmpPendBefore,
+    tmpVal' = tmpVal, tmpPendAfter' = tmpPendAfter,
+    swallowedNewIrq' = swallowedNewIrq,
+  }
+
+  // Step 3 -> 4: sample pending_after (if !STOP_BEFORE_READ) and clear PENDSTCLR
+  action actRearmStep4 = all {
+    rearmPc == 3,
+    tmpPendAfter' = (if (STOP_BEFORE_READ) false else pendst),
+    // If !STOP_BEFORE_READ and new period already wrapped before PENDSTCLR, clearing swallows it!
+    swallowedNewIrq' = (swallowedNewIrq or (not(STOP_BEFORE_READ) and not(tmpPendBefore) and pendst and (tmpVal > 0))),
+    pendst' = false,
+    rearmPc' = 4,
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr,
+    targetPeriod' = targetPeriod, cvr' = cvr,
+    irqMasked' = irqMasked, swBase' = swBase, swReload' = swReload,
+    tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+    tmpOldRvr' = tmpOldRvr, tmpPendBefore' = tmpPendBefore, tmpVal' = tmpVal,
+  }
+
+  // Step 4 -> 0: re-enable SysTick, commit swBase, unmask IRQs
+  action actRearmStep5 = {
+    val oldPeriod = tmpOldRvr + 1
+    val baseElapsed = calcElapsed(tmpVal, tmpOldRvr)
+    val addWrap =
+      if (STOP_BEFORE_READ) tmpPendBefore
+      else (tmpPendBefore or (tmpPendAfter and (tmpVal > (oldPeriod / 2))))
+    val elapsed = baseElapsed + (if (addWrap) oldPeriod else 0)
+    all {
+      rearmPc == 4,
+      csrEn' = true,
+      csrTickInt' = true,
+      swBase' = swBase + elapsed,
+      swReload' = tmpNewPeriod,
+      irqMasked' = false,
+      rearmPc' = 0,
+      hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+      rvr' = rvr, targetPeriod' = targetPeriod, cvr' = cvr, pendst' = pendst,
+      tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+      tmpOldRvr' = tmpOldRvr, tmpPendBefore' = tmpPendBefore,
+      tmpVal' = tmpVal, tmpPendAfter' = tmpPendAfter,
+      swallowedNewIrq' = swallowedNewIrq,
+    }
+  }
+
+  // SysTick_Handler when not in rearm and IRQs unmasked
+  action actIsr = all {
+    rearmPc == 0,
+    pendst,
+    not(irqMasked),
+    pendst' = false,
+    swBase' = swBase + (rvr + 1),
+    hwClock' = hwClock, activeHwCycles' = activeHwCycles,
+    csrEn' = csrEn, csrTickInt' = csrTickInt, rvr' = rvr,
+    targetPeriod' = targetPeriod, cvr' = cvr, irqMasked' = irqMasked,
+    swReload' = swReload, rearmPc' = rearmPc,
+    tmpNewPeriod' = tmpNewPeriod, tmpNewLoad' = tmpNewLoad,
+    tmpOldRvr' = tmpOldRvr, tmpPendBefore' = tmpPendBefore,
+    tmpVal' = tmpVal, tmpPendAfter' = tmpPendAfter,
+    swallowedNewIrq' = swallowedNewIrq,
+  }
+
+  action step = any {
+    actHwTick,
+    actRearmStep1,
+    actRearmStep2,
+    actRearmStep3,
+    actRearmStep4,
+    actRearmStep5,
+    actIsr,
+  }
+
+  // When not mid-rearm, software clock MUST match active hardware cycles exactly
+  // (zero missed wraps, zero double-counted wraps, zero CVR==0 false jump, zero swallowed IRQ)
+  val invMmioExactActiveClock: bool =
+    (rearmPc == 0) implies (swReadTick == activeHwCycles)
+
+  val invNoSwallowedIrq: bool =
+    not(swallowedNewIrq)
+
+  val invExactPeriod: bool =
+    (rearmPc == 0) implies ((rvr + 1) == targetPeriod)
+
+  val invMmioAll: bool =
+    invMmioExactActiveClock and invNoSwallowedIrq and invExactPeriod
+}
+
+// Positive proof: PR #311 7-instruction stop-read-reload-start is 100% MMIO-race-free
+module cm_systimer_mmio_stop_rearm {
+  import cortex_m_systimer_mmio(
+    STOP_BEFORE_READ = true,
+    RVR_OFFBY1_BUG = false,
+    CVR_ZERO_BUG = false
+  ).*
+}
+
+// Negative control 1: non-stop pending_before/after automatically catches P1.1 & P1.2!
+module cm_systimer_mmio_mut_nostop_p1 {
+  import cortex_m_systimer_mmio(
+    STOP_BEFORE_READ = false,
+    RVR_OFFBY1_BUG = false,
+    CVR_ZERO_BUG = false
+  ).*
+}
+
+// Negative control 2: RVR off-by-1 bug (RC2)
+module cm_systimer_mmio_mut_rvr_offby1 {
+  import cortex_m_systimer_mmio(
+    STOP_BEFORE_READ = true,
+    RVR_OFFBY1_BUG = true,
+    CVR_ZERO_BUG = false
+  ).*
+}
+
+// Negative control 3: CVR == 0 glitch bug (RC3)
+module cm_systimer_mmio_mut_cvr_zero {
+  import cortex_m_systimer_mmio(
+    STOP_BEFORE_READ = true,
+    RVR_OFFBY1_BUG = false,
+    CVR_ZERO_BUG = true
+  ).*
+}
