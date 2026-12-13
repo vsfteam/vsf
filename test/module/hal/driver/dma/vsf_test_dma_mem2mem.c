@@ -62,23 +62,39 @@ void vsf_test_dma_mem2mem_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void
     VSF_TEST_TRACE_INFO("dma_mem2mem:start (case=%u)" VSF_TRACE_CFG_LINEEND,
                         (unsigned)case_idx);
 
-    uint8_t src_buf[VSF_TEST_DMA_MEM2MEM_BUF_SIZE];
-    uint8_t dst_buf[VSF_TEST_DMA_MEM2MEM_BUF_SIZE] = { 0 };
+    static VSF_TEST_DMA_MEM2MEM_BUF_ATTR uint8_t src_buf[VSF_TEST_DMA_MEM2MEM_BUF_SIZE];
+    static VSF_TEST_DMA_MEM2MEM_BUF_ATTR uint8_t dst_buf[VSF_TEST_DMA_MEM2MEM_BUF_SIZE];
 
     for (int i = 0; i < VSF_TEST_DMA_MEM2MEM_BUF_SIZE; i++) {
         src_buf[i] = (uint8_t)(VSF_TEST_DMA_MEM2MEM_PATTERN_BYTE + i);
+        dst_buf[i] = 0u;
     }
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:buffer prepared (%u bytes)"
                          VSF_TRACE_CFG_LINEEND,
                          (unsigned)VSF_TEST_DMA_MEM2MEM_BUF_SIZE);
 
-    /* ---- init ---- */
+    /* ---- capability & init ---- */
+    vsf_dma_capability_t cap = vsf_dma_capability(dma);
+    VSF_TEST_ASSERT(cap.channel_count > 0u);
+
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:vsf_dma_init" VSF_TRACE_CFG_LINEEND);
     vsf_err_t err = vsf_dma_init(dma, &(vsf_dma_cfg_t){ 0 });
     if (err != VSF_ERR_NONE) {
         VSF_TEST_TRACE_ERROR("dma_mem2mem:vsf_dma_init failed (err=%d)" VSF_TRACE_CFG_LINEEND, (int)err);
     }
     VSF_TEST_ASSERT_ERR_NONE(err);
+
+    /* ---- boundary contract: out-of-range channel hint must either fail or fall back to a valid channel ---- */
+    if (cap.channel_count < 0x7Fu) {
+        vsf_dma_channel_hint_t bad_hint = {
+            .channel = (int8_t)cap.channel_count,
+        };
+        vsf_err_t hint_err = vsf_dma_channel_acquire(dma, &bad_hint);
+        if (hint_err == VSF_ERR_NONE) {
+            VSF_TEST_ASSERT((bad_hint.channel >= 0) && ((uint8_t)bad_hint.channel < cap.channel_count));
+            vsf_dma_channel_release(dma, (uint8_t)bad_hint.channel);
+        }
+    }
 
     /* ---- acquire channel ---- */
     vsf_dma_channel_hint_t hint = {
@@ -161,6 +177,35 @@ void vsf_test_dma_mem2mem_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:vsf_dma_channel_release" VSF_TRACE_CFG_LINEEND);
     vsf_dma_fini(dma);
     VSF_TEST_TRACE_DEBUG("dma_mem2mem:vsf_dma_fini" VSF_TRACE_CFG_LINEEND);
+
+    /* ---- warm re-init check with inverted pattern ---- */
+    for (int i = 0; i < VSF_TEST_DMA_MEM2MEM_BUF_SIZE; i++) {
+        src_buf[i] = (uint8_t)(~src_buf[i]);
+        dst_buf[i] = 0u;
+    }
+    err = vsf_dma_init(dma, &(vsf_dma_cfg_t){ 0 });
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    hint.channel = -1;
+    err = vsf_dma_channel_acquire(dma, &hint);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    ch = (uint8_t)hint.channel;
+    err = vsf_dma_channel_config(dma, ch, &(vsf_dma_channel_cfg_t){
+        .mode = VSF_TEST_DMA_MEM2MEM_MODE,
+        .isr  = { NULL, NULL },
+        .prio = VSF_TEST_DMA_MEM2MEM_PRIO,
+    });
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    err = vsf_dma_channel_start(dma, ch, (vsf_dma_addr_t)src_buf, (vsf_dma_addr_t)dst_buf, item_count);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    for (uint32_t spin = 0u; vsf_dma_channel_status(dma, ch).is_busy && (spin < VSF_TEST_DMA_MEM2MEM_SPIN_COUNT); spin++) {
+    }
+    VSF_TEST_ASSERT(!vsf_dma_channel_status(dma, ch).is_busy);
+    VSF_TEST_ASSERT(vsf_dma_channel_get_transferred_count(dma, ch) == item_count);
+    for (int i = 0; i < VSF_TEST_DMA_MEM2MEM_BUF_SIZE; i++) {
+        VSF_TEST_ASSERT(dst_buf[i] == src_buf[i]);
+    }
+    vsf_dma_channel_release(dma, ch);
+    vsf_dma_fini(dma);
 
     VSF_TEST_TRACE_INFO("dma_mem2mem:pass (transferred=%u bytes)"
                         VSF_TRACE_CFG_LINEEND, (unsigned)transferred);

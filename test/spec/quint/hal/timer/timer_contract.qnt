@@ -165,7 +165,7 @@ module timer_contract_core {
       period' = period, counter' = counter, oneshot' = oneshot,
       oneshotStopped' = oneshotStopped,
       wrapPending' = wrapPending,
-      irqEn' = irqEn, pending' = false, lastEv' = lastEv,
+      irqEn' = irqEn, pending' = if (MUT_ID == 6) pending else false, lastEv' = lastEv,
       chCfgd' = chCfgd, pulse' = pulse, chRunning' = if (cpl or MUT_ID == 4) false else chRunning,
       reqActive' = reqActive, reqIdx' = reqIdx, reqOwned' = reqOwned,
       setValue' = setValue, setPend' = setPend,
@@ -621,6 +621,11 @@ module timer_mut4_disable_leak_req {
 // 变异 5: set_period 后旧 counter 越过新周期
 module timer_mut5_setperiod_counter_exceeds {
   import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = true, MUT_ID = 5).*
+}
+
+// 变异 6: disable / warm re-init 遗留挂起溢出位
+module timer_mut6_warm_reinit_stale_pending {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 6).*
 }
 
 // 活性探针: 前提为「观察窗口内调用方不再写计数器(set_counter/set_period)」——

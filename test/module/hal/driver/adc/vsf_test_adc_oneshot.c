@@ -76,16 +76,35 @@ void vsf_test_adc_oneshot_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void
     err = vsf_adc_channel_request_once(adc, &ch_cfg, &sample);
     VSF_TEST_ASSERT_ERR_NONE(err);
 
-    if (sample > VSF_TEST_ADC_ONESHOT_MAX_SAMPLE) {
-        VSF_TEST_TRACE_ERROR("adc_oneshot:sample out of range (sample=0x%03x max=0x%03x)" VSF_TRACE_CFG_LINEEND,
-                             (unsigned)sample, (unsigned)VSF_TEST_ADC_ONESHOT_MAX_SAMPLE);
+    uint32_t cap_max_sample = (cap.max_data_bits >= 32u) ? 0xFFFFFFFFu : ((1u << cap.max_data_bits) - 1u);
+    if ((sample > VSF_TEST_ADC_ONESHOT_MAX_SAMPLE) || (sample > cap_max_sample)) {
+        VSF_TEST_TRACE_ERROR("adc_oneshot:sample out of range (sample=0x%03x max=0x%03x cap_max=0x%lx)" VSF_TRACE_CFG_LINEEND,
+                             (unsigned)sample, (unsigned)VSF_TEST_ADC_ONESHOT_MAX_SAMPLE, (unsigned long)cap_max_sample);
     }
     VSF_TEST_ASSERT(sample <= VSF_TEST_ADC_ONESHOT_MAX_SAMPLE);
-
-    VSF_TEST_TRACE_INFO("adc_oneshot:pass sample=0x%03x" VSF_TRACE_CFG_LINEEND, (unsigned)sample);
+    VSF_TEST_ASSERT(sample <= cap_max_sample);
 
     while (fsm_rt_cpl != vsf_adc_disable(adc)) {
     }
+    vsf_adc_fini(adc);
+
+    /* Warm re-init check: verify second init/enable/request cycle succeeds cleanly. */
+    err = vsf_adc_init(adc, &cfg);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    while (fsm_rt_cpl != vsf_adc_enable(adc)) {
+    }
+    uint16_t sample2 = 0;
+    err = vsf_adc_channel_request_once(adc, &ch_cfg, &sample2);
+    VSF_TEST_ASSERT_ERR_NONE(err);
+    VSF_TEST_ASSERT(sample2 <= VSF_TEST_ADC_ONESHOT_MAX_SAMPLE);
+    VSF_TEST_ASSERT(sample2 <= cap_max_sample);
+
+    VSF_TEST_TRACE_INFO("adc_oneshot:pass sample=0x%03x sample2=0x%03x" VSF_TRACE_CFG_LINEEND,
+                        (unsigned)sample, (unsigned)sample2);
+
+    while (fsm_rt_cpl != vsf_adc_disable(adc)) {
+    }
+    vsf_adc_fini(adc);
 }
 
 #endif /* (VSF_TEST_ADC_ONESHOT_ENABLE == ENABLED) && (VSF_HAL_USE_ADC == ENABLED) */

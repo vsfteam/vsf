@@ -53,9 +53,31 @@ static const vsf_spec_step_t __steps_irq_mask_and_wrap_event[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_duty_boundaries_and_warm_reinit[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(1, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(1, 100),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(1, 50),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_pwm_cases[] = {
     { "lifecycle_init_enable_set_disable_fini", __steps_lifecycle_init_enable_set_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_set_disable_fini) },
     { "irq_mask_and_wrap_event", __steps_irq_mask_and_wrap_event, (uint16_t)dimof(__steps_irq_mask_and_wrap_event) },
+    { "duty_boundaries_and_warm_reinit", __steps_duty_boundaries_and_warm_reinit, (uint16_t)dimof(__steps_duty_boundaries_and_warm_reinit) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
