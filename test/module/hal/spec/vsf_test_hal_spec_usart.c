@@ -172,6 +172,24 @@ static const vsf_spec_step_t __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_negative_fault_containment_inflight[] = {
+    VSF_SPEC_STEP_INIT(115200u),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
+    /* Start valid 16B TX, attempt illegal concurrent TX re-entry while busy (must reject without
+     * corrupting the in-flight transfer), then verify the original 16B TX completes cleanly. */
+    VSF_SPEC_STEP_START_XFER(16, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(96, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(16),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_tx_complete_and_cancel", __steps_request_tx_complete_and_cancel, (uint16_t)dimof(__steps_request_tx_complete_and_cancel), 0u, NULL },
@@ -181,6 +199,7 @@ static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
     { "capability_baudrate_extremes", __steps_capability_baudrate_extremes, (uint16_t)dimof(__steps_capability_baudrate_extremes), 0u, NULL },
     { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation), 0u, NULL },
     { "fifo_boundary_lengths_7_8_9_15_16_17_31_32_33", __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33, (uint16_t)dimof(__steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33), 0u, NULL },
+    { "negative_fault_containment_inflight", __steps_negative_fault_containment_inflight, (uint16_t)dimof(__steps_negative_fault_containment_inflight), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -274,6 +293,11 @@ static vsf_err_t __vsf_hal_spec_usart_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_usart_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 96u) {
+            /* Illegal busy TX re-entry: must be rejected (err != VSF_ERR_NONE) without corrupting active TX */
+            vsf_err_t re_err = vsf_usart_request_tx(dev, state->tx_buf, 8u);
+            return (re_err != VSF_ERR_NONE) ? VSF_ERR_NONE : VSF_ERR_FAIL;
+        }
         if (step->arg0 == 97u) {
             /* Dirty non-default config: EVEN parity + 2 stopbits + 9600 baud */
             vsf_usart_cfg_t cfg = {
