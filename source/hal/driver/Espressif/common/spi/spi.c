@@ -29,9 +29,7 @@
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_memory_utils.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/semphr.h"
+#include "esp_timer.h"
 #include <string.h>
 
 /*============================ MACROS ========================================*/
@@ -46,14 +44,8 @@
 #ifndef VSF_HW_SPI_MAX_TRANSFER_SIZE
 #define VSF_HW_SPI_MAX_TRANSFER_SIZE 4092
 #endif
-#ifndef VSF_HW_SPI_TASK_STACK_SIZE
-#define VSF_HW_SPI_TASK_STACK_SIZE 3072
-#endif
-#ifndef VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_MS
-#define VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_MS 500U
-#endif
-#ifndef VSF_HW_SPI_SLAVE_POLL_SLICE_MS
-#define VSF_HW_SPI_SLAVE_POLL_SLICE_MS 20U
+#ifndef VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_US
+#define VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_US 500000LL
 #endif
 
 #define VSF_SPI_CFG_IMP_PREFIX        vsf_hw
@@ -77,6 +69,9 @@ typedef struct VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) {
     } state;
     struct {
         spi_device_handle_t dev;
+        spi_transaction_t trans;
+        uint32_t byte_len;
+        bool use_inline_rx;
         volatile bool in_flight;
     } master;
     struct {
@@ -84,14 +79,13 @@ typedef struct VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) {
         uint8_t *dma_tx;
         uint8_t *dma_rx;
         size_t dma_cap;
+        uint8_t word_bytes;
+        bool use_staging;
         volatile bool in_flight;
         volatile bool armed;
+        volatile bool fifo_mode;
+        volatile uint32_t fifo_xfer_units;
     } slave;
-    struct {
-        SemaphoreHandle_t req_sem;
-        TaskHandle_t task_handle;
-        volatile bool task_stop;
-    } worker;
     struct {
         const void *out_buf;
         void *in_buf;
@@ -183,14 +177,6 @@ static bool __vsf_hw_spi_ensure_slave_dma_bufs(vsf_hw_spi_t *spi_ptr, size_t byt
     return true;
 }
 
-static void IRAM_ATTR __vsf_hw_spi_slave_post_setup_cb(spi_slave_transaction_t *trans)
-{
-    vsf_hw_spi_t *spi_ptr = (vsf_hw_spi_t *)trans->user;
-    if (spi_ptr != NULL) {
-        spi_ptr->slave.armed = true;
-    }
-}
-
 static void __vsf_hw_spi_notify_cpl(vsf_hw_spi_t *spi_ptr)
 {
     vsf_spi_irq_mask_t evt = spi_ptr->irq_mask &
@@ -200,179 +186,111 @@ static void __vsf_hw_spi_notify_cpl(vsf_hw_spi_t *spi_ptr)
     }
 }
 
-static void __vsf_hw_spi_notify_err(vsf_hw_spi_t *spi_ptr)
+static void IRAM_ATTR __vsf_hw_spi_master_post_cb(spi_transaction_t *trans)
 {
-    vsf_spi_irq_mask_t evt = spi_ptr->irq_mask & VSF_SPI_IRQ_MASK_ERR;
-    if ((evt != 0) && (spi_ptr->cfg.isr.handler_fn != NULL)) {
-        spi_ptr->cfg.isr.handler_fn(spi_ptr->cfg.isr.target_ptr, (vsf_spi_t *)spi_ptr, evt);
+    vsf_hw_spi_t *spi_ptr = (vsf_hw_spi_t *)trans->user;
+    if ((spi_ptr == NULL) || !spi_ptr->master.in_flight) {
+        return;
+    }
+
+    uintptr_t irq_state = vsf_hal_irq_enter();
+    bool cancelled = spi_ptr->xfer.cancelled;
+    if (!cancelled && spi_ptr->master.use_inline_rx && (spi_ptr->xfer.in_buf != NULL)) {
+        memcpy(spi_ptr->xfer.in_buf, trans->rx_data, spi_ptr->master.byte_len);
+    }
+    spi_ptr->master.in_flight = false;
+    spi_ptr->state.is_busy = false;
+    if (!cancelled) {
+        spi_ptr->xfer.sent_count = spi_ptr->xfer.req_count;
+        spi_ptr->xfer.received_count = (spi_ptr->xfer.in_buf != NULL) ? spi_ptr->xfer.req_count : 0U;
+        __vsf_hw_spi_notify_cpl(spi_ptr);
+    }
+    vsf_hal_irq_leave(irq_state);
+}
+
+static void IRAM_ATTR __vsf_hw_spi_slave_post_setup_cb(spi_slave_transaction_t *trans)
+{
+    vsf_hw_spi_t *spi_ptr = (vsf_hw_spi_t *)trans->user;
+    if (spi_ptr != NULL) {
+        spi_ptr->slave.armed = true;
     }
 }
 
-static esp_err_t __vsf_hw_spi_slave_xfer(vsf_hw_spi_t *spi_ptr, const void *tx_ptr, void *rx_ptr,
-                                         uint32_t units, uint8_t word_bytes, uint32_t timeout_ms,
-                                         uint32_t *xfer_units_out)
+static void IRAM_ATTR __vsf_hw_spi_slave_post_trans_cb(spi_slave_transaction_t *trans)
 {
-    uint32_t byte_len = units * word_bytes;
-    if (!__vsf_hw_spi_ensure_slave_dma_bufs(spi_ptr, byte_len)) {
-        return ESP_ERR_NO_MEM;
+    vsf_hw_spi_t *spi_ptr = (vsf_hw_spi_t *)trans->user;
+    if ((spi_ptr == NULL) || !spi_ptr->slave.in_flight) {
+        return;
     }
 
-    if (tx_ptr != NULL) {
-        memcpy(spi_ptr->slave.dma_tx, tx_ptr, byte_len);
-    } else {
-        memset(spi_ptr->slave.dma_tx, 0, byte_len);
+    uint32_t word_bytes = spi_ptr->slave.word_bytes ? spi_ptr->slave.word_bytes : 1U;
+    uint32_t xfer_units = (uint32_t)(trans->trans_len / (word_bytes * 8U));
+    if (xfer_units > spi_ptr->xfer.req_count) {
+        xfer_units = spi_ptr->xfer.req_count;
     }
-    memset(spi_ptr->slave.dma_rx, 0, byte_len);
+
+    bool is_fifo = spi_ptr->slave.fifo_mode;
+    bool cancelled = spi_ptr->xfer.cancelled;
+    if (spi_ptr->slave.use_staging && (spi_ptr->xfer.in_buf != NULL) && (xfer_units > 0U) && !cancelled) {
+        memcpy(spi_ptr->xfer.in_buf, spi_ptr->slave.dma_rx, xfer_units * word_bytes);
+    }
+
+    spi_ptr->slave.fifo_xfer_units = xfer_units;
+    spi_ptr->slave.in_flight = false;
+    spi_ptr->state.is_busy = false;
+
+    if (!is_fifo && !cancelled) {
+        uintptr_t irq_state = vsf_hal_irq_enter();
+        spi_ptr->xfer.sent_count = (spi_ptr->xfer.out_buf != NULL) ? xfer_units : 0U;
+        spi_ptr->xfer.received_count = (spi_ptr->xfer.in_buf != NULL) ? xfer_units : 0U;
+        __vsf_hw_spi_notify_cpl(spi_ptr);
+        vsf_hal_irq_leave(irq_state);
+    }
+}
+
+static esp_err_t __vsf_hw_spi_slave_submit(vsf_hw_spi_t *spi_ptr, const void *tx_ptr, void *rx_ptr,
+                                           uint32_t units, uint8_t word_bytes, bool fifo_mode)
+{
+    uint32_t byte_len = units * word_bytes;
+    bool use_staging = (spi_ptr->slave.dma_tx != NULL) && (spi_ptr->slave.dma_rx != NULL) &&
+                       (byte_len <= spi_ptr->slave.dma_cap);
 
     memset(&spi_ptr->slave.trans, 0, sizeof(spi_ptr->slave.trans));
     spi_ptr->slave.trans.length = byte_len * 8U;
-    spi_ptr->slave.trans.tx_buffer = spi_ptr->slave.dma_tx;
-    spi_ptr->slave.trans.rx_buffer = spi_ptr->slave.dma_rx;
     spi_ptr->slave.trans.user = spi_ptr;
 
+    if (use_staging) {
+        if (tx_ptr != NULL) {
+            memcpy(spi_ptr->slave.dma_tx, tx_ptr, byte_len);
+        } else {
+            memset(spi_ptr->slave.dma_tx, 0, byte_len);
+        }
+        memset(spi_ptr->slave.dma_rx, 0, byte_len);
+        spi_ptr->slave.trans.tx_buffer = spi_ptr->slave.dma_tx;
+        spi_ptr->slave.trans.rx_buffer = spi_ptr->slave.dma_rx;
+    } else {
+        spi_ptr->slave.trans.tx_buffer = tx_ptr;
+        spi_ptr->slave.trans.rx_buffer = rx_ptr;
+    }
+
+    spi_ptr->slave.word_bytes = word_bytes;
+    spi_ptr->slave.use_staging = use_staging;
+    spi_ptr->slave.fifo_mode = fifo_mode;
+    spi_ptr->slave.fifo_xfer_units = 0U;
     spi_ptr->slave.armed = false;
     spi_ptr->slave.in_flight = true;
 
-    if (spi_slave_queue_trans(spi_ptr->host, &spi_ptr->slave.trans, pdMS_TO_TICKS(50)) != ESP_OK) {
-        spi_ptr->slave.in_flight = false;
-        return ESP_FAIL;
-    }
-
-    spi_slave_transaction_t *ret_trans = NULL;
-    esp_err_t rerr = ESP_ERR_TIMEOUT;
-    if (timeout_ms == 0U) {
-        while (!spi_ptr->worker.task_stop && !spi_ptr->xfer.cancelled) {
-            rerr = spi_slave_get_trans_result(spi_ptr->host, &ret_trans,
-                                              pdMS_TO_TICKS(VSF_HW_SPI_SLAVE_POLL_SLICE_MS));
-            if (rerr != ESP_ERR_TIMEOUT) {
-                break;
-            }
-        }
-        if ((rerr == ESP_ERR_TIMEOUT) && (spi_ptr->worker.task_stop || spi_ptr->xfer.cancelled)) {
-            rerr = spi_slave_get_trans_result(spi_ptr->host, &ret_trans, 0);
-        }
-    } else {
-        uint32_t waited_ms = 0U;
-        while (waited_ms < timeout_ms) {
-            rerr = spi_slave_get_trans_result(spi_ptr->host, &ret_trans,
-                                              pdMS_TO_TICKS(VSF_HW_SPI_SLAVE_POLL_SLICE_MS));
-            if (rerr != ESP_ERR_TIMEOUT) {
-                break;
-            }
-            waited_ms += VSF_HW_SPI_SLAVE_POLL_SLICE_MS;
-        }
-    }
-
-    if (rerr == ESP_OK) {
-        spi_ptr->slave.in_flight = false;
-        uint32_t xfer_units = (uint32_t)(spi_ptr->slave.trans.trans_len / (word_bytes * 8U));
-        if (xfer_units > units) {
-            xfer_units = units;
-        }
-        if ((rx_ptr != NULL) && (xfer_units > 0U) && !((timeout_ms == 0U) && spi_ptr->xfer.cancelled)) {
-            memcpy(rx_ptr, spi_ptr->slave.dma_rx, xfer_units * word_bytes);
-        }
-        if (xfer_units_out != NULL) {
-            *xfer_units_out = xfer_units;
-        }
-    } else if (rerr != ESP_ERR_TIMEOUT) {
+    esp_err_t err = spi_slave_queue_trans(spi_ptr->host, &spi_ptr->slave.trans, 0);
+    if (err != ESP_OK) {
         spi_ptr->slave.in_flight = false;
     }
-    return rerr;
-}
-
-static void __vsf_hw_spi_task(void *arg)
-{
-    vsf_hw_spi_t *spi_ptr = (vsf_hw_spi_t *)arg;
-
-    while (!spi_ptr->worker.task_stop) {
-        if (xSemaphoreTake(spi_ptr->worker.req_sem, portMAX_DELAY) != pdTRUE) {
-            continue;
-        }
-        if (spi_ptr->worker.task_stop) {
-            break;
-        }
-        if (!spi_ptr->state.is_busy) {
-            continue;
-        }
-
-        uint8_t word_bytes = __vsf_hw_spi_word_bytes(spi_ptr->cfg.mode);
-        uint32_t byte_len = spi_ptr->xfer.req_count * word_bytes;
-        size_t bits = (size_t)byte_len * 8U;
-
-        if (spi_ptr->state.is_master) {
-            /* Strict zero-alloc VSF HAL path:
-             * - byte_len <= 4 uses ESP-IDF SPI_TRANS_USE_RXDATA (inline 4B buffer, zero heap alloc, zero tail overwrite).
-             * - byte_len > 4 with rx_buf != NULL was validated in _spi_request_transfer() for 4B DMA alignment. */
-            bool use_inline_rx = (spi_ptr->xfer.in_buf != NULL) && (byte_len <= 4U);
-            spi_transaction_t trans = {
-                .flags = use_inline_rx ? SPI_TRANS_USE_RXDATA : 0U,
-                .length = bits,
-                .rxlength = (spi_ptr->xfer.in_buf != NULL) ? bits : 0U,
-                .tx_buffer = spi_ptr->xfer.out_buf,
-                .rx_buffer = use_inline_rx ? NULL : spi_ptr->xfer.in_buf,
-            };
-            spi_ptr->master.in_flight = true;
-            esp_err_t err = spi_device_transmit(spi_ptr->master.dev, &trans);
-            spi_ptr->master.in_flight = false;
-
-            if ((err == ESP_OK) && use_inline_rx) {
-                memcpy(spi_ptr->xfer.in_buf, trans.rx_data, byte_len);
-            }
-
-            bool cancelled = spi_ptr->xfer.cancelled;
-            spi_ptr->state.is_busy = false;
-            if (!cancelled) {
-                if (err == ESP_OK) {
-                    spi_ptr->xfer.sent_count = spi_ptr->xfer.req_count;
-                    spi_ptr->xfer.received_count = (spi_ptr->xfer.in_buf != NULL) ? spi_ptr->xfer.req_count : 0;
-                    __vsf_hw_spi_notify_cpl(spi_ptr);
-                } else {
-                    __vsf_hw_spi_notify_err(spi_ptr);
-                }
-            }
-        } else {
-            uint32_t xfer_units = 0U;
-            esp_err_t rerr = __vsf_hw_spi_slave_xfer(spi_ptr, spi_ptr->xfer.out_buf, spi_ptr->xfer.in_buf,
-                                                     spi_ptr->xfer.req_count, word_bytes, 0U, &xfer_units);
-            bool cancelled = spi_ptr->xfer.cancelled;
-            spi_ptr->state.is_busy = false;
-            if (rerr == ESP_OK) {
-                if (!cancelled) {
-                    spi_ptr->xfer.sent_count = (spi_ptr->xfer.out_buf != NULL) ? xfer_units : 0U;
-                    spi_ptr->xfer.received_count = (spi_ptr->xfer.in_buf != NULL) ? xfer_units : 0U;
-                    __vsf_hw_spi_notify_cpl(spi_ptr);
-                }
-            } else if (rerr != ESP_ERR_TIMEOUT) {
-                if (!cancelled) {
-                    __vsf_hw_spi_notify_err(spi_ptr);
-                }
-            }
-        }
-    }
-
-    spi_ptr->worker.task_handle = NULL;
-    vTaskDelete(NULL);
+    return err;
 }
 
 static void __vsf_hw_spi_teardown(vsf_hw_spi_t *spi_ptr)
 {
-    if (!spi_ptr->state.is_master && spi_ptr->slave.in_flight) {
+    if (spi_ptr->master.in_flight || spi_ptr->slave.in_flight) {
         return;
-    }
-
-    if (spi_ptr->worker.task_handle != NULL) {
-        spi_ptr->worker.task_stop = true;
-        if (spi_ptr->worker.req_sem != NULL) {
-            xSemaphoreGive(spi_ptr->worker.req_sem);
-        }
-        for (int i = 0; (i < 50) && (spi_ptr->worker.task_handle != NULL); i++) {
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-    }
-    if (spi_ptr->worker.req_sem != NULL) {
-        vSemaphoreDelete(spi_ptr->worker.req_sem);
-        spi_ptr->worker.req_sem = NULL;
     }
 
     if (spi_ptr->state.is_initialized) {
@@ -382,27 +300,22 @@ static void __vsf_hw_spi_teardown(vsf_hw_spi_t *spi_ptr)
                 spi_ptr->master.dev = NULL;
             }
             (void)spi_bus_free(spi_ptr->host);
-            if (((spi_ptr->cfg.mode & VSF_SPI_CS_MODE_MASK) == VSF_SPI_CS_SOFTWARE_MODE) &&
-                (spi_ptr->pins.cs_pin >= 0)) {
-                (void)gpio_reset_pin((gpio_num_t)spi_ptr->pins.cs_pin);
-            }
         } else {
             (void)spi_slave_free(spi_ptr->host);
         }
         spi_ptr->state.is_initialized = false;
     }
 
-    if (!spi_ptr->slave.in_flight) {
-        if (spi_ptr->slave.dma_tx != NULL) {
-            heap_caps_free(spi_ptr->slave.dma_tx);
-            spi_ptr->slave.dma_tx = NULL;
-        }
-        if (spi_ptr->slave.dma_rx != NULL) {
-            heap_caps_free(spi_ptr->slave.dma_rx);
-            spi_ptr->slave.dma_rx = NULL;
-        }
-        spi_ptr->slave.dma_cap = 0U;
+    if (spi_ptr->slave.dma_tx != NULL) {
+        heap_caps_free(spi_ptr->slave.dma_tx);
+        spi_ptr->slave.dma_tx = NULL;
     }
+    if (spi_ptr->slave.dma_rx != NULL) {
+        heap_caps_free(spi_ptr->slave.dma_rx);
+        spi_ptr->slave.dma_rx = NULL;
+    }
+    spi_ptr->slave.dma_cap = 0U;
+    spi_ptr->slave.armed = false;
 }
 
 vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_init)(VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) * spi_ptr,
@@ -411,18 +324,20 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_init)(VSF_MCONNECT(VSF_SPI_C
     VSF_HAL_ASSERT(NULL != spi_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
-    if (spi_ptr->slave.in_flight) {
+    if (!spi_ptr->state.is_master && spi_ptr->slave.in_flight) {
         return VSF_ERR_BUSY;
+    }
+    if (spi_ptr->state.is_master && spi_ptr->master.in_flight) {
+        return VSF_ERR_BUSY;
+    }
+
+    bool is_master = ((cfg_ptr->mode & VSF_SPI_DIR_MODE_MASK) == VSF_SPI_MASTER);
+    if (is_master && ((cfg_ptr->clock_hz == 0) || (cfg_ptr->clock_hz > VSF_HW_SPI_MAX_CLOCK_HZ))) {
+        return VSF_ERR_NOT_SUPPORT;
     }
 
     if (spi_ptr->state.is_initialized) {
         __vsf_hw_spi_teardown(spi_ptr);
-    }
-
-    bool is_master = ((cfg_ptr->mode & VSF_SPI_DIR_MODE_MASK) == VSF_SPI_MASTER);
-    uint32_t clk_hz = cfg_ptr->clock_hz;
-    if (is_master && ((clk_hz == 0) || (clk_hz > VSF_HW_SPI_MAX_CLOCK_HZ))) {
-        return VSF_ERR_NOT_SUPPORT;
     }
 
     spi_bus_config_t bus_cfg = {
@@ -434,44 +349,49 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_init)(VSF_MCONNECT(VSF_SPI_C
         .max_transfer_sz = VSF_HW_SPI_MAX_TRANSFER_SIZE,
     };
 
-    uint8_t idf_mode = __vsf_hw_spi_idf_mode(cfg_ptr->mode);
-    bool lsb_first = ((cfg_ptr->mode & VSF_SPI_BIT_ORDER_MASK) == VSF_SPI_LSB_FIRST);
-    bool hw_cs = ((cfg_ptr->mode & VSF_SPI_CS_MODE_MASK) == VSF_SPI_CS_HARDWARE_MODE);
-
     if (is_master) {
         if (spi_bus_initialize(spi_ptr->host, &bus_cfg, SPI_DMA_CH_AUTO) != ESP_OK) {
             return VSF_ERR_FAIL;
         }
+        bool sw_cs = ((cfg_ptr->mode & VSF_SPI_CS_MODE_MASK) == VSF_SPI_CS_SOFTWARE_MODE);
+        if (sw_cs && (spi_ptr->pins.cs_pin >= 0)) {
+            gpio_config_t cs_io = {
+                .pin_bit_mask = (1ULL << spi_ptr->pins.cs_pin),
+                .mode = GPIO_MODE_OUTPUT,
+                .pull_up_en = GPIO_PULLUP_DISABLE,
+                .pull_down_en = GPIO_PULLDOWN_DISABLE,
+                .intr_type = GPIO_INTR_DISABLE,
+            };
+            (void)gpio_config(&cs_io);
+            (void)gpio_set_level((gpio_num_t)spi_ptr->pins.cs_pin, 1);
+        }
+
         spi_device_interface_config_t dev_cfg = {
-            .clock_speed_hz = (int)clk_hz,
-            .mode = idf_mode,
-            .spics_io_num = hw_cs ? spi_ptr->pins.cs_pin : -1,
-            .flags = lsb_first ? SPI_DEVICE_BIT_LSBFIRST : 0,
+            .mode = __vsf_hw_spi_idf_mode(cfg_ptr->mode),
+            .clock_speed_hz = (int)cfg_ptr->clock_hz,
+            .spics_io_num = sw_cs ? -1 : spi_ptr->pins.cs_pin,
             .queue_size = 2,
+            .flags = SPI_DEVICE_NO_RETURN_RESULT,
+            .post_cb = __vsf_hw_spi_master_post_cb,
         };
+        if ((cfg_ptr->mode & VSF_SPI_BIT_ORDER_MASK) == VSF_SPI_LSB_FIRST) {
+            dev_cfg.flags |= SPI_DEVICE_BIT_LSBFIRST;
+        }
         if (spi_bus_add_device(spi_ptr->host, &dev_cfg, &spi_ptr->master.dev) != ESP_OK) {
             (void)spi_bus_free(spi_ptr->host);
             return VSF_ERR_FAIL;
         }
-        if (!hw_cs && (spi_ptr->pins.cs_pin >= 0)) {
-            (void)gpio_set_level((gpio_num_t)spi_ptr->pins.cs_pin, 1);
-            gpio_config_t cs_cfg = {
-                .pin_bit_mask = (1ULL << spi_ptr->pins.cs_pin),
-                .mode = GPIO_MODE_OUTPUT,
-                .pull_up_en = GPIO_PULLUP_ENABLE,
-            };
-            (void)gpio_config(&cs_cfg);
-        }
     } else {
         spi_slave_interface_config_t slave_cfg = {
+            .mode = __vsf_hw_spi_idf_mode(cfg_ptr->mode),
             .spics_io_num = spi_ptr->pins.cs_pin,
-            .flags = lsb_first ? SPI_SLAVE_BIT_LSBFIRST : 0,
             .queue_size = 2,
-            .mode = idf_mode,
+            .flags = SPI_SLAVE_NO_RETURN_RESULT,
             .post_setup_cb = __vsf_hw_spi_slave_post_setup_cb,
+            .post_trans_cb = __vsf_hw_spi_slave_post_trans_cb,
         };
-        if (spi_ptr->pins.cs_pin < 0) {
-            return VSF_ERR_INVALID_PARAMETER;
+        if ((cfg_ptr->mode & VSF_SPI_BIT_ORDER_MASK) == VSF_SPI_LSB_FIRST) {
+            slave_cfg.flags |= SPI_SLAVE_BIT_LSBFIRST;
         }
         if (spi_slave_initialize(spi_ptr->host, &bus_cfg, &slave_cfg, SPI_DMA_CH_AUTO) != ESP_OK) {
             return VSF_ERR_FAIL;
@@ -492,26 +412,12 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_init)(VSF_MCONNECT(VSF_SPI_C
     spi_ptr->state.is_master = is_master;
     spi_ptr->state.is_initialized = true;
     spi_ptr->state.is_busy = false;
+    spi_ptr->master.in_flight = false;
+    spi_ptr->slave.in_flight = false;
     spi_ptr->slave.armed = false;
     spi_ptr->xfer.cancelled = false;
     spi_ptr->xfer.sent_count = 0;
     spi_ptr->xfer.received_count = 0;
-
-    spi_ptr->worker.req_sem = xSemaphoreCreateBinary();
-    if (spi_ptr->worker.req_sem == NULL) {
-        __vsf_hw_spi_teardown(spi_ptr);
-        return VSF_ERR_NOT_ENOUGH_RESOURCES;
-    }
-
-    char task_name[16];
-    snprintf(task_name, sizeof(task_name), "vsf_spi%d", (int)spi_ptr->host + 1);
-    spi_ptr->worker.task_stop = false;
-    if (xTaskCreatePinnedToCore(__vsf_hw_spi_task, task_name, VSF_HW_SPI_TASK_STACK_SIZE, spi_ptr,
-                                tskIDLE_PRIORITY + VSF_ARCH_RTOS_CFG_BASE_PRIORITY, &spi_ptr->worker.task_handle,
-                                VSF_ARCH_RTOS_CFG_CORE_ID) != pdPASS) {
-        __vsf_hw_spi_teardown(spi_ptr);
-        return VSF_ERR_NOT_ENOUGH_RESOURCES;
-    }
 
     return VSF_ERR_NONE;
 }
@@ -519,7 +425,7 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_init)(VSF_MCONNECT(VSF_SPI_C
 void VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_fini)(VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) * spi_ptr)
 {
     VSF_HAL_ASSERT(NULL != spi_ptr);
-    if (!spi_ptr->state.is_master && spi_ptr->slave.in_flight) {
+    if (spi_ptr->master.in_flight || spi_ptr->slave.in_flight) {
         return;
     }
     spi_ptr->state.is_enabled = false;
@@ -548,7 +454,7 @@ fsm_rt_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_enable)(VSF_MCONNECT(VSF_SPI_
 fsm_rt_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_disable)(VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_t) * spi_ptr)
 {
     VSF_HAL_ASSERT(NULL != spi_ptr);
-    if (spi_ptr->state.is_busy || spi_ptr->slave.in_flight) {
+    if (spi_ptr->state.is_busy) {
         return fsm_rt_err;
     }
     spi_ptr->state.is_enabled = false;
@@ -583,7 +489,7 @@ vsf_spi_status_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
 {
     VSF_HAL_ASSERT(NULL != spi_ptr);
     return (vsf_spi_status_t){
-        .is_busy = (spi_ptr->state.is_busy || spi_ptr->slave.in_flight) ? 1U : 0U,
+        .is_busy = spi_ptr->state.is_busy ? 1U : 0U,
     };
 }
 
@@ -639,13 +545,22 @@ void VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_fifo_transfer)(VSF_MCONNECT(VSF_S
     void *rx_ptr = (in_buffer_ptr != NULL) ? ((uint8_t *)in_buffer_ptr + in_off * word_bytes) : NULL;
 
     if (spi_ptr->state.is_master) {
+        if (spi_ptr->state.is_busy || spi_ptr->master.in_flight) {
+            return;
+        }
+        bool use_inline_rx = (rx_ptr != NULL) && (byte_len <= 4U);
         spi_transaction_t trans = {
+            .flags = use_inline_rx ? SPI_TRANS_USE_RXDATA : 0U,
             .length = byte_len * 8U,
-            .rxlength = (rx_ptr != NULL) ? (byte_len * 8U) : 0,
+            .rxlength = (rx_ptr != NULL) ? (byte_len * 8U) : 0U,
             .tx_buffer = tx_ptr,
-            .rx_buffer = rx_ptr,
+            .rx_buffer = use_inline_rx ? NULL : rx_ptr,
+            .user = NULL,
         };
         if (spi_device_polling_transmit(spi_ptr->master.dev, &trans) == ESP_OK) {
+            if (use_inline_rx) {
+                memcpy(rx_ptr, trans.rx_data, byte_len);
+            }
             if (out_offset_ptr != NULL) {
                 *out_offset_ptr += rem;
             }
@@ -658,9 +573,24 @@ void VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_fifo_transfer)(VSF_MCONNECT(VSF_S
             !__vsf_hw_spi_validate_slave_buffers(tx_ptr, rx_ptr, byte_len)) {
             return;
         }
-        uint32_t xfer_units = 0U;
-        if (__vsf_hw_spi_slave_xfer(spi_ptr, tx_ptr, rx_ptr, rem, word_bytes,
-                                    VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_MS, &xfer_units) == ESP_OK) {
+        spi_ptr->xfer.out_buf = tx_ptr;
+        spi_ptr->xfer.in_buf = rx_ptr;
+        spi_ptr->xfer.req_count = rem;
+        spi_ptr->xfer.cancelled = false;
+        spi_ptr->state.is_busy = true;
+        if (__vsf_hw_spi_slave_submit(spi_ptr, tx_ptr, rx_ptr, rem, word_bytes, true) != ESP_OK) {
+            spi_ptr->state.is_busy = false;
+            return;
+        }
+
+        int64_t deadline = esp_timer_get_time() + VSF_HW_SPI_SLAVE_FIFO_TIMEOUT_US;
+        for (uint32_t wait = 0U;
+             spi_ptr->slave.in_flight && (esp_timer_get_time() < deadline) && (wait < UINT32_MAX);
+             wait++) {
+            /* Bounded wait for slave FIFO transfer completion. */
+        }
+        if (!spi_ptr->slave.in_flight) {
+            uint32_t xfer_units = spi_ptr->slave.fifo_xfer_units;
             if (out_offset_ptr != NULL) {
                 *out_offset_ptr += xfer_units;
             }
@@ -680,7 +610,7 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
         ((out_buffer_ptr == NULL) && (in_buffer_ptr == NULL)) || (count == 0)) {
         return VSF_ERR_INVALID_PARAMETER;
     }
-    if (spi_ptr->state.is_busy || spi_ptr->slave.in_flight) {
+    if (spi_ptr->state.is_busy || spi_ptr->master.in_flight || spi_ptr->slave.in_flight) {
         return VSF_ERR_BUSY;
     }
 
@@ -705,10 +635,34 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
     spi_ptr->xfer.req_count = (uint32_t)count;
     spi_ptr->xfer.sent_count = 0;
     spi_ptr->xfer.received_count = 0;
-    spi_ptr->slave.armed = false;
     spi_ptr->xfer.cancelled = false;
     spi_ptr->state.is_busy = true;
-    xSemaphoreGive(spi_ptr->worker.req_sem);
+
+    if (spi_ptr->state.is_master) {
+        bool use_inline_rx = (in_buffer_ptr != NULL) && (byte_len <= 4U);
+        memset(&spi_ptr->master.trans, 0, sizeof(spi_ptr->master.trans));
+        spi_ptr->master.trans.flags = use_inline_rx ? SPI_TRANS_USE_RXDATA : 0U;
+        spi_ptr->master.trans.length = (size_t)byte_len * 8U;
+        spi_ptr->master.trans.rxlength = (in_buffer_ptr != NULL) ? ((size_t)byte_len * 8U) : 0U;
+        spi_ptr->master.trans.tx_buffer = out_buffer_ptr;
+        spi_ptr->master.trans.rx_buffer = use_inline_rx ? NULL : in_buffer_ptr;
+        spi_ptr->master.trans.user = spi_ptr;
+        spi_ptr->master.byte_len = byte_len;
+        spi_ptr->master.use_inline_rx = use_inline_rx;
+        spi_ptr->master.in_flight = true;
+
+        if (spi_device_queue_trans(spi_ptr->master.dev, &spi_ptr->master.trans, 0) != ESP_OK) {
+            spi_ptr->master.in_flight = false;
+            spi_ptr->state.is_busy = false;
+            return VSF_ERR_FAIL;
+        }
+    } else {
+        if (__vsf_hw_spi_slave_submit(spi_ptr, out_buffer_ptr, in_buffer_ptr,
+                                      (uint32_t)count, word_bytes, false) != ESP_OK) {
+            spi_ptr->state.is_busy = false;
+            return VSF_ERR_FAIL;
+        }
+    }
 
     return VSF_ERR_NONE;
 }
@@ -718,16 +672,7 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX,
 {
     VSF_HAL_ASSERT(NULL != spi_ptr);
     spi_ptr->xfer.cancelled = true;
-    if (spi_ptr->state.is_master) {
-        spi_ptr->state.is_busy = false;
-        for (int i = 0; (i < 20) && spi_ptr->master.in_flight; i++) {
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-    } else {
-        for (int i = 0; (i < 25) && spi_ptr->state.is_busy; i++) {
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-    }
+    spi_ptr->state.is_busy = false;
     return VSF_ERR_NONE;
 }
 
@@ -764,7 +709,7 @@ vsf_err_t VSF_MCONNECT(VSF_SPI_CFG_IMP_PREFIX, _spi_ctrl)(VSF_MCONNECT(VSF_SPI_C
     VSF_HAL_ASSERT(NULL != spi_ptr);
     switch (ctrl) {
     case VSF_HW_SPI_CTRL_SET_PINS:
-        if ((param == NULL) || spi_ptr->state.is_initialized || spi_ptr->slave.in_flight) {
+        if ((param == NULL) || spi_ptr->state.is_initialized || spi_ptr->master.in_flight || spi_ptr->slave.in_flight) {
             return VSF_ERR_INVALID_PARAMETER;
         }
         spi_ptr->pins = *(const vsf_hw_spi_pins_t *)param;

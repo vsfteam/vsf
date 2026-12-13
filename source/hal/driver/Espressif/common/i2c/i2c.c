@@ -25,10 +25,9 @@
 
 #include "driver/i2c_master.h"
 #include "driver/i2c_slave.h"
+#include "esp_attr.h"
 #include "esp_idf_version.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/semphr.h"
+#include "esp_timer.h"
 
 /*============================ MACROS ========================================*/
 
@@ -38,9 +37,6 @@
 
 #ifndef VSF_HW_I2C_TIMEOUT_MS
 #   define VSF_HW_I2C_TIMEOUT_MS                200
-#endif
-#ifndef VSF_HW_I2C_TASK_STACK_SIZE
-#   define VSF_HW_I2C_TASK_STACK_SIZE           3072
 #endif
 
 #define VSF_I2C_CFG_IMP_PREFIX                  vsf_hw
@@ -71,16 +67,15 @@ typedef struct VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_t) {
     struct {
         i2c_master_bus_handle_t bus;
         i2c_master_dev_handle_t raw_dev;
-        i2c_master_dev_handle_t cached_dev;
-        uint16_t                cached_addr;
-        bool                    cached_10bit;
+        uint8_t                 addr_bytes[2];
         uint16_t                transferred;
-        struct {
-            uint16_t                addr;
-            vsf_i2c_cmd_t           cmd;
-            uint16_t                count;
-            uint8_t                 *buf;
-        } req;
+        uint16_t                req_count;
+        bool                    is_probe;
+        bool                    is_read;
+        volatile bool           in_flight;
+        volatile bool           cancel_requested;
+        volatile bool           fifo_mode;
+        volatile i2c_master_event_t last_event;
     } master;
     struct {
         i2c_slave_dev_handle_t  dev;
@@ -91,13 +86,6 @@ typedef struct VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_t) {
         volatile bool           rx_pending;
         volatile bool           tx_pending;
     } slave;
-    struct {
-        SemaphoreHandle_t       req_sem;
-        TaskHandle_t            task_handle;
-        volatile bool           in_flight;
-        volatile bool           cancel_requested;
-        volatile bool           task_stop;
-    } worker;
 } VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_t);
 
 /*============================ IMPLEMENTATION ================================*/
@@ -110,184 +98,140 @@ static void __vsf_hw_i2c_notify(vsf_hw_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t events
     }
 }
 
-static esp_err_t __vsf_hw_i2c_get_dev(
-    vsf_hw_i2c_t *i2c_ptr,
-    uint16_t address,
-    bool is_10bit,
-    i2c_master_dev_handle_t *out_dev
+static bool IRAM_ATTR __vsf_hw_i2c_master_done_cb(
+    i2c_master_dev_handle_t i2c_dev,
+    const i2c_master_event_data_t *evt_data,
+    void *arg
 ) {
-    if ((i2c_ptr->master.cached_dev != NULL) && (i2c_ptr->master.cached_addr == address) &&
-        (i2c_ptr->master.cached_10bit == is_10bit)) {
-        *out_dev = i2c_ptr->master.cached_dev;
-        return ESP_OK;
+    VSF_UNUSED_PARAM(i2c_dev);
+    vsf_hw_i2c_t *i2c_ptr = (vsf_hw_i2c_t *)arg;
+    if (i2c_ptr == NULL) {
+        return false;
     }
 
-    if (i2c_ptr->master.cached_dev != NULL) {
-        (void)i2c_master_bus_rm_device(i2c_ptr->master.cached_dev);
-        i2c_ptr->master.cached_dev = NULL;
-    }
+    i2c_master_event_t ev = (evt_data != NULL) ? evt_data->event : I2C_EVENT_TIMEOUT;
+    i2c_ptr->master.last_event = ev;
 
-    i2c_device_config_t dev_cfg = {
-        .dev_addr_length    = is_10bit ? I2C_ADDR_BIT_LEN_10 : I2C_ADDR_BIT_LEN_7,
-        .device_address     = address,
-        .scl_speed_hz       = i2c_ptr->cfg.clock_hz,
-    };
-    esp_err_t err = i2c_master_bus_add_device(i2c_ptr->master.bus, &dev_cfg, &i2c_ptr->master.cached_dev);
-    if (err == ESP_OK) {
-        i2c_ptr->master.cached_addr = address;
-        i2c_ptr->master.cached_10bit = is_10bit;
-        *out_dev = i2c_ptr->master.cached_dev;
+    bool is_fifo = i2c_ptr->master.fifo_mode;
+    bool cancelled = i2c_ptr->master.cancel_requested;
+    i2c_ptr->master.in_flight = false;
+    i2c_ptr->state.is_busy = false;
+
+    if (!is_fifo && !cancelled) {
+        uintptr_t irq_state = vsf_hal_irq_enter();
+        if (ev == I2C_EVENT_DONE) {
+            i2c_ptr->master.transferred = i2c_ptr->master.req_count;
+            __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+        } else if (ev == I2C_EVENT_NACK) {
+            i2c_ptr->master.transferred = 0;
+            __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK);
+        } else {
+            i2c_ptr->master.transferred = 0;
+            __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_ARBITRATION_LOST);
+        }
+        vsf_hal_irq_leave(irq_state);
     }
-    return err;
+    return false;
 }
 
-static esp_err_t __vsf_hw_i2c_master_xfer_sync(
+static esp_err_t __vsf_hw_i2c_master_submit(
     vsf_hw_i2c_t *i2c_ptr,
     uint16_t address,
     vsf_i2c_cmd_t cmd,
     uint16_t count,
-    uint8_t *buffer_ptr
+    uint8_t *buffer_ptr,
+    bool fifo_mode
 ) {
     bool is_read = ((cmd & VSF_I2C_CMD_RW_MASK) == VSF_I2C_CMD_READ);
     bool has_start = ((cmd & (VSF_I2C_CMD_START | VSF_I2C_CMD_RESTART)) != 0);
     bool has_stop = ((cmd & VSF_I2C_CMD_STOP) != 0);
     bool is_10bit = ((cmd & VSF_I2C_CMD_BITS_MASK) == VSF_I2C_CMD_10_BITS);
 
-    if (has_start && has_stop && (count == 0)) {
-        return i2c_master_probe(i2c_ptr->master.bus, address, VSF_HW_I2C_TIMEOUT_MS);
-    }
-
-    if (has_start && has_stop) {
-        i2c_master_dev_handle_t dev = NULL;
-        esp_err_t err = __vsf_hw_i2c_get_dev(i2c_ptr, address, is_10bit, &dev);
-        if (err != ESP_OK) {
-            return err;
-        }
-        if (is_read) {
-            return i2c_master_receive(dev, buffer_ptr, count, VSF_HW_I2C_TIMEOUT_MS);
-        }
-        return i2c_master_transmit(dev, buffer_ptr, count, VSF_HW_I2C_TIMEOUT_MS);
-    }
-
-    // Partial START / NO_STOP / NO_START / RESTART sequence via raw operations
     if (is_10bit || (i2c_ptr->master.raw_dev == NULL)) {
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    i2c_operation_job_t jobs[4];
+    i2c_operation_job_t jobs[6];
     size_t job_cnt = 0;
-    uint8_t addr_byte = (uint8_t)((address << 1) | (is_read ? 1U : 0U));
+    i2c_ptr->master.addr_bytes[0] = (uint8_t)((address << 1) | (is_read ? 1U : 0U));
 
     if (has_start) {
         jobs[job_cnt++] = (i2c_operation_job_t){ .command = I2C_MASTER_CMD_START };
         jobs[job_cnt++] = (i2c_operation_job_t){
             .command = I2C_MASTER_CMD_WRITE,
-            .write = { .ack_check = true, .data = &addr_byte, .total_bytes = 1 },
+            .write = {
+                .ack_check = true,
+                .data = &i2c_ptr->master.addr_bytes[0],
+                .total_bytes = 1,
+            },
         };
     }
-    if (count > 0) {
+
+    if (count > 0U) {
         if (is_read) {
-            jobs[job_cnt++] = (i2c_operation_job_t){
-                .command = I2C_MASTER_CMD_READ,
-                .read = {
-                    .ack_value      = has_stop ? I2C_NACK_VAL : I2C_ACK_VAL,
-                    .data           = buffer_ptr,
-                    .total_bytes    = count,
-                },
-            };
+            if (has_stop && (count > 1U)) {
+                jobs[job_cnt++] = (i2c_operation_job_t){
+                    .command = I2C_MASTER_CMD_READ,
+                    .read = {
+                        .ack_value = I2C_ACK_VAL,
+                        .data = buffer_ptr,
+                        .total_bytes = (size_t)(count - 1U),
+                    },
+                };
+                jobs[job_cnt++] = (i2c_operation_job_t){
+                    .command = I2C_MASTER_CMD_READ,
+                    .read = {
+                        .ack_value = I2C_NACK_VAL,
+                        .data = buffer_ptr + (count - 1U),
+                        .total_bytes = 1,
+                    },
+                };
+            } else {
+                jobs[job_cnt++] = (i2c_operation_job_t){
+                    .command = I2C_MASTER_CMD_READ,
+                    .read = {
+                        .ack_value = has_stop ? I2C_NACK_VAL : I2C_ACK_VAL,
+                        .data = buffer_ptr,
+                        .total_bytes = count,
+                    },
+                };
+            }
         } else {
             jobs[job_cnt++] = (i2c_operation_job_t){
                 .command = I2C_MASTER_CMD_WRITE,
-                .write = { .ack_check = true, .data = buffer_ptr, .total_bytes = count },
+                .write = {
+                    .ack_check = true,
+                    .data = buffer_ptr,
+                    .total_bytes = count,
+                },
             };
         }
     }
+
     if (has_stop) {
         jobs[job_cnt++] = (i2c_operation_job_t){ .command = I2C_MASTER_CMD_STOP };
     }
-    if (job_cnt == 0) {
+
+    if (job_cnt == 0U) {
         return ESP_OK;
     }
 
-    return i2c_master_execute_defined_operations(i2c_ptr->master.raw_dev, jobs, job_cnt, VSF_HW_I2C_TIMEOUT_MS);
-}
+    i2c_ptr->master.req_count = count;
+    i2c_ptr->master.is_probe = (count == 0U);
+    i2c_ptr->master.is_read = is_read;
+    i2c_ptr->master.cancel_requested = false;
+    i2c_ptr->master.fifo_mode = fifo_mode;
+    i2c_ptr->master.last_event = I2C_EVENT_ALIVE;
+    i2c_ptr->master.transferred = 0;
+    i2c_ptr->master.in_flight = true;
+    i2c_ptr->state.is_busy = true;
 
-static vsf_i2c_irq_mask_t __vsf_hw_i2c_classify_error(vsf_hw_i2c_t *i2c_ptr, esp_err_t err, uint16_t address,
-                                                      bool is_probe, bool is_read)
-{
-    if (err == ESP_ERR_NOT_FOUND) {
-        return VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK;
+    esp_err_t err = i2c_master_execute_defined_operations(i2c_ptr->master.raw_dev, jobs, job_cnt, 0);
+    if (err != ESP_OK) {
+        i2c_ptr->master.in_flight = false;
+        i2c_ptr->state.is_busy = false;
     }
-    if (err == ESP_ERR_TIMEOUT) {
-        (void)i2c_master_bus_reset(i2c_ptr->master.bus);
-        return VSF_I2C_IRQ_MASK_MASTER_ARBITRATION_LOST;
-    }
-    if (err == ESP_ERR_INVALID_STATE) {
-        if (is_probe) {
-            return VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK;
-        }
-        esp_err_t probe_err = i2c_master_probe(i2c_ptr->master.bus, address, 20);
-        if (probe_err == ESP_ERR_NOT_FOUND) {
-            return VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK;
-        }
-        if ((probe_err == ESP_OK) && !is_read) {
-            return VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT;
-        }
-        (void)i2c_master_bus_reset(i2c_ptr->master.bus);
-        return VSF_I2C_IRQ_MASK_MASTER_ARBITRATION_LOST;
-    }
-    return VSF_I2C_IRQ_MASK_MASTER_ARBITRATION_LOST;
-}
-
-static void __vsf_hw_i2c_task(void *arg)
-{
-    vsf_hw_i2c_t *i2c_ptr = (vsf_hw_i2c_t *)arg;
-
-    while (!i2c_ptr->worker.task_stop) {
-        if (xSemaphoreTake(i2c_ptr->worker.req_sem, portMAX_DELAY) != pdTRUE) {
-            continue;
-        }
-        if (i2c_ptr->worker.task_stop) {
-            break;
-        }
-        if (!i2c_ptr->state.is_busy || i2c_ptr->worker.cancel_requested) {
-            i2c_ptr->state.is_busy = false;
-            continue;
-        }
-
-        i2c_ptr->worker.in_flight = true;
-        uint16_t req_addr = i2c_ptr->master.req.addr;
-        vsf_i2c_cmd_t req_cmd = i2c_ptr->master.req.cmd;
-        uint16_t req_count = i2c_ptr->master.req.count;
-        uint8_t *req_buf = i2c_ptr->master.req.buf;
-
-        esp_err_t err = __vsf_hw_i2c_master_xfer_sync(i2c_ptr, req_addr, req_cmd, req_count, req_buf);
-
-        bool cancelled = i2c_ptr->worker.cancel_requested || i2c_ptr->worker.task_stop;
-        if (!cancelled) {
-            if (err == ESP_OK) {
-                i2c_ptr->master.transferred = req_count;
-                i2c_ptr->state.is_busy = false;
-                i2c_ptr->worker.in_flight = false;
-                __vsf_hw_i2c_notify(i2c_ptr, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
-            } else {
-                bool is_probe = (req_count == 0u);
-                bool is_read = ((req_cmd & VSF_I2C_CMD_RW_MASK) == VSF_I2C_CMD_READ);
-                vsf_i2c_irq_mask_t err_mask = __vsf_hw_i2c_classify_error(i2c_ptr, err, req_addr, is_probe, is_read);
-                i2c_ptr->master.transferred = 0;
-                i2c_ptr->state.is_busy = false;
-                i2c_ptr->worker.in_flight = false;
-                __vsf_hw_i2c_notify(i2c_ptr, err_mask);
-            }
-        } else {
-            i2c_ptr->master.transferred = 0;
-            i2c_ptr->state.is_busy = false;
-            i2c_ptr->worker.in_flight = false;
-        }
-    }
-
-    i2c_ptr->worker.task_handle = NULL;
-    vTaskDelete(NULL);
+    return err;
 }
 
 static bool IRAM_ATTR __vsf_hw_i2c_slave_rx_cb(
@@ -356,31 +300,13 @@ static bool IRAM_ATTR __vsf_hw_i2c_slave_tx_cb(
 
 static void __vsf_hw_i2c_teardown(vsf_hw_i2c_t *i2c_ptr)
 {
-    if (i2c_ptr->worker.task_handle != NULL) {
-        i2c_ptr->worker.task_stop = true;
-        i2c_ptr->worker.cancel_requested = true;
-        if (i2c_ptr->worker.req_sem != NULL) {
-            xSemaphoreGive(i2c_ptr->worker.req_sem);
-        }
-        for (int i = 0; (i < (VSF_HW_I2C_TIMEOUT_MS + 50)) && (i2c_ptr->worker.task_handle != NULL); i++) {
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-    }
-    if ((i2c_ptr->worker.task_handle != NULL) || i2c_ptr->worker.in_flight || i2c_ptr->slave.rx_pending) {
-        /* Never free in-flight buffers, semaphores, or bus handles while worker/ISR is still active. */
+    if (i2c_ptr->master.in_flight || i2c_ptr->slave.rx_pending) {
+        /* Never free bus handles while async ISR transfer is still in flight. */
         return;
-    }
-    if (i2c_ptr->worker.req_sem != NULL) {
-        vSemaphoreDelete(i2c_ptr->worker.req_sem);
-        i2c_ptr->worker.req_sem = NULL;
     }
 
     if (i2c_ptr->state.is_initialized) {
         if (i2c_ptr->state.is_master) {
-            if (i2c_ptr->master.cached_dev != NULL) {
-                (void)i2c_master_bus_rm_device(i2c_ptr->master.cached_dev);
-                i2c_ptr->master.cached_dev = NULL;
-            }
             if (i2c_ptr->master.raw_dev != NULL) {
                 (void)i2c_master_bus_rm_device(i2c_ptr->master.raw_dev);
                 i2c_ptr->master.raw_dev = NULL;
@@ -404,8 +330,8 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
     VSF_HAL_ASSERT(NULL != i2c_ptr);
     VSF_HAL_ASSERT(NULL != cfg_ptr);
 
-    if (i2c_ptr->state.is_initialized) {
-        __vsf_hw_i2c_teardown(i2c_ptr);
+    if (i2c_ptr->master.in_flight || i2c_ptr->slave.rx_pending) {
+        return VSF_ERR_BUSY;
     }
 
     bool is_master = ((cfg_ptr->mode & VSF_I2C_MODE_MASK) == VSF_I2C_MODE_MASTER);
@@ -413,13 +339,18 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
         return VSF_ERR_NOT_SUPPORT;
     }
 
+    if (i2c_ptr->state.is_initialized) {
+        __vsf_hw_i2c_teardown(i2c_ptr);
+    }
+
     if (is_master) {
         i2c_master_bus_config_t bus_cfg = {
-            .i2c_port                   = i2c_ptr->port,
-            .sda_io_num                 = i2c_ptr->pins.sda_pin,
-            .scl_io_num                 = i2c_ptr->pins.scl_pin,
-            .clk_source                 = I2C_CLK_SRC_DEFAULT,
-            .glitch_ignore_cnt          = 7,
+            .i2c_port                     = i2c_ptr->port,
+            .sda_io_num                   = i2c_ptr->pins.sda_pin,
+            .scl_io_num                   = i2c_ptr->pins.scl_pin,
+            .clk_source                   = I2C_CLK_SRC_DEFAULT,
+            .glitch_ignore_cnt            = 7,
+            .trans_queue_depth            = 4,
             .flags.enable_internal_pullup = true,
         };
         if (i2c_new_master_bus(&bus_cfg, &i2c_ptr->master.bus) != ESP_OK) {
@@ -435,21 +366,15 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
             i2c_ptr->master.bus = NULL;
             return VSF_ERR_FAIL;
         }
-
-        i2c_ptr->worker.req_sem = xSemaphoreCreateBinary();
-        if (i2c_ptr->worker.req_sem == NULL) {
-            __vsf_hw_i2c_teardown(i2c_ptr);
-            return VSF_ERR_NOT_ENOUGH_RESOURCES;
-        }
-        char task_name[16];
-        snprintf(task_name, sizeof(task_name), "vsf_i2c%d", (int)i2c_ptr->port);
-        i2c_ptr->worker.task_stop = false;
-        if (xTaskCreatePinnedToCore(
-                __vsf_hw_i2c_task, task_name, VSF_HW_I2C_TASK_STACK_SIZE, i2c_ptr,
-                tskIDLE_PRIORITY + VSF_ARCH_RTOS_CFG_BASE_PRIORITY + 1,
-                &i2c_ptr->worker.task_handle, VSF_ARCH_RTOS_CFG_CORE_ID) != pdPASS) {
-            __vsf_hw_i2c_teardown(i2c_ptr);
-            return VSF_ERR_NOT_ENOUGH_RESOURCES;
+        i2c_master_event_callbacks_t cbs = {
+            .on_trans_done = __vsf_hw_i2c_master_done_cb,
+        };
+        if (i2c_master_register_event_callbacks(i2c_ptr->master.raw_dev, &cbs, i2c_ptr) != ESP_OK) {
+            (void)i2c_master_bus_rm_device(i2c_ptr->master.raw_dev);
+            i2c_ptr->master.raw_dev = NULL;
+            (void)i2c_del_master_bus(i2c_ptr->master.bus);
+            i2c_ptr->master.bus = NULL;
+            return VSF_ERR_FAIL;
         }
     } else {
         i2c_slave_config_t slave_cfg = {
@@ -483,8 +408,8 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_init)(
     i2c_ptr->state.is_master = is_master;
     i2c_ptr->state.is_initialized = true;
     i2c_ptr->state.is_busy = false;
-    i2c_ptr->worker.in_flight = false;
-    i2c_ptr->worker.cancel_requested = false;
+    i2c_ptr->master.in_flight = false;
+    i2c_ptr->master.cancel_requested = false;
     i2c_ptr->slave.rx_pending = false;
     i2c_ptr->slave.tx_pending = false;
     return VSF_ERR_NONE;
@@ -495,6 +420,7 @@ void VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_fini)(
 ) {
     VSF_HAL_ASSERT(NULL != i2c_ptr);
     i2c_ptr->state.is_enabled = false;
+    i2c_ptr->master.cancel_requested = true;
     __vsf_hw_i2c_teardown(i2c_ptr);
 }
 
@@ -522,8 +448,8 @@ fsm_rt_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_disable)(
     VSF_HAL_ASSERT(NULL != i2c_ptr);
     i2c_ptr->state.is_enabled = false;
     if (i2c_ptr->state.is_master) {
-        i2c_ptr->worker.cancel_requested = true;
-        if (i2c_ptr->worker.in_flight) {
+        i2c_ptr->master.cancel_requested = true;
+        if (i2c_ptr->master.in_flight) {
             return fsm_rt_on_going;
         }
         i2c_ptr->state.is_busy = false;
@@ -565,7 +491,7 @@ vsf_i2c_status_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_status)(
 ) {
     VSF_HAL_ASSERT(NULL != i2c_ptr);
     return (vsf_i2c_status_t) {
-        .is_busy = i2c_ptr->state.is_busy ? 1U : 0U,
+        .is_busy = (i2c_ptr->state.is_busy || i2c_ptr->master.in_flight) ? 1U : 0U,
     };
 }
 
@@ -582,8 +508,23 @@ fsm_rt_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_master_fifo_transfer)(
     if (!i2c_ptr->state.is_initialized || !i2c_ptr->state.is_enabled || !i2c_ptr->state.is_master) {
         return fsm_rt_err;
     }
+    if (i2c_ptr->state.is_busy || i2c_ptr->master.in_flight) {
+        return fsm_rt_err;
+    }
 
-    esp_err_t err = __vsf_hw_i2c_master_xfer_sync(i2c_ptr, address, cmd, (uint16_t)count, buffer_ptr);
+    esp_err_t err = __vsf_hw_i2c_master_submit(i2c_ptr, address, cmd, (uint16_t)count, buffer_ptr, true);
+    if (err == ESP_OK) {
+        int64_t deadline = esp_timer_get_time() + ((int64_t)VSF_HW_I2C_TIMEOUT_MS * 1000LL);
+        for (uint32_t wait = 0U;
+             i2c_ptr->master.in_flight && (esp_timer_get_time() < deadline) && (wait < UINT32_MAX);
+             wait++) {
+            /* Bounded wait for master FIFO transfer completion. */
+        }
+        if (i2c_ptr->master.in_flight || (i2c_ptr->master.last_event != I2C_EVENT_DONE)) {
+            err = ESP_FAIL;
+        }
+    }
+
     if (cur_cmd_ptr != NULL) {
         *cur_cmd_ptr = cmd;
     }
@@ -611,20 +552,15 @@ vsf_err_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_master_request)(
     if (!(cmd & VSF_I2C_CMD_STOP)) {
         return VSF_ERR_NOT_SUPPORT;
     }
-    if (i2c_ptr->state.is_busy || i2c_ptr->worker.in_flight) {
+    if (i2c_ptr->state.is_busy || i2c_ptr->master.in_flight) {
         return VSF_ERR_BUSY;
     }
 
-    i2c_ptr->master.req.addr = address;
-    i2c_ptr->master.req.cmd = cmd;
-    i2c_ptr->master.req.count = (uint16_t)count;
-    i2c_ptr->master.req.buf = buffer_ptr;
-    i2c_ptr->worker.cancel_requested = false;
-    i2c_ptr->master.transferred = 0;
-    i2c_ptr->state.is_busy = true;
-    xSemaphoreGive(i2c_ptr->worker.req_sem);
-
-    return VSF_ERR_NONE;
+    esp_err_t err = __vsf_hw_i2c_master_submit(i2c_ptr, address, cmd, (uint16_t)count, buffer_ptr, false);
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        return VSF_ERR_NOT_SUPPORT;
+    }
+    return (err == ESP_OK) ? VSF_ERR_NONE : VSF_ERR_FAIL;
 }
 
 uint_fast16_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_master_get_transferred_count)(
