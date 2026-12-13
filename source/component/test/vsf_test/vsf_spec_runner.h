@@ -75,6 +75,7 @@ extern "C" {
 #endif
 
 #define VSF_SPEC_PRNG_DEFAULT_SEED  0xA5A55A5Au
+#define VSF_SPEC_RX_CANARY_BYTE     0xC3u
 
 #define VSF_SPEC_FLAG_ARG1_POOL     (1u << 0)
 #define VSF_SPEC_FLAG_ARG0_SYM_LEN  (1u << 1)
@@ -299,6 +300,8 @@ typedef struct vsf_spec_state_t {
     uint8_t prng_used;
     uint32_t loop_iter;
     uint8_t loop_used;
+    uint8_t buf_offset;
+    uint8_t rx_canary_armed;
     uint8_t custom_buf[8];
     void *user_ptr;
 } vsf_spec_state_t;

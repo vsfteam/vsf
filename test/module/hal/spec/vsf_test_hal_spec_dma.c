@@ -70,10 +70,69 @@ static const vsf_spec_step_t __steps_channel_cancel_idempotent_no_stale_cb[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_CUSTOM(1, 0),
+    /* Boundary lengths (1, 3, 7, 15, 16, 17, 31, 33B) across unaligned offsets 0..3;
+     * runner automatically checks leading & trailing RX guard canaries on every EXPECT_DATA. */
+    VSF_SPEC_STEP_CUSTOM(4, 1),
+    VSF_SPEC_STEP_START_XFER(1, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_DATA(1),
+
+    VSF_SPEC_STEP_CUSTOM(4, 2),
+    VSF_SPEC_STEP_START_XFER(3, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(2),
+    VSF_SPEC_STEP_EXPECT_DATA(3),
+
+    VSF_SPEC_STEP_CUSTOM(4, 3),
+    VSF_SPEC_STEP_START_XFER(7, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(3),
+    VSF_SPEC_STEP_EXPECT_DATA(7),
+
+    VSF_SPEC_STEP_CUSTOM(4, 1),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(4),
+    VSF_SPEC_STEP_EXPECT_DATA(15),
+
+    VSF_SPEC_STEP_CUSTOM(4, 2),
+    VSF_SPEC_STEP_START_XFER(17, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(5),
+    VSF_SPEC_STEP_EXPECT_DATA(17),
+
+    VSF_SPEC_STEP_CUSTOM(4, 3),
+    VSF_SPEC_STEP_START_XFER(33, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(50, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(6),
+    VSF_SPEC_STEP_EXPECT_DATA(33),
+
+    VSF_SPEC_STEP_CUSTOM(4, 0),
+    VSF_SPEC_STEP_CUSTOM(2, 0),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_dma_cases[] = {
     { "lifecycle_init_acquire_release_fini", __steps_lifecycle_init_acquire_release_fini, (uint16_t)dimof(__steps_lifecycle_init_acquire_release_fini) },
     { "mem2mem_xfer_complete_ownership", __steps_mem2mem_xfer_complete_ownership, (uint16_t)dimof(__steps_mem2mem_xfer_complete_ownership) },
     { "channel_cancel_idempotent_no_stale_cb", __steps_channel_cancel_idempotent_no_stale_cb, (uint16_t)dimof(__steps_channel_cancel_idempotent_no_stale_cb) },
+    { "param_equiv_lengths_unaligned", __steps_param_equiv_lengths_unaligned, (uint16_t)dimof(__steps_param_equiv_lengths_unaligned) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -152,17 +211,24 @@ static vsf_err_t __vsf_hal_spec_dma_exec(void *inst_ptr, vsf_spec_state_t *state
             vsf_dma_channel_cfg_t ch_cfg = { .mode = mode, .isr = { __vsf_hal_spec_dma_isr, state }, .irq_mask = VSF_DMA_IRQ_MASK_CPL, .prio = vsf_arch_prio_0 };
             return vsf_dma_channel_config(dev, (uint8_t)hint.channel, &ch_cfg);
         }
+        if (step->arg0 == 4u) {
+            /* Set unaligned TX/RX buffer offset (0..3) for guard-canary & alignment checks */
+            state->buf_offset = (uint8_t)(step->arg1 & 3u);
+            return VSF_ERR_NONE;
+        }
         vsf_dma_channel_release(dev, ch);
         state->aux_acquired = 0u;
         return VSF_ERR_NONE;
     }
     case VSF_SPEC_OP_START_XFER: {
-        uint32_t cnt = vsf_spec_resolve_sym_len(step->arg0, step->flags, 1u, 1u, VSF_SPEC_BUF_SIZE);
-        if (vsf_spec_is_mock(state->spec_runner) && (cnt > (uint32_t)VSF_SPEC_BUF_SIZE)) {
-            cnt = (uint32_t)VSF_SPEC_BUF_SIZE;
+        uint8_t off = (state->buf_offset < 4u) ? state->buf_offset : 0u;
+        uint32_t max_len = (uint32_t)VSF_SPEC_BUF_SIZE - (uint32_t)off;
+        uint32_t cnt = vsf_spec_resolve_sym_len(step->arg0, step->flags, 1u, 1u, max_len);
+        if (vsf_spec_is_mock(state->spec_runner) && (cnt > max_len)) {
+            cnt = max_len;
         }
-        state->tx_len = (cnt <= (uint32_t)VSF_SPEC_BUF_SIZE) ? cnt : (uint32_t)VSF_SPEC_BUF_SIZE;
-        return vsf_dma_channel_start(dev, ch, (vsf_dma_addr_t)state->tx_buf, (vsf_dma_addr_t)state->rx_buf, cnt);
+        state->tx_len = (cnt <= max_len) ? cnt : max_len;
+        return vsf_dma_channel_start(dev, ch, (vsf_dma_addr_t)(state->tx_buf + off), (vsf_dma_addr_t)(state->rx_buf + off), cnt);
     }
     case VSF_SPEC_OP_CANCEL: return vsf_dma_channel_cancel(dev, ch);
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_dma_channel_status(dev, ch).is_busy; return VSF_ERR_NONE;

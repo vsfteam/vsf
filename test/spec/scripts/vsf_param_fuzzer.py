@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""
+Host-driven Quint-style Parameter Equivalence-Class, Pairwise (t=2), and
+Seeded Random-Walk Searcher + Delta-Shrinker over the `vt seq` protocol.
+
+Solves the 3-dimensional HAL testing problem without hardcoding chip-specific
+magic lengths:
+  1. Capability-derived equivalence boundaries: from (align, fifo, burst, max),
+     automatically generates {1, A+-1, F+-1, 2F+-1, B+-1, M-1, M}.
+  2. Pairwise (t=2) covering array over (mode, buf_offset, len_class, pattern).
+  3. Seeded random-walk `vt seq` scripts with exact CRC16-CCITT wire encoding
+     matching `vsf_spec_seq_calc_payload_crc16()` (wire version 2).
+  4. Automatic delta-shrinking to minimal 1-transfer reproducer on failure.
+
+Usage:
+  python vsf_param_fuzzer.py --self-test --bin <path/to/test_hal_spec_all>
+  python vsf_param_fuzzer.py --domain spi --inst spi0 --seed 42 --iters 20 --bin <binary>
+"""
+
+import argparse
+import itertools
+import random
+import re
+import struct
+import subprocess
+import sys
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+VSF_SPEC_SEQ_CRC_INIT = 0xFFFF
+VSF_SPEC_SEQ_CRC_POLY = 0x1021
+VSF_SPEC_SEQ_WIRE_VERSION = 2
+VSF_SPEC_SEQ_MAX_STEPS = 128
+
+OP_MAP: Dict[str, int] = {
+    "INIT": 0,
+    "FINI": 1,
+    "ENABLE": 2,
+    "DISABLE": 3,
+    "DISABLE_ONCE": 4,
+    "IRQ_ENABLE": 5,
+    "IRQ_DISABLE": 6,
+    "CAP_CHECK": 7,
+    "START_XFER": 8,
+    "CANCEL": 9,
+    "EXPECT_CPL_EVENT": 10,
+    "INJECT_ERR_EVENT": 11,
+    "WAIT_CB": 12,
+    "DELAY_MS": 13,
+    "EXPECT_BUSY": 14,
+    "EXPECT_CB_CNT": 15,
+    "EXPECT_ERR": 16,
+    "EXPECT_DATA": 17,
+    "EXPECT_TX_CNT": 18,
+    "CUSTOM": 19,
+    "SET_PATTERN": 20,
+    "FLASH_ERASE_SECTOR": 21,
+    "FLASH_WRITE": 22,
+    "FLASH_READ": 23,
+    "SET_SEED": 24,
+    "RAND_RANGE": 25,
+    "LOOP_BEGIN": 26,
+    "LOOP_END": 27,
+    "SIGNAL_PEER": 28,
+    "WAIT_PEER": 29,
+}
+
+
+@dataclass(frozen=True)
+class SpecStep:
+    op_name: str
+    arg0: int = 0
+    arg1: int = 0
+    flags: int = 0
+
+    def to_wire(self) -> bytes:
+        op_code = OP_MAP[self.op_name]
+        return struct.pack("<BBHI", op_code, self.flags & 0xFF, self.arg0 & 0xFFFF, self.arg1 & 0xFFFFFFFF)
+
+    def to_token(self) -> str:
+        return f"{self.op_name}:{self.arg0}:{self.arg1}"
+
+
+def crc16_update(crc: int, data: bytes) -> int:
+    for b in data:
+        crc ^= (b << 8) & 0xFFFF
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ VSF_SPEC_SEQ_CRC_POLY) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def calc_payload_crc16(steps: Sequence[SpecStep], pool: Sequence[int] = ()) -> int:
+    hdr = struct.pack("<BHH", VSF_SPEC_SEQ_WIRE_VERSION, len(steps), len(pool))
+    crc = crc16_update(VSF_SPEC_SEQ_CRC_INIT, hdr)
+    for word in pool:
+        crc = crc16_update(crc, struct.pack("<I", word & 0xFFFFFFFF))
+    for st in steps:
+        crc = crc16_update(crc, st.to_wire())
+    return crc
+
+
+def generate_equiv_lengths(
+    align: int = 4,
+    fifo: int = 16,
+    burst: int = 32,
+    max_len: int = 252,
+) -> List[int]:
+    """Derive hardware boundary lengths from capability parameters (no magic constants)."""
+    raw = {1, 2}
+    for base in (align, fifo, fifo // 2 if fifo >= 4 else 0, fifo * 2, burst, burst * 2):
+        if base > 0:
+            raw.update((base - 1, base, base + 1))
+    if max_len > 0:
+        raw.update((max_len - 1, max_len))
+    return sorted(v for v in raw if 1 <= v <= max_len)
+
+
+def generate_pairwise(factors: Sequence[Sequence[object]]) -> List[Tuple[object, ...]]:
+    """Greedy t=2 pairwise covering array over arbitrary parameter domains."""
+    n = len(factors)
+    if n == 0:
+        return []
+    if n == 1:
+        return [(v,) for v in factors[0]]
+
+    uncovered = set()
+    for i in range(n):
+        for j in range(i + 1, n):
+            for vi in factors[i]:
+                for vj in factors[j]:
+                    uncovered.add((i, vi, j, vj))
+
+    all_candidates = list(itertools.product(*factors))
+    selected: List[Tuple[object, ...]] = []
+    while uncovered:
+        best_cand = None
+        best_gain = -1
+        for cand in all_candidates:
+            gain = 0
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if (i, cand[i], j, cand[j]) in uncovered:
+                        gain += 1
+            if gain > best_gain:
+                best_gain = gain
+                best_cand = cand
+        if best_cand is None or best_gain <= 0:
+            break
+        selected.append(best_cand)
+        for i in range(n):
+            for j in range(i + 1, n):
+                uncovered.discard((i, best_cand[i], j, best_cand[j]))
+    return selected
+
+
+def build_spi_seq(transfers: Sequence[Tuple[int, int]], is_mock: bool = True, irq_cpl_mask: int = 1) -> List[SpecStep]:
+    """Build a valid SPI vt seq covering a list of (length, buf_offset) transfers."""
+    steps: List[SpecStep] = [
+        SpecStep("INIT", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("ENABLE", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, irq_cpl_mask),
+    ]
+    for length, offset in transfers:
+        steps.append(SpecStep("CUSTOM", 6, offset & 3))
+        steps.append(SpecStep("START_XFER", length, 0))
+        steps.append(SpecStep("EXPECT_ERR", 0, 0))
+        if is_mock:
+            steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+        steps.append(SpecStep("WAIT_CB", 500, 0))
+        steps.append(SpecStep("EXPECT_DATA", length, 0))
+        steps.append(SpecStep("EXPECT_BUSY", 0, 0))
+    steps.append(SpecStep("CUSTOM", 6, 0))
+    steps.append(SpecStep("DISABLE", 0, 0))
+    steps.append(SpecStep("FINI", 0, 0))
+    return steps
+
+
+def build_dma_seq(transfers: Sequence[Tuple[int, int]], is_mock: bool = True) -> List[SpecStep]:
+    """Build a valid DMA mem2mem vt seq covering a list of (length, buf_offset) transfers."""
+    steps: List[SpecStep] = [
+        SpecStep("INIT", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("CUSTOM", 1, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+    ]
+    for idx, (length, offset) in enumerate(transfers, start=1):
+        steps.append(SpecStep("CUSTOM", 4, offset & 3))
+        steps.append(SpecStep("START_XFER", length, 0))
+        steps.append(SpecStep("EXPECT_ERR", 0, 0))
+        if is_mock:
+            steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+        steps.append(SpecStep("WAIT_CB", 200, 0))
+        steps.append(SpecStep("EXPECT_CB_CNT", idx, 0))
+        steps.append(SpecStep("EXPECT_DATA", length, 0))
+        steps.append(SpecStep("EXPECT_BUSY", 0, 0))
+    steps.append(SpecStep("CUSTOM", 4, 0))
+    steps.append(SpecStep("CUSTOM", 2, 0))
+    steps.append(SpecStep("FINI", 0, 0))
+    return steps
+
+
+def build_usart_seq(lengths: Sequence[int], is_mock: bool = True, irq_tx_cpl_mask: int = 1) -> List[SpecStep]:
+    """Build a valid USART TX vt seq covering a list of transfer lengths."""
+    steps: List[SpecStep] = [
+        SpecStep("INIT", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("ENABLE", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, irq_tx_cpl_mask),
+    ]
+    for length in lengths:
+        steps.append(SpecStep("START_XFER", length, 0))
+        steps.append(SpecStep("EXPECT_ERR", 0, 0))
+        if is_mock:
+            steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+        steps.append(SpecStep("WAIT_CB", 500, 0))
+        steps.append(SpecStep("EXPECT_TX_CNT", length, 0))
+        steps.append(SpecStep("EXPECT_BUSY", 0, 0))
+    steps.append(SpecStep("DISABLE", 0, 0))
+    steps.append(SpecStep("FINI", 0, 0))
+    return steps
+
+
+def format_vt_seq_commands(
+    domain: str,
+    inst: str,
+    steps: Sequence[SpecStep],
+    pool: Sequence[int] = (),
+    kv_args: Sequence[str] = (),
+    batch_size: int = 6,
+) -> List[str]:
+    """Format a complete vt seq command stream with bit-exact CRC16."""
+    if len(steps) > VSF_SPEC_SEQ_MAX_STEPS:
+        raise ValueError(f"step count {len(steps)} exceeds VSF_SPEC_SEQ_MAX_STEPS ({VSF_SPEC_SEQ_MAX_STEPS})")
+    crc = calc_payload_crc16(steps, pool)
+    kv_suffix = (" " + " ".join(kv_args)) if kv_args else ""
+    cmds = [f"vt seq begin {domain} {inst} {len(steps)} 0x{crc:04x}{kv_suffix}"]
+    if pool:
+        cmds.append("vt seq pool " + " ".join(str(w) for w in pool))
+    for i in range(0, len(steps), batch_size):
+        batch = steps[i : i + batch_size]
+        cmds.append("vt seq add " + " ".join(s.to_token() for s in batch))
+    cmds.append("vt seq run")
+    return cmds
+
+
+def run_vt_seq_on_binary(
+    binary_path: str,
+    commands: Sequence[str],
+    extra_args: Sequence[str] = (),
+    timeout_s: float = 15.0,
+) -> Tuple[bool, str]:
+    """Execute one or more vt seq command batches via `<binary> --shell`."""
+    stdin_payload = "\n".join(commands) + "\nquit\n"
+    proc = subprocess.run(
+        [binary_path, *extra_args, "--shell"],
+        input=stdin_payload,
+        capture_output=True,
+        text=True,
+        timeout=timeout_s,
+        check=False,
+    )
+    out = proc.stdout + ("\n" + proc.stderr if proc.stderr else "")
+    has_err = "ERROR:" in out
+    done_matches = re.findall(r"@VT DONE total=(\d+) pass=(\d+) fail=(\d+) skip=(\d+) fault=(\d+)", out)
+    if has_err or not done_matches:
+        return False, out
+    for total, passed, failed, skipped, faulted in done_matches:
+        if int(failed) != 0 or int(faulted) != 0 or int(passed) == 0:
+            return False, out
+    return True, out
+
+
+def shrink_failing_items(
+    items: Sequence[Tuple[int, int]],
+    predicate_fails: Callable[[Sequence[Tuple[int, int]]], bool],
+) -> List[Tuple[int, int]]:
+    """Delta-debugging binary shrinker: reduces a failing sequence to minimal reproducer."""
+    current = list(items)
+    if not current or not predicate_fails(current):
+        return current
+    granularity = 2
+    while len(current) > 1:
+        chunk_size = max(1, len(current) // granularity)
+        reduced = False
+        for start in range(0, len(current), chunk_size):
+            cand = current[start : start + chunk_size]
+            if cand and len(cand) < len(current) and predicate_fails(cand):
+                current = cand
+                granularity = 2
+                reduced = True
+                break
+        if reduced:
+            continue
+        for start in range(0, len(current), chunk_size):
+            cand = current[:start] + current[start + chunk_size :]
+            if cand and len(cand) < len(current) and predicate_fails(cand):
+                current = cand
+                granularity = max(2, granularity - 1)
+                reduced = True
+                break
+        if not reduced:
+            if granularity >= len(current):
+                break
+            granularity = min(len(current), granularity * 2)
+    return current
+
+
+def chunk_list(seq: Sequence, size: int) -> List[List]:
+    return [list(seq[i : i + size]) for i in range(0, len(seq), size)]
+
+
+def run_self_test(binary_path: Optional[str]) -> int:
+    print("[self-test] 1. Capability-derived equivalence lengths...")
+    lens = generate_equiv_lengths(align=4, fifo=16, burst=32, max_len=252)
+    for must_have in (1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 251, 252):
+        assert must_have in lens, f"missing boundary length {must_have} in {lens}"
+    print(f"  OK: generated {len(lens)} boundary lengths: {lens}")
+
+    print("[self-test] 2. Pairwise (t=2) covering array...")
+    factors = [
+        [0, 1, 2, 3],      # SPI mode 0..3
+        [0, 1, 2, 3],      # buf_offset 0..3
+        [1, 7, 15, 33],    # equivalence classes
+        [0, 1],            # pattern class
+    ]
+    pw = generate_pairwise(factors)
+    assert len(pw) < 4 * 4 * 4 * 2, "pairwise did not compress full Cartesian product"
+    # Verify 100% pair coverage
+    for i in range(len(factors)):
+        for j in range(i + 1, len(factors)):
+            expected_pairs = {(a, b) for a in factors[i] for b in factors[j]}
+            covered_pairs = {(row[i], row[j]) for row in pw}
+            assert expected_pairs == covered_pairs, f"missing pairs for ({i},{j})"
+    print(f"  OK: pairwise compressed 128 -> {len(pw)} combinations with 100% t=2 coverage")
+
+    print("[self-test] 3. Delta-shrinker on arbitrary hidden bugs (7B, 15B, 33B)...")
+    rng = random.Random(0x20261213)
+    for hidden_bug_len in (7, 15, 33):
+        items = [(l, rng.randint(0, 3)) for l in lens[:12]]
+        if not any(l == hidden_bug_len for l, _ in items):
+            items.append((hidden_bug_len, 2))
+        rng.shuffle(items)
+        minimal = shrink_failing_items(items, lambda sub, target=hidden_bug_len: any(l == target for l, _ in sub))
+        assert len(minimal) == 1 and minimal[0][0] == hidden_bug_len, f"shrink failed for {hidden_bug_len}: {minimal}"
+    print("  OK: delta-shrinker reduced 12-item failing sequences to exact 1-transfer reproducers for 7B/15B/33B")
+
+    if binary_path:
+        print(f"[self-test] 4. Live vt seq execution against {binary_path}...")
+        # SPI equivalence + unaligned offsets sweep
+        spi_transfers = [(l, i % 4) for i, l in enumerate(lens) if l <= 128]
+        all_cmds: List[str] = []
+        for batch in chunk_list(spi_transfers, 10):
+            steps = build_spi_seq(batch, is_mock=True)
+            all_cmds.extend(format_vt_seq_commands("spi", "spi0", steps, kv_args=("mode=0",)))
+        ok, out = run_vt_seq_on_binary(binary_path, all_cmds)
+        assert ok, f"SPI vt seq sweep failed:\n{out}"
+        print(f"  OK: SPI vt seq sweep ({len(spi_transfers)} boundary+unaligned transfers) PASS")
+
+        # DMA equivalence + unaligned offsets sweep
+        dma_transfers = [(l, i % 4) for i, l in enumerate(lens) if l <= 128]
+        dma_cmds: List[str] = []
+        for batch in chunk_list(dma_transfers, 10):
+            steps = build_dma_seq(batch, is_mock=True)
+            dma_cmds.extend(format_vt_seq_commands("dma", "dma0", steps))
+        ok, out = run_vt_seq_on_binary(binary_path, dma_cmds)
+        assert ok, f"DMA vt seq sweep failed:\n{out}"
+        print(f"  OK: DMA vt seq sweep ({len(dma_transfers)} boundary+unaligned transfers) PASS")
+
+        # Seeded random-walk sweep (16 random lengths in 1..252 with random offsets 0..3)
+        rw_transfers = [(rng.randint(1, 252), rng.randint(0, 3)) for _ in range(16)]
+        rw_cmds: List[str] = []
+        for batch in chunk_list(rw_transfers, 8):
+            steps = build_spi_seq(batch, is_mock=True)
+            rw_cmds.extend(format_vt_seq_commands("spi", "spi0", steps, kv_args=("mode=3",)))
+        ok, out = run_vt_seq_on_binary(binary_path, rw_cmds)
+        assert ok, f"SPI seeded random-walk failed:\n{out}"
+        print("  OK: SPI seeded random-walk (16 random lengths 1..252 + unaligned offsets 0..3) PASS")
+
+    print("[self-test] ALL PASSED")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="VSF HAL Host-Driven Parameter & Random-Walk vt seq Fuzzer")
+    ap.add_argument("--self-test", action="store_true", help="Run built-in unit & live vt seq self-tests")
+    ap.add_argument("--bin", default=None, help="Path to test_hal_spec_all binary for live --shell execution")
+    ap.add_argument("--domain", choices=("spi", "dma", "usart"), default="spi")
+    ap.add_argument("--inst", default="spi0")
+    ap.add_argument("--align", type=int, default=4)
+    ap.add_argument("--fifo", type=int, default=16)
+    ap.add_argument("--burst", type=int, default=32)
+    ap.add_argument("--max-len", type=int, default=252)
+    ap.add_argument("--seed", type=int, default=0x20261213)
+    ap.add_argument("--iters", type=int, default=16, help="Number of seeded random-walk transfers")
+    ap.add_argument("--real-hw", action="store_true", help="Omit mock EXPECT_CPL_EVENT steps for real hardware")
+    ap.add_argument("--emit-only", action="store_true", help="Print vt seq script to stdout without executing")
+    args = ap.parse_args()
+
+    if args.self_test:
+        return run_self_test(args.bin)
+
+    rng = random.Random(args.seed)
+    equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, args.max_len)
+    rand_lens = [rng.randint(1, args.max_len) for _ in range(args.iters)]
+    combined = [(l, i % 4) for i, l in enumerate(equiv_lens)] + [(l, rng.randint(0, 3)) for l in rand_lens]
+
+    is_mock = not args.real_hw
+    cmds: List[str] = []
+    for batch in chunk_list(combined, 10):
+        if args.domain == "spi":
+            steps = build_spi_seq(batch, is_mock=is_mock)
+        elif args.domain == "dma":
+            steps = build_dma_seq(batch, is_mock=is_mock)
+        else:
+            steps = build_usart_seq([l for l, _ in batch], is_mock=is_mock)
+        cmds.extend(format_vt_seq_commands(args.domain, args.inst, steps))
+
+    if args.emit_only or not args.bin:
+        print("\n".join(cmds))
+        return 0
+
+    ok, out = run_vt_seq_on_binary(args.bin, cmds)
+    if ok:
+        print(f"PASS: domain={args.domain} inst={args.inst} seed=0x{args.seed:x} transfers={len(combined)}")
+        return 0
+
+    print(f"FAIL: domain={args.domain} inst={args.inst} seed=0x{args.seed:x}, shrinking...")
+    def _fails(sub: Sequence[Tuple[int, int]]) -> bool:
+        sub_cmds: List[str] = []
+        for batch in chunk_list(sub, 10):
+            if args.domain == "spi":
+                st = build_spi_seq(batch, is_mock=is_mock)
+            elif args.domain == "dma":
+                st = build_dma_seq(batch, is_mock=is_mock)
+            else:
+                st = build_usart_seq([l for l, _ in batch], is_mock=is_mock)
+            sub_cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
+        sub_ok, _ = run_vt_seq_on_binary(args.bin, sub_cmds)
+        return not sub_ok
+
+    minimal = shrink_failing_items(combined, _fails)
+    print(f"MINIMAL REPRODUCER ({len(minimal)} transfer(s)): {minimal}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
