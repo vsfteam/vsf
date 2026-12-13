@@ -28,6 +28,14 @@ set(VSF_TEST_ENGINE_SPEC_SOURCES
     ${VSF_TEST_SPEC_SOURCES}
 )
 
+set(VSF_TEST_STANDALONE_MAIN
+    "${VSF_ROOT}/test/cmake/vsf_test_standalone_main.c"
+)
+
+set(VSF_TEST_CFG_DIR
+    "${VSF_ROOT}/test/cmake/cfg"
+)
+
 function(vsf_configure_host_test target)
     cmake_parse_arguments(ARG
         "NO_SANITIZERS;NO_COVERAGE"
@@ -94,6 +102,74 @@ function(vsf_configure_host_test target)
     else()
         if(ARG_MSVC_COMPILE_OPTIONS)
             target_compile_options(${target} PRIVATE ${ARG_MSVC_COMPILE_OPTIONS})
+        endif()
+    endif()
+endfunction()
+
+function(vsf_add_host_suite_exe target)
+    cmake_parse_arguments(ARG
+        "NO_SANITIZERS;NO_COVERAGE;NO_DEFAULT_O2"
+        "TEST_NAME;CFG_PROFILE;MAIN;TIMEOUT;DRIVER_HEADER"
+        "SOURCES;INCLUDE_DIRS;DEFINITIONS;LIBRARIES;EXTRA_COMPILE_OPTIONS;MSVC_COMPILE_OPTIONS;EXTRA_LINK_OPTIONS;LABELS"
+        ${ARGN}
+    )
+
+    if(DEFINED ARG_MAIN AND NOT ARG_MAIN STREQUAL "")
+        set(_suite_main "${ARG_MAIN}")
+    else()
+        set(_suite_main "${VSF_TEST_STANDALONE_MAIN}")
+    endif()
+
+    add_executable(${target}
+        "${_suite_main}"
+        ${ARG_SOURCES}
+        ${VSF_TEST_ENGINE_SOURCES}
+    )
+
+    set(_suite_inc ${ARG_INCLUDE_DIRS})
+    if(DEFINED ARG_CFG_PROFILE AND NOT ARG_CFG_PROFILE STREQUAL "")
+        list(APPEND _suite_inc "${VSF_TEST_CFG_DIR}/${ARG_CFG_PROFILE}")
+    endif()
+
+    set(_suite_opts ${ARG_EXTRA_COMPILE_OPTIONS})
+    if(NOT ARG_NO_DEFAULT_O2 AND NOT VSF_HAL_TEST_SANITIZERS AND NOT CMAKE_BUILD_TYPE AND NOT MSVC)
+        list(APPEND _suite_opts -O2)
+    endif()
+
+    set(_cfg_flags "")
+    if(ARG_NO_SANITIZERS)
+        list(APPEND _cfg_flags NO_SANITIZERS)
+    endif()
+    if(ARG_NO_COVERAGE)
+        list(APPEND _cfg_flags NO_COVERAGE)
+    endif()
+    if(DEFINED ARG_DRIVER_HEADER AND NOT ARG_DRIVER_HEADER STREQUAL "")
+        list(APPEND _cfg_flags DRIVER_HEADER "${ARG_DRIVER_HEADER}")
+    endif()
+
+    vsf_configure_host_test(${target}
+        ${_cfg_flags}
+        INCLUDE_DIRS ${_suite_inc}
+        DEFINITIONS ${ARG_DEFINITIONS}
+        EXTRA_COMPILE_OPTIONS ${_suite_opts}
+        MSVC_COMPILE_OPTIONS ${ARG_MSVC_COMPILE_OPTIONS}
+        EXTRA_LINK_OPTIONS ${ARG_EXTRA_LINK_OPTIONS}
+    )
+
+    if(ARG_LIBRARIES)
+        target_link_libraries(${target} PRIVATE ${ARG_LIBRARIES})
+    endif()
+
+    if(DEFINED ARG_TEST_NAME AND NOT ARG_TEST_NAME STREQUAL "")
+        add_test(NAME ${ARG_TEST_NAME} COMMAND ${target} --run "*")
+        if(DEFINED ARG_TIMEOUT AND NOT ARG_TIMEOUT STREQUAL "")
+            set(_suite_timeout "${ARG_TIMEOUT}")
+        else()
+            set(_suite_timeout 60)
+        endif()
+        set_tests_properties(${ARG_TEST_NAME} PROPERTIES TIMEOUT ${_suite_timeout})
+        if(ARG_LABELS)
+            set_tests_properties(${ARG_TEST_NAME} PROPERTIES LABELS "${ARG_LABELS}")
         endif()
     endif()
 endfunction()

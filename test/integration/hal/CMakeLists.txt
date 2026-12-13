@@ -47,6 +47,10 @@ set(VSF_HAL_INTEG_SUITE_SOURCES
     vsf_test_hal_integ_eth_frame.c
     vsf_test_hal_integ_sdio_cmd.c
     vsf_test_hal_integ_pm_mode.c
+    systimer_drift/vsf_test_systimer_drift.c
+    irq_storm_liveness/vsf_test_irq_storm_liveness.c
+    dma_cyclic_coherency/vsf_test_dma_cyclic_coherency.c
+    multicore_wakeup/vsf_test_multicore_wakeup.c
 )
 
 add_executable(test_hal_integ_all
@@ -57,6 +61,11 @@ add_executable(test_hal_integ_all
 vsf_configure_host_test(test_hal_integ_all
     INCLUDE_DIRS
         "${CMAKE_CURRENT_LIST_DIR}"
+        "${CMAKE_CURRENT_LIST_DIR}/systimer_drift"
+        "${CMAKE_CURRENT_LIST_DIR}/irq_storm_liveness"
+        "${CMAKE_CURRENT_LIST_DIR}/dma_cyclic_coherency"
+        "${CMAKE_CURRENT_LIST_DIR}/multicore_wakeup"
+        "${VSF_ROOT}/test/integration/common"
         "${VSF_ROOT}/test/module/hal/spec"
         "${VSF_ROOT}/test/module/hal/spec/mock"
         "${VSF_ROOT}/test/unit/hal"
@@ -67,7 +76,7 @@ vsf_configure_host_test(test_hal_integ_all
 )
 
 add_test(NAME hal_integ_all COMMAND test_hal_integ_all --run "*")
-set_tests_properties(hal_integ_all PROPERTIES TIMEOUT 30 LABELS "integration;hal;hal_integ")
+set_tests_properties(hal_integ_all PROPERTIES TIMEOUT 60 LABELS "integration;hal;hal_integ;realtime")
 
 if(EXISTS "${VSF_ROOT}/source/hal/driver/vsf/simbus/vsf_sim_bus_ipc.c")
     add_executable(test_hal_simbus_dual

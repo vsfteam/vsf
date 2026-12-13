@@ -6,29 +6,21 @@ enable_testing()
 get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
 include("${VSF_ROOT}/test/cmake/vsf_test_helpers.cmake")
 
-add_executable(test_irq_eda_deadline_host
-    irq_eda_deadline_host_main.c
-    irq_eda_deadline_host_stub.c
-    vsf_test_irq_eda_deadline.c
-    ${VSF_TEST_ENGINE_SOURCES}
-    "${VSF_ROOT}/source/kernel/vsf_eda.c"
-    "${VSF_ROOT}/source/kernel/vsf_evtq_list.c"
-    "${VSF_ROOT}/source/utilities/template/vsf_list.c"
-)
-
-set(_host_extra_opts "")
-if(NOT VSF_HAL_TEST_SANITIZERS AND NOT CMAKE_BUILD_TYPE AND NOT MSVC)
-    list(APPEND _host_extra_opts -O2)
-endif()
-
-vsf_configure_host_test(test_irq_eda_deadline_host
+vsf_add_host_suite_exe(test_irq_eda_deadline_host
+    TEST_NAME irq_eda_deadline
+    MAIN "${CMAKE_CURRENT_LIST_DIR}/irq_eda_deadline_host_main.c"
+    SOURCES
+        irq_eda_deadline_host_stub.c
+        vsf_test_irq_eda_deadline.c
+        "${VSF_ROOT}/source/kernel/vsf_eda.c"
+        "${VSF_ROOT}/source/kernel/vsf_evtq_list.c"
+        "${VSF_ROOT}/source/utilities/template/vsf_list.c"
     INCLUDE_DIRS
         "${CMAKE_CURRENT_LIST_DIR}"
+        "${VSF_TEST_CFG_DIR}"
         "${VSF_ROOT}/source/kernel"
         "${VSF_ROOT}/test/integration/common"
     DRIVER_HEADER "irq_eda_deadline_driver.h"
-    EXTRA_COMPILE_OPTIONS ${_host_extra_opts}
+    TIMEOUT 30
+    LABELS integration kernel realtime deadline
 )
-
-add_test(NAME irq_eda_deadline COMMAND test_irq_eda_deadline_host --run "*")
-set_tests_properties(irq_eda_deadline PROPERTIES TIMEOUT 30 LABELS "integration;kernel;realtime;deadline")

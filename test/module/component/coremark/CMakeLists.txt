@@ -25,32 +25,29 @@ else()
        AND EXISTS "${VSF_COREMARK_PATH}/core_util.c")
         include("${VSF_ROOT}/test/cmake/vsf_test_helpers.cmake")
 
-        add_executable(test_coremark_host
-            host_port/core_portme.c
-            coremark_host_main.c
-            vsf_test_coremark.c
-            "${VSF_COREMARK_PATH}/core_list_join.c"
-            "${VSF_COREMARK_PATH}/core_matrix.c"
-            "${VSF_COREMARK_PATH}/core_state.c"
-            "${VSF_COREMARK_PATH}/core_util.c"
-            ${VSF_TEST_ENGINE_SOURCES}
-        )
-        vsf_configure_host_test(test_coremark_host
+        vsf_add_host_suite_exe(test_coremark_host
+            TEST_NAME coremark_host
+            CFG_PROFILE standalone
+            NO_DEFAULT_O2
+            SOURCES
+                host_port/core_portme.c
+                vsf_test_coremark.c
+                "${VSF_COREMARK_PATH}/core_list_join.c"
+                "${VSF_COREMARK_PATH}/core_matrix.c"
+                "${VSF_COREMARK_PATH}/core_state.c"
+                "${VSF_COREMARK_PATH}/core_util.c"
             INCLUDE_DIRS
                 "${CMAKE_CURRENT_LIST_DIR}"
                 "${CMAKE_CURRENT_LIST_DIR}/host_port"
                 "${VSF_COREMARK_PATH}"
             DEFINITIONS
                 VSF_TEST_CFG_STANDALONE=1
-                VSF_TEST_CFG_NO_SECTION_SCAN=1
                 VSF_USE_TEST=1
             EXTRA_COMPILE_OPTIONS
                 -O2
             MSVC_COMPILE_OPTIONS
                 /O2
+            LABELS module component coremark
         )
-
-        add_test(NAME coremark_host COMMAND test_coremark_host --run coremark)
-        set_tests_properties(coremark_host PROPERTIES TIMEOUT 60 LABELS "module;component;coremark")
     endif()
 endif()

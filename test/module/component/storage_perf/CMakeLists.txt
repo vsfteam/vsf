@@ -55,23 +55,13 @@ endif()
 enable_testing()
 include("${VSF_ROOT}/test/cmake/vsf_test_helpers.cmake")
 
-add_executable(test_storage_perf_host
-    "${CMAKE_CURRENT_LIST_DIR}/vsf_test_storage_host_main.c"
-    ${_storage_perf_suite_sources}
-    ${_littlefs_sources}
-    ${VSF_TEST_ENGINE_SOURCES}
+vsf_add_host_suite_exe(test_storage_perf_host
+    TEST_NAME storage_perf
+    CFG_PROFILE standalone
+    SOURCES
+        ${_storage_perf_suite_sources}
+        ${_littlefs_sources}
+    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}" "${_littlefs_dir}"
+    DEFINITIONS VSF_TEST_CFG_STANDALONE=1
+    LABELS module component storage perf
 )
-
-set(_host_extra_opts "")
-if(NOT VSF_HAL_TEST_SANITIZERS AND NOT CMAKE_BUILD_TYPE AND NOT MSVC)
-    list(APPEND _host_extra_opts -O2)
-endif()
-
-vsf_configure_host_test(test_storage_perf_host
-    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/host" "${CMAKE_CURRENT_LIST_DIR}" "${_littlefs_dir}"
-    DEFINITIONS VSF_TEST_CFG_STANDALONE=1 VSF_TEST_CFG_NO_SECTION_SCAN=1
-    EXTRA_COMPILE_OPTIONS ${_host_extra_opts}
-)
-
-add_test(NAME storage_perf COMMAND test_storage_perf_host --run "*")
-set_tests_properties(storage_perf PROPERTIES TIMEOUT 60 LABELS "module;component;storage;perf")
