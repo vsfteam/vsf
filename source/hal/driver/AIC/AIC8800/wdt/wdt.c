@@ -111,7 +111,7 @@ fsm_rt_t vsf_hw_wdt_disable(vsf_hw_wdt_t *wdt_ptr)
     VSF_HAL_ASSERT(wdt_ptr->wdt_const != NULL);
     VSF_HAL_ASSERT(wdt_ptr->wdt_const->reg != NULL);
 
-    wdt_ptr->wdt_const->reg->CTRL &= ~0x01UL << 1;
+    wdt_ptr->wdt_const->reg->CTRL &= ~(0x01UL << 1);
 
     return fsm_rt_cpl;
 }
