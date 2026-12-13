@@ -132,20 +132,13 @@ static uint8_t __vsf_hw_spi_idf_mode(vsf_spi_mode_t mode)
 
 static bool __vsf_hw_spi_validate_slave_buffers(const void *out_buf, const void *in_buf, uint32_t byte_len)
 {
-    if ((byte_len == 0U) || ((byte_len & (VSF_HW_SPI_SLAVE_DMA_LENGTH_ALIGN - 1U)) != 0U)) {
-        return false;
-    }
-    if (in_buf != NULL) {
-        if ((((uintptr_t)in_buf & (VSF_HW_SPI_SLAVE_DMA_BUFFER_ALIGN - 1U)) != 0U) || !esp_ptr_dma_capable(in_buf)) {
-            return false;
-        }
-    }
-    if (out_buf != NULL) {
-        if ((((uintptr_t)out_buf & (VSF_HW_SPI_SLAVE_DMA_BUFFER_ALIGN - 1U)) != 0U) || !esp_ptr_dma_capable(out_buf)) {
-            return false;
-        }
-    }
-    return true;
+    VSF_UNUSED_PARAM(out_buf);
+    VSF_UNUSED_PARAM(in_buf);
+    /* ESP32 SPI slave DMA silicon errata: non-4-byte-aligned RX lengths silently lose the
+     * trailing 1..3 bytes in hardware ("Use DMA but real trans_len is not 4 bytes aligned").
+     * Reject non-4B-aligned lengths explicitly; internal DMA bounce buffers handle arbitrary
+     * user buffer alignment transparently. */
+    return (byte_len > 0U) && ((byte_len & (VSF_HW_SPI_SLAVE_DMA_LENGTH_ALIGN - 1U)) == 0U);
 }
 
 static bool __vsf_hw_spi_ensure_slave_dma_bufs(vsf_hw_spi_t *spi_ptr, size_t byte_len)
@@ -301,15 +294,35 @@ static void __vsf_hw_spi_task(void *arg)
         size_t bits = (size_t)byte_len * 8U;
 
         if (spi_ptr->state.is_master) {
+            /* ESP32 SPI Master DMA writes RX in 32-bit (4-byte) words; bounce through a
+             * 4-byte-aligned DMA buffer whenever byte_len is not 4B-aligned or caller
+             * rx_buf is unaligned/non-DMA so DMA never overwrites caller tail memory. */
+            void *rx_bounce = NULL;
+            void *rx_target = spi_ptr->xfer.in_buf;
+            if ((rx_target != NULL) &&
+                (((byte_len & 3U) != 0U) || (((uintptr_t)rx_target & 3U) != 0U) || !esp_ptr_dma_capable(rx_target))) {
+                size_t dma_len = (size_t)((byte_len + 3U) & ~3U);
+                rx_bounce = heap_caps_malloc(dma_len, MALLOC_CAP_DMA);
+                if (rx_bounce != NULL) {
+                    rx_target = rx_bounce;
+                }
+            }
             spi_transaction_t trans = {
                 .length = bits,
-                .rxlength = (spi_ptr->xfer.in_buf != NULL) ? bits : 0,
+                .rxlength = (rx_target != NULL) ? bits : 0,
                 .tx_buffer = spi_ptr->xfer.out_buf,
-                .rx_buffer = spi_ptr->xfer.in_buf,
+                .rx_buffer = rx_target,
             };
             spi_ptr->master.in_flight = true;
             esp_err_t err = spi_device_transmit(spi_ptr->master.dev, &trans);
             spi_ptr->master.in_flight = false;
+
+            if ((err == ESP_OK) && (rx_bounce != NULL)) {
+                memcpy(spi_ptr->xfer.in_buf, rx_bounce, byte_len);
+            }
+            if (rx_bounce != NULL) {
+                heap_caps_free(rx_bounce);
+            }
 
             bool cancelled = spi_ptr->xfer.cancelled;
             spi_ptr->state.is_busy = false;

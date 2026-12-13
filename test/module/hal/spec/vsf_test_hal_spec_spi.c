@@ -291,6 +291,29 @@ static const vsf_spec_step_t __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_datasize_16bit_transfer[] = {
+    VSF_SPEC_STEP_CUSTOM(9, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* 16-bit datasize: 8 frames (= 16 bytes) and 15 frames (= 30 bytes) */
+    VSF_SPEC_STEP_START_XFER(8, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(8),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
@@ -305,6 +328,7 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "null_tx_rx_and_inplace_transfer", __steps_null_tx_rx_and_inplace_transfer, (uint16_t)dimof(__steps_null_tx_rx_and_inplace_transfer), 0u, NULL },
     { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation), 0u, NULL },
     { "fifo_boundary_lengths_7_8_9_15_16_17_31_32_33", __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33, (uint16_t)dimof(__steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33), 0u, NULL },
+    { "datasize_16bit_transfer", __steps_datasize_16bit_transfer, (uint16_t)dimof(__steps_datasize_16bit_transfer), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -401,6 +425,22 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
                 .isr = { __vsf_hal_spec_spi_isr, state, vsf_arch_prio_0 },
             };
             vsf_err_t err = vsf_spi_init(dev, &cfg);
+            if (err == VSF_ERR_NONE) {
+                state->inited = 1u;
+            }
+            return err;
+        } else if (step->arg0 == 9u) {
+            /* 16-bit datasize check (auto-skip if driver does not support 16-bit frames) */
+            vsf_spi_cfg_t cfg = {
+                .mode = VSF_SPI_MASTER | VSF_SPI_DATASIZE_16 | VSF_SPI_CS_SOFTWARE_MODE | VSF_SPI_MODE_0 | VSF_SPI_MSB_FIRST,
+                .clock_hz = state->clock_hz,
+                .isr = { __vsf_hal_spec_spi_isr, state, vsf_arch_prio_0 },
+            };
+            vsf_err_t err = vsf_spi_init(dev, &cfg);
+            if ((err == VSF_ERR_NOT_SUPPORT) || (err == VSF_ERR_INVALID_PARAMETER)) {
+                *skip_reason = "no_16bit_datasize";
+                return VSF_ERR_NONE;
+            }
             if (err == VSF_ERR_NONE) {
                 state->inited = 1u;
             }
@@ -504,8 +544,71 @@ static const vsf_spec_step_t __steps_spi_link_16b_duplex[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_spi_link_7b_duplex[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(3, 0),
+    VSF_SPEC_STEP_START_XFER(7, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(2, 0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(0, VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(4, 0),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(7),
+    VSF_SPEC_STEP_EXPECT_DATA(7),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_spi_link_15b_duplex[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(3, 0),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(2, 0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(0, VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(4, 0),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(15),
+    VSF_SPEC_STEP_EXPECT_DATA(15),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_spi_link_33b_duplex[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(3, 0),
+    VSF_SPEC_STEP_START_XFER(33, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_CUSTOM(2, 0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(0, VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(4, 0),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(33),
+    VSF_SPEC_STEP_EXPECT_DATA(33),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_link_cases[] = {
     { "spi_link_16b_duplex", __steps_spi_link_16b_duplex, (uint16_t)dimof(__steps_spi_link_16b_duplex) },
+    { "spi_link_7b_duplex", __steps_spi_link_7b_duplex, (uint16_t)dimof(__steps_spi_link_7b_duplex) },
+    { "spi_link_15b_duplex", __steps_spi_link_15b_duplex, (uint16_t)dimof(__steps_spi_link_15b_duplex) },
+    { "spi_link_33b_duplex", __steps_spi_link_33b_duplex, (uint16_t)dimof(__steps_spi_link_33b_duplex) },
 };
 
 static void __vsf_test_hal_spec_spi_link_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
@@ -515,7 +618,7 @@ const vsf_test_suite_t vsf_test_hal_spec_spi_link = {
     .tags       = "module,hal,spec,spi,link",
     .cap_req    = "hal.spi.link",
     .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = 1u,
+    .case_count = (uint16_t)dimof(__vsf_hal_spec_spi_link_cases),
     .run_fn     = __vsf_test_hal_spec_spi_link_run,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_spi_link);

@@ -503,16 +503,16 @@ def format_vt_seq_commands(
     return cmds
 
 
-def run_vt_seq_on_binary(
-    binary_path: str,
+def run_vt_seq_on_cmd(
+    cmd_argv: Sequence[str],
     commands: Sequence[str],
-    extra_args: Sequence[str] = (),
-    timeout_s: float = 15.0,
+    timeout_s: float = 30.0,
 ) -> Tuple[bool, str]:
-    """Execute one or more vt seq command batches via `<binary> --shell`."""
+    """Execute one or more vt seq command batches over any stdin/stdout bridge
+    (host binary `--shell` OR a real-hardware serial/vsf-bench bridge command)."""
     stdin_payload = "\n".join(commands) + "\nquit\n"
     proc = subprocess.run(
-        [binary_path, *extra_args, "--shell"],
+        list(cmd_argv),
         input=stdin_payload,
         capture_output=True,
         text=True,
@@ -528,6 +528,16 @@ def run_vt_seq_on_binary(
         if int(failed) != 0 or int(faulted) != 0 or int(passed) == 0:
             return False, out
     return True, out
+
+
+def run_vt_seq_on_binary(
+    binary_path: str,
+    commands: Sequence[str],
+    extra_args: Sequence[str] = (),
+    timeout_s: float = 15.0,
+) -> Tuple[bool, str]:
+    """Execute one or more vt seq command batches via `<binary> --shell`."""
+    return run_vt_seq_on_cmd([binary_path, *extra_args, "--shell"], commands, timeout_s=timeout_s)
 
 
 def shrink_failing_items(
@@ -671,6 +681,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="VSF HAL Host-Driven Parameter & Random-Walk vt seq Fuzzer")
     ap.add_argument("--self-test", action="store_true", help="Run built-in unit & live vt seq self-tests")
     ap.add_argument("--bin", default=None, help="Path to test_hal_spec_all binary for live --shell execution")
+    ap.add_argument("--cmd-bridge", default=None, help="Shell command bridging stdin/stdout to real hardware vt shell")
+    ap.add_argument("--mode", choices=("equiv", "dense", "cov"), default="equiv", help="Length generation mode")
     ap.add_argument("--domain", choices=("spi", "dma", "usart", "i2c"), default="spi")
     ap.add_argument("--inst", default="spi0")
     ap.add_argument("--align", type=int, default=4)
@@ -687,42 +699,49 @@ def main() -> int:
         return run_self_test(args.bin)
 
     rng = random.Random(args.seed)
-    equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, args.max_len)
-    rand_lens = [rng.randint(1, args.max_len) for _ in range(args.iters)]
-    combined = [(l, i % 4) for i, l in enumerate(equiv_lens)] + [(l, rng.randint(0, 3)) for l in rand_lens]
+    if args.mode == "dense":
+        ds_lens = generate_dense_sparse_lengths(dense_n=min(65, args.max_len), max_len=args.max_len)
+        combined = [(l, i % 4) for i, l in enumerate(ds_lens)]
+    else:
+        equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, args.max_len)
+        rand_lens = [rng.randint(1, args.max_len) for _ in range(args.iters)]
+        combined = [(l, i % 4) for i, l in enumerate(equiv_lens)] + [(l, rng.randint(0, 3)) for l in rand_lens]
 
     is_mock = not args.real_hw
-    cmds: List[str] = []
-    for batch in chunk_list(combined, 10):
-        if args.domain == "spi":
-            steps = build_spi_seq(batch, is_mock=is_mock)
-        elif args.domain == "dma":
-            steps = build_dma_seq(batch, is_mock=is_mock)
-        else:
-            steps = build_usart_seq([l for l, _ in batch], is_mock=is_mock)
-        cmds.extend(format_vt_seq_commands(args.domain, args.inst, steps))
-
-    if args.emit_only or not args.bin:
-        print("\n".join(cmds))
-        return 0
-
-    ok, out = run_vt_seq_on_binary(args.bin, cmds)
-    if ok:
-        print(f"PASS: domain={args.domain} inst={args.inst} seed=0x{args.seed:x} transfers={len(combined)}")
-        return 0
-
-    print(f"FAIL: domain={args.domain} inst={args.inst} seed=0x{args.seed:x}, shrinking...")
-    def _fails(sub: Sequence[Tuple[int, int]]) -> bool:
-        sub_cmds: List[str] = []
-        for batch in chunk_list(sub, 10):
+    def _build_cmds(items: Sequence[Tuple[int, int]]) -> List[str]:
+        out_cmds: List[str] = []
+        for batch in chunk_list(items, 10):
             if args.domain == "spi":
                 st = build_spi_seq(batch, is_mock=is_mock)
             elif args.domain == "dma":
                 st = build_dma_seq(batch, is_mock=is_mock)
+            elif args.domain == "i2c":
+                st = build_i2c_seq([l for l, _ in batch], is_mock=is_mock)
             else:
                 st = build_usart_seq([l for l, _ in batch], is_mock=is_mock)
-            sub_cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
-        sub_ok, _ = run_vt_seq_on_binary(args.bin, sub_cmds)
+            out_cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
+        return out_cmds
+
+    cmds = _build_cmds(combined)
+
+    if args.emit_only or (not args.bin and not args.cmd_bridge):
+        print("\n".join(cmds))
+        return 0
+
+    def _exec(c: Sequence[str]) -> Tuple[bool, str]:
+        if args.cmd_bridge:
+            import shlex
+            return run_vt_seq_on_cmd(shlex.split(args.cmd_bridge), c, timeout_s=60.0)
+        return run_vt_seq_on_binary(args.bin, c)
+
+    ok, out = _exec(cmds)
+    if ok:
+        print(f"PASS: domain={args.domain} inst={args.inst} mode={args.mode} seed=0x{args.seed:x} transfers={len(combined)}")
+        return 0
+
+    print(f"FAIL: domain={args.domain} inst={args.inst} mode={args.mode} seed=0x{args.seed:x}, shrinking...")
+    def _fails(sub: Sequence[Tuple[int, int]]) -> bool:
+        sub_ok, _ = _exec(_build_cmds(sub))
         return not sub_ok
 
     minimal = shrink_failing_items(combined, _fails)
