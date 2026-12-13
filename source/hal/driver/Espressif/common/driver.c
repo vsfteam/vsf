@@ -41,6 +41,7 @@
 /*============================ LOCAL VARIABLES ===============================*/
 
 #if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_REQUEST_RESPONSE
+// vsf-qa: allow-hal-mutable-static (singleton ESP-IDF systimer handle)
 static esp_timer_handle_t __vsf_espressif_systimer = NULL;
 #endif
 
@@ -80,6 +81,9 @@ vsf_err_t vsf_systimer_init(void)
 
 vsf_err_t vsf_systimer_start(void)
 {
+    if (__vsf_espressif_systimer == NULL) {
+        return VSF_ERR_FAIL;
+    }
     return VSF_ERR_NONE;
 }
 
