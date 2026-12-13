@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_i2c_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
@@ -46,7 +41,6 @@ static const vsf_spec_step_t __steps_master_request_complete_and_busy_clear[] = 
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_START_XFER(8, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
@@ -73,25 +67,23 @@ static const vsf_spec_step_t __steps_error_nack_releases_ownership[] = {
 static const vsf_spec_step_t __steps_master_rx_length_boundaries_1_2_3_fifo[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_INIT(100000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
     /* Seed peer/mock slave buffer with 33B pattern before Master RX boundary sweep */
-    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_BUSY(0),
     /* Classic I2C hardware state-machine branches (1B / 2B / >=3B) + FIFO boundaries (7/8/9, 15/16/17, 31/32/33B) */
-    VSF_SPEC_STEP_START_XFER(1, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(1),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(2, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(2),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(3, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(3),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(7, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(8, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(9, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(15, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(16, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(17, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(31, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(32, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(33, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(1, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(1),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(2, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(2),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(3, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(3),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(7, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(8, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(9, 1),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(16, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(17, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(31, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(32, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 1), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(200, 0u), VSF_SPEC_STEP_EXPECT_DATA(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -99,15 +91,11 @@ static const vsf_spec_step_t __steps_master_rx_length_boundaries_1_2_3_fifo[] = 
 static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
     /* Configure Fast Mode (400kHz), enable/disable/fini, then re-init at Standard Mode (100kHz) */
     VSF_SPEC_STEP_INIT(400000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
     VSF_SPEC_STEP_INIT(100000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
@@ -115,7 +103,6 @@ static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
 
 static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
     VSF_SPEC_STEP_CUSTOM(10, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
 };
 
 static const vsf_spec_case_t __vsf_hal_spec_i2c_cases[] = {
@@ -384,41 +371,17 @@ const vsf_spec_ops_t vsf_test_hal_spec_i2c_ops = {
     .sync_xfer_cnt = __vsf_hal_spec_i2c_sync_cnt,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_i2c = {
-    .name       = "hal_spec_i2c",
-    .tags       = "module,hal,spec,i2c",
-    .cap_req    = "hal.i2c",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_i2c_cases),
-    .run_fn     = __vsf_test_hal_spec_i2c_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_i2c);
-
-static void __vsf_test_hal_spec_i2c_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.i2c", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_i2c_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_i2c_ops, dev, &__vsf_hal_spec_i2c_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_i2c, "hal_spec_i2c", "module,hal,spec,i2c", "hal.i2c",
+                      vsf_test_hal_spec_i2c_ops, __vsf_hal_spec_i2c_cases);
 
 #if !defined(VSF_TEST_HAL_SPEC_I2C_LINK_ENABLE) || VSF_TEST_HAL_SPEC_I2C_LINK_ENABLE
 static const vsf_spec_step_t __steps_i2c_link_100k_master_write[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_CUSTOM(5, 0x42u),
     VSF_SPEC_STEP_INIT(100000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
     VSF_SPEC_STEP_START_XFER(8, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_EXPECT_TX_CNT(8),
@@ -431,12 +394,9 @@ static const vsf_spec_step_t __steps_i2c_link_400k_master_write[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_CUSTOM(5, 0x42u),
     VSF_SPEC_STEP_INIT(400000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
     VSF_SPEC_STEP_START_XFER(8, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_EXPECT_TX_CNT(8),
@@ -449,17 +409,13 @@ static const vsf_spec_step_t __steps_i2c_link_repeated_start[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_CUSTOM(5, 0x42u),
     VSF_SPEC_STEP_INIT(100000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
     VSF_SPEC_STEP_START_XFER(4, 4),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_EXPECT_TX_CNT(4),
     VSF_SPEC_STEP_START_XFER(4, 5),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_EXPECT_DATA(4),
@@ -472,20 +428,15 @@ static const vsf_spec_step_t __steps_i2c_link_nack_and_recovery[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_CUSTOM(5, 0x43u),
     VSF_SPEC_STEP_INIT(100000u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE | VSF_I2C_IRQ_MASK_MASTER_ERR),
     VSF_SPEC_STEP_START_XFER(0, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_INJECT_ERR_EVENT(2),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_CUSTOM(6, VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(5, 0x42u),
     VSF_SPEC_STEP_START_XFER(8, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE),
     VSF_SPEC_STEP_EXPECT_TX_CNT(8),
@@ -501,31 +452,8 @@ static const vsf_spec_case_t __vsf_hal_spec_i2c_link_cases[] = {
     { "i2c_link_nack_and_recovery", __steps_i2c_link_nack_and_recovery, (uint16_t)dimof(__steps_i2c_link_nack_and_recovery) },
 };
 
-static void __vsf_test_hal_spec_i2c_link_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
-const vsf_test_suite_t vsf_test_hal_spec_i2c_link = {
-    .name       = "hal_spec_i2c_link",
-    .tags       = "module,hal,spec,i2c,link",
-    .cap_req    = "hal.i2c.link",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_i2c_link_cases),
-    .run_fn     = __vsf_test_hal_spec_i2c_link_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_i2c_link);
-
-static void __vsf_test_hal_spec_i2c_link_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.i2c.link", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_i2c_link_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_i2c_ops, dev, &__vsf_hal_spec_i2c_link_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_i2c_link, "hal_spec_i2c_link", "module,hal,spec,i2c,link", "hal.i2c.link",
+                      vsf_test_hal_spec_i2c_ops, __vsf_hal_spec_i2c_link_cases);
 #endif
 
 #endif /* VSF_HAL_USE_I2C == ENABLED */

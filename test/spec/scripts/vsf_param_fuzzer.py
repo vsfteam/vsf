@@ -75,10 +75,16 @@ class SpecStep:
 
     def to_wire(self) -> bytes:
         op_code = OP_MAP[self.op_name]
-        return struct.pack("<BBHI", op_code, self.flags & 0xFF, self.arg0 & 0xFFFF, self.arg1 & 0xFFFFFFFF)
+        return struct.pack(
+            "<BBHI",
+            op_code,
+            int(self.flags) & 0xFF,
+            int(self.arg0) & 0xFFFF,
+            int(self.arg1) & 0xFFFFFFFF,
+        )
 
     def to_token(self) -> str:
-        return f"{self.op_name}:{self.arg0}:{self.arg1}"
+        return f"{self.op_name}:{int(self.arg0)}:{int(self.arg1)}"
 
 
 def crc16_update(crc: int, data: bytes) -> int:
@@ -93,10 +99,10 @@ def crc16_update(crc: int, data: bytes) -> int:
 
 
 def calc_payload_crc16(steps: Sequence[SpecStep], pool: Sequence[int] = ()) -> int:
-    hdr = struct.pack("<BHH", VSF_SPEC_SEQ_WIRE_VERSION, len(steps), len(pool))
+    hdr = struct.pack("<BHH", VSF_SPEC_SEQ_WIRE_VERSION, len(steps) & 0xFFFF, len(pool) & 0xFFFF)
     crc = crc16_update(VSF_SPEC_SEQ_CRC_INIT, hdr)
     for word in pool:
-        crc = crc16_update(crc, struct.pack("<I", word & 0xFFFFFFFF))
+        crc = crc16_update(crc, struct.pack("<I", int(word) & 0xFFFFFFFF))
     for st in steps:
         crc = crc16_update(crc, st.to_wire())
     return crc
@@ -333,6 +339,7 @@ class SpiSpecOracle:
                     # On VSF mock/driver, START_XFER while disabled returns VSF_ERR_NOT_READY (-4) and busy stays 0.
                     steps.extend([
                         SpecStep("START_XFER", length, 0),
+                        SpecStep("EXPECT_ERR", -7, 0),
                         SpecStep("EXPECT_BUSY", 0, 0),
                     ])
             else:
@@ -627,31 +634,82 @@ def format_vt_seq_commands(
     return cmds
 
 
+_TRANSIENT_UPLOAD_ERRORS = (
+    "ERROR: seq invalid step token",
+    "ERROR: seq crc mismatch",
+)
+_REAL_FAILURE_MARKERS = ("@VT FAIL", "@VT FAULT")
+
+
+def query_target_caps(cmd_argv: Sequence[str], timeout_s: float = 10.0) -> Dict[str, int]:
+    """Query target `vt seq caps`; gracefully return defaults on older firmware."""
+    defaults: Dict[str, int] = {
+        "buf_size": 256,
+        "max_steps": VSF_SPEC_SEQ_MAX_STEPS,
+        "assert_trap": 0,
+        "supported": 0,
+    }
+    try:
+        proc = subprocess.run(
+            list(cmd_argv),
+            input="vt seq caps\nquit\n",
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return defaults
+    out = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+    m = re.search(r"@VT\s+SEQ_CAPS\s+buf_size=(\d+)\s+max_steps=(\d+)\s+assert_trap=(\d+)", out)
+    if not m:
+        return defaults
+    return {
+        "buf_size": int(m.group(1)),
+        "max_steps": int(m.group(2)),
+        "assert_trap": int(m.group(3)),
+        "supported": 1,
+    }
+
+
 def run_vt_seq_on_cmd(
     cmd_argv: Sequence[str],
     commands: Sequence[str],
     timeout_s: float = 30.0,
+    retries: int = 2,
 ) -> Tuple[bool, str]:
     """Execute one or more vt seq command batches over any stdin/stdout bridge
-    (host binary `--shell` OR a real-hardware serial/vsf-bench bridge command)."""
-    stdin_payload = "\n".join(commands) + "\nquit\n"
-    proc = subprocess.run(
-        list(cmd_argv),
-        input=stdin_payload,
-        capture_output=True,
-        text=True,
-        timeout=timeout_s,
-        check=False,
-    )
-    out = proc.stdout + ("\n" + proc.stderr if proc.stderr else "")
-    has_err = "ERROR:" in out
-    done_matches = re.findall(r"@VT DONE total=(\d+) pass=(\d+) fail=(\d+) skip=(\d+) fault=(\d+)", out)
-    if has_err or not done_matches:
-        return False, out
-    for total, passed, failed, skipped, faulted in done_matches:
-        if int(failed) != 0 or int(faulted) != 0 or int(passed) == 0:
+    (host binary `--shell` OR a real-hardware serial/vsf-bench bridge command).
+    Retries cleanly on transient UART upload errors, never on real @VT FAIL / @VT FAULT."""
+    base_payload = "\n".join(commands) + "\nquit\n"
+    out = ""
+    attempts = max(0, retries) + 1
+    for attempt in range(attempts):
+        stdin_payload = ("vt seq abort\n" + base_payload) if attempt > 0 else base_payload
+        proc = subprocess.run(
+            list(cmd_argv),
+            input=stdin_payload,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+        out = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+        has_err = "ERROR:" in out
+        done_matches = re.findall(r"@VT DONE total=(\d+) pass=(\d+) fail=(\d+) skip=(\d+) fault=(\d+)", out)
+        all_passed = (
+            not has_err
+            and bool(done_matches)
+            and all(int(failed) == 0 and int(faulted) == 0 and int(passed) > 0
+                    for _total, passed, failed, _skipped, faulted in done_matches)
+        )
+        if all_passed:
+            return True, out
+        has_real_fail = any(marker in out for marker in _REAL_FAILURE_MARKERS)
+        has_transient = any(marker in out for marker in _TRANSIENT_UPLOAD_ERRORS)
+        if has_real_fail or not has_transient:
             return False, out
-    return True, out
+    return False, out
 
 
 def run_vt_seq_on_binary(
@@ -743,8 +801,56 @@ def run_self_test(binary_path: Optional[str]) -> int:
         assert len(minimal) == 1 and minimal[0][0] == hidden_bug_len, f"shrink failed for {hidden_bug_len}: {minimal}"
     print("  OK: delta-shrinker reduced 12-item failing sequences to exact 1-transfer reproducers for 7B/15B/33B")
 
+    print("[self-test] 3b. Signed negative SpecStep tokens, CRC16, query_target_caps, and UART retry...")
+    neg_a0 = SpecStep("EXPECT_ERR", -13, 0)
+    neg_a1 = SpecStep("EXPECT_ERR", 0, -7)
+    assert neg_a0.to_token() == "EXPECT_ERR:-13:0", f"unexpected token: {neg_a0.to_token()}"
+    assert neg_a1.to_token() == "EXPECT_ERR:0:-7", f"unexpected token: {neg_a1.to_token()}"
+    crc_neg = calc_payload_crc16([neg_a0, neg_a1])
+    assert 0 <= crc_neg <= 0xFFFF
+    caps_parsed = query_target_caps([
+        sys.executable, "-c",
+        "print('@VT SEQ_CAPS buf_size=512 max_steps=64 assert_trap=1')",
+    ])
+    assert caps_parsed == {"buf_size": 512, "max_steps": 64, "assert_trap": 1, "supported": 1}, caps_parsed
+    caps_fallback = query_target_caps([sys.executable, "-c", "print('Unknown command')"])
+    assert caps_fallback == {"buf_size": 256, "max_steps": VSF_SPEC_SEQ_MAX_STEPS, "assert_trap": 0, "supported": 0}, caps_fallback
+
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as td:
+        cnt_file = Path(td) / "tries.txt"
+        retry_py = (
+            f"from pathlib import Path; p=Path({repr(str(cnt_file))}); "
+            "n=(int(p.read_text()) if p.exists() else 0)+1; p.write_text(str(n)); "
+            "print('ERROR: seq crc mismatch' if n==1 else '@VT DONE total=1 pass=1 fail=0 skip=0 fault=0')"
+        )
+        ok_retry, _ = run_vt_seq_on_cmd([sys.executable, "-c", retry_py], ["vt seq run"], retries=2)
+        assert ok_retry and int(cnt_file.read_text()) == 2, "transient UART upload error did not retry cleanly"
+
+        cnt_fail_file = Path(td) / "fail_tries.txt"
+        noretry_py = (
+            f"from pathlib import Path; p=Path({repr(str(cnt_fail_file))}); "
+            "n=(int(p.read_text()) if p.exists() else 0)+1; p.write_text(str(n)); "
+            "print('ERROR: seq crc mismatch\\n@VT FAIL suite=seq case=0\\n@VT DONE total=1 pass=0 fail=1 skip=0 fault=0')"
+        )
+        ok_fail, _ = run_vt_seq_on_cmd([sys.executable, "-c", noretry_py], ["vt seq run"], retries=2)
+        assert (not ok_fail) and int(cnt_fail_file.read_text()) == 1, "real @VT FAIL must NEVER retry"
+    print("  OK: signed negative SpecStep, query_target_caps, and UART transient retry/no-retry PASS")
+
     if binary_path:
         print(f"[self-test] 4. Live vt seq execution against {binary_path}...")
+        caps_bin = query_target_caps([binary_path, "--shell"])
+        assert caps_bin["buf_size"] >= 256 and caps_bin["max_steps"] == VSF_SPEC_SEQ_MAX_STEPS
+        neg_live_steps = [
+            SpecStep("INIT", 0, 0),
+            SpecStep("START_XFER", 8, 0),
+            SpecStep("EXPECT_ERR", 0, -7),
+            SpecStep("FINI", 0, 0),
+        ]
+        ok, out = run_vt_seq_on_binary(binary_path, format_vt_seq_commands("spi", "spi0", neg_live_steps))
+        assert ok, f"signed negative EXPECT_ERR:0:-7 failed:\n{out}"
+        print("  OK: signed negative EXPECT_ERR:0:-7 CRC16 & live execution + caps fallback PASS")
         # SPI equivalence + unaligned offsets sweep
         spi_transfers = [(l, i % 4) for i, l in enumerate(lens) if l <= 128]
         all_cmds: List[str] = []
@@ -830,25 +936,43 @@ def main() -> int:
     ap.add_argument("--real-hw", action="store_true", help="Omit mock EXPECT_CPL_EVENT steps for real hardware")
     ap.add_argument("--irq-mask", type=int, default=None, help="Explicit completion IRQ mask (0 = target default CPL mask)")
     ap.add_argument("--no-unaligned", action="store_true", help="Keep buffer offset 0 (for 4B-aligned DMA targets)")
+    ap.add_argument("--auto-caps", action="store_true", help="Query target `vt seq caps` to cap max_len and default irq_mask=0")
     ap.add_argument("--emit-only", action="store_true", help="Print vt seq script to stdout without executing")
     args = ap.parse_args()
 
     if args.self_test:
         return run_self_test(args.bin)
 
+    is_mock = not args.real_hw
+    max_len = args.max_len
+    caps: Optional[Dict[str, int]] = None
+    if args.auto_caps:
+        if args.cmd_bridge:
+            import shlex
+            caps = query_target_caps(shlex.split(args.cmd_bridge))
+        elif args.bin:
+            caps = query_target_caps([args.bin, "--shell"])
+        else:
+            caps = {"buf_size": 256, "max_steps": VSF_SPEC_SEQ_MAX_STEPS, "assert_trap": 0, "supported": 0}
+        max_len = min(max_len, max(1, caps["buf_size"] - 16))
+
     rng = random.Random(args.seed)
     off_fn = (lambda _: 0) if args.no_unaligned else (lambda i: i % 4)
     rand_off = (lambda: 0) if args.no_unaligned else (lambda: rng.randint(0, 3))
     if args.mode == "dense":
-        ds_lens = generate_dense_sparse_lengths(dense_n=min(65, args.max_len), max_len=args.max_len)
+        ds_lens = generate_dense_sparse_lengths(dense_n=min(65, max_len), max_len=max_len)
         combined = [(l, off_fn(i)) for i, l in enumerate(ds_lens)]
     else:
-        equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, args.max_len)
-        rand_lens = [rng.randint(1, args.max_len) for _ in range(args.iters)]
+        equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, max_len)
+        rand_lens = [rng.randint(1, max_len) for _ in range(args.iters)]
         combined = [(l, off_fn(i)) for i, l in enumerate(equiv_lens)] + [(l, rand_off()) for l in rand_lens]
 
-    is_mock = not args.real_hw
-    irq_mask = args.irq_mask if args.irq_mask is not None else (1 if is_mock else 0)
+    if args.irq_mask is not None:
+        irq_mask = args.irq_mask
+    elif args.auto_caps and caps is not None and caps.get("supported"):
+        irq_mask = 0
+    else:
+        irq_mask = 1 if is_mock else 0
     def _build_cmds(items: Sequence[Tuple[int, int]]) -> List[str]:
         out_cmds: List[str] = []
         for batch in chunk_list(items, 8):

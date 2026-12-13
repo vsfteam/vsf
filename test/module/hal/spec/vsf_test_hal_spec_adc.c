@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_adc_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
@@ -55,7 +50,6 @@ static const vsf_spec_step_t __steps_channel_request_complete_and_reinit[] = {
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_ADC_IRQ_MASK_CPL),
     VSF_SPEC_STEP_START_XFER(4, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
@@ -100,7 +94,18 @@ static vsf_err_t __vsf_hal_spec_adc_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_ENABLE: return vsf_spec_map_fsm_rt((int32_t)vsf_adc_enable(dev));
     case VSF_SPEC_OP_DISABLE:
     case VSF_SPEC_OP_DISABLE_ONCE: return vsf_spec_map_fsm_rt((int32_t)vsf_adc_disable(dev));
-    case VSF_SPEC_OP_IRQ_ENABLE: vsf_adc_irq_enable(dev, (vsf_adc_irq_mask_t)step->arg1); return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_adc_irq_mask_t m = (vsf_adc_irq_mask_t)step->arg1;
+        if (step->arg1 == 0u) {
+            vsf_adc_capability_t cap = vsf_adc_capability(dev);
+            m = (vsf_adc_irq_mask_t)(cap.irq_mask & VSF_ADC_IRQ_MASK_CPL);
+            if ((uint32_t)m == 0u) {
+                m = ((uint32_t)cap.irq_mask != 0u) ? cap.irq_mask : VSF_ADC_IRQ_MASK_CPL;
+            }
+        }
+        vsf_adc_irq_enable(dev, m);
+        return VSF_ERR_NONE;
+    }
     case VSF_SPEC_OP_IRQ_DISABLE: vsf_adc_irq_disable(dev, (vsf_adc_irq_mask_t)step->arg1); return VSF_ERR_NONE;
     case VSF_SPEC_OP_START_XFER: state->tx_len = step->arg0;
         return vsf_adc_channel_request(dev, state->rx_buf, step->arg0);
@@ -116,28 +121,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_adc_ops = {
     .exec_step     = __vsf_hal_spec_adc_exec,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_adc = {
-    .name       = "hal_spec_adc",
-    .tags       = "module,hal,spec,adc",
-    .cap_req    = "hal.adc",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_adc_cases),
-    .run_fn     = __vsf_test_hal_spec_adc_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_adc);
-
-static void __vsf_test_hal_spec_adc_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.adc", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_adc_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_adc_ops, dev, &__vsf_hal_spec_adc_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_adc, "hal_spec_adc", "module,hal,spec,adc", "hal.adc",
+                      vsf_test_hal_spec_adc_ops, __vsf_hal_spec_adc_cases);
 
 #endif /* VSF_HAL_USE_ADC == ENABLED */

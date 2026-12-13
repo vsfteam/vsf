@@ -20,7 +20,6 @@ const vsf_test_suite_t vsf_test_timer_oneshot = {
     .timeout_ms = VSF_TEST_TIMER_ONESHOT_SUITE_TIMEOUT_MS,
     .params_table = __vsf_test_timer_oneshot_params,
     .run_fn = vsf_test_timer_oneshot_run,
-    .needs_ready = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_timer_oneshot);
 

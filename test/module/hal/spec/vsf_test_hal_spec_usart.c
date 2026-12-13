@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_usart_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
@@ -45,7 +40,6 @@ static const vsf_spec_step_t __steps_request_tx_complete_and_cancel[] = {
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
     VSF_SPEC_STEP_START_XFER(16, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
@@ -53,7 +47,6 @@ static const vsf_spec_step_t __steps_request_tx_complete_and_cancel[] = {
     VSF_SPEC_STEP_EXPECT_TX_CNT(16),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_CANCEL(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -63,28 +56,24 @@ static const vsf_spec_step_t __steps_boundary_lengths_1_3_15_17[] = {
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
     VSF_SPEC_STEP_START_XFER(1, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),
     VSF_SPEC_STEP_EXPECT_TX_CNT(1),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_START_XFER(3, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_CB(2),
     VSF_SPEC_STEP_EXPECT_TX_CNT(3),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_START_XFER(15, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_CB(3),
     VSF_SPEC_STEP_EXPECT_TX_CNT(15),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_START_XFER(17, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_CB(4),
@@ -96,14 +85,10 @@ static const vsf_spec_step_t __steps_boundary_lengths_1_3_15_17[] = {
 
 static const vsf_spec_step_t __steps_idle_irq_clear_and_direct_reinit[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(99, VSF_USART_IRQ_MASK_TX_CPL),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -118,7 +103,6 @@ static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
     VSF_SPEC_STEP_LOOP_BEGIN(16u),
     VSF_SPEC_STEP_RAND_RANGE(0u, 0u),
     VSF_SPEC_STEP_RAW(VSF_SPEC_OP_START_XFER, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_RAW(VSF_SPEC_OP_EXPECT_TX_CNT, VSF_SPEC_FLAG_ARG0_REG, 0u, 0u),
@@ -130,23 +114,19 @@ static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
 
 static const vsf_spec_step_t __steps_capability_baudrate_extremes[] = {
     VSF_SPEC_STEP_CUSTOM(98, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_FINI(),
 };
 
 static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
     /* Dirty non-default config (EVEN parity + 2 stopbits + 9600 baud), then fini -> clean 8N1 115200 */
     VSF_SPEC_STEP_CUSTOM(97, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
     VSF_SPEC_STEP_INIT(115200u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
     VSF_SPEC_STEP_START_XFER(15, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_TX_CNT(15),
@@ -159,15 +139,15 @@ static const vsf_spec_step_t __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_
     VSF_SPEC_STEP_INIT(115200u),
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL),
-    VSF_SPEC_STEP_START_XFER(7, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(8, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(9, 0),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(15, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(16, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(17, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(31, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(32, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
-    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(7, 0),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(7),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(8, 0),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(8),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(9, 0),  VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(9),  VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(15), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(16, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(16), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(17, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(17), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(31, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(31), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(32, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(32), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 0), VSF_SPEC_STEP_EXPECT_CPL_EVENT(1), VSF_SPEC_STEP_WAIT_CB(500, 0u), VSF_SPEC_STEP_EXPECT_TX_CNT(33), VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -179,9 +159,7 @@ static const vsf_spec_step_t __steps_negative_fault_containment_inflight[] = {
     /* Start valid 16B TX, attempt illegal concurrent TX re-entry while busy (must reject without
      * corrupting the in-flight transfer), then verify the original 16B TX completes cleanly. */
     VSF_SPEC_STEP_START_XFER(16, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(96, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_TX_CNT(16),
@@ -192,7 +170,6 @@ static const vsf_spec_step_t __steps_negative_fault_containment_inflight[] = {
 
 static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
     VSF_SPEC_STEP_CUSTOM(95, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
 };
 
 static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
@@ -515,46 +492,20 @@ const vsf_spec_ops_t vsf_test_hal_spec_usart_ops = {
     .sync_xfer_cnt = __vsf_hal_spec_usart_sync_cnt,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_usart = {
-    .name       = "hal_spec_usart",
-    .tags       = "module,hal,spec,usart",
-    .cap_req    = "hal.usart",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_usart_cases),
-    .run_fn     = __vsf_test_hal_spec_usart_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_usart);
-
-static void __vsf_test_hal_spec_usart_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.usart", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_usart_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_usart_ops, dev, &__vsf_hal_spec_usart_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_usart, "hal_spec_usart", "module,hal,spec,usart", "hal.usart",
+                      vsf_test_hal_spec_usart_ops, __vsf_hal_spec_usart_cases);
 
 #if !defined(VSF_TEST_HAL_SPEC_USART_LINK_ENABLE) || VSF_TEST_HAL_SPEC_USART_LINK_ENABLE
 static const vsf_spec_step_t __steps_usart_link_115200_duplex[] = {
     VSF_SPEC_STEP_INIT(115200u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_USART_IRQ_MASK_TX_CPL | VSF_USART_IRQ_MASK_RX_CPL | VSF_USART_IRQ_MASK_BREAK_ERR),
     VSF_SPEC_STEP_CUSTOM(1, 16),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_START_XFER(16, 2),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_USART_IRQ_MASK_RX_CPL),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_USART_IRQ_MASK_TX_CPL),
     VSF_SPEC_STEP_CUSTOM(7, 50),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_TX_CNT(16),
     VSF_SPEC_STEP_EXPECT_DATA(16),
     VSF_SPEC_STEP_DISABLE(),
@@ -565,31 +516,8 @@ static const vsf_spec_case_t __vsf_hal_spec_usart_link_cases[] = {
     { "usart_link_115200_duplex", __steps_usart_link_115200_duplex, (uint16_t)dimof(__steps_usart_link_115200_duplex) },
 };
 
-static void __vsf_test_hal_spec_usart_link_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
-const vsf_test_suite_t vsf_test_hal_spec_usart_link = {
-    .name       = "hal_spec_usart_link",
-    .tags       = "module,hal,spec,usart,link",
-    .cap_req    = "hal.usart.link",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_usart_link_cases),
-    .run_fn     = __vsf_test_hal_spec_usart_link_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_usart_link);
-
-static void __vsf_test_hal_spec_usart_link_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.usart.link", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_usart_link_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_usart_ops, dev, &__vsf_hal_spec_usart_link_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_usart_link, "hal_spec_usart_link", "module,hal,spec,usart,link", "hal.usart.link",
+                      vsf_test_hal_spec_usart_ops, __vsf_hal_spec_usart_link_cases);
 #endif
 
 #endif /* VSF_HAL_USE_USART == ENABLED */

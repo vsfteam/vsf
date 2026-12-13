@@ -37,8 +37,8 @@ static const vsf_board_flash_test_region_t __vsf_spec_zero_flash_region = { 0u, 
 
 #if VSF_HAL_USE_FLASH == ENABLED
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
-    VSF_SPEC_STEP_INIT(0),        VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_ENABLE(), VSF_SPEC_STEP_EXPECT_ERR(0),
-    VSF_SPEC_STEP_EXPECT_BUSY(0), VSF_SPEC_STEP_DISABLE(),     VSF_SPEC_STEP_FINI(),
+    VSF_SPEC_STEP_INIT(0),        VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_EXPECT_BUSY(0), VSF_SPEC_STEP_DISABLE(), VSF_SPEC_STEP_FINI(),
 };
 
 static const vsf_spec_step_t __steps_erase_write_read_roundtrip[] = {
@@ -47,15 +47,12 @@ static const vsf_spec_step_t __steps_erase_write_read_roundtrip[] = {
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK),
     VSF_SPEC_STEP_SET_PATTERN(0),
     VSF_SPEC_STEP_FLASH_ERASE_SECTOR(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_FLASH_IRQ_ERASE_MASK),
     VSF_SPEC_STEP_FLASH_WRITE_SYM(VSF_SPEC_LEN_MAX, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_FLASH_IRQ_WRITE_MASK),
     VSF_SPEC_STEP_FLASH_READ_SYM(VSF_SPEC_LEN_MAX, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, VSF_FLASH_IRQ_READ_MASK),
     VSF_SPEC_STEP_EXPECT_DATA_SYM(VSF_SPEC_LEN_MAX),
@@ -65,11 +62,8 @@ static const vsf_spec_step_t __steps_erase_write_read_roundtrip[] = {
 
 static const vsf_spec_step_t __steps_cap_preinit_and_idle_irq_clear[] = {
     VSF_SPEC_STEP_CUSTOM(98, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(99, VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_FINI(),
 };
 
@@ -334,9 +328,21 @@ static vsf_err_t __vsf_hal_spec_flash_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_DISABLE:
     case VSF_SPEC_OP_DISABLE_ONCE:
         return vsf_spec_map_fsm_rt((int32_t)vsf_flash_disable(dev));
-    case VSF_SPEC_OP_IRQ_ENABLE:
-        vsf_flash_irq_enable(dev, (vsf_flash_irq_mask_t)step->arg1);
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_flash_irq_mask_t m = (vsf_flash_irq_mask_t)step->arg1;
+        if (step->arg1 == 0u) {
+            vsf_flash_capability_t cap = vsf_flash_capability(dev);
+            m = (vsf_flash_irq_mask_t)(cap.irq_mask &
+                                       (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK));
+            if ((uint32_t)m == 0u) {
+                m = ((uint32_t)cap.irq_mask != 0u)
+                        ? cap.irq_mask
+                        : (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK | VSF_FLASH_IRQ_READ_MASK);
+            }
+        }
+        vsf_flash_irq_enable(dev, m);
         return VSF_ERR_NONE;
+    }
     case VSF_SPEC_OP_IRQ_DISABLE:
         vsf_flash_irq_disable(dev, (vsf_flash_irq_mask_t)step->arg1);
         return VSF_ERR_NONE;

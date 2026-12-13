@@ -335,6 +335,9 @@ static vsf_err_t __unit_exec_step(void *inst_ptr, vsf_spec_state_t *state, const
     case VSF_SPEC_OP_CUSTOM:
         dev->last_custom_arg0 = step->arg0;
         dev->last_custom_arg1 = step->arg1;
+        if (step->arg0 == 98u) {
+            return (vsf_err_t)step->arg1;
+        }
         if ((step->arg0 == 99u) && (dev->enable_calls == step->arg1)) {
             return VSF_ERR_BUSY;
         }
@@ -1704,6 +1707,79 @@ static void __test_expect_assert_trap_captures_and_fails_on_miss(void)
     assert(strstr(s_out_buf, "no_assert") != NULL);
 }
 
+static void __test_seq_caps_and_signed_expect_err(void)
+{
+    static const vsf_test_inst_t unit_inst = {
+        .cap_tag = "hal.unit_periph",
+        .name = "unit0",
+        .handle = &s_dev,
+    };
+
+    /* 1. Verify vt seq caps output and signed negative arg0/arg1 + EXPECT_ERR:-13:0 execution. */
+    static const vsf_spec_step_t pass_steps[] = {
+        VSF_SPEC_STEP_INIT(0u),
+        VSF_SPEC_STEP_RAW(VSF_SPEC_OP_CUSTOM, 0u, 0x12u, 34u),
+        VSF_SPEC_STEP_RAW(VSF_SPEC_OP_CUSTOM, 0u, 98u, (uint32_t)(int32_t)-13),
+        VSF_SPEC_STEP_RAW(VSF_SPEC_OP_EXPECT_ERR, 0u, (uint16_t)(int16_t)-13, 0u),
+        VSF_SPEC_STEP_RAW(VSF_SPEC_OP_CUSTOM, 0u, (uint16_t)(int16_t)-5, (uint32_t)(int32_t)-13),
+        VSF_SPEC_STEP_FINI(),
+    };
+    uint16_t pass_crc = vsf_spec_seq_calc_payload_crc16(pass_steps, (uint16_t)dimof(pass_steps), NULL, 0u);
+    static char expected_caps[96];
+    unsigned exp_trap = 0u;
+#ifdef VSF_TEST_CFG_ASSERT_TRAP
+    exp_trap = (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) ? 1u : 0u;
+#endif
+    snprintf(expected_caps, sizeof(expected_caps), "@VT SEQ_CAPS buf_size=%u max_steps=%u assert_trap=%u",
+             (unsigned)VSF_SPEC_BUF_SIZE, (unsigned)VSF_SPEC_SEQ_MAX_STEPS, exp_trap);
+
+    static char script_pass[1024];
+    snprintf(script_pass, sizeof(script_pass),
+             "vt seq caps\n"
+             "vt seq begin unit_periph unit0 6 0x%04X\n"
+             "vt seq add INIT:0:0 CUSTOM:0x12:34 CUSTOM:98:-13\n"
+             "vt seq add EXPECT_ERR:-13:0 CUSTOM:-5:-13 FINI:0:0\n"
+             "vt seq run\n",
+             (unsigned)pass_crc);
+
+    __unit_reset();
+    assert(vsf_test_register_inst(&s_engine, &unit_inst));
+    assert(vsf_spec_register_ops(&s_spec_runner, &s_unit_ops));
+    vsf_spec_seq_mount(&s_spec_seq, &s_engine, &s_spec_runner);
+    s_in_script = script_pass;
+    vsf_test_start(&s_engine);
+    assert(strstr(s_out_buf, expected_caps) != NULL);
+    assert(strstr(s_out_buf, "ERROR:") == NULL);
+    assert(strstr(s_out_buf, "@VT PASS suite=seq case=0") != NULL);
+    assert(s_dev.last_custom_arg0 == (uint32_t)(uint16_t)(int16_t)-5);
+    assert(s_dev.last_custom_arg1 == (uint32_t)(int32_t)-13);
+
+    /* 2. Verify EXPECT_ERR:-13:0 fails when actual last_err is 0, and out-of-range int16 arg0 is rejected. */
+    static const vsf_spec_step_t fail_steps[] = {
+        VSF_SPEC_STEP_INIT(0u),
+        VSF_SPEC_STEP_RAW(VSF_SPEC_OP_EXPECT_ERR, 0u, (uint16_t)(int16_t)-13, 0u),
+        VSF_SPEC_STEP_FINI(),
+    };
+    uint16_t fail_crc = vsf_spec_seq_calc_payload_crc16(fail_steps, (uint16_t)dimof(fail_steps), NULL, 0u);
+    static char script_fail[512];
+    snprintf(script_fail, sizeof(script_fail),
+             "vt seq begin unit_periph unit0 3 0x%04X\n"
+             "vt seq add CUSTOM:-32769:0\n"
+             "vt seq add INIT:0:0 EXPECT_ERR:-13:0 FINI:0:0\n"
+             "vt seq run\n",
+             (unsigned)fail_crc);
+
+    __unit_reset();
+    assert(vsf_test_register_inst(&s_engine, &unit_inst));
+    assert(vsf_spec_register_ops(&s_spec_runner, &s_unit_ops));
+    vsf_spec_seq_mount(&s_spec_seq, &s_engine, &s_spec_runner);
+    s_in_script = script_fail;
+    vsf_test_start(&s_engine);
+    assert(strstr(s_out_buf, "ERROR: seq invalid step token") != NULL);
+    assert(strstr(s_out_buf, "expect=-13 actual=0") != NULL);
+    assert(strstr(s_out_buf, "@VT FAIL suite=seq case=0") != NULL);
+}
+
 int main(void)
 {
     __test_double_wait_cb_and_rx_expect_pat();
@@ -1727,5 +1803,6 @@ int main(void)
     __test_sync_all_6_boundary_cases_and_cleanup();
     __test_guard_canary_detects_overrun_and_underrun();
     __test_expect_assert_trap_captures_and_fails_on_miss();
+    __test_seq_caps_and_signed_expect_err();
     return 0;
 }

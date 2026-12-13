@@ -709,7 +709,6 @@ const vsf_test_suite_t vsf_test_fuzz_replay = {
     .setup         = NULL,
     .run_fn        = __vsf_test_fuzz_replay_run,
     .teardown      = NULL,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_fuzz_replay);
 

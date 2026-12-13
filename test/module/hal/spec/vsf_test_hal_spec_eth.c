@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_eth_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -44,7 +39,6 @@ static const vsf_spec_step_t __steps_frame_tx_rx_and_irq_isolation[] = {
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_ETH_IRQ_MASK_RX_AVAILABLE | VSF_ETH_IRQ_MASK_TX_COMPLETE),
     VSF_SPEC_STEP_START_XFER(32, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),
@@ -87,7 +81,21 @@ static vsf_err_t __vsf_hal_spec_eth_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_ENABLE: return vsf_spec_map_fsm_rt((int32_t)vsf_eth_enable(dev));
     case VSF_SPEC_OP_DISABLE:
     case VSF_SPEC_OP_DISABLE_ONCE: return vsf_spec_map_fsm_rt((int32_t)vsf_eth_disable(dev));
-    case VSF_SPEC_OP_IRQ_ENABLE: vsf_eth_irq_enable(dev, (vsf_eth_irq_mask_t)step->arg1); return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_eth_irq_mask_t m = (vsf_eth_irq_mask_t)step->arg1;
+        if (step->arg1 == 0u) {
+            vsf_eth_capability_t cap = vsf_eth_capability(dev);
+            m = (vsf_eth_irq_mask_t)(cap.support_irq_mask &
+                                     (VSF_ETH_IRQ_MASK_RX_AVAILABLE | VSF_ETH_IRQ_MASK_TX_COMPLETE));
+            if ((uint32_t)m == 0u) {
+                m = ((uint32_t)cap.support_irq_mask != 0u)
+                        ? cap.support_irq_mask
+                        : (VSF_ETH_IRQ_MASK_RX_AVAILABLE | VSF_ETH_IRQ_MASK_TX_COMPLETE);
+            }
+        }
+        vsf_eth_irq_enable(dev, m);
+        return VSF_ERR_NONE;
+    }
     case VSF_SPEC_OP_IRQ_DISABLE: vsf_eth_irq_disable(dev, (vsf_eth_irq_mask_t)step->arg1); return VSF_ERR_NONE;
     case VSF_SPEC_OP_START_XFER: state->tx_len = step->arg0;
         vsf_eth_send_buf_desc_t desc = { .payload = state->tx_buf, .len = step->arg0 };
@@ -104,28 +112,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_eth_ops = {
     .exec_step     = __vsf_hal_spec_eth_exec,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_eth = {
-    .name       = "hal_spec_eth",
-    .tags       = "module,hal,spec,eth",
-    .cap_req    = "hal.eth",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_eth_cases),
-    .run_fn     = __vsf_test_hal_spec_eth_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_eth);
-
-static void __vsf_test_hal_spec_eth_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.eth", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_eth_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_eth_ops, dev, &__vsf_hal_spec_eth_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_eth, "hal_spec_eth", "module,hal,spec,eth", "hal.eth",
+                      vsf_test_hal_spec_eth_ops, __vsf_hal_spec_eth_cases);
 
 #endif /* VSF_HAL_USE_ETH == ENABLED */

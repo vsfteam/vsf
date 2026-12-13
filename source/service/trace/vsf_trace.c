@@ -388,6 +388,10 @@ void vsf_trace_dump_stack(void)
 
 void vsf_trace_assert(const char *expr, const char *file, int line, const char *func)
 {
+#if (VSF_USE_TEST == ENABLED) && (VSF_TEST_CFG_ASSERT_TRAP == ENABLED)
+    extern bool vsf_test_on_assert_fail(const char *file, uint32_t line, const char *expr);
+    (void)vsf_test_on_assert_fail(file, (uint32_t)line, expr);
+#endif
     vsf_trace_error("%s:%d %s -- assertion failed on %s" VSF_TRACE_CFG_LINEEND,
                     NULL == file ? "?" : file, line,
                     NULL == func ? "?" : func,

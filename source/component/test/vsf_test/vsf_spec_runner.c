@@ -654,6 +654,9 @@ static void __vsf_spec_exec_single_step(vsf_spec_runner_t *runner, vsf_test_ctx_
         return;
     }
 
+    bool next_is_expect_err = ((idx + 1u) < spec_case->step_count) &&
+                              (spec_case->steps[idx + 1u].op == (uint8_t)VSF_SPEC_OP_EXPECT_ERR);
+
     switch (step.op) {
     case VSF_SPEC_OP_LOOP_BEGIN:
         loop->in_loop = true;
@@ -742,9 +745,11 @@ static void __vsf_spec_exec_single_step(vsf_spec_runner_t *runner, vsf_test_ctx_
     case VSF_SPEC_OP_EXPECT_CB_CNT:
         __vsf_spec_assert_eq(ctx, ops, spec_case, idx, &step, (int32_t)step.arg0, (int32_t)state->cb_cnt);
         return;
-    case VSF_SPEC_OP_EXPECT_ERR:
-        __vsf_spec_assert_eq(ctx, ops, spec_case, idx, &step, (int32_t)step.arg1, (int32_t)state->last_err);
+    case VSF_SPEC_OP_EXPECT_ERR: {
+        int32_t expect_err = (step.arg1 != 0u) ? (int32_t)step.arg1 : (int32_t)(int16_t)step.arg0;
+        __vsf_spec_assert_eq(ctx, ops, spec_case, idx, &step, expect_err, (int32_t)state->last_err);
         return;
+    }
     case VSF_SPEC_OP_EXPECT_TX_CNT: {
         if (ops->sync_xfer_cnt != NULL) {
             ops->sync_xfer_cnt(inst_ptr, state);
@@ -780,6 +785,9 @@ static void __vsf_spec_exec_single_step(vsf_spec_runner_t *runner, vsf_test_ctx_
     case VSF_SPEC_OP_FLASH_WRITE:
     case VSF_SPEC_OP_FLASH_READ:
         __vsf_spec_exec_start_op(ctx, ops, inst_ptr, state, &step);
+        if (((ctx == NULL) || !ctx->finished) && !next_is_expect_err) {
+            __vsf_spec_assert_eq(ctx, ops, spec_case, idx, &step, (int32_t)VSF_ERR_NONE, (int32_t)state->last_err);
+        }
         return;
     default:
         break;
@@ -805,6 +813,11 @@ static void __vsf_spec_exec_single_step(vsf_spec_runner_t *runner, vsf_test_ctx_
         } else if (step.op == (uint8_t)VSF_SPEC_OP_CANCEL) {
             state->xfer_active = 0u;
         }
+    }
+    if (!next_is_expect_err &&
+        ((step.op == (uint8_t)VSF_SPEC_OP_INIT) || (step.op == (uint8_t)VSF_SPEC_OP_CANCEL) ||
+         (step.op == (uint8_t)VSF_SPEC_OP_CUSTOM))) {
+        __vsf_spec_assert_eq(ctx, ops, spec_case, idx, &step, (int32_t)VSF_ERR_NONE, (int32_t)state->last_err);
     }
 }
 
@@ -923,6 +936,31 @@ void vsf_spec_run_case(vsf_spec_runner_t *runner, vsf_test_ctx_t *ctx, const vsf
         longjmp(*saved_jmp, 1);
     }
 #endif
+}
+
+void vsf_spec_suite_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
+{
+    VSF_UNUSED_PARAM(kv);
+    const vsf_spec_suite_desc_t *desc = (const vsf_spec_suite_desc_t *)(
+        (runner != NULL) ? ((runner->user_data != NULL) ? runner->user_data : runner->params) : NULL);
+    VSF_TEST_ASSERT_CTX(runner, desc != NULL);
+    VSF_TEST_ASSERT_CTX(runner, desc->ops != NULL);
+    VSF_TEST_ASSERT_CTX(runner, desc->cases != NULL);
+    if ((runner == NULL) || runner->finished) {
+        return;
+    }
+
+    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
+    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL)) ? vt_inst->handle
+                                                                 : vsf_spec_find_inst(runner, desc->cap_tag, 0u);
+    if (dev == NULL) {
+        return;
+    }
+    VSF_TEST_ASSERT_CTX(runner, case_idx < desc->case_count);
+    if (runner->finished) {
+        return;
+    }
+    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, desc->ops, dev, &desc->cases[case_idx]);
 }
 
 #endif /* VSF_USE_TEST == ENABLED && VSF_TEST_CFG_SPEC_RUNNER == ENABLED */

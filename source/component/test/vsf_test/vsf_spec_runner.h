@@ -167,6 +167,25 @@ extern "C" {
 #define VSF_SPEC_STEP_WAIT_PEER(_line_id, _timeout_ms) \
     VSF_SPEC_STEP_RAW(VSF_SPEC_OP_WAIT_PEER, 0u, (uint16_t)(_line_id), (uint32_t)(_timeout_ms))
 
+#define VSF_SPEC_SUITE_DEFINE(_sym, _name, _tags, _cap, _ops, _cases) \
+    static const vsf_spec_suite_desc_t __##_sym##_desc = {            \
+        .ops        = &(_ops),                                        \
+        .cases      = (_cases),                                       \
+        .case_count = (uint16_t)dimof(_cases),                        \
+        .cap_tag    = (_cap),                                         \
+    };                                                                \
+    const vsf_test_suite_t _sym = {                                   \
+        .name          = (_name),                                     \
+        .tags          = (_tags),                                     \
+        .cap_req       = (_cap),                                      \
+        .exec_mode     = VSF_TEST_EXEC_SYNC,                          \
+        .case_count    = (uint16_t)dimof(_cases),                     \
+        .params_stride = 0u,                                          \
+        .params_table  = &__##_sym##_desc,                            \
+        .run_fn        = vsf_spec_suite_run,                          \
+    };                                                                \
+    VSF_TEST_SUITE_REGISTER(_sym)
+
 /*============================ TYPES =========================================*/
 
 typedef enum vsf_spec_op_t {
@@ -315,6 +334,13 @@ typedef struct vsf_spec_ops_t {
     void (*sync_xfer_cnt)(void *inst_ptr, vsf_spec_state_t *state);
 } vsf_spec_ops_t;
 
+typedef struct vsf_spec_suite_desc_t {
+    const vsf_spec_ops_t *ops;
+    const vsf_spec_case_t *cases;
+    uint16_t case_count;
+    const char *cap_tag;
+} vsf_spec_suite_desc_t;
+
 typedef void (*vsf_spec_sim_hook_t)(const char *periph_name, void *inst_ptr, uint32_t event_type);
 typedef void (*vsf_spec_peer_fn_t)(vsf_test_ctx_t *ctx, const vsf_spec_ops_t *ops, const vsf_spec_case_t *spec_case,
                                    uint16_t step_idx, vsf_spec_state_t *state, const vsf_spec_resolved_step_t *step,
@@ -365,6 +391,7 @@ extern bool vsf_spec_resolve_step(const vsf_spec_step_t *step, const uint32_t *p
                                   vsf_spec_state_t *state, vsf_spec_resolved_step_t *out);
 extern void vsf_spec_run_case(vsf_spec_runner_t *runner, vsf_test_ctx_t *ctx, const vsf_spec_ops_t *ops, void *inst_ptr,
                               const vsf_spec_case_t *spec_case);
+extern void vsf_spec_suite_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
 extern void vsf_spec_on_irq(vsf_spec_state_t *state, uint32_t event_mask, bool clear_busy);
 
 extern bool vsf_spec_is_pool_locked(const vsf_spec_runner_t *runner);

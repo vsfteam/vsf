@@ -39,7 +39,6 @@ const vsf_test_suite_t vsf_test_flash_boundary = {
     .timeout_ms    = VSF_TEST_FLASH_BOUNDARY_SUITE_TIMEOUT_MS,
     .params_table  = __vsf_test_flash_boundary_params,
     .run_fn        = vsf_test_flash_boundary_run,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_flash_boundary);
 

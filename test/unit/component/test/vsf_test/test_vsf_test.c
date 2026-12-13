@@ -386,7 +386,6 @@ static const vsf_test_suite_t s_usart_tx_suite = {
     .setup = __usart_setup,
     .run_fn = __usart_kv_run,
     .teardown = __usart_teardown,
-    .needs_ready = 1u,
 };
 
 static void __assert_suite_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
@@ -478,7 +477,6 @@ static void __test_suite_config_and_kv_merge(void)
     assert(s_last_baud == 2000000L);
     assert(strcmp(s_last_mode, "8n1") == 0);
     assert(s_last_custom_mode == 0x55L);
-    assert(strstr(s_default_env.out_buf, "@VT READY_IO suite=usart_tx case=1") != NULL);
     assert(strstr(s_default_env.out_buf, "@VT STEP suite=usart_tx case=1 name=kv_parsed baud=2000000") != NULL);
     assert(strstr(s_default_env.out_buf, "@VT METRIC suite=usart_tx case=1 key=baud val=2000000") != NULL);
 

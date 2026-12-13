@@ -39,7 +39,6 @@ const vsf_test_suite_t vsf_test_flash_erase_program_read = {
     .timeout_ms    = VSF_TEST_FLASH_ERASE_PROGRAM_READ_SUITE_TIMEOUT_MS,
     .params_table  = __vsf_test_flash_epr_params,
     .run_fn        = vsf_test_flash_erase_program_read_run,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_flash_erase_program_read);
 
