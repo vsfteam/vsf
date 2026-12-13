@@ -86,28 +86,13 @@ endif()
 enable_testing()
 include("${VSF_ROOT}/test/cmake/vsf_test_helpers.cmake")
 
-set(_perf_engine_sources ${VSF_TEST_ENGINE_SOURCES})
-if(EXISTS "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_perf.c")
-    list(APPEND _perf_engine_sources "${VSF_ROOT}/source/component/test/vsf_test/vsf_test_perf.c")
-endif()
-
-add_executable(test_crypto_perf_host
-    "${CMAKE_CURRENT_LIST_DIR}/vsf_test_crypto_host_main.c"
-    ${_crypto_perf_suite_sources}
-    ${_crypto_perf_mbedtls_sources}
-    ${_perf_engine_sources}
+vsf_add_host_suite_exe(test_crypto_perf_host
+    TEST_NAME crypto_perf
+    CFG_PROFILE standalone
+    SOURCES
+        ${_crypto_perf_suite_sources}
+        ${_crypto_perf_mbedtls_sources}
+    INCLUDE_DIRS ${_crypto_perf_include_dirs}
+    DEFINITIONS VSF_TEST_CFG_STANDALONE=1 ${_crypto_perf_defs}
+    LABELS module component crypto perf
 )
-
-set(_host_extra_opts "")
-if(NOT VSF_HAL_TEST_SANITIZERS AND NOT CMAKE_BUILD_TYPE AND NOT MSVC)
-    list(APPEND _host_extra_opts -O2)
-endif()
-
-vsf_configure_host_test(test_crypto_perf_host
-    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/host" ${_crypto_perf_include_dirs}
-    DEFINITIONS VSF_TEST_CFG_STANDALONE=1 VSF_TEST_CFG_NO_SECTION_SCAN=1 ${_crypto_perf_defs}
-    EXTRA_COMPILE_OPTIONS ${_host_extra_opts}
-)
-
-add_test(NAME crypto_perf COMMAND test_crypto_perf_host --run "*")
-set_tests_properties(crypto_perf PROPERTIES TIMEOUT 60 LABELS "module;component;crypto;perf")

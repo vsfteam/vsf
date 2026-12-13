@@ -22,37 +22,26 @@ else()
 
     set(_fuzz_defs
         VSF_TEST_CFG_STANDALONE=1
-        VSF_TEST_CFG_NO_SECTION_SCAN=1
         VSF_USE_TEST=1
     )
     set(_fuzz_extra_compile "")
     set(_fuzz_extra_link "")
+    set(_fuzz_test_args TEST_NAME fuzz_replay TIMEOUT 30 LABELS module component fuzz)
     if(VSF_FUZZ_LIBFUZZER AND CMAKE_C_COMPILER_ID MATCHES "Clang")
         list(APPEND _fuzz_defs VSF_FUZZ_LIBFUZZER=1)
         list(APPEND _fuzz_extra_compile -fsanitize=fuzzer)
         list(APPEND _fuzz_extra_link -fsanitize=fuzzer)
+        set(_fuzz_test_args "")
     endif()
 
-    add_executable(test_fuzz_replay_host
-        "${CMAKE_CURRENT_LIST_DIR}/fuzz_replay_host_main.c"
-        "${CMAKE_CURRENT_LIST_DIR}/vsf_test_fuzz_replay.c"
-        ${VSF_TEST_ENGINE_SOURCES}
+    vsf_add_host_suite_exe(test_fuzz_replay_host
+        ${_fuzz_test_args}
+        CFG_PROFILE standalone
+        NO_DEFAULT_O2
+        SOURCES "${CMAKE_CURRENT_LIST_DIR}/vsf_test_fuzz_replay.c"
+        INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}"
+        DEFINITIONS ${_fuzz_defs}
+        EXTRA_COMPILE_OPTIONS ${_fuzz_extra_compile}
+        EXTRA_LINK_OPTIONS ${_fuzz_extra_link}
     )
-
-    vsf_configure_host_test(test_fuzz_replay_host
-        INCLUDE_DIRS
-            "${CMAKE_CURRENT_LIST_DIR}/host"
-            "${CMAKE_CURRENT_LIST_DIR}"
-        DEFINITIONS
-            ${_fuzz_defs}
-        EXTRA_COMPILE_OPTIONS
-            ${_fuzz_extra_compile}
-        EXTRA_LINK_OPTIONS
-            ${_fuzz_extra_link}
-    )
-
-    if(NOT VSF_FUZZ_LIBFUZZER)
-        add_test(NAME fuzz_replay COMMAND test_fuzz_replay_host --run "*")
-        set_tests_properties(fuzz_replay PROPERTIES TIMEOUT 30 LABELS "module;component;fuzz")
-    endif()
 endif()
