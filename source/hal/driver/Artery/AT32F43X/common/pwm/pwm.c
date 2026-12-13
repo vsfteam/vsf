@@ -110,6 +110,7 @@ vsf_err_t VSF_MCONNECT(VSF_PWM_CFG_IMP_PREFIX, _pwm_init)(
         div = 1U;
     }
     if ((div - 1U) > __VSF_HW_PWM_MAX_DIV) {
+        vsf_hw_peripheral_disable(pwm_ptr->hw.en);
         return VSF_ERR_INVALID_PARAMETER;
     }
 
@@ -133,11 +134,13 @@ vsf_err_t VSF_MCONNECT(VSF_PWM_CFG_IMP_PREFIX, _pwm_init)(
     pwm_ptr->irq.isr = cfg_ptr->isr;
     pwm_ptr->irq.mask = 0;
 
+    NVIC_ClearPendingIRQ(pwm_ptr->hw.irqn);
     if (cfg_ptr->isr.handler_fn != NULL) {
         NVIC_SetPriority(pwm_ptr->hw.irqn, (uint32_t)cfg_ptr->isr.prio);
         NVIC_EnableIRQ(pwm_ptr->hw.irqn);
     } else {
         NVIC_DisableIRQ(pwm_ptr->hw.irqn);
+    NVIC_ClearPendingIRQ(pwm_ptr->hw.irqn);
     }
 
     return VSF_ERR_NONE;
@@ -150,6 +153,7 @@ void VSF_MCONNECT(VSF_PWM_CFG_IMP_PREFIX, _pwm_fini)(
 
     tmr_type *reg = pwm_ptr->hw.reg;
     NVIC_DisableIRQ(pwm_ptr->hw.irqn);
+    NVIC_ClearPendingIRQ(pwm_ptr->hw.irqn);
     reg->ctrl1 &= ~__VSF_HW_PWM_CTRL1_TMREN_BIT;
     reg->cctrl = 0U;
     reg->iden = 0U;
@@ -219,6 +223,9 @@ vsf_err_t VSF_MCONNECT(VSF_PWM_CFG_IMP_PREFIX, _pwm_set)(
 
     tmr_type *reg = pwm_ptr->hw.reg;
     reg->pr = period - 1U;
+    if (reg->cval >= period) {
+        reg->cval = 0U;
+    }
 
     volatile uint32_t *cc_regs[4] = { &reg->c1dt, &reg->c2dt, &reg->c3dt, &reg->c4dt };
     *cc_regs[channel] = pulse;

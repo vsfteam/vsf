@@ -524,7 +524,8 @@ vsf_i2c_irq_mask_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_irq_clear)(
     vsf_i2c_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(NULL != i2c_ptr);
-    return irq_mask;
+    VSF_UNUSED_PARAM(irq_mask);
+    return 0;
 }
 
 vsf_i2c_status_t VSF_MCONNECT(VSF_I2C_CFG_IMP_PREFIX, _i2c_status)(

@@ -84,7 +84,9 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_init)(
 
     flash_ptr->partition = part;
     flash_ptr->cfg = *cfg_ptr;
+    flash_ptr->is_enabled = false;
     flash_ptr->is_busy = false;
+    flash_ptr->irq_mask = 0;
     return VSF_ERR_NONE;
 }
 
@@ -94,6 +96,7 @@ void VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_fini)(
     VSF_HAL_ASSERT(NULL != flash_ptr);
     flash_ptr->is_enabled = false;
     flash_ptr->is_busy = false;
+    flash_ptr->irq_mask = 0;
     flash_ptr->partition = NULL;
 }
 
@@ -147,7 +150,8 @@ vsf_flash_irq_mask_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_irq_clear)(
     vsf_flash_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(NULL != flash_ptr);
-    return irq_mask;
+    VSF_UNUSED_PARAM(irq_mask);
+    return 0;
 }
 
 vsf_flash_status_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_status)(
@@ -225,6 +229,10 @@ vsf_flash_capability_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_capability)
 ) {
     VSF_HAL_ASSERT(NULL != flash_ptr);
     const esp_partition_t *part = flash_ptr->partition;
+    if (part == NULL) {
+        const char *label = (flash_ptr->partition_label != NULL) ? flash_ptr->partition_label : VSF_HW_FLASH0_PARTITION_LABEL;
+        part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
+    }
     return (vsf_flash_capability_t) {
         .irq_mask                   = VSF_FLASH_IRQ_ALL_BITS_MASK,
         .base_address               = (part != NULL) ? part->address : 0U,

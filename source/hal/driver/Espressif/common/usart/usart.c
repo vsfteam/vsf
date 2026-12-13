@@ -326,6 +326,7 @@ void VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_fini)(
     usart_ptr->state.is_enabled = false;
     usart_ptr->rx.active = false;
     usart_ptr->tx.active = false;
+    usart_ptr->irq_mask = 0;
 
     if (usart_ptr->worker.task_handle != NULL) {
         uart_event_t wake = { .type = UART_EVENT_MAX, .size = 0 };
@@ -392,7 +393,8 @@ vsf_usart_irq_mask_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_irq_clear)(
     vsf_usart_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(NULL != usart_ptr);
-    return irq_mask;
+    VSF_UNUSED_PARAM(irq_mask);
+    return 0;
 }
 
 vsf_usart_status_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_status)(

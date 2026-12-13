@@ -105,6 +105,7 @@ vsf_err_t VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_init)(
         }
         exti_ptr->isr_service_installed = true;
     }
+    exti_ptr->status_mask = 0;
     return VSF_ERR_NONE;
 }
 
@@ -124,6 +125,7 @@ void VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_fini)(
         }
         exti_ptr->enable_mask &= ~bit;
     }
+    exti_ptr->status_mask = 0;
 }
 
 vsf_err_t VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_config_channels)(
