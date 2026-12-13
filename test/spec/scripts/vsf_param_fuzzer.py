@@ -109,10 +109,28 @@ def generate_equiv_lengths(
     max_len: int = 252,
 ) -> List[int]:
     """Derive hardware boundary lengths from capability parameters (no magic constants)."""
-    raw = {1, 2}
-    for base in (align, fifo, fifo // 2 if fifo >= 4 else 0, fifo * 2, burst, burst * 2):
+    raw = {1, 2, 3}
+    for base in (align, 8, fifo, fifo // 2 if fifo >= 4 else 0, fifo * 2, burst, burst * 2):
         if base > 0:
             raw.update((base - 1, base, base + 1))
+    if max_len > 0:
+        raw.update((max_len - 1, max_len))
+    return sorted(v for v in raw if 1 <= v <= max_len)
+
+
+def generate_dense_sparse_lengths(
+    dense_n: int = 65,
+    max_len: int = 4097,
+) -> List[int]:
+    """Exhaustive 1..dense_n (covering 1/2/3, 7/8/9, 15/16/17, 31/32/33, 63/64/65)
+    followed by sparse 2^k +/- 1 up to max_len."""
+    dense_cap = min(dense_n, max_len)
+    raw = set(range(1, dense_cap + 1))
+    p = 1
+    while p <= max_len * 2:
+        if p > dense_cap:
+            raw.update((p - 1, p, p + 1))
+        p <<= 1
     if max_len > 0:
         raw.update((max_len - 1, max_len))
     return sorted(v for v in raw if 1 <= v <= max_len)
@@ -226,6 +244,104 @@ def build_usart_seq(lengths: Sequence[int], is_mock: bool = True, irq_tx_cpl_mas
     return steps
 
 
+def build_i2c_seq(lengths: Sequence[int], is_mock: bool = True) -> List[SpecStep]:
+    """Build a valid I2C Master RX vt seq covering 1B/2B/>=3B + FIFO boundary lengths."""
+    steps: List[SpecStep] = [
+        SpecStep("INIT", 0, 100000),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("ENABLE", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, 0),
+    ]
+    max_l = max(lengths) if lengths else 33
+    steps.extend([
+        SpecStep("START_XFER", max_l, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+    ])
+    if is_mock:
+        steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+    steps.extend([
+        SpecStep("WAIT_CB", 200, 0),
+        SpecStep("EXPECT_BUSY", 0, 0),
+    ])
+    for length in lengths:
+        steps.append(SpecStep("START_XFER", length, 1))
+        steps.append(SpecStep("EXPECT_ERR", 0, 0))
+        if is_mock:
+            steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+        steps.append(SpecStep("WAIT_CB", 200, 0))
+        steps.append(SpecStep("EXPECT_DATA", length, 0))
+        steps.append(SpecStep("EXPECT_BUSY", 0, 0))
+    steps.append(SpecStep("DISABLE", 0, 0))
+    steps.append(SpecStep("FINI", 0, 0))
+    return steps
+
+
+def parse_cov_bitmap(output: str) -> int:
+    """OR-accumulate all 64-bit state-transition coverage bitmaps reported by @VT METRIC."""
+    acc = 0
+    for m in re.finditer(r"key=cov_bitmap\s+val=0x([0-9a-fA-F]+)", output):
+        acc |= int(m.group(1), 16)
+    return acc
+
+
+def run_cov_guided_fuzz(
+    binary_path: str,
+    domain: str,
+    inst: str,
+    rounds: int = 8,
+    seed: int = 0x20261213,
+) -> Tuple[bool, int, int]:
+    """Coverage-guided greybox fuzzing loop (Mini-AFL) over vt seq."""
+    rng = random.Random(seed)
+    corpus: List[List[Tuple[int, int]]] = [
+        [(1, 0), (7, 1)],
+        [(15, 2), (16, 3), (17, 1)],
+        [(31, 0), (32, 1), (33, 2)],
+    ]
+    global_cov = 0
+    interesting = 0
+
+    for r in range(rounds):
+        base = list(corpus[r % len(corpus)])
+        if r >= len(corpus):
+            # Mutate length +/- 1 or jump to FIFO boundary, toggle unaligned offset
+            idx = rng.randrange(len(base))
+            l, off = base[idx]
+            mut_kind = rng.randint(0, 2)
+            if mut_kind == 0:
+                l = max(1, min(252, l + rng.choice((-1, 1))))
+            elif mut_kind == 1:
+                l = rng.choice((1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65))
+            else:
+                off = (off + rng.randint(1, 3)) & 3
+            base[idx] = (l, off)
+        steps = build_spi_seq(base, is_mock=True) if domain == "spi" else build_dma_seq(base, is_mock=True)
+        # On odd rounds after warm-up, exercise CANCEL transition edge too
+        if domain == "spi" and (r % 3 == 2):
+            steps = [
+                SpecStep("INIT", 0, 0),
+                SpecStep("ENABLE", 0, 0),
+                SpecStep("IRQ_ENABLE", 0, 1),
+                SpecStep("START_XFER", base[0][0], 0),
+                SpecStep("CANCEL", 0, 0),
+                SpecStep("EXPECT_ERR", 0, 0),
+                SpecStep("EXPECT_BUSY", 0, 0),
+                SpecStep("DISABLE", 0, 0),
+                SpecStep("FINI", 0, 0),
+            ]
+        cmds = format_vt_seq_commands(domain, inst, steps)
+        ok, out = run_vt_seq_on_binary(binary_path, cmds)
+        if not ok:
+            return False, global_cov.bit_count(), interesting
+        cov = parse_cov_bitmap(out)
+        if (cov & ~global_cov) != 0:
+            global_cov |= cov
+            corpus.append(base)
+            interesting += 1
+    return True, global_cov.bit_count(), interesting
+
+
 def format_vt_seq_commands(
     domain: str,
     inst: str,
@@ -316,11 +432,16 @@ def chunk_list(seq: Sequence, size: int) -> List[List]:
 
 
 def run_self_test(binary_path: Optional[str]) -> int:
-    print("[self-test] 1. Capability-derived equivalence lengths...")
+    print("[self-test] 1. Dense [1..65] + Sparse 2^k+/-1 & Capability-derived equivalence lengths...")
     lens = generate_equiv_lengths(align=4, fifo=16, burst=32, max_len=252)
-    for must_have in (1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 251, 252):
+    for must_have in (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 251, 252):
         assert must_have in lens, f"missing boundary length {must_have} in {lens}"
-    print(f"  OK: generated {len(lens)} boundary lengths: {lens}")
+    ds_lens = generate_dense_sparse_lengths(dense_n=65, max_len=4097)
+    for i in range(1, 66):
+        assert i in ds_lens, f"missing dense length {i}"
+    for sp in (127, 128, 129, 255, 256, 257, 511, 512, 513, 1023, 1024, 1025, 4095, 4096, 4097):
+        assert sp in ds_lens, f"missing sparse length {sp}"
+    print(f"  OK: equiv={len(lens)}, dense[1..65]+sparse[..4097]={len(ds_lens)} lengths")
 
     print("[self-test] 2. Pairwise (t=2) covering array...")
     factors = [
@@ -372,15 +493,28 @@ def run_self_test(binary_path: Optional[str]) -> int:
         assert ok, f"DMA vt seq sweep failed:\n{out}"
         print(f"  OK: DMA vt seq sweep ({len(dma_transfers)} boundary+unaligned transfers) PASS")
 
-        # Seeded random-walk sweep (16 random lengths in 1..252 with random offsets 0..3)
-        rw_transfers = [(rng.randint(1, 252), rng.randint(0, 3)) for _ in range(16)]
-        rw_cmds: List[str] = []
-        for batch in chunk_list(rw_transfers, 8):
+        # SPI dense 1..65 exhaustive sweep + unaligned offsets
+        dense_spi = [(l, l % 4) for l in range(1, 66)]
+        dense_cmds: List[str] = []
+        for batch in chunk_list(dense_spi, 12):
             steps = build_spi_seq(batch, is_mock=True)
-            rw_cmds.extend(format_vt_seq_commands("spi", "spi0", steps, kv_args=("mode=3",)))
-        ok, out = run_vt_seq_on_binary(binary_path, rw_cmds)
-        assert ok, f"SPI seeded random-walk failed:\n{out}"
-        print("  OK: SPI seeded random-walk (16 random lengths 1..252 + unaligned offsets 0..3) PASS")
+            dense_cmds.extend(format_vt_seq_commands("spi", "spi0", steps, kv_args=("mode=0",)))
+        ok, out = run_vt_seq_on_binary(binary_path, dense_cmds)
+        assert ok, f"SPI dense 1..65 vt seq sweep failed:\n{out}"
+        print("  OK: SPI exhaustive dense 1..65B (+ unaligned offsets 0..3) PASS")
+
+        # I2C 1B/2B/>=3B + FIFO boundary Master RX sweep
+        i2c_lens = [1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33]
+        i2c_steps = build_i2c_seq(i2c_lens, is_mock=True)
+        i2c_cmds = format_vt_seq_commands("i2c", "i2c0", i2c_steps)
+        ok, out = run_vt_seq_on_binary(binary_path, i2c_cmds)
+        assert ok, f"I2C 1/2/3/FIFO vt seq sweep failed:\n{out}"
+        print(f"  OK: I2C Master RX boundary sweep ({i2c_lens}) PASS")
+
+        # Coverage-guided greybox fuzzing (Mini-AFL)
+        ok, edge_cnt, interesting = run_cov_guided_fuzz(binary_path, "spi", "spi0", rounds=8)
+        assert ok and edge_cnt > 0, f"coverage-guided fuzz failed: ok={ok} edges={edge_cnt}"
+        print(f"  OK: coverage-guided greybox fuzzing PASS (edges={edge_cnt}, interesting_seeds={interesting})")
 
     print("[self-test] ALL PASSED")
     return 0
@@ -390,7 +524,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="VSF HAL Host-Driven Parameter & Random-Walk vt seq Fuzzer")
     ap.add_argument("--self-test", action="store_true", help="Run built-in unit & live vt seq self-tests")
     ap.add_argument("--bin", default=None, help="Path to test_hal_spec_all binary for live --shell execution")
-    ap.add_argument("--domain", choices=("spi", "dma", "usart"), default="spi")
+    ap.add_argument("--domain", choices=("spi", "dma", "usart", "i2c"), default="spi")
     ap.add_argument("--inst", default="spi0")
     ap.add_argument("--align", type=int, default=4)
     ap.add_argument("--fifo", type=int, default=16)

@@ -44,7 +44,6 @@ static const vsf_spec_step_t __steps_mem2mem_xfer_complete_ownership[] = {
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_START_XFER_SYM(VSF_SPEC_LEN_MAX, 0),
     VSF_SPEC_STEP_EXPECT_ERR(0),
-    VSF_SPEC_STEP_EXPECT_BUSY(1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),

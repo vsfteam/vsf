@@ -287,6 +287,7 @@ typedef struct vsf_spec_state_t {
     uint32_t wait_ms;
     uint32_t irq_mask_enabled;
     uint64_t armed_ts_us;
+    uint64_t cov_bitmap;
     vsf_test_ctx_t *runner;
     vsf_spec_runner_t *spec_runner;
     volatile uint8_t busy;
