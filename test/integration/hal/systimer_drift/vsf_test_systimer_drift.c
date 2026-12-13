@@ -480,14 +480,15 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
 
     uint32_t rng = 0x13572468u;
     uint32_t rearms = 0u;
+    uint32_t add_fail = 0u;
     uint32_t ops_per_ms = (__SYSTIMER_DRIFT_REARM_TARGET + (uint32_t)win_ms - 1u) / (uint32_t)win_ms;
     if (ops_per_ms == 0u) {
         ops_per_ms = 1u;
     }
 
     uint64_t ref_now = ref_start;
-    while (rearms < __SYSTIMER_DRIFT_REARM_TARGET) {
-        for (uint32_t k = 0u; (k < ops_per_ms) && (rearms < __SYSTIMER_DRIFT_REARM_TARGET); k++) {
+    while ((rearms + add_fail) < __SYSTIMER_DRIFT_REARM_TARGET) {
+        for (uint32_t k = 0u; (k < ops_per_ms) && ((rearms + add_fail) < __SYSTIMER_DRIFT_REARM_TARGET); k++) {
             uint32_t delay_us = 1000u;
             if (tickless_mode) {
                 uint32_t r = __systimer_prng_next(&rng);
@@ -499,9 +500,12 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
             cb.armed = true;
             if (vsf_callback_timer_add_us(&cb.timer, delay_us) == VSF_ERR_NONE) {
                 vsf_test_rt_liveness_accept(&obs->liveness);
+                rearms++;
+            } else {
+                cb.armed = false;
+                add_fail++;
             }
-            rearms++;
-            if ((rearms % 128u) == 0u) {
+            if (((rearms + add_fail) % 128u) == 0u) {
                 vsf_test_rt_trace_push(&obs->trace, clk.ref_time_us(clk.ctx), rearms,
                                        __SYSTIMER_DRIFT_EVT_CHECKPOINT, __SYSTIMER_DRIFT_CTX_MAIN, 0u);
             }
@@ -509,6 +513,24 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
         vsf_test_delay_ms_ctx(ctx->engine, 1u);
         ref_now = clk.ref_time_us(clk.ctx);
         vsf_test_rt_liveness_poll(&obs->liveness, ref_now);
+    }
+
+    /* Verify at least one real callback delivery completes before teardown */
+    uint32_t missed_deadlines = add_fail;
+    if (0u == cb.fired_count) {
+        (void)vsf_callback_timer_remove(&cb.timer);
+        cb.armed = true;
+        if (vsf_callback_timer_add_us(&cb.timer, 2000u) == VSF_ERR_NONE) {
+            uint64_t wait_t0 = clk.ref_time_us(clk.ctx);
+            while ((0u == cb.fired_count) && ((clk.ref_time_us(clk.ctx) - wait_t0) < 50000ULL)) {
+                vsf_test_delay_ms_ctx(ctx->engine, 1u);
+            }
+            if (0u == cb.fired_count) {
+                missed_deadlines++;
+            }
+        } else {
+            missed_deadlines++;
+        }
     }
 
     if (vsf_callback_timer_remove(&cb.timer) == VSF_ERR_NONE) {
@@ -527,11 +549,14 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
 
     __emit_common_drift_metrics(ctx, &drift, &obs->trace);
     __systimer_emit_u64(ctx, "rearms", (uint64_t)rearms);
+    __systimer_emit_u64(ctx, "fired_count", (uint64_t)cb.fired_count);
+    __systimer_emit_u64(ctx, "missed_deadlines", (uint64_t)missed_deadlines);
     VSF_TEST_ASSERT_CTX(ctx, drift.valid);
     VSF_TEST_ASSERT_CTX(ctx, rearms == __SYSTIMER_DRIFT_REARM_TARGET);
+    VSF_TEST_ASSERT_CTX(ctx, cb.fired_count > 0u);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == missed_deadlines);
     VSF_TEST_ASSERT_CTX(ctx, vsf_test_rt_trace_valid(&obs->trace));
     if (tickless_mode) {
-        __systimer_emit_u64(ctx, "missed_deadlines", 0ULL);
         VSF_TEST_ASSERT_RANGE_CTX(ctx, drift.drift_ppm, -1000, 1000);
     } else {
         VSF_TEST_ASSERT_RANGE_CTX(ctx, drift.drift_ppm, -500, 500);
@@ -1011,6 +1036,44 @@ static void __run_board_case_5_irq_latency_and_monotonic(vsf_test_ctx_t *ctx, __
     set_max_ns = (cpu_hz > 0u) ? ((set_max_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
     __systimer_emit_u64(ctx, "post_set_jumps", (uint64_t)post_set_jumps);
     VSF_TEST_ASSERT_CTX(ctx, post_set_jumps == 0u);
+
+    /* Rearm dead-time calibration tool:
+     * Measure (delta_ref_ticks - delta_systimer_ticks) across cal_iters
+     * consecutive vsf_systimer_set() calls to report residual dead-time and
+     * recommended VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION for this target.
+     */
+    {
+        const uint32_t cal_iters = 512u;
+        uint32_t st_freq = vsf_systimer_get_freq();
+#ifdef VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION
+        int64_t cur_comp = (int64_t)VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION;
+#else
+        int64_t cur_comp = 0;
+#endif
+        uint64_t cal_ref0 = vsf_test_perf_cycles(&obs->perf);
+        vsf_systimer_tick_t cal_dut0 = vsf_systimer_get_tick();
+        for (uint32_t i = 0u; i < cal_iters; i++) {
+            (void)vsf_systimer_set(cal_dut0 + horizon + ((vsf_systimer_tick_t)i << 8));
+        }
+        uint64_t cal_ref1 = vsf_test_perf_cycles(&obs->perf);
+        vsf_systimer_tick_t cal_dut1 = vsf_systimer_get_tick();
+        uint64_t cal_ref_cyc = vsf_test_perf_elapsed_cycles(cal_ref0, cal_ref1);
+        uint64_t cal_dut_ticks = (cal_dut1 >= cal_dut0) ? (uint64_t)(cal_dut1 - cal_dut0) : 0ULL;
+        uint64_t cal_ref_ticks = (cpu_hz > 0u)
+            ? ((cal_ref_cyc * (uint64_t)st_freq) / (uint64_t)cpu_hz)
+            : cal_ref_cyc;
+        int64_t cal_lost_ticks = (int64_t)cal_ref_ticks - (int64_t)cal_dut_ticks;
+        int64_t cal_lost_per_rearm = (cal_lost_ticks >= 0)
+            ? ((cal_lost_ticks + (int64_t)(cal_iters / 2u)) / (int64_t)cal_iters)
+            : ((cal_lost_ticks - (int64_t)(cal_iters / 2u)) / (int64_t)cal_iters);
+        int64_t cal_comp_rec = cur_comp + cal_lost_per_rearm;
+        if (cal_comp_rec < 0) {
+            cal_comp_rec = 0;
+        }
+        __systimer_emit_i64(ctx, "rearm_dead_ticks_residual", cal_lost_per_rearm);
+        __systimer_emit_u64(ctx, "rearm_comp_current", (uint64_t)cur_comp);
+        __systimer_emit_u64(ctx, "rearm_comp_recommended", (uint64_t)cal_comp_rec);
+    }
 #endif
 
     __systimer_emit_u64(ctx, "get_cycles_avg", get_avg_cyc);
