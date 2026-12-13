@@ -97,6 +97,11 @@ extern void vsf_systimer_set_reload_value(vsf_systimer_tick_t tick_cnt);
 extern void vsf_systimer_reset_counter_value(void);
 extern void vsf_systimer_clear_int_pending_bit(void);
 extern vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void);
+#   if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+/*! \note caller must hold interrupts disabled */
+extern vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                        vsf_systimer_tick_t new_reload);
+#   endif
 
 /*! \brief check whether a systimer overflow is pending without stopping the timer
  *!

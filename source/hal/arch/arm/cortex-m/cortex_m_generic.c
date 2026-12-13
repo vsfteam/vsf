@@ -165,7 +165,9 @@ uint32_t vsf_irq_get_priority(int irqn)
 
 vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
 {
-    return SYSTICK_RVR - vsf_systick_get_count();
+    uint32_t rvr = SYSTICK_RVR;
+    uint32_t cvr = SYSTICK_CVR;
+    return (0u == cvr) ? 0u : (vsf_systimer_tick_t)(rvr + 1u - cvr);
 }
 
 void vsf_systimer_clear_int_pending_bit(void)
@@ -175,7 +177,7 @@ void vsf_systimer_clear_int_pending_bit(void)
 
 void vsf_systimer_reset_counter_value(void)
 {
-    vsf_systick_clear_count();
+    SYSTICK_CVR = 0u;
 }
 
 /*! \brief disable systimer and return over-flow flag status
@@ -185,12 +187,10 @@ void vsf_systimer_reset_counter_value(void)
  */
 bool vsf_systimer_low_level_disable(void)
 {
-    bool result = false;
     vsf_gint_state_t orig = vsf_disable_interrupt();
-        vsf_systick_disable();
-        result = !!(SCB->ICSR & SCB_ICSR_PENDSTSET_Msk);
+        SYSTICK_CSR &= ~ENABLE_SYSTICK;
+        bool result = !!(SCB->ICSR & SCB_ICSR_PENDSTSET_Msk);
     vsf_set_interrupt(orig);
-
     return result;
 }
 
@@ -198,18 +198,56 @@ bool vsf_systimer_low_level_disable(void)
  */
 void vsf_systimer_low_level_enable(void)
 {
-    vsf_systick_enable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        SYSTICK_CSR |= ENABLE_SYSTICK;
+    vsf_set_interrupt(orig);
 }
 
 void vsf_systimer_low_level_int_disable(void)
 {
-    vsf_systick_int_disable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        SYSTICK_CSR &= ~ENABLE_SYSTICK_INTERRUPT;
+    vsf_set_interrupt(orig);
 }
 
 void vsf_systimer_low_level_int_enable(void)
 {
-    vsf_systick_int_enable();
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        SYSTICK_CSR |= ENABLE_SYSTICK_INTERRUPT;
+    vsf_set_interrupt(orig);
 }
+
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                 vsf_systimer_tick_t new_reload)
+{
+    uint32_t load = (new_reload >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((new_reload > 1u) ? (uint32_t)(new_reload - 1u) : 1u);
+
+    /* Read old RVR before stopping (static while IRQs are masked), then stop
+     * SysTick across only the 6 register writes/reads so CVR & PENDSTSET are
+     * frozen (race-free) with minimal stopped dead-time.
+     */
+    uint32_t old_rvr = SYSTICK_RVR;
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+    bool pending = (0u != (SCB->ICSR & SCB_ICSR_PENDSTSET_Msk));
+    uint32_t val = SYSTICK_CVR;
+    SYSTICK_RVR  = load;
+    SYSTICK_CVR  = 0u;
+    SCB->ICSR    = SCB_ICSR_PENDSTCLR_Msk;
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT | ENABLE_SYSTICK;
+
+    if (0u == cur_reload) {
+        return 0u;
+    }
+    uint32_t period = old_rvr + 1u;
+    uint32_t elapsed = (0u == val) ? 0u : (period - val);
+    if (pending) {
+        elapsed += period;
+    }
+    return (vsf_systimer_tick_t)elapsed;
+}
+#endif
 
 bool vsf_systimer_low_level_check_pending(void)
 {
@@ -218,7 +256,13 @@ bool vsf_systimer_low_level_check_pending(void)
 
 void vsf_systimer_set_reload_value(vsf_systimer_tick_t tick_cnt)
 {
-    vsf_systick_set_reload((uint32_t)tick_cnt);
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    uint32_t load = (tick_cnt >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((tick_cnt > 1u) ? (uint32_t)(tick_cnt - 1u) : 1u);
+    SYSTICK_RVR = load;
+#else
+    SYSTICK_RVR = (uint32_t)tick_cnt;
+#endif
 }
 
 VSF_CAL_ROOT VSF_CAL_ISR(SysTick_Handler)
@@ -232,16 +276,12 @@ VSF_CAL_ROOT VSF_CAL_ISR(SysTick_Handler)
 vsf_err_t vsf_systimer_low_level_init(uintmax_t ticks)
 {
     vsf_gint_state_t orig = vsf_disable_interrupt();
-        vsf_systick_cfg (
-            DISABLE_SYSTICK             |
-            SYSTICK_SOURCE_SYSCLK       |
-            ENABLE_SYSTICK_INTERRUPT,
-            (uint32_t)ticks
-        );
-
-        // NVIC_ClearPendingIRQ has no effect on IRQn < 0
-//        NVIC_ClearPendingIRQ(SysTick_IRQn);
-        SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+        SYSTICK_CSR = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+        SYSTICK_RVR = (uint32_t)ticks;
+        SYSTICK_CVR = 0u;
+        SCB->ICSR   = SCB_ICSR_PENDSTCLR_Msk;
+        __DSB();
+        __ISB();
     vsf_set_interrupt(orig);
 
     return VSF_ERR_NONE;
