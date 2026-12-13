@@ -113,12 +113,18 @@ static const vsf_spec_step_t __steps_dirty_config_reinit_isolation[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
+    VSF_SPEC_STEP_CUSTOM(10, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_i2c_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini) },
     { "master_request_complete_and_busy_clear", __steps_master_request_complete_and_busy_clear, (uint16_t)dimof(__steps_master_request_complete_and_busy_clear) },
     { "error_nack_releases_ownership", __steps_error_nack_releases_ownership, (uint16_t)dimof(__steps_error_nack_releases_ownership) },
     { "master_rx_length_boundaries_1_2_3_fifo", __steps_master_rx_length_boundaries_1_2_3_fifo, (uint16_t)dimof(__steps_master_rx_length_boundaries_1_2_3_fifo) },
     { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation) },
+    { "negative_null_and_invalid_args", __steps_negative_null_and_invalid_args, (uint16_t)dimof(__steps_negative_null_and_invalid_args) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -351,6 +357,21 @@ static vsf_err_t __vsf_hal_spec_i2c_exec(void *inst_ptr, vsf_spec_state_t *state
             } else {
                 state->actual_tx_cnt = (uint32_t)offset;
             }
+        } else if (step->arg0 == 10u) {
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            vsf_i2c_cfg_t cfg = {
+                .mode = VSF_I2C_MODE_MASTER | VSF_I2C_SPEED_STANDARD_MODE | VSF_I2C_ADDR_7_BITS,
+                .clock_hz = 100000u,
+                .slave_addr = 0x50u,
+                .isr = { __vsf_hal_spec_i2c_isr, state, vsf_arch_prio_0 },
+            };
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_i2c_init(NULL, &cfg));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_i2c_init(dev, NULL));
+            return VSF_ERR_NONE;
+#else
+            *skip_reason = "assert_trap_required";
+            return VSF_ERR_NONE;
+#endif
         }
         return VSF_ERR_NONE;
     default: return VSF_ERR_NONE;

@@ -351,6 +351,11 @@ static const vsf_spec_step_t __steps_negative_fault_containment_inflight[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
+    VSF_SPEC_STEP_CUSTOM(10, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
@@ -368,6 +373,7 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "datasize_16bit_transfer", __steps_datasize_16bit_transfer, (uint16_t)dimof(__steps_datasize_16bit_transfer), 0u, NULL },
     { "rapid_cancel_race_and_recover", __steps_rapid_cancel_race_and_recover, (uint16_t)dimof(__steps_rapid_cancel_race_and_recover), 0u, NULL },
     { "negative_fault_containment_inflight", __steps_negative_fault_containment_inflight, (uint16_t)dimof(__steps_negative_fault_containment_inflight), 0u, NULL },
+    { "negative_null_and_invalid_args", __steps_negative_null_and_invalid_args, (uint16_t)dimof(__steps_negative_null_and_invalid_args), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -484,6 +490,33 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
                 state->inited = 1u;
             }
             return err;
+        } else if (step->arg0 == 10u) {
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            vsf_spi_cfg_t cfg = {
+                .mode = VSF_SPI_MASTER | VSF_SPI_DATASIZE_8 | VSF_SPI_CS_SOFTWARE_MODE | VSF_SPI_MODE_0 | VSF_SPI_MSB_FIRST,
+                .clock_hz = state->clock_hz,
+                .isr = { __vsf_hal_spec_spi_isr, state, vsf_arch_prio_0 },
+            };
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_init(NULL, &cfg));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_init(dev, NULL));
+            if (vsf_spi_init(dev, &cfg) != VSF_ERR_NONE) {
+                return VSF_ERR_FAIL;
+            }
+            state->inited = 1u;
+            while (vsf_spi_enable(dev) == fsm_rt_on_going) { }
+            state->enabled = 1u;
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_request_transfer(NULL, state->tx_buf, state->rx_buf, 16u));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_request_transfer(dev, NULL, NULL, 16u));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_request_transfer(dev, state->tx_buf, state->rx_buf, 0u));
+            while (vsf_spi_disable(dev) == fsm_rt_on_going) { }
+            state->enabled = 0u;
+            vsf_spi_fini(dev);
+            state->inited = 0u;
+            return VSF_ERR_NONE;
+#else
+            *skip_reason = "assert_trap_required";
+            return VSF_ERR_NONE;
+#endif
         } else if (step->arg0 == 2u) {
             if (state->role == (uint32_t)VSF_SPEC_ROLE_SLAVE) {
 #ifdef VSF_HW_SPI_CTRL_GET_SLAVE_ARMED

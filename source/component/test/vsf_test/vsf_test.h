@@ -154,6 +154,10 @@ extern "C" {
         }                                                                                                           \
     } while (0)
 
+#ifndef VSF_TEST_CFG_ASSERT_TRAP
+#define VSF_TEST_CFG_ASSERT_TRAP DISABLED
+#endif
+
 #if VSF_TEST_CFG_LONGJMP == ENABLED
 #define VSF_TEST_EXPECT_ASSERT_CTX(_ctx, _stmt)                                                        \
     do {                                                                                               \
@@ -174,6 +178,28 @@ extern "C" {
         }                                                                                              \
     } while (0)
 #define VSF_TEST_EXPECT_ASSERT(_stmt) VSF_TEST_EXPECT_ASSERT_CTX(NULL, _stmt)
+
+#define VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(_ctx, _expr)                                                 \
+    do {                                                                                               \
+        vsf_test_ctx_t *_vt_ctx = (_ctx);                                                              \
+        vsf_test_t *_vt_eng = (_vt_ctx != NULL) ? _vt_ctx->engine : vsf_test_active();                 \
+        jmp_buf _vt_trap_env;                                                                          \
+        bool _vt_trapped = false;                                                                      \
+        vsf_err_t _vt_err = VSF_ERR_NONE;                                                              \
+        vsf_test_assert_trap_arm(_vt_eng, &_vt_trap_env);                                              \
+        if (setjmp(_vt_trap_env) == 0) {                                                               \
+            _vt_err = (_expr);                                                                         \
+        } else {                                                                                       \
+            _vt_trapped = true;                                                                        \
+        }                                                                                              \
+        vsf_test_assert_trap_disarm(_vt_eng);                                                          \
+        if (!_vt_trapped && (_vt_err == VSF_ERR_NONE)) {                                               \
+            vsf_test_assert_fail_ctx((_ctx), __FILE__, (uint32_t)__LINE__, __func__,                   \
+                                     "EXPECT_ASSERT_OR_ERR(" #_expr ")", "assert_or_err",              \
+                                     "VSF_ERR_NONE");                                                  \
+        }                                                                                              \
+    } while (0)
+#define VSF_TEST_EXPECT_ASSERT_OR_ERR(_expr) VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(NULL, _expr)
 #endif
 
 #define VSF_TEST_SKIP_CTX(_ctx, _reason) vsf_test_skip_ctx((_ctx), __FILE__, (uint32_t)__LINE__, __func__, (_reason))

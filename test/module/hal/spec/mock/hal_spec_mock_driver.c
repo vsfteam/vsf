@@ -32,6 +32,7 @@
 #define __MOCK_DEF_INIT_CFG(__p, __extra)                                          \
     static vsf_err_t __m_##__p##_init(vsf_##__p##_t *p, vsf_##__p##_cfg_t *c)      \
     {                                                                              \
+        VSF_HAL_ASSERT((p != NULL) && (c != NULL));                                \
         mock_##__p##_t *m = (mock_##__p##_t *)p;                                   \
         m->cfg = *c;                                                               \
         m->inited = 1u;                                                            \
@@ -430,6 +431,7 @@ static vsf_dma_capability_t __m_dma_cap(vsf_dma_t *p)
 }
 static vsf_err_t __m_dma_acq(vsf_dma_t *p, vsf_dma_channel_hint_t *h)
 {
+    VSF_HAL_ASSERT((p != NULL) && (h != NULL));
     mock_dma_t *m = (mock_dma_t *)p;
     if (h->channel < 0) {
         h->channel = 0;
@@ -446,6 +448,7 @@ static void __m_dma_rel(vsf_dma_t *p, uint8_t ch)
 }
 static vsf_err_t __m_dma_ch_cfg(vsf_dma_t *p, uint8_t ch, vsf_dma_channel_cfg_t *c)
 {
+    VSF_HAL_ASSERT((p != NULL) && (c != NULL));
     VSF_UNUSED_PARAM(ch);
     ((mock_dma_t *)p)->ch_cfg = *c;
     return VSF_ERR_NONE;
@@ -1218,6 +1221,9 @@ static vsf_err_t __m_spi_req(vsf_spi_t *p, void *out_b, void *in_b, uint_fast32_
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_SPI_REQ_DISABLED)) {
         return VSF_ERR_FAIL;
     }
+    if (((out_b == NULL) && (in_b == NULL)) || (cnt == 0u)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     m->tx_buf = out_b;
     m->rx_buf = in_b;
     m->len = (uint32_t)cnt;
@@ -1370,6 +1376,9 @@ static vsf_err_t __m_usart_req_rx(vsf_usart_t *p, void *b, uint_fast32_t cnt)
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_USART_REQ_DISABLED)) {
         return VSF_ERR_FAIL;
     }
+    if ((b == NULL) || (cnt == 0u)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     if (m->rx_active != 0u) {
         return VSF_ERR_BUSY;
     }
@@ -1384,6 +1393,9 @@ static vsf_err_t __m_usart_req_tx(vsf_usart_t *p, void *b, uint_fast32_t cnt)
     mock_usart_t *m = (mock_usart_t *)p;
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_USART_REQ_DISABLED)) {
         return VSF_ERR_FAIL;
+    }
+    if ((b == NULL) || (cnt == 0u)) {
+        return VSF_ERR_INVALID_PARAMETER;
     }
     if (m->tx_active != 0u) {
         return VSF_ERR_BUSY;

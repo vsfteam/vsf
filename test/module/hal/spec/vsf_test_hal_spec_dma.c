@@ -155,12 +155,18 @@ static const vsf_spec_step_t __steps_large_lengths_512_4096_65535_no_inc[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
+    VSF_SPEC_STEP_CUSTOM(5, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_dma_cases[] = {
     { "lifecycle_init_acquire_release_fini", __steps_lifecycle_init_acquire_release_fini, (uint16_t)dimof(__steps_lifecycle_init_acquire_release_fini) },
     { "mem2mem_xfer_complete_ownership", __steps_mem2mem_xfer_complete_ownership, (uint16_t)dimof(__steps_mem2mem_xfer_complete_ownership) },
     { "channel_cancel_idempotent_no_stale_cb", __steps_channel_cancel_idempotent_no_stale_cb, (uint16_t)dimof(__steps_channel_cancel_idempotent_no_stale_cb) },
     { "param_equiv_lengths_unaligned", __steps_param_equiv_lengths_unaligned, (uint16_t)dimof(__steps_param_equiv_lengths_unaligned) },
     { "large_lengths_512_4096_65535_no_inc", __steps_large_lengths_512_4096_65535_no_inc, (uint16_t)dimof(__steps_large_lengths_512_4096_65535_no_inc) },
+    { "negative_null_and_invalid_args", __steps_negative_null_and_invalid_args, (uint16_t)dimof(__steps_negative_null_and_invalid_args) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -243,6 +249,29 @@ static vsf_err_t __vsf_hal_spec_dma_exec(void *inst_ptr, vsf_spec_state_t *state
             /* Set unaligned TX/RX buffer offset (0..3) for guard-canary & alignment checks */
             state->buf_offset = (uint8_t)(step->arg1 & 3u);
             return VSF_ERR_NONE;
+        }
+        if (step->arg0 == 5u) {
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            vsf_dma_cfg_t cfg = { .prio = vsf_arch_prio_0 };
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_init(NULL, &cfg));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_init(dev, NULL));
+            if (vsf_dma_init(dev, &cfg) != VSF_ERR_NONE) {
+                return VSF_ERR_FAIL;
+            }
+            state->inited = 1u;
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_channel_acquire(dev, NULL));
+            vsf_dma_channel_hint_t hint = { .channel = 0, .prio = vsf_arch_prio_0 };
+            if (vsf_dma_channel_acquire(dev, &hint) == VSF_ERR_NONE) {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_channel_config(dev, (uint8_t)hint.channel, NULL));
+                vsf_dma_channel_release(dev, (uint8_t)hint.channel);
+            }
+            vsf_dma_fini(dev);
+            state->inited = 0u;
+            return VSF_ERR_NONE;
+#else
+            *skip_reason = "assert_trap_required";
+            return VSF_ERR_NONE;
+#endif
         }
         vsf_dma_channel_release(dev, ch);
         state->aux_acquired = 0u;
