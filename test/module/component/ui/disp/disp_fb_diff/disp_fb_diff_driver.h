@@ -1,0 +1,5 @@
+#ifndef __VSF_HEADER_ONLY_SHOW_ARCH_INFO__
+#ifndef VSF_DISP_FB_DIFF_DRIVER_H
+#define VSF_DISP_FB_DIFF_DRIVER_H
+#endif
+#endif

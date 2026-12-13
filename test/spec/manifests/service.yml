@@ -1,0 +1,476 @@
+repo: vsf
+entries:
+  - id: vsf_heap_base
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_small_reach
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_small
+    init: init
+    step: step
+    invariants: [invInductiveSmall]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_small_domain
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_small
+    init: initInvTight
+    step: stutterSmall
+    invariants: [invInductiveSmall]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_small_closure
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_small
+    init: initInvTight
+    step: step
+    invariants: [invInductiveSmall]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_small_drain
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_small
+    init: initInvTight
+    step: stepDrain
+    temporal: propDrain
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_bounds_clean
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_bounds_clean
+    init: initBounds
+    step: stepBounds
+    invariants: [invBoundsAll]
+    backend: tlc
+    expect: pass
+    source: "VSF spec/.52 vsf_heap"
+  - id: vsf_heap_mut_no_calloc_check
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_mut_no_calloc_check
+    init: initBounds
+    step: stepBounds
+    invariants: [invBoundsAll]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_heap"
+  - id: vsf_heap_mut_no_align_check
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_mut_no_align_check
+    init: initBounds
+    step: stepBounds
+    invariants: [invBoundsAll]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_heap"
+  - id: vsf_heap_mut_strdup_null_trace
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_mut_strdup_null_trace
+    init: initBounds
+    step: stepBounds
+    invariants: [invBoundsAll]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_heap"
+  - id: vsf_heap_phased
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_phased
+    init: initPhased
+    step: stepPhased
+    invariants: [invPhased]
+    temporal: propPhasedDrain
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_induction_tlc
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_induction
+    init: init
+    step: stepInduction
+    invariants: [invAll, invInduction]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_induction_apalache
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_induction
+    init: init
+    step: stepInduction
+    inductive_invariant: invInduction
+    invariants: [invAll]
+    backend: apalache
+    expect: pass
+    source: "test/spec/quint/README.md §Heap 检查"
+  - id: vsf_heap_realloc_clean
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_realloc_clean
+    init: init
+    step: step
+    invariants: [invRealloc]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §VSF spec realloc"
+  - id: vsf_heap_realloc_old_oom
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_realloc_old_oom
+    init: init
+    step: step
+    invariants: [invReallocOom]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §VSF spec realloc"
+  - id: vsf_heap_realloc_old_shrink
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_realloc_old_shrink
+    init: init
+    step: step
+    invariants: [invReallocShrink]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §VSF spec realloc"
+  - id: vsf_heap_mut_m1
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM1
+    step: step
+    invariants: [invNoAdjacentFree]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m2
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM2
+    step: step
+    invariants: [invNoAdjacentFree]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m3
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM3
+    step: step
+    invariants: [invFreelistExact]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m4
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM4
+    step: step
+    invariants: [invPrevNext]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m5
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM5
+    step: step
+    invariants: [invAllocPayload]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m6
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM6
+    step: step
+    invariants: [invAllocPayload]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m7
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM7
+    step: step
+    invariants: [invStats]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m8
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM8
+    step: step
+    invariants: [invRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m9
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM9
+    step: step
+    invariants: [invAllocFeasibility]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_m10
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap
+    init: initM10
+    step: step
+    invariants: [invFreelistExact]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_skip_copy
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_skip_copy
+    init: initPhased
+    step: stepPhased
+    invariants: [invPhasedRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_mut_sched_irq
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_sched_irq
+    init: initPhased
+    step: stepPhased
+    invariants: [invNoStaleCandidate]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_phased_oom
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_phased_oom
+    init: initPhased
+    step: stepPhased
+    invariants: [invPhasedRefinement]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_heap_phased_shrink
+    repo: vsf
+    file: test/spec/quint/service/heap/vsf_heap.qnt
+    main: vsf_heap_phased_shrink
+    init: initPhased
+    step: stepPhased
+    invariants: [invPhasedCoalescing]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §Heap 变异与修复前实现"
+  - id: vsf_trace_safety
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §trace"
+  - id: vsf_trace_nocolor_safety
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_nocolor
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §trace"
+  - id: vsf_trace_liveness
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_live
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDone
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/README.md §trace 五条判据"
+  - id: vsf_trace_m_noprot
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_noprot
+    init: init
+    step: step
+    invariants: [invRunContig]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 检查"
+  - id: vsf_trace_m_bigmsg
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_bigmsg
+    init: init
+    step: step
+    invariants: [invReqBound]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 检查"
+  - id: vsf_trace_m_corrupt
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_corrupt
+    init: init
+    step: step
+    invariants: [invPrefix]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 检查"
+  - id: vsf_trace_m_isr_nofin
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_isr_nofin
+    init: init
+    step: step
+    invariants: [invAll]
+    temporal: propDone
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 检查"
+  - id: vsf_trace_w_trunc
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessTruncated)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 见证"
+  - id: vsf_trace_w_drop
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessDropped)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 见证"
+  - id: vsf_trace_w_nofilter
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessNoFilter)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 见证"
+  - id: vsf_trace_w_conc
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessConc)"]
+    backend: tlc
+    expect: violation
+    source: "test/spec/quint/README.md §trace 见证"
+  - id: vsf_trace_m_sink_len_over
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_sink_len_over
+    init: init
+    step: step
+    invariants: [invFmtLen]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_m_sink_len_under
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_sink_len_under
+    init: init
+    step: step
+    invariants: [invFmtLen]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_m_sink_len_trunc_over
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_sink_len_trunc_over
+    init: init
+    step: step
+    invariants: [invFmtLen]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_m_sink_len_fail_nonzero
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace_m_sink_len_fail_nonzero
+    init: init
+    step: step
+    invariants: [invFmtLen]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_w_fmt_ok
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessFmtOk)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_w_fmt_trunc
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessFmtTrunc)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"
+  - id: vsf_trace_w_fmt_fail
+    repo: vsf
+    file: test/spec/quint/service/trace/vsf_trace.qnt
+    main: vsf_trace
+    init: init
+    step: step
+    invariants: ["not(witnessFmtFail)"]
+    backend: tlc
+    expect: violation
+    source: "VSF spec vsf_trace"

@@ -1,0 +1,3 @@
+#ifndef VSF_ELF_DIFF_DRIVER_H
+#define VSF_ELF_DIFF_DRIVER_H
+#endif
