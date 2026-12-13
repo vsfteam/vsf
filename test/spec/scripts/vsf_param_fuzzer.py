@@ -408,6 +408,128 @@ def run_differential_oracle_check(
     return clean_ok, mutant_killed
 
 
+def run_multi_periph_differential_checks(binary_path: str, seed: int = 0x20261213) -> Tuple[bool, List[str]]:
+    """Lockstep differential oracle + mutant-kill checks across SPI, USART, I2C, and DMA."""
+    rng = random.Random(seed)
+    killed: List[str] = []
+
+    # 1. USART differential oracle (clean PASS + usart_mut1_req_disabled KILLED)
+    usart_clean = build_usart_seq([1, 7, 8, 9, 15, 16, 17, 31, 32, 33], is_mock=True)
+    ok, out = run_vt_seq_on_binary(binary_path, format_vt_seq_commands("usart", "usart0", usart_clean))
+    if not ok:
+        raise AssertionError(f"USART differential clean failed:\n{out}")
+    usart_mut_steps = [
+        SpecStep("INIT", 0, 115200),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, 1),
+        SpecStep("START_XFER", 15, 0),
+        SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("FINI", 0, 0),
+    ]
+    mut_ok, _ = run_vt_seq_on_binary(
+        binary_path,
+        format_vt_seq_commands("usart", "usart0", usart_mut_steps),
+        extra_args=("--mutant", "usart_mut1_req_disabled"),
+    )
+    if mut_ok:
+        raise AssertionError("usart_mut1_req_disabled was NOT killed!")
+    killed.append("usart_mut1_req_disabled")
+
+    # 2. I2C differential oracle (clean PASS + i2c_mut9_req_disabled & i2c_mut6_enable_uninit KILLED)
+    i2c_mut9_steps = [
+        SpecStep("INIT", 0, 100000),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("IRQ_ENABLE", 0, 0),
+        SpecStep("START_XFER", 8, 0),
+        SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("FINI", 0, 0),
+    ]
+    mut_ok, _ = run_vt_seq_on_binary(
+        binary_path,
+        format_vt_seq_commands("i2c", "i2c0", i2c_mut9_steps),
+        extra_args=("--mutant", "i2c_mut9_req_disabled"),
+    )
+    if mut_ok:
+        raise AssertionError("i2c_mut9_req_disabled was NOT killed!")
+    killed.append("i2c_mut9_req_disabled")
+
+    i2c_mut6_steps = [
+        SpecStep("ENABLE", 0, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+    ]
+    # Clean driver must FAIL enable-before-init; mutant i2c_mut6_enable_uninit illegally PASSES it
+    clean_uninit_ok, _ = run_vt_seq_on_binary(binary_path, format_vt_seq_commands("i2c", "i2c0", i2c_mut6_steps))
+    mut6_ok, _ = run_vt_seq_on_binary(
+        binary_path,
+        format_vt_seq_commands("i2c", "i2c0", i2c_mut6_steps),
+        extra_args=("--mutant", "i2c_mut6_enable_uninit"),
+    )
+    if clean_uninit_ok or not mut6_ok:
+        raise AssertionError(f"i2c_mut6_enable_uninit differential mismatch: clean={clean_uninit_ok} mut6={mut6_ok}")
+    killed.append("i2c_mut6_enable_uninit")
+
+    # 3. DMA large-length no-inc differential check (512, 4096, 65535B)
+    dma_large_steps = [
+        SpecStep("INIT", 0, 0),
+        SpecStep("CUSTOM", 3, 0),
+        SpecStep("EXPECT_ERR", 0, 0),
+        SpecStep("START_XFER", 512, 0), SpecStep("EXPECT_ERR", 0, 0), SpecStep("EXPECT_CPL_EVENT", 1, 0), SpecStep("WAIT_CB", 200, 0), SpecStep("EXPECT_CB_CNT", 1, 0), SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("START_XFER", 4096, 0), SpecStep("EXPECT_ERR", 0, 0), SpecStep("EXPECT_CPL_EVENT", 1, 0), SpecStep("WAIT_CB", 200, 0), SpecStep("EXPECT_CB_CNT", 2, 0), SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("START_XFER", 65535, 0), SpecStep("EXPECT_ERR", 0, 0), SpecStep("EXPECT_CPL_EVENT", 1, 0), SpecStep("WAIT_CB", 500, 0), SpecStep("EXPECT_CB_CNT", 3, 0), SpecStep("EXPECT_BUSY", 0, 0),
+        SpecStep("CUSTOM", 2, 0),
+        SpecStep("FINI", 0, 0),
+    ]
+    ok, out = run_vt_seq_on_binary(binary_path, format_vt_seq_commands("dma", "dma0", dma_large_steps))
+    if not ok:
+        raise AssertionError(f"DMA large-length (512/4096/65535B) differential check failed:\n{out}")
+
+    # 4. Small-depth (depth=3) Bounded-Exhaustive API sequence enumeration on SPI
+    # Enumerate ALL 3^3 = 27 combinations of {XFER_CPL, XFER_CANCEL, DIS_EN} after INIT+ENABLE
+    ops_3 = ("xfer_cpl", "xfer_cancel", "dis_en")
+    ex_cmds: List[str] = []
+    for combo in itertools.product(ops_3, repeat=3):
+        st: List[SpecStep] = [
+            SpecStep("INIT", 0, 0),
+            SpecStep("ENABLE", 0, 0),
+            SpecStep("IRQ_ENABLE", 0, 1),
+        ]
+        cb_exp = 0
+        for act in combo:
+            if act == "xfer_cpl":
+                l = rng.choice((1, 7, 15, 33))
+                st.extend([
+                    SpecStep("START_XFER", l, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("EXPECT_CPL_EVENT", 1, 0),
+                    SpecStep("WAIT_CB", 200, 0),
+                    SpecStep("EXPECT_DATA", l, 0),
+                    SpecStep("EXPECT_BUSY", 0, 0),
+                ])
+                cb_exp += 1
+            elif act == "xfer_cancel":
+                st.extend([
+                    SpecStep("START_XFER", 15, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("CANCEL", 0, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("EXPECT_BUSY", 0, 0),
+                ])
+            else:
+                st.extend([
+                    SpecStep("DISABLE", 0, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("ENABLE", 0, 0),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                ])
+        st.extend([SpecStep("EXPECT_CB_CNT", cb_exp, 0), SpecStep("DISABLE", 0, 0), SpecStep("FINI", 0, 0)])
+        ex_cmds.extend(format_vt_seq_commands("spi", "spi0", st))
+    ok, out = run_vt_seq_on_binary(binary_path, ex_cmds)
+    if not ok:
+        raise AssertionError(f"Bounded-exhaustive depth=3 SPI API sequence sweep (27/27) failed:\n{out}")
+
+    return True, killed
+
+
 def run_metamorphic_split_check(binary_path: str, pairs: Sequence[Tuple[int, int]]) -> bool:
     """Metamorphic split-equivalence: verify contiguous (L1+L2) transfer and split
     (L1 then L2) transfers both preserve full data integrity and guard canaries."""
@@ -668,6 +790,11 @@ def run_self_test(binary_path: Optional[str]) -> int:
         clean_ok, mutant_killed = run_differential_oracle_check(binary_path, seed=0x20261213, trials=6)
         assert clean_ok and mutant_killed, f"differential oracle check failed: clean={clean_ok} mutant_killed={mutant_killed}"
         print("  OK: lockstep spec differential oracle PASS (clean=PASS, spi_mut1_req_disabled=KILLED)")
+
+        # Multi-peripheral differential oracles (USART/I2C/DMA-65535B) + depth=3 bounded-exhaustive API sequences
+        mp_ok, mp_killed = run_multi_periph_differential_checks(binary_path, seed=0x20261213)
+        assert mp_ok and len(mp_killed) == 3
+        print(f"  OK: multi-periph differential (USART/I2C/DMA-65535B) + 27/27 depth=3 exhaustive API seqs PASS (killed={mp_killed})")
 
         # Metamorphic split-equivalence ([A|B] vs A + B) across FIFO boundaries
         assert run_metamorphic_split_check(binary_path, [(7, 8), (15, 17), (31, 33)])

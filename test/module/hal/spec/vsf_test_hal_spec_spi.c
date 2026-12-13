@@ -314,6 +314,26 @@ static const vsf_spec_step_t __steps_datasize_16bit_transfer[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_rapid_cancel_race_and_recover[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* Hammer START_XFER -> immediate CANCEL -> clean recovery across 7B, 15B, 33B, 65B */
+    VSF_SPEC_STEP_START_XFER(7, 1),  VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_CANCEL(), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(15, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_CANCEL(), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(33, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_CANCEL(), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(65, 1), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_CANCEL(), VSF_SPEC_STEP_EXPECT_ERR(0), VSF_SPEC_STEP_EXPECT_BUSY(0),
+    /* Must still complete a normal transfer cleanly after rapid cancel storm */
+    VSF_SPEC_STEP_START_XFER(16, 1),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_TX_CNT(16),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
@@ -329,6 +349,7 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation), 0u, NULL },
     { "fifo_boundary_lengths_7_8_9_15_16_17_31_32_33", __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33, (uint16_t)dimof(__steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33), 0u, NULL },
     { "datasize_16bit_transfer", __steps_datasize_16bit_transfer, (uint16_t)dimof(__steps_datasize_16bit_transfer), 0u, NULL },
+    { "rapid_cancel_race_and_recover", __steps_rapid_cancel_race_and_recover, (uint16_t)dimof(__steps_rapid_cancel_race_and_recover), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
