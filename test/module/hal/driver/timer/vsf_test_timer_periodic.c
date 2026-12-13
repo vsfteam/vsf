@@ -69,6 +69,24 @@ void vsf_test_timer_periodic_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const v
     }
     VSF_TEST_ASSERT(cap.timer_bitlen == VSF_TEST_TIMER_PERIODIC_EXPECTED_BITLEN);
 
+    /* Bitlen truth check: when a driver claims >16-bit width, verify hardware
+     * actually counts above 0xFFFF without truncating or overflowing at 16 bits.
+     */
+    if (cap.timer_bitlen > 16u) {
+        const uint32_t probe_period = 0x20000u;
+        const uint32_t probe_start  = 0x10000u;
+        vsf_err_t probe_err = vsf_timer_init(timer, &(vsf_timer_cfg_t){
+            .period = probe_period,
+            .freq   = 1000000u,
+        });
+        VSF_TEST_ASSERT_ERR_NONE(probe_err);
+        VSF_TEST_ASSERT_ERR_NONE(vsf_timer_set_counter(timer, probe_start, VSF_TIMER_SET_COUNTER_IMMEDIATE));
+        uint32_t probe_cnt = vsf_timer_get_counter(timer);
+        VSF_TEST_ASSERT(probe_cnt >= probe_start);
+        VSF_TEST_ASSERT(probe_cnt < probe_period);
+        vsf_timer_fini(timer);
+    }
+
     vsf_err_t err = vsf_timer_init(timer, &(vsf_timer_cfg_t){
         .period = VSF_TEST_TIMER_PERIODIC_PERIOD_US,
         .isr    = {
