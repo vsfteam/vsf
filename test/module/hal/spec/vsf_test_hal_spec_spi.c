@@ -434,7 +434,11 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_ENABLE: return vsf_spec_map_fsm_rt((int32_t)vsf_spi_enable(dev));
     case VSF_SPEC_OP_DISABLE:
     case VSF_SPEC_OP_DISABLE_ONCE: return vsf_spec_map_fsm_rt((int32_t)vsf_spi_disable(dev));
-    case VSF_SPEC_OP_IRQ_ENABLE: vsf_spi_irq_enable(dev, (vsf_spi_irq_mask_t)step->arg1); return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_spi_irq_mask_t m = (step->arg1 != 0u) ? (vsf_spi_irq_mask_t)step->arg1 : VSF_SPI_IRQ_MASK_CPL;
+        vsf_spi_irq_enable(dev, m);
+        return VSF_ERR_NONE;
+    }
     case VSF_SPEC_OP_IRQ_DISABLE: vsf_spi_irq_disable(dev, (vsf_spi_irq_mask_t)step->arg1); return VSF_ERR_NONE;
     case VSF_SPEC_OP_START_XFER: {
         uint32_t off = (state->buf_offset < 4u) ? (uint32_t)state->buf_offset : 0u;

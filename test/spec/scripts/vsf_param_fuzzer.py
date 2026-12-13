@@ -185,11 +185,13 @@ def build_spi_seq(transfers: Sequence[Tuple[int, int]], is_mock: bool = True, ir
     ]
     for length, offset in transfers:
         steps.append(SpecStep("CUSTOM", 6, offset & 3))
+        steps.append(SpecStep("CUSTOM", 3, 0))
         steps.append(SpecStep("START_XFER", length, 0))
         steps.append(SpecStep("EXPECT_ERR", 0, 0))
         if is_mock:
             steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
         steps.append(SpecStep("WAIT_CB", 500, 0))
+        steps.append(SpecStep("CUSTOM", 4, 0))
         steps.append(SpecStep("EXPECT_DATA", length, 0))
         steps.append(SpecStep("EXPECT_BUSY", 0, 0))
     steps.append(SpecStep("CUSTOM", 6, 0))
@@ -826,6 +828,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0x20261213)
     ap.add_argument("--iters", type=int, default=16, help="Number of seeded random-walk transfers")
     ap.add_argument("--real-hw", action="store_true", help="Omit mock EXPECT_CPL_EVENT steps for real hardware")
+    ap.add_argument("--irq-mask", type=int, default=None, help="Explicit completion IRQ mask (0 = target default CPL mask)")
+    ap.add_argument("--no-unaligned", action="store_true", help="Keep buffer offset 0 (for 4B-aligned DMA targets)")
     ap.add_argument("--emit-only", action="store_true", help="Print vt seq script to stdout without executing")
     args = ap.parse_args()
 
@@ -833,26 +837,29 @@ def main() -> int:
         return run_self_test(args.bin)
 
     rng = random.Random(args.seed)
+    off_fn = (lambda _: 0) if args.no_unaligned else (lambda i: i % 4)
+    rand_off = (lambda: 0) if args.no_unaligned else (lambda: rng.randint(0, 3))
     if args.mode == "dense":
         ds_lens = generate_dense_sparse_lengths(dense_n=min(65, args.max_len), max_len=args.max_len)
-        combined = [(l, i % 4) for i, l in enumerate(ds_lens)]
+        combined = [(l, off_fn(i)) for i, l in enumerate(ds_lens)]
     else:
         equiv_lens = generate_equiv_lengths(args.align, args.fifo, args.burst, args.max_len)
         rand_lens = [rng.randint(1, args.max_len) for _ in range(args.iters)]
-        combined = [(l, i % 4) for i, l in enumerate(equiv_lens)] + [(l, rng.randint(0, 3)) for l in rand_lens]
+        combined = [(l, off_fn(i)) for i, l in enumerate(equiv_lens)] + [(l, rand_off()) for l in rand_lens]
 
     is_mock = not args.real_hw
+    irq_mask = args.irq_mask if args.irq_mask is not None else (1 if is_mock else 0)
     def _build_cmds(items: Sequence[Tuple[int, int]]) -> List[str]:
         out_cmds: List[str] = []
-        for batch in chunk_list(items, 10):
+        for batch in chunk_list(items, 8):
             if args.domain == "spi":
-                st = build_spi_seq(batch, is_mock=is_mock)
+                st = build_spi_seq(batch, is_mock=is_mock, irq_cpl_mask=irq_mask)
             elif args.domain == "dma":
                 st = build_dma_seq(batch, is_mock=is_mock)
             elif args.domain == "i2c":
                 st = build_i2c_seq([l for l, _ in batch], is_mock=is_mock)
             else:
-                st = build_usart_seq([l for l, _ in batch], is_mock=is_mock)
+                st = build_usart_seq([l for l, _ in batch], is_mock=is_mock, irq_tx_cpl_mask=irq_mask)
             out_cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
         return out_cmds
 

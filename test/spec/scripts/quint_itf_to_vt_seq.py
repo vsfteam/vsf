@@ -72,6 +72,8 @@ def translate_spi_itf(
     seed: int = 1,
     is_mock: bool = True,
     max_steps: int = 110,
+    irq_mask: int = 1,
+    allow_unaligned: bool = True,
 ) -> List[SpecStep]:
     """Translate a Quint `spi_contract.qnt` ITF trace into executable `vt seq` steps."""
     rng = random.Random(seed)
@@ -114,7 +116,7 @@ def translate_spi_itf(
             steps.extend([SpecStep("ENABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
             enabled = True
             if not irq_cpl_on:
-                steps.append(SpecStep("IRQ_ENABLE", 0, 1))
+                steps.append(SpecStep("IRQ_ENABLE", 0, irq_mask))
                 irq_cpl_on = True
             continue
         if p_life == "enabled" and c_life == "inited":
@@ -132,12 +134,13 @@ def translate_spi_itf(
                 active_len = 0
             sym_cnt = itf_int(cur.get("reqCount", 1), 1)
             active_len = _pick_concrete_len(sym_cnt, rng, max_len=65)
-            off = rng.randint(0, 3)
+            off = rng.randint(0, 3) if allow_unaligned else 0
             if not irq_cpl_on:
-                steps.append(SpecStep("IRQ_ENABLE", 0, 1))
+                steps.append(SpecStep("IRQ_ENABLE", 0, irq_mask))
                 irq_cpl_on = True
             steps.extend([
                 SpecStep("CUSTOM", 6, off),
+                SpecStep("CUSTOM", 3, 0),
                 SpecStep("START_XFER", active_len, 0),
                 SpecStep("EXPECT_ERR", 0, 0),
             ])
@@ -150,6 +153,7 @@ def translate_spi_itf(
                     steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
                 steps.extend([
                     SpecStep("WAIT_CB", 500, 0),
+                    SpecStep("CUSTOM", 4, 0),
                     SpecStep("EXPECT_DATA", active_len, 0),
                     SpecStep("EXPECT_BUSY", 0, 0),
                 ])
@@ -157,6 +161,7 @@ def translate_spi_itf(
                 steps.extend([
                     SpecStep("CANCEL", 0, 0),
                     SpecStep("EXPECT_ERR", 0, 0),
+                    SpecStep("CUSTOM", 4, 0),
                     SpecStep("EXPECT_BUSY", 0, 0),
                 ])
             active_len = 0
@@ -182,6 +187,8 @@ def translate_usart_itf(
     seed: int = 1,
     is_mock: bool = True,
     max_steps: int = 110,
+    irq_mask: int = 0,
+    allow_unaligned: bool = True,
 ) -> List[SpecStep]:
     """Translate a Quint `usart_contract.qnt` ITF trace into executable `vt seq` steps."""
     rng = random.Random(seed)
@@ -226,7 +233,7 @@ def translate_usart_itf(
             steps.extend([SpecStep("ENABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
             enabled = True
             if not irq_on:
-                steps.append(SpecStep("IRQ_ENABLE", 0, 1))
+                steps.append(SpecStep("IRQ_ENABLE", 0, irq_mask))
                 irq_on = True
             continue
         if p_life == "enabled" and c_life == "inited":
@@ -240,7 +247,7 @@ def translate_usart_itf(
         if not p_tx and c_tx and enabled:
             tx_active_len = _pick_concrete_len(max(1, c_cnt), rng, max_len=65)
             if not irq_on:
-                steps.append(SpecStep("IRQ_ENABLE", 0, 1))
+                steps.append(SpecStep("IRQ_ENABLE", 0, irq_mask))
                 irq_on = True
             steps.extend([SpecStep("START_XFER", tx_active_len, 0), SpecStep("EXPECT_ERR", 0, 0)])
             continue
@@ -280,6 +287,8 @@ def translate_dma_itf(
     seed: int = 1,
     is_mock: bool = True,
     max_steps: int = 110,
+    irq_mask: int = 0,
+    allow_unaligned: bool = True,
 ) -> List[SpecStep]:
     """Translate a Quint `dma_contract.qnt` ITF trace (ch0 projection) into `vt seq` steps."""
     rng = random.Random(seed)
@@ -504,6 +513,8 @@ def main() -> int:
     ap.add_argument("--main", default=None, help="Quint main module name")
     ap.add_argument("--seeds", type=int, default=3, help="Number of live Quint seeds to replay")
     ap.add_argument("--real-hw", action="store_true", help="Omit mock EXPECT_CPL_EVENT steps for real hardware")
+    ap.add_argument("--irq-mask", type=int, default=None, help="Explicit completion IRQ mask (0 = target default)")
+    ap.add_argument("--no-unaligned", action="store_true", help="Keep buffer offset 0 (for 4B-aligned DMA targets)")
     ap.add_argument("--emit-only", action="store_true", help="Print translated vt seq commands without executing")
     args = ap.parse_args()
 
@@ -516,17 +527,19 @@ def main() -> int:
     translators = {"spi": translate_spi_itf, "usart": translate_usart_itf, "dma": translate_dma_itf}
     translator = translators[args.domain]
     is_mock = not args.real_hw
+    irq_mask = args.irq_mask if args.irq_mask is not None else (1 if is_mock else 0)
+    allow_unaligned = not args.no_unaligned
     cmds: List[str] = []
 
     if args.itf:
         itf_data = json.loads(Path(args.itf).read_text(encoding="utf-8"))
-        st = translator(itf_data, seed=42, is_mock=is_mock)
+        st = translator(itf_data, seed=42, is_mock=is_mock, irq_mask=irq_mask, allow_unaligned=allow_unaligned)
         cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
     elif args.quint_spec:
         main_mod = args.main or f"{args.domain}_contract"
         for i in range(args.seeds):
             itf_data = generate_live_quint_itf(Path(args.quint_spec), main_mod, seed=100 + i, max_steps=20)
-            st = translator(itf_data, seed=100 + i, is_mock=is_mock)
+            st = translator(itf_data, seed=100 + i, is_mock=is_mock, irq_mask=irq_mask, allow_unaligned=allow_unaligned)
             cmds.extend(format_vt_seq_commands(args.domain, args.inst, st))
     else:
         print("ERROR: provide --itf, --quint-spec, or --self-test", file=sys.stderr)
