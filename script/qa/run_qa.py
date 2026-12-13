@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,11 +65,85 @@ def is_suppressed(filepath: Path, line_no: int, rule: str) -> bool:
     return False
 
 
+GCC_ONLY_FLAGS = (
+    "-mlongcalls", "-fno-malloc-dce", "-fno-shrink-wrap", "-fno-tree-switch-conversion",
+    "-fstrict-volatile-bitfields", "-mdisable-hardware-atomics", "-Wno-old-style-declaration",
+)
+GCC_ONLY_PREFIXES = ("-fzero-init-padding-bits=", "-mfix-esp32-", "-mabi=windowed", "-specs=", "--specs=")
+
+
+def prepare_cdb(build_dir: Path) -> tuple[Path, list[str], tempfile.TemporaryDirectory | None]:
+    cc_path = build_dir / "compile_commands.json"
+    entries = json.loads(cc_path.read_text(encoding="utf-8"))
+    if not entries:
+        return build_dir, [], None
+    first_cmd = entries[0].get("command", "")
+    tokens = shlex.split(first_cmd, posix=False) if first_cmd else entries[0].get("arguments", [])
+    compiler = Path(tokens[0].strip('"')).name.lower() if tokens else ""
+    target_args: list[str] = []
+    if "xtensa-" in compiler:
+        target_args = ["--target=arm-none-eabi", "-D__XTENSA__"]
+    elif "riscv32-" in compiler:
+        target_args = ["--target=riscv32-unknown-elf"]
+    elif "arm-none-eabi-" in compiler:
+        target_args = ["--target=arm-none-eabi"]
+    else:
+        return build_dir, [], None
+
+    gcc_bin = tokens[0].strip('"')
+    picolibc_inc = Path(gcc_bin).resolve().parents[1] / "picolibc" / "include"
+    if picolibc_inc.is_dir() and "esp_libc" in first_cmd:
+        target_args.append(f"-isystem{picolibc_inc.as_posix()}")
+    probe_flags = [t for t in tokens[1:] if t.startswith(("-specs=", "--sysroot="))]
+    res = subprocess.run([gcc_bin, *probe_flags, "-E", "-x", "c", "-v", "-"], input="", stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    in_inc = False
+    for ln in res.stderr.splitlines():
+        if "#include <...> search starts here:" in ln:
+            in_inc = True
+            continue
+        if in_inc:
+            if ln.startswith("End of search list."):
+                break
+            p = ln.strip()
+            if p and Path(p).is_dir():
+                rp = Path(p).resolve().as_posix()
+                if "/lib/gcc/" not in rp:
+                    target_args.append(f"-isystem{rp}")
+
+    cleaned = []
+    for e in entries:
+        raw_toks = shlex.split(e["command"].replace("\\", "/"), posix=True) if "command" in e else list(e.get("arguments", []))
+        toks: list[str] = []
+        for t in raw_toks:
+            if t.startswith("@") and Path(t[1:]).is_file():
+                toks.extend(shlex.split(Path(t[1:]).read_text(encoding="utf-8").replace("\\", "/"), posix=True))
+            else:
+                toks.append(t)
+        kept = [t for t in toks if t not in GCC_ONLY_FLAGS and not t.startswith(GCC_ONLY_PREFIXES)]
+        ne = dict(e)
+        ne.pop("command", None)
+        ne["arguments"] = kept
+        cleaned.append(ne)
+
+    tmp = tempfile.TemporaryDirectory(prefix="vsf_qa_cdb_")
+    (Path(tmp.name) / "compile_commands.json").write_text(json.dumps(cleaned), encoding="utf-8")
+    return Path(tmp.name), target_args, tmp
+
+
 def run_tidy(tidy_bin: str, tidy_cfg: Path, build_dir: Path, src: Path, extra_args: list[str]) -> tuple[bool, list[str]]:
     cmd = [tidy_bin, f"--config-file={tidy_cfg}", "-p", str(build_dir), *(f"--extra-arg={a}" for a in extra_args), str(src)]
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    findings = [ln for ln in res.stdout.splitlines() if ": error:" in ln or ": warning:" in ln]
-    return (res.returncode == 0 and not findings), findings
+    is_xtensa_shim = "-D__XTENSA__" in extra_args
+    src_name = src.name
+    findings = []
+    for ln in res.stdout.splitlines():
+        if ": error:" not in ln and ": warning:" not in ln and not ln.startswith("error:"):
+            continue
+        if is_xtensa_shim and "constraint" in ln and "in asm [clang-diagnostic-error]" in ln and src_name not in ln:
+            continue
+        findings.append(ln)
+    ok = (not findings) and (res.returncode == 0 or (is_xtensa_shim and "in asm [clang-diagnostic-error]" in res.stdout))
+    return ok, findings
 
 
 def run_query(query_bin: str, query_file: Path, build_dir: Path, src: Path, extra_args: list[str]) -> tuple[bool, list[str]]:
@@ -159,17 +234,23 @@ def main() -> int:
         out = subprocess.check_output(["git", "-C", str(args.git_root), "diff", "--name-only", "--diff-filter=ACMR", args.git_diff], text=True, encoding="utf-8")
         targets.extend(p for rel in out.splitlines() if rel.endswith(".c") and (p := (args.git_root / rel).resolve()) in compiled)
 
-    checked, failed = 0, 0
-    for src in targets:
-        doms = args.domain or match_domains(src, domains) or (["__baseline__"] if args.files else [])
-        if not doms:
-            continue
-        checked += 1
-        ok, findings = check_file(src, doms, domains, args.build_dir, tidy_bin, query_bin, args.extra_arg)
-        print(f"[{'PASS' if ok else 'FAIL'}] ({','.join(doms)}) {src}")
-        for ln in findings:
-            print(f"  {ln}")
-        failed += 0 if ok else 1
+    eff_build_dir, auto_args, tmp_cdb = prepare_cdb(args.build_dir)
+    all_extra = [*auto_args, *args.extra_arg]
+    try:
+        checked, failed = 0, 0
+        for src in targets:
+            doms = args.domain or match_domains(src, domains) or (["__baseline__"] if args.files else [])
+            if not doms:
+                continue
+            checked += 1
+            ok, findings = check_file(src, doms, domains, eff_build_dir, tidy_bin, query_bin, all_extra)
+            print(f"[{'PASS' if ok else 'FAIL'}] ({','.join(doms)}) {src}")
+            for ln in findings:
+                print(f"  {ln}")
+            failed += 0 if ok else 1
+    finally:
+        if tmp_cdb is not None:
+            tmp_cdb.cleanup()
 
     print(f"\nVSF QA summary: {checked - failed}/{checked} files passed.")
     return 1 if failed else 0
