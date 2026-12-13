@@ -127,11 +127,40 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_large_lengths_512_4096_65535_no_inc[] = {
+    VSF_SPEC_STEP_INIT(0),
+    /* CUSTOM(3, 0): SRC_ADDR_NO_CHANGE | DST_ADDR_NO_CHANGE — enables true >256B (512/4096/65535B)
+     * 16-bit DMA counter reachability without requiring 64KB SRAM */
+    VSF_SPEC_STEP_CUSTOM(3, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_START_XFER(512, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(200, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(1),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(4096, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(200, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(2),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_START_XFER(65535, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(3),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_CUSTOM(2, 0),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_dma_cases[] = {
     { "lifecycle_init_acquire_release_fini", __steps_lifecycle_init_acquire_release_fini, (uint16_t)dimof(__steps_lifecycle_init_acquire_release_fini) },
     { "mem2mem_xfer_complete_ownership", __steps_mem2mem_xfer_complete_ownership, (uint16_t)dimof(__steps_mem2mem_xfer_complete_ownership) },
     { "channel_cancel_idempotent_no_stale_cb", __steps_channel_cancel_idempotent_no_stale_cb, (uint16_t)dimof(__steps_channel_cancel_idempotent_no_stale_cb) },
     { "param_equiv_lengths_unaligned", __steps_param_equiv_lengths_unaligned, (uint16_t)dimof(__steps_param_equiv_lengths_unaligned) },
+    { "large_lengths_512_4096_65535_no_inc", __steps_large_lengths_512_4096_65535_no_inc, (uint16_t)dimof(__steps_large_lengths_512_4096_65535_no_inc) },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
