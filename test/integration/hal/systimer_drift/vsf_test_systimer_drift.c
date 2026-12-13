@@ -41,7 +41,7 @@
 #define __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW 0
 #endif
 
-#define __SYSTIMER_DRIFT_CASE_COUNT         5u
+#define __SYSTIMER_DRIFT_CASE_COUNT         6u
 #define __SYSTIMER_DRIFT_TRACE_CAP          64u
 #define __SYSTIMER_DRIFT_MAX_TIMERS         32u
 
@@ -931,6 +931,127 @@ static void __run_sim_case_4_neg_control(vsf_test_ctx_t *ctx, __systimer_drift_o
     VSF_TEST_ASSERT_CTX(ctx, vsf_test_rt_trace_valid(&obs->trace));
 }
 
+#if __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW
+static void __run_board_case_5_irq_latency_and_monotonic(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
+{
+    uint32_t cpu_hz = vsf_test_perf_cpu_hz(&obs->perf);
+    if (cpu_hz == 0u) {
+        cpu_hz = vsf_systimer_get_freq();
+    }
+
+    const uint32_t get_iters = 1000u;
+    uint64_t get_sum_cyc = 0ULL;
+    uint64_t get_max_cyc = 0ULL;
+    uint32_t backward_steps = 0u;
+    uint64_t max_step_us = 0ULL;
+
+    vsf_systimer_tick_t prev = vsf_systimer_get_tick();
+    for (uint32_t i = 0u; i < get_iters; i++) {
+        uint64_t c0 = vsf_test_perf_cycles(&obs->perf);
+        vsf_systimer_tick_t cur = vsf_systimer_get_tick();
+        uint64_t c1 = vsf_test_perf_cycles(&obs->perf);
+        uint64_t dt_cyc = vsf_test_perf_elapsed_cycles(c0, c1);
+        get_sum_cyc += dt_cyc;
+        if (dt_cyc > get_max_cyc) {
+            get_max_cyc = dt_cyc;
+        }
+        if (cur < prev) {
+            backward_steps++;
+        } else {
+            uint64_t step_us = (uint64_t)vsf_systimer_tick_to_us(cur - prev);
+            if (step_us > max_step_us) {
+                max_step_us = step_us;
+            }
+        }
+        prev = cur;
+    }
+
+    uint64_t get_avg_cyc = get_sum_cyc / get_iters;
+    uint64_t get_avg_ns = (cpu_hz > 0u) ? ((get_avg_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+    uint64_t get_max_ns = (cpu_hz > 0u) ? ((get_max_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+
+    uint64_t set_avg_cyc = 0ULL;
+    uint64_t set_max_cyc = 0ULL;
+    uint64_t set_avg_ns = 0ULL;
+    uint64_t set_max_ns = 0ULL;
+
+#if defined(VSF_SYSTIMER_CFG_IMPL_MODE) && \
+    (VSF_SYSTIMER_CFG_IMPL_MODE != VSF_SYSTIMER_IMPL_TICK_MODE) && \
+    (VSF_SYSTIMER_CFG_IMPL_MODE != VSF_SYSTIMER_IMPL_NONE)
+    const uint32_t set_iters = 200u;
+    uint64_t set_sum_cyc = 0ULL;
+    vsf_systimer_tick_t horizon = vsf_systimer_ms_to_tick(50u);
+    vsf_systimer_tick_t jump_limit = vsf_systimer_ms_to_tick(5u);
+    uint32_t post_set_jumps = 0u;
+    for (uint32_t i = 0u; i < set_iters; i++) {
+        vsf_systimer_tick_t now = vsf_systimer_get_tick();
+        if (now < prev) {
+            backward_steps++;
+        }
+        prev = now;
+        uint64_t c0 = vsf_test_perf_cycles(&obs->perf);
+        (void)vsf_systimer_set(now + horizon);
+        uint64_t c1 = vsf_test_perf_cycles(&obs->perf);
+        /* RC3 check: immediate read right after CVR=0 must neither rewind nor jump */
+        vsf_systimer_tick_t after_set = vsf_systimer_get_tick();
+        if (after_set < now) {
+            backward_steps++;
+        } else if ((after_set - now) > jump_limit) {
+            post_set_jumps++;
+        }
+        prev = after_set;
+        uint64_t dt_cyc = vsf_test_perf_elapsed_cycles(c0, c1);
+        set_sum_cyc += dt_cyc;
+        if (dt_cyc > set_max_cyc) {
+            set_max_cyc = dt_cyc;
+        }
+    }
+    set_avg_cyc = set_sum_cyc / set_iters;
+    set_avg_ns = (cpu_hz > 0u) ? ((set_avg_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+    set_max_ns = (cpu_hz > 0u) ? ((set_max_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+    __systimer_emit_u64(ctx, "post_set_jumps", (uint64_t)post_set_jumps);
+    VSF_TEST_ASSERT_CTX(ctx, post_set_jumps == 0u);
+#endif
+
+    __systimer_emit_u64(ctx, "get_cycles_avg", get_avg_cyc);
+    __systimer_emit_u64(ctx, "get_cycles_max", get_max_cyc);
+    __systimer_emit_u64(ctx, "get_ns_avg", get_avg_ns);
+    __systimer_emit_u64(ctx, "get_ns_max", get_max_ns);
+    __systimer_emit_u64(ctx, "set_cycles_avg", set_avg_cyc);
+    __systimer_emit_u64(ctx, "set_cycles_max", set_max_cyc);
+    __systimer_emit_u64(ctx, "set_ns_avg", set_avg_ns);
+    __systimer_emit_u64(ctx, "set_ns_max", set_max_ns);
+    __systimer_emit_u64(ctx, "backward_steps", (uint64_t)backward_steps);
+    __systimer_emit_u64(ctx, "max_step_us", max_step_us);
+
+    VSF_TEST_ASSERT_CTX(ctx, backward_steps == 0u);
+    VSF_TEST_ASSERT_CTX(ctx, max_step_us < 50000ULL);
+}
+#else
+static void __run_sim_case_5_monotonicity(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
+{
+    __systimer_sim_t sim;
+    __sim_init(&sim, 1000ULL, 0u);
+
+    uint32_t backward_steps = 0u;
+    uint64_t prev_us = __sim_dut_time_us(&sim);
+    for (uint32_t i = 0u; i < 2000u; i++) {
+        __sim_advance_free_running(&sim, 250000ULL);
+        __sim_tickless_reprogram(&sim, true, 0ULL);
+        uint64_t cur_us = __sim_dut_time_us(&sim);
+        if (cur_us < prev_us) {
+            backward_steps++;
+        }
+        prev_us = cur_us;
+    }
+
+    __systimer_emit_u64(ctx, "backward_steps", (uint64_t)backward_steps);
+    __systimer_emit_u64(ctx, "sim_steps", 2000ULL);
+    VSF_TEST_ASSERT_CTX(ctx, backward_steps == 0u);
+    VSF_UNUSED_PARAM(obs);
+}
+#endif
+
 static void __vsf_test_systimer_drift_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst, const char *kv)
 {
     VSF_UNUSED_PARAM(inst);
@@ -973,6 +1094,13 @@ static void __vsf_test_systimer_drift_run(vsf_test_ctx_t *ctx, uint16_t case_idx
         break;
     case 4u:
         __run_sim_case_4_neg_control(ctx, &obs);
+        break;
+    case 5u:
+#if __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW
+        __run_board_case_5_irq_latency_and_monotonic(ctx, &obs);
+#else
+        __run_sim_case_5_monotonicity(ctx, &obs);
+#endif
         break;
     default:
         VSF_TEST_SKIP_CTX(ctx, "invalid_case");
