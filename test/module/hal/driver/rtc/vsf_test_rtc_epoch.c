@@ -20,7 +20,6 @@ const vsf_test_suite_t vsf_test_rtc_epoch = {
     .timeout_ms = VSF_TEST_RTC_EPOCH_SUITE_TIMEOUT_MS,
     .params_table = __vsf_test_rtc_epoch_params,
     .run_fn = vsf_test_rtc_epoch_run,
-    .needs_ready = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_rtc_epoch);
 

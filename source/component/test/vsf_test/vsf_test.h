@@ -283,7 +283,6 @@ struct vsf_test_suite_t {
     bool (*setup)(vsf_test_ctx_t *runner, const void *inst);
     void (*run_fn)(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv);
     void (*teardown)(vsf_test_ctx_t *runner, const void *inst);
-    uint8_t needs_ready;
 };
 
 typedef struct vsf_test_fault_entry_t {

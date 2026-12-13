@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_exti_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_config_trigger_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(0x01u),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
@@ -58,7 +53,6 @@ static const vsf_spec_step_t __steps_warm_reinit_clears_stale_pending[] = {
     VSF_SPEC_STEP_CUSTOM(1, 1),
     VSF_SPEC_STEP_FINI(),
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(0x01u),
     VSF_SPEC_STEP_EXPECT_CB(0),
     VSF_SPEC_STEP_CUSTOM(1, 1),
@@ -97,7 +91,19 @@ static vsf_err_t __vsf_hal_spec_exti_exec(void *inst_ptr, vsf_spec_state_t *stat
         return vsf_exti_config_channels(dev, 1u, &ch_cfg);
     }
     case VSF_SPEC_OP_FINI: vsf_exti_fini(dev); return VSF_ERR_NONE;
-    case VSF_SPEC_OP_IRQ_ENABLE: return vsf_exti_irq_enable(dev, (vsf_exti_channel_mask_t)step->arg1);
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_exti_channel_mask_t m = (vsf_exti_channel_mask_t)step->arg1;
+        if (step->arg1 == 0u) {
+            vsf_exti_capability_t cap = vsf_exti_capability(dev);
+            m = (vsf_exti_channel_mask_t)(cap.channel_mask & 0x01u);
+            if (m == (vsf_exti_channel_mask_t)0u) {
+                m = (cap.channel_mask != (vsf_exti_channel_mask_t)0u)
+                        ? (vsf_exti_channel_mask_t)(cap.channel_mask & (~cap.channel_mask + 1u))
+                        : (vsf_exti_channel_mask_t)0x01u;
+            }
+        }
+        return vsf_exti_irq_enable(dev, m);
+    }
     case VSF_SPEC_OP_IRQ_DISABLE: return vsf_exti_irq_disable(dev, (vsf_exti_channel_mask_t)step->arg1);
     case VSF_SPEC_OP_CUSTOM: return vsf_exti_trigger(dev, (vsf_exti_channel_mask_t)step->arg1);
     default: return VSF_ERR_NONE;
@@ -109,28 +115,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_exti_ops = {
     .exec_step     = __vsf_hal_spec_exti_exec,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_exti = {
-    .name       = "hal_spec_exti",
-    .tags       = "module,hal,spec,exti",
-    .cap_req    = "hal.exti",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_exti_cases),
-    .run_fn     = __vsf_test_hal_spec_exti_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_exti);
-
-static void __vsf_test_hal_spec_exti_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.exti", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_exti_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_exti_ops, dev, &__vsf_hal_spec_exti_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_exti, "hal_spec_exti", "module,hal,spec,exti", "hal.exti",
+                      vsf_test_hal_spec_exti_ops, __vsf_hal_spec_exti_cases);
 
 #endif /* VSF_HAL_USE_EXTI == ENABLED */

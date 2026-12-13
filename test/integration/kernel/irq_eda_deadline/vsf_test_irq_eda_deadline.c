@@ -157,7 +157,6 @@ const vsf_test_suite_t vsf_test_kernel_irq_eda_deadline = {
     .setup         = NULL,
     .run_fn        = __vsf_test_irq_eda_deadline_run,
     .teardown      = NULL,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_kernel_irq_eda_deadline);
 

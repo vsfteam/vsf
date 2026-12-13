@@ -212,10 +212,6 @@ static vsf_test_result_t __vsf_test_exec_case(vsf_test_t *test, const vsf_test_s
     uint64_t start_us = vsf_test_uptime_us_ctx(test);
     vsf_test_emit_case_start(test, suite, case_idx, inst, start_us);
 
-#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-    vsf_test_delay_ms_ctx(test, VSF_TEST_MARKER_DELAY_MS);
-#endif
-
     vsf_test_t *prev_active = __vsf_test_active;
     vsf_test_ctx_t *prev_ctx = test->current_ctx;
     __vsf_test_active = test;
@@ -281,10 +277,6 @@ static vsf_test_result_t __vsf_test_exec_case(vsf_test_t *test, const vsf_test_s
         reason = (test->skip_reason[0] != '\0') ? test->skip_reason : "fault";
     }
     vsf_test_emit_case_result(test, suite, case_idx, case_env.result, dur_us, reason);
-
-#if VSF_TEST_CFG_EMIT_MARKERS == ENABLED
-    vsf_test_delay_ms_ctx(test, VSF_TEST_MARKER_DELAY_MS);
-#endif
 
     return case_env.result;
 }

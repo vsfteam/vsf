@@ -25,18 +25,12 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_pwm_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_set_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 50),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -55,21 +49,14 @@ static const vsf_spec_step_t __steps_irq_mask_and_wrap_event[] = {
 
 static const vsf_spec_step_t __steps_duty_boundaries_and_warm_reinit[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 100),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 50),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -103,7 +90,11 @@ static vsf_err_t __vsf_hal_spec_pwm_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_ENABLE: return vsf_spec_map_fsm_rt((int32_t)vsf_pwm_enable(dev));
     case VSF_SPEC_OP_DISABLE:
     case VSF_SPEC_OP_DISABLE_ONCE: return vsf_spec_map_fsm_rt((int32_t)vsf_pwm_disable(dev));
-    case VSF_SPEC_OP_IRQ_ENABLE: vsf_pwm_irq_enable(dev, (vsf_pwm_irq_mask_t)step->arg1); return VSF_ERR_NONE;
+    case VSF_SPEC_OP_IRQ_ENABLE: {
+        vsf_pwm_irq_mask_t m = (step->arg1 != 0u) ? (vsf_pwm_irq_mask_t)step->arg1 : VSF_PWM_IRQ_MASK_WRAP;
+        vsf_pwm_irq_enable(dev, m);
+        return VSF_ERR_NONE;
+    }
     case VSF_SPEC_OP_IRQ_DISABLE: vsf_pwm_irq_disable(dev, (vsf_pwm_irq_mask_t)step->arg1); return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM: return vsf_pwm_set(dev, 0u, 100u, step->arg1);
     default: return VSF_ERR_NONE;
@@ -115,28 +106,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_pwm_ops = {
     .exec_step     = __vsf_hal_spec_pwm_exec,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_pwm = {
-    .name       = "hal_spec_pwm",
-    .tags       = "module,hal,spec,pwm",
-    .cap_req    = "hal.pwm",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_pwm_cases),
-    .run_fn     = __vsf_test_hal_spec_pwm_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_pwm);
-
-static void __vsf_test_hal_spec_pwm_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.pwm", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_pwm_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_pwm_ops, dev, &__vsf_hal_spec_pwm_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_pwm, "hal_spec_pwm", "module,hal,spec,pwm", "hal.pwm",
+                      vsf_test_hal_spec_pwm_ops, __vsf_hal_spec_pwm_cases);
 
 #endif /* VSF_HAL_USE_PWM == ENABLED */

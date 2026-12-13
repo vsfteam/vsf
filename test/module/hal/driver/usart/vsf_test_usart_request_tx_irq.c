@@ -37,7 +37,6 @@ const vsf_test_suite_t vsf_test_usart_request_tx_irq = {
     .timeout_ms    = VSF_TEST_USART_REQUEST_TX_IRQ_SUITE_TIMEOUT_MS,
     .params_table  = __vsf_test_usart_request_tx_irq_params,
     .run_fn        = vsf_test_usart_request_tx_irq_run,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_usart_request_tx_irq);
 

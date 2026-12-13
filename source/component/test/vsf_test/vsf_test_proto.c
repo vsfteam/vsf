@@ -258,13 +258,6 @@ void vsf_test_emit_case_start(vsf_test_t *test, const vsf_test_suite_t *suite, u
     vsf_test_emit_kv_str(test, "inst", (inst != NULL && inst->name != NULL) ? inst->name : "none");
     vsf_test_emit_kv_str(test, "ts_us", ts_buf);
     vsf_test_write_str(test, VSF_TEST_CFG_LINEEND);
-
-    if (suite->needs_ready != 0u) {
-        vsf_test_write_str(test, "@VT READY_IO");
-        vsf_test_emit_kv_str(test, "suite", suite->name);
-        vsf_test_emit_kv_str(test, "case", idx_buf);
-        vsf_test_write_str(test, VSF_TEST_CFG_LINEEND);
-    }
 }
 
 void vsf_test_emit_case_result(vsf_test_t *test, const vsf_test_suite_t *suite, uint16_t case_idx,

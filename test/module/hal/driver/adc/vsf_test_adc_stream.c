@@ -20,7 +20,6 @@ const vsf_test_suite_t vsf_test_adc_stream = {
     .timeout_ms = VSF_TEST_ADC_STREAM_SUITE_TIMEOUT_MS,
     .params_table = __vsf_test_adc_stream_params,
     .run_fn = vsf_test_adc_stream_run,
-    .needs_ready = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_adc_stream);
 

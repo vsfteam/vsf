@@ -35,7 +35,6 @@ const vsf_test_suite_t vsf_test_dma_mem2mem_irq = {
     .timeout_ms    = VSF_TEST_DMA_MEM2MEM_IRQ_SUITE_TIMEOUT_MS,
     .params_table  = __vsf_test_dma_mem2mem_irq_params,
     .run_fn        = vsf_test_dma_mem2mem_irq_run,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_dma_mem2mem_irq);
 

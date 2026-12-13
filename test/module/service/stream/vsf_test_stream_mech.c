@@ -77,7 +77,6 @@ const vsf_test_suite_t vsf_test_service_stream_mech = {
     .setup = NULL,
     .run_fn = __vsf_test_stream_mech_run,
     .teardown = NULL,
-    .needs_ready = 0u,
 };
 
 VSF_TEST_SUITE_REGISTER(vsf_test_service_stream_mech);

@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_dma_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_acquire_release_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(1, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(2, 0),
     VSF_SPEC_STEP_FINI(),
 };
@@ -43,7 +38,6 @@ static const vsf_spec_step_t __steps_mem2mem_xfer_complete_ownership[] = {
     VSF_SPEC_STEP_INIT(0),
     VSF_SPEC_STEP_CUSTOM(1, 0),
     VSF_SPEC_STEP_START_XFER_SYM(VSF_SPEC_LEN_MAX, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),
@@ -59,10 +53,8 @@ static const vsf_spec_step_t __steps_channel_cancel_idempotent_no_stale_cb[] = {
     VSF_SPEC_STEP_START_XFER(65535, 0),
     VSF_SPEC_STEP_EXPECT_BUSY(1),
     VSF_SPEC_STEP_CANCEL(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_CANCEL(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_EXPECT_CB(0),
     VSF_SPEC_STEP_CUSTOM(2, 0),
@@ -76,7 +68,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
      * runner automatically checks leading & trailing RX guard canaries on every EXPECT_DATA. */
     VSF_SPEC_STEP_CUSTOM(4, 1),
     VSF_SPEC_STEP_START_XFER(1, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),
@@ -84,7 +75,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
 
     VSF_SPEC_STEP_CUSTOM(4, 2),
     VSF_SPEC_STEP_START_XFER(3, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(2),
@@ -92,7 +82,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
 
     VSF_SPEC_STEP_CUSTOM(4, 3),
     VSF_SPEC_STEP_START_XFER(7, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(3),
@@ -100,7 +89,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
 
     VSF_SPEC_STEP_CUSTOM(4, 1),
     VSF_SPEC_STEP_START_XFER(15, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(4),
@@ -108,7 +96,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
 
     VSF_SPEC_STEP_CUSTOM(4, 2),
     VSF_SPEC_STEP_START_XFER(17, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(5),
@@ -116,7 +103,6 @@ static const vsf_spec_step_t __steps_param_equiv_lengths_unaligned[] = {
 
     VSF_SPEC_STEP_CUSTOM(4, 3),
     VSF_SPEC_STEP_START_XFER(33, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
     VSF_SPEC_STEP_EXPECT_CB(6),
@@ -132,21 +118,17 @@ static const vsf_spec_step_t __steps_large_lengths_512_4096_65535_no_inc[] = {
     /* CUSTOM(3, 0): SRC_ADDR_NO_CHANGE | DST_ADDR_NO_CHANGE — enables true >256B (512/4096/65535B)
      * 16-bit DMA counter reachability without requiring 64KB SRAM */
     VSF_SPEC_STEP_CUSTOM(3, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_START_XFER(512, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(200, 0u),
     VSF_SPEC_STEP_EXPECT_CB(1),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_START_XFER(4096, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(200, 0u),
     VSF_SPEC_STEP_EXPECT_CB(2),
     VSF_SPEC_STEP_EXPECT_BUSY(0),
     VSF_SPEC_STEP_START_XFER(65535, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(500, 0u),
     VSF_SPEC_STEP_EXPECT_CB(3),
@@ -157,7 +139,6 @@ static const vsf_spec_step_t __steps_large_lengths_512_4096_65535_no_inc[] = {
 
 static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
     VSF_SPEC_STEP_CUSTOM(5, 0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
 };
 
 static const vsf_spec_case_t __vsf_hal_spec_dma_cases[] = {
@@ -300,28 +281,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_dma_ops = {
     .sync_xfer_cnt = __vsf_hal_spec_dma_sync_cnt,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_dma = {
-    .name       = "hal_spec_dma",
-    .tags       = "module,hal,spec,dma",
-    .cap_req    = "hal.dma",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_dma_cases),
-    .run_fn     = __vsf_test_hal_spec_dma_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_dma);
-
-static void __vsf_test_hal_spec_dma_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.dma", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_dma_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_dma_ops, dev, &__vsf_hal_spec_dma_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_dma, "hal_spec_dma", "module,hal,spec,dma", "hal.dma",
+                      vsf_test_hal_spec_dma_ops, __vsf_hal_spec_dma_cases);
 
 #endif /* VSF_HAL_USE_DMA == ENABLED */

@@ -161,7 +161,6 @@ const vsf_test_suite_t vsf_test_audio_opus = {
     .setup         = NULL,
     .run_fn        = __vsf_test_opus_run,
     .teardown      = NULL,
-    .needs_ready   = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_audio_opus);
 

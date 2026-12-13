@@ -21,7 +21,6 @@ const vsf_test_suite_t vsf_test_pwm_dual_channel = {
     .timeout_ms = VSF_TEST_PWM_DUAL_CHANNEL_SUITE_TIMEOUT_MS,
     .params_table = __vsf_test_pwm_dual_channel_params,
     .run_fn = vsf_test_pwm_dual_channel_run,
-    .needs_ready = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_pwm_dual_channel);
 

@@ -41,6 +41,7 @@
 static void __vsf_spec_seq_reset_session(vsf_spec_seq_t *seq);
 static void __vsf_spec_seq_lock_session(vsf_spec_seq_t *seq);
 static void __vsf_spec_seq_emit_val_err(vsf_test_t *engine, const char *val_err);
+static bool __vsf_spec_seq_parse_signed(const char *str, long long min_v, long long max_v, int32_t *out);
 static bool __vsf_spec_seq_parse_u32(const char *str, uint32_t *out);
 static bool __vsf_spec_seq_parse_u32_unsigned(const char *str, uint32_t *out);
 static bool __vsf_spec_seq_parse_arg0_tok(const char *str, uint16_t *arg0_out, uint8_t *flags_io);
@@ -50,6 +51,7 @@ static bool __vsf_spec_seq_parse_step(char *tok, vsf_spec_step_t *step_out);
 static bool __vsf_spec_seq_inst_matches_domain(const vsf_test_inst_t *inst, const char *domain);
 static const vsf_test_inst_t *__vsf_spec_seq_find_inst(vsf_test_t *engine, const char *domain, const char *inst_name);
 static void __vsf_spec_seq_suite_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst_arg, const char *kv);
+static void __vsf_spec_seq_cmd_caps(vsf_test_t *engine);
 static void __vsf_spec_seq_cmd_begin(vsf_spec_seq_t *seq, vsf_test_t *engine, char *cursor);
 static void __vsf_spec_seq_cmd_pool(vsf_spec_seq_t *seq, vsf_test_t *engine, char *cursor);
 static void __vsf_spec_seq_cmd_add(vsf_spec_seq_t *seq, vsf_test_t *engine, char *cursor);
@@ -98,6 +100,20 @@ static void __vsf_spec_seq_emit_val_err(vsf_test_t *engine, const char *val_err)
     }
 }
 
+static bool __vsf_spec_seq_parse_signed(const char *str, long long min_v, long long max_v, int32_t *out)
+{
+    if ((str == NULL) || (str[0] != '-') || !isdigit((unsigned char)str[1]) || (out == NULL)) {
+        return false;
+    }
+    char *endp = NULL;
+    long long signed_val = strtoll(str, &endp, 0);
+    if ((endp == str) || (*endp != '\0') || (signed_val < min_v) || (signed_val > max_v)) {
+        return false;
+    }
+    *out = (int32_t)signed_val;
+    return true;
+}
+
 static bool __vsf_spec_seq_parse_u32_unsigned(const char *str, uint32_t *out)
 {
     if ((str == NULL) || !isdigit((unsigned char)str[0]) || (out == NULL)) {
@@ -118,16 +134,11 @@ static bool __vsf_spec_seq_parse_u32(const char *str, uint32_t *out)
         return false;
     }
     if (str[0] == '-') {
-        if (!isdigit((unsigned char)str[1])) {
+        int32_t signed_val = 0;
+        if (!__vsf_spec_seq_parse_signed(str, (long long)INT32_MIN, (long long)INT32_MAX, &signed_val)) {
             return false;
         }
-        char *endp = NULL;
-        long long signed_val = strtoll(str, &endp, 0);
-        if ((endp == str) || (*endp != '\0') || (signed_val < (long long)INT32_MIN) ||
-            (signed_val > (long long)INT32_MAX)) {
-            return false;
-        }
-        *out = (uint32_t)(int32_t)signed_val;
+        *out = (uint32_t)signed_val;
         return true;
     }
     return __vsf_spec_seq_parse_u32_unsigned(str, out);
@@ -172,6 +183,14 @@ static bool __vsf_spec_seq_parse_arg0_tok(const char *str, uint16_t *arg0_out, u
     }
     if ((str[0] == '@') || (str[0] == '$')) {
         return false;
+    }
+    if (str[0] == '-') {
+        int32_t signed_val = 0;
+        if (!__vsf_spec_seq_parse_signed(str, (long long)INT16_MIN, (long long)INT16_MAX, &signed_val)) {
+            return false;
+        }
+        *arg0_out = (uint16_t)(int16_t)signed_val;
+        return true;
     }
     uint32_t val = 0u;
     if (!__vsf_spec_seq_parse_u32_unsigned(str, &val) || (val > 0xFFFFu)) {
@@ -330,6 +349,18 @@ static void __vsf_spec_seq_suite_run(vsf_test_ctx_t *ctx, uint16_t case_idx, con
         .pool = (seq->loaded_pool > 0u) ? seq->pool : NULL,
     };
     vsf_spec_run_case(seq->runner, ctx, seq->ops, inst_ptr, &seq_case);
+}
+
+static void __vsf_spec_seq_cmd_caps(vsf_test_t *engine)
+{
+    unsigned assert_trap = 0u;
+#ifdef VSF_TEST_CFG_ASSERT_TRAP
+    assert_trap = (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) ? 1u : 0u;
+#endif
+    char msg[96];
+    snprintf(msg, sizeof(msg), "@VT SEQ_CAPS buf_size=%u max_steps=%u assert_trap=%u" VSF_TEST_CFG_LINEEND,
+             (unsigned)VSF_SPEC_BUF_SIZE, (unsigned)VSF_SPEC_SEQ_MAX_STEPS, assert_trap);
+    vsf_test_write_str(engine, msg);
 }
 
 static void __vsf_spec_seq_cmd_begin(vsf_spec_seq_t *seq, vsf_test_t *engine, char *cursor)
@@ -790,13 +821,16 @@ bool vsf_spec_seq_shell_cmd(vsf_test_t *engine, const char *cmd, char *cursor, v
     if ((sub == NULL) || (strcmp(sub, "help") == 0)) {
         vsf_test_write_str(eng,
                            "Usage:" VSF_TEST_CFG_LINEEND
+                           "  vt seq caps" VSF_TEST_CFG_LINEEND
                            "  vt seq begin <domain> <inst> <total_steps> <crc16_hex> [k=v ...]" VSF_TEST_CFG_LINEEND
                            "  vt seq pool <u32> ..." VSF_TEST_CFG_LINEEND
                            "  vt seq add <OP:a0:a1> ..." VSF_TEST_CFG_LINEEND
                            "  vt seq run [k=v ...]" VSF_TEST_CFG_LINEEND "  vt seq abort" VSF_TEST_CFG_LINEEND);
         return true;
     }
-    if (strcmp(sub, "begin") == 0) {
+    if (strcmp(sub, "caps") == 0) {
+        __vsf_spec_seq_cmd_caps(eng);
+    } else if (strcmp(sub, "begin") == 0) {
         __vsf_spec_seq_cmd_begin(seq, eng, cursor);
     } else if (strcmp(sub, "pool") == 0) {
         __vsf_spec_seq_cmd_pool(seq, eng, cursor);

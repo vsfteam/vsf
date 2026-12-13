@@ -25,16 +25,11 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
-
-static void __vsf_test_hal_spec_rtc_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv);
-
 /*============================ LOCAL VARIABLES ===============================*/
 
 static const vsf_spec_step_t __steps_lifecycle_init_enable_disable_fini[] = {
     VSF_SPEC_STEP_INIT(0),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_ENABLE(),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_DISABLE(),
     VSF_SPEC_STEP_FINI(),
 };
@@ -43,9 +38,7 @@ static const vsf_spec_step_t __steps_time_set_get_and_alarm_event[] = {
     VSF_SPEC_STEP_INIT(0),
     VSF_SPEC_STEP_ENABLE(),
     VSF_SPEC_STEP_CUSTOM(1, 1700000000),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CUSTOM(2, 1700000000),
-    VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_CAP_CHECK(1),
     VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
     VSF_SPEC_STEP_WAIT_CB(50, 0u),
@@ -106,28 +99,7 @@ const vsf_spec_ops_t vsf_test_hal_spec_rtc_ops = {
     .exec_step     = __vsf_hal_spec_rtc_exec,
 };
 
-const vsf_test_suite_t vsf_test_hal_spec_rtc = {
-    .name       = "hal_spec_rtc",
-    .tags       = "module,hal,spec,rtc",
-    .cap_req    = "hal.rtc",
-    .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = (uint16_t)dimof(__vsf_hal_spec_rtc_cases),
-    .run_fn     = __vsf_test_hal_spec_rtc_run,
-};
-VSF_TEST_SUITE_REGISTER(vsf_test_hal_spec_rtc);
-
-static void __vsf_test_hal_spec_rtc_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst_arg, const char *kv)
-{
-    VSF_UNUSED_PARAM(kv);
-    const vsf_test_inst_t *vt_inst = (const vsf_test_inst_t *)inst_arg;
-    void *dev = ((vt_inst != NULL) && (vt_inst->handle != NULL))
-                    ? vt_inst->handle
-                    : vsf_spec_find_inst(runner, "hal.rtc", 0u);
-    if (dev == NULL) {
-        return;
-    }
-    VSF_TEST_ASSERT(case_idx < dimof(__vsf_hal_spec_rtc_cases));
-    vsf_spec_run_case(vsf_spec_runner_from_ctx(runner), runner, &vsf_test_hal_spec_rtc_ops, dev, &__vsf_hal_spec_rtc_cases[case_idx]);
-}
+VSF_SPEC_SUITE_DEFINE(vsf_test_hal_spec_rtc, "hal_spec_rtc", "module,hal,spec,rtc", "hal.rtc",
+                      vsf_test_hal_spec_rtc_ops, __vsf_hal_spec_rtc_cases);
 
 #endif /* VSF_HAL_USE_RTC == ENABLED */

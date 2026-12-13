@@ -96,7 +96,6 @@ const vsf_test_suite_t vsf_test_coremark_suite = {
     .setup = NULL,
     .run_fn = vsf_test_coremark_run,
     .teardown = NULL,
-    .needs_ready = 0u,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_coremark_suite);
 
