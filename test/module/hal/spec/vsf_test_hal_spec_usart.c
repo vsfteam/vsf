@@ -190,6 +190,11 @@ static const vsf_spec_step_t __steps_negative_fault_containment_inflight[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_negative_null_and_invalid_args[] = {
+    VSF_SPEC_STEP_CUSTOM(95, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_tx_complete_and_cancel", __steps_request_tx_complete_and_cancel, (uint16_t)dimof(__steps_request_tx_complete_and_cancel), 0u, NULL },
@@ -200,6 +205,7 @@ static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
     { "dirty_config_reinit_isolation", __steps_dirty_config_reinit_isolation, (uint16_t)dimof(__steps_dirty_config_reinit_isolation), 0u, NULL },
     { "fifo_boundary_lengths_7_8_9_15_16_17_31_32_33", __steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33, (uint16_t)dimof(__steps_fifo_boundary_lengths_7_8_9_15_16_17_31_32_33), 0u, NULL },
     { "negative_fault_containment_inflight", __steps_negative_fault_containment_inflight, (uint16_t)dimof(__steps_negative_fault_containment_inflight), 0u, NULL },
+    { "negative_null_and_invalid_args", __steps_negative_null_and_invalid_args, (uint16_t)dimof(__steps_negative_null_and_invalid_args), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -293,6 +299,36 @@ static vsf_err_t __vsf_hal_spec_usart_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_usart_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 95u) {
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            vsf_usart_cfg_t cfg = {
+                .mode = VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT | VSF_USART_NO_PARITY
+                      | VSF_USART_TX_ENABLE | VSF_USART_RX_ENABLE,
+                .baudrate = 115200u,
+                .isr = { __vsf_hal_spec_usart_isr, state, vsf_arch_prio_0 },
+            };
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_init(NULL, &cfg));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_init(dev, NULL));
+            if (vsf_usart_init(dev, &cfg) != VSF_ERR_NONE) {
+                return VSF_ERR_FAIL;
+            }
+            state->inited = 1u;
+            while (vsf_usart_enable(dev) == fsm_rt_on_going) { }
+            state->enabled = 1u;
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_tx(NULL, state->tx_buf, 16u));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_tx(dev, NULL, 16u));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_rx(NULL, state->rx_buf, 16u));
+            VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_rx(dev, NULL, 16u));
+            while (vsf_usart_disable(dev) == fsm_rt_on_going) { }
+            state->enabled = 0u;
+            vsf_usart_fini(dev);
+            state->inited = 0u;
+            return VSF_ERR_NONE;
+#else
+            *skip_reason = "assert_trap_required";
+            return VSF_ERR_NONE;
+#endif
+        }
         if (step->arg0 == 96u) {
             /* Illegal busy TX re-entry: must be rejected (err != VSF_ERR_NONE) without corrupting active TX */
             vsf_err_t re_err = vsf_usart_request_tx(dev, state->tx_buf, 8u);

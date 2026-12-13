@@ -62,6 +62,7 @@ function(configure_hal_spec_target target)
         DEFINITIONS
             VSF_TEST_CFG_SPEC_RUNNER=ENABLED
             VSF_TEST_CFG_SPEC_SEQ=ENABLED
+            VSF_TEST_CFG_ASSERT_TRAP=ENABLED
     )
 endfunction()
 

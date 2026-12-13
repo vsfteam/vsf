@@ -33,8 +33,15 @@ static bool __vsf_hal_unit_irq_disabled = false;
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ IMPLEMENTATION ================================*/
 
+#if defined(VSF_TEST_CFG_ASSERT_TRAP) && (VSF_TEST_CFG_ASSERT_TRAP == ENABLED)
+extern bool vsf_test_on_assert_fail(const char *file, uint32_t line, const char *expr);
+#endif
+
 void vsf_hal_unit_assert_fail(const char *expr, const char *file, int line)
 {
+#if defined(VSF_TEST_CFG_ASSERT_TRAP) && (VSF_TEST_CFG_ASSERT_TRAP == ENABLED)
+    (void)vsf_test_on_assert_fail(file, (uint32_t)line, expr);
+#endif
     fprintf(stderr, "VSF_ASSERT failed: %s at %s:%d\n", expr, file, line);
     abort();
 }
