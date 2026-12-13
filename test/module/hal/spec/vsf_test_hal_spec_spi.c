@@ -146,7 +146,7 @@ static const vsf_spec_step_t __steps_boundary_lengths_1_3_15_17[] = {
 static const vsf_spec_step_t __steps_idle_irq_clear_and_direct_reinit[] = {
     VSF_SPEC_STEP_INIT(0),
     VSF_SPEC_STEP_EXPECT_ERR(0),
-    VSF_SPEC_STEP_CUSTOM(3, VSF_SPI_IRQ_MASK_CPL),
+    VSF_SPEC_STEP_CUSTOM(5, VSF_SPI_IRQ_MASK_CPL),
     VSF_SPEC_STEP_EXPECT_ERR(0),
     VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
     /* Direct warm re-init without fini(): must clear stale irq_mask cleanly */
@@ -178,6 +178,55 @@ static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_param_equiv_loopback_unaligned[] = {
+    VSF_SPEC_STEP_CUSTOM(1, 0),
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* buf_offset=1 (unaligned +1) with 7B (8B FIFO-1) */
+    VSF_SPEC_STEP_CUSTOM(6, 1),
+    VSF_SPEC_STEP_START_XFER(7, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_DATA(7),
+    /* buf_offset=2 (unaligned +2) with 15B (16B FIFO-1 / 4B tail=3) */
+    VSF_SPEC_STEP_CUSTOM(6, 2),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_DATA(15),
+    /* buf_offset=3 (unaligned +3) with 33B (32B line+1) */
+    VSF_SPEC_STEP_CUSTOM(6, 3),
+    VSF_SPEC_STEP_START_XFER(33, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_DATA(33),
+    VSF_SPEC_STEP_CUSTOM(6, 0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
+static const vsf_spec_step_t __steps_callback_reentrancy_chain[] = {
+    VSF_SPEC_STEP_INIT(0),
+    VSF_SPEC_STEP_ENABLE(),
+    VSF_SPEC_STEP_IRQ_ENABLE(VSF_SPI_IRQ_MASK_CPL),
+    /* Arm 1 chained re-submission from inside CPL ISR callback */
+    VSF_SPEC_STEP_CUSTOM(7, 1),
+    VSF_SPEC_STEP_START_XFER(15, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+    VSF_SPEC_STEP_WAIT_CB(500, 0u),
+    VSF_SPEC_STEP_EXPECT_CB(2),
+    VSF_SPEC_STEP_EXPECT_BUSY(0),
+    VSF_SPEC_STEP_DISABLE(),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_transfer_complete", __steps_request_transfer_complete, (uint16_t)dimof(__steps_request_transfer_complete), 0u, NULL },
@@ -187,6 +236,8 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
     { "boundary_lengths_1_3_15_17", __steps_boundary_lengths_1_3_15_17, (uint16_t)dimof(__steps_boundary_lengths_1_3_15_17), 0u, NULL },
     { "idle_irq_clear_and_direct_reinit", __steps_idle_irq_clear_and_direct_reinit, (uint16_t)dimof(__steps_idle_irq_clear_and_direct_reinit), 0u, NULL },
     { "seeded_random_lengths_1_to_65", __steps_seeded_random_lengths_1_to_65, (uint16_t)dimof(__steps_seeded_random_lengths_1_to_65), (uint16_t)dimof(__pool_spi_rand_len_1_65), __pool_spi_rand_len_1_65 },
+    { "param_equiv_loopback_unaligned", __steps_param_equiv_loopback_unaligned, (uint16_t)dimof(__steps_param_equiv_loopback_unaligned), 0u, NULL },
+    { "callback_reentrancy_chain", __steps_callback_reentrancy_chain, (uint16_t)dimof(__steps_callback_reentrancy_chain), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -194,8 +245,15 @@ static const vsf_spec_case_t __vsf_hal_spec_spi_cases[] = {
 
 static void __vsf_hal_spec_spi_isr(void *target_ptr, vsf_spi_t *dev_ptr, vsf_spi_irq_mask_t irq_mask)
 {
-    VSF_UNUSED_PARAM(dev_ptr);
     vsf_spec_state_t *state = (vsf_spec_state_t *)target_ptr;
+    if ((state != NULL) && (state->custom_buf[0] > 0u) && ((irq_mask & VSF_SPI_IRQ_MASK_CPL) != 0)) {
+        state->custom_buf[0]--;
+        vsf_spec_on_irq(state, (uint32_t)irq_mask, false);
+        uint32_t off = (state->buf_offset < 4u) ? (uint32_t)state->buf_offset : 0u;
+        (void)vsf_spi_request_transfer(dev_ptr, &state->tx_buf[off], &state->rx_buf[off], state->tx_len);
+        return;
+    }
+    VSF_UNUSED_PARAM(dev_ptr);
     vsf_spec_on_irq(state, (uint32_t)irq_mask, true);
 }
 
@@ -242,16 +300,23 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
     case VSF_SPEC_OP_DISABLE_ONCE: return vsf_spec_map_fsm_rt((int32_t)vsf_spi_disable(dev));
     case VSF_SPEC_OP_IRQ_ENABLE: vsf_spi_irq_enable(dev, (vsf_spi_irq_mask_t)step->arg1); return VSF_ERR_NONE;
     case VSF_SPEC_OP_IRQ_DISABLE: vsf_spi_irq_disable(dev, (vsf_spi_irq_mask_t)step->arg1); return VSF_ERR_NONE;
-    case VSF_SPEC_OP_START_XFER: state->tx_len = step->arg0;
-        return vsf_spi_request_transfer(dev, state->tx_buf, state->rx_buf, step->arg0);
+    case VSF_SPEC_OP_START_XFER: {
+        uint32_t off = (state->buf_offset < 4u) ? (uint32_t)state->buf_offset : 0u;
+        state->tx_len = step->arg0;
+        return vsf_spi_request_transfer(dev, &state->tx_buf[off], &state->rx_buf[off], step->arg0);
+    }
     case VSF_SPEC_OP_CANCEL: return vsf_spi_cancel_transfer(dev);
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_spi_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
         if ((step->arg0 == 1u) && !vsf_spec_is_mock(state->spec_runner) && (state->loopback == 0u)) {
             *skip_reason = "no_loopback";
-        } else if (step->arg0 == 3u) {
+        } else if (step->arg0 == 5u) {
             return (vsf_spi_irq_clear(dev, (vsf_spi_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
+        } else if (step->arg0 == 6u) {
+            state->buf_offset = (uint8_t)(step->arg1 & 3u);
+        } else if (step->arg0 == 7u) {
+            state->custom_buf[0] = (uint8_t)step->arg1;
         } else if (step->arg0 == 2u) {
             if (state->role == (uint32_t)VSF_SPEC_ROLE_SLAVE) {
 #ifdef VSF_HW_SPI_CTRL_GET_SLAVE_ARMED

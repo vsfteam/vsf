@@ -251,11 +251,12 @@ static void __unit_sim_hook(const char *periph_name, void *inst_ptr, uint32_t ev
         return;
     }
     if (event_type == (uint32_t)VSF_SPEC_SIM_CPL) {
+        uint32_t off = (dev->last_state->buf_offset < 4u) ? (uint32_t)dev->last_state->buf_offset : 0u;
         if (dev->rx_pat_mode == 1u) {
-            vsf_spec_fill_pattern(dev->last_state->rx_buf, dev->last_state->tx_len, "slave",
+            vsf_spec_fill_pattern(&dev->last_state->rx_buf[off], dev->last_state->tx_len, "slave",
                                   (uint32_t)VSF_SPEC_PAT_SLAVE);
         } else {
-            memcpy(dev->last_state->rx_buf, dev->last_state->tx_buf, dev->last_state->tx_len);
+            memcpy(&dev->last_state->rx_buf[off], &dev->last_state->tx_buf[off], dev->last_state->tx_len);
         }
         dev->last_state->actual_tx_cnt = dev->last_state->tx_len;
         dev->last_state->actual_rx_cnt = dev->inject_rx_zero ? 0u : dev->last_state->tx_len;
@@ -336,6 +337,18 @@ static vsf_err_t __unit_exec_step(void *inst_ptr, vsf_spec_state_t *state, const
         dev->last_custom_arg1 = step->arg1;
         if ((step->arg0 == 99u) && (dev->enable_calls == step->arg1)) {
             return VSF_ERR_BUSY;
+        }
+        if (step->arg0 == 10u) {
+            state->buf_offset = (uint8_t)(step->arg1 & 3u);
+        } else if (step->arg0 == 11u) {
+            /* Inject 1-byte trailing overrun right past rx_buf[off + len] */
+            uint32_t idx = (uint32_t)state->buf_offset + step->arg1;
+            if (idx < (uint32_t)VSF_SPEC_BUF_SIZE) {
+                state->rx_buf[idx] ^= 0xFFu;
+            }
+        } else if (step->arg0 == 12u) {
+            /* Inject 1-byte leading underrun at rx_buf[0] */
+            state->rx_buf[0] ^= 0xFFu;
         }
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CANCEL:
@@ -1594,6 +1607,67 @@ static void __test_sync_all_6_boundary_cases_and_cleanup(void)
     assert((s_sync_wire.self_is_output == 0u) && (s_sync_wire.exti_armed == 0u) && (s_sync_wire.disarm_calls == 1u));
 }
 
+static void __test_guard_canary_detects_overrun_and_underrun(void)
+{
+    /* 1) Clean unaligned 15B transfer at buf_offset=2 must PASS */
+    static const vsf_spec_step_t clean_steps[] = {
+        VSF_SPEC_STEP_INIT(0),
+        VSF_SPEC_STEP_ENABLE(),
+        VSF_SPEC_STEP_CUSTOM(10, 2),
+        VSF_SPEC_STEP_START_XFER(15, 0),
+        VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+        VSF_SPEC_STEP_WAIT_CB(50, 0u),
+        VSF_SPEC_STEP_EXPECT_DATA(15),
+        VSF_SPEC_STEP_DISABLE(),
+        VSF_SPEC_STEP_FINI(),
+    };
+    static const vsf_spec_case_t clean_case = { "canary_clean_unaligned", clean_steps, (uint16_t)dimof(clean_steps) };
+    __unit_reset();
+    vsf_spec_register_sim_hook(&s_spec_runner, __unit_sim_hook);
+    s_active_case = &clean_case;
+    assert(vsf_test_run_suite_case(&s_engine, &s_unit_suite, 0u, NULL, NULL) == VSF_TEST_RESULT_PASS);
+
+    /* 2) 1-byte trailing overrun past 15B transfer must FAIL with trailing canary diagnostic */
+    static const vsf_spec_step_t trail_steps[] = {
+        VSF_SPEC_STEP_INIT(0),
+        VSF_SPEC_STEP_ENABLE(),
+        VSF_SPEC_STEP_CUSTOM(10, 1),
+        VSF_SPEC_STEP_START_XFER(15, 0),
+        VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+        VSF_SPEC_STEP_WAIT_CB(50, 0u),
+        VSF_SPEC_STEP_CUSTOM(11, 15),
+        VSF_SPEC_STEP_EXPECT_DATA(15),
+        VSF_SPEC_STEP_DISABLE(),
+        VSF_SPEC_STEP_FINI(),
+    };
+    static const vsf_spec_case_t trail_case = { "canary_trailing_overrun", trail_steps, (uint16_t)dimof(trail_steps) };
+    __unit_reset();
+    vsf_spec_register_sim_hook(&s_spec_runner, __unit_sim_hook);
+    s_active_case = &trail_case;
+    assert(vsf_test_run_suite_case(&s_engine, &s_unit_suite, 0u, NULL, NULL) == VSF_TEST_RESULT_FAIL);
+    assert(strstr(s_out_buf, "trailing canary clobbered") != NULL);
+
+    /* 3) 1-byte leading underrun before buf_offset=2 must FAIL with leading canary diagnostic */
+    static const vsf_spec_step_t lead_steps[] = {
+        VSF_SPEC_STEP_INIT(0),
+        VSF_SPEC_STEP_ENABLE(),
+        VSF_SPEC_STEP_CUSTOM(10, 2),
+        VSF_SPEC_STEP_START_XFER(7, 0),
+        VSF_SPEC_STEP_EXPECT_CPL_EVENT(1),
+        VSF_SPEC_STEP_WAIT_CB(50, 0u),
+        VSF_SPEC_STEP_CUSTOM(12, 0),
+        VSF_SPEC_STEP_EXPECT_DATA(7),
+        VSF_SPEC_STEP_DISABLE(),
+        VSF_SPEC_STEP_FINI(),
+    };
+    static const vsf_spec_case_t lead_case = { "canary_leading_underrun", lead_steps, (uint16_t)dimof(lead_steps) };
+    __unit_reset();
+    vsf_spec_register_sim_hook(&s_spec_runner, __unit_sim_hook);
+    s_active_case = &lead_case;
+    assert(vsf_test_run_suite_case(&s_engine, &s_unit_suite, 0u, NULL, NULL) == VSF_TEST_RESULT_FAIL);
+    assert(strstr(s_out_buf, "leading canary clobbered") != NULL);
+}
+
 int main(void)
 {
     __test_double_wait_cb_and_rx_expect_pat();
@@ -1615,5 +1689,6 @@ int main(void)
     __test_loop_execution_and_wdt_and_vt_note();
     __test_loop_validation_rejections();
     __test_sync_all_6_boundary_cases_and_cleanup();
+    __test_guard_canary_detects_overrun_and_underrun();
     return 0;
 }

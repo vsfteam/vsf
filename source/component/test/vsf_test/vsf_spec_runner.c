@@ -520,8 +520,41 @@ static void __vsf_spec_exec_expect_data(vsf_test_ctx_t *ctx, const vsf_spec_ops_
     if ((ctx != NULL) && ctx->finished) {
         return;
     }
-    uint32_t cmp_len = (exp_len <= VSF_SPEC_BUF_SIZE) ? exp_len : VSF_SPEC_BUF_SIZE;
-    VSF_TEST_ASSERT_MEM_EQ_CTX(ctx, state->rx_buf, state->rx_expect_buf, cmp_len);
+    uint32_t off = ((uint32_t)state->buf_offset < (uint32_t)VSF_SPEC_BUF_SIZE) ? (uint32_t)state->buf_offset : 0u;
+    uint32_t max_cmp = (uint32_t)VSF_SPEC_BUF_SIZE - off;
+    uint32_t cmp_len = (exp_len <= max_cmp) ? exp_len : max_cmp;
+    VSF_TEST_ASSERT_MEM_EQ_CTX(ctx, &state->rx_buf[off], &state->rx_expect_buf[off], cmp_len);
+    if ((ctx != NULL) && ctx->finished) {
+        return;
+    }
+    if (state->rx_canary_armed != 0u) {
+        for (uint32_t ci = 0u; ci < off; ci++) {
+            if (state->rx_buf[ci] != VSF_SPEC_RX_CANARY_BYTE) {
+                vsf_test_printf_ctx(eng,
+                                    "SPEC FAIL periph=%s case=%s step=%u op=EXPECT_DATA leading canary clobbered at idx=%lu (val=0x%02x)\n",
+                                    (ops->periph_name != NULL) ? ops->periph_name : "unknown",
+                                    (spec_case->name != NULL) ? spec_case->name : "unknown", (unsigned)idx,
+                                    (unsigned long)ci, (unsigned)state->rx_buf[ci]);
+                VSF_TEST_ASSERT_CTX(ctx, state->rx_buf[ci] == VSF_SPEC_RX_CANARY_BYTE);
+                return;
+            }
+        }
+        uint32_t tail_end = off + cmp_len + 16u;
+        if (tail_end > (uint32_t)VSF_SPEC_BUF_SIZE) {
+            tail_end = (uint32_t)VSF_SPEC_BUF_SIZE;
+        }
+        for (uint32_t ci = off + cmp_len; ci < tail_end; ci++) {
+            if (state->rx_buf[ci] != VSF_SPEC_RX_CANARY_BYTE) {
+                vsf_test_printf_ctx(eng,
+                                    "SPEC FAIL periph=%s case=%s step=%u op=EXPECT_DATA trailing canary clobbered at idx=%lu (len=%lu val=0x%02x)\n",
+                                    (ops->periph_name != NULL) ? ops->periph_name : "unknown",
+                                    (spec_case->name != NULL) ? spec_case->name : "unknown", (unsigned)idx,
+                                    (unsigned long)ci, (unsigned long)cmp_len, (unsigned)state->rx_buf[ci]);
+                VSF_TEST_ASSERT_CTX(ctx, state->rx_buf[ci] == VSF_SPEC_RX_CANARY_BYTE);
+                return;
+            }
+        }
+    }
 }
 
 static void __vsf_spec_exec_poll_en_dis(vsf_test_ctx_t *ctx, const vsf_spec_ops_t *ops, void *inst_ptr,
@@ -580,6 +613,8 @@ static void __vsf_spec_exec_start_op(vsf_test_ctx_t *ctx, const vsf_spec_ops_t *
     state->active_gen = state->xfer_gen;
     if ((step->op == (uint8_t)VSF_SPEC_OP_START_XFER) || (step->op == (uint8_t)VSF_SPEC_OP_FLASH_READ)) {
         state->rx_len = 0u;
+        memset(state->rx_buf, VSF_SPEC_RX_CANARY_BYTE, sizeof(state->rx_buf));
+        state->rx_canary_armed = 1u;
     }
     if (step->op == (uint8_t)VSF_SPEC_OP_START_XFER) {
         state->actual_tx_cnt = 0u;

@@ -128,12 +128,19 @@ static const vsf_spec_step_t __steps_seeded_random_lengths_1_to_65[] = {
     VSF_SPEC_STEP_FINI(),
 };
 
+static const vsf_spec_step_t __steps_capability_baudrate_extremes[] = {
+    VSF_SPEC_STEP_CUSTOM(98, 0),
+    VSF_SPEC_STEP_EXPECT_ERR(0),
+    VSF_SPEC_STEP_FINI(),
+};
+
 static const vsf_spec_case_t __vsf_hal_spec_usart_cases[] = {
     { "lifecycle_init_enable_disable_fini", __steps_lifecycle_init_enable_disable_fini, (uint16_t)dimof(__steps_lifecycle_init_enable_disable_fini), 0u, NULL },
     { "request_tx_complete_and_cancel", __steps_request_tx_complete_and_cancel, (uint16_t)dimof(__steps_request_tx_complete_and_cancel), 0u, NULL },
     { "boundary_lengths_1_3_15_17", __steps_boundary_lengths_1_3_15_17, (uint16_t)dimof(__steps_boundary_lengths_1_3_15_17), 0u, NULL },
     { "idle_irq_clear_and_direct_reinit", __steps_idle_irq_clear_and_direct_reinit, (uint16_t)dimof(__steps_idle_irq_clear_and_direct_reinit), 0u, NULL },
     { "seeded_random_lengths_1_to_65", __steps_seeded_random_lengths_1_to_65, (uint16_t)dimof(__steps_seeded_random_lengths_1_to_65), (uint16_t)dimof(__pool_usart_rand_len_1_65), __pool_usart_rand_len_1_65 },
+    { "capability_baudrate_extremes", __steps_capability_baudrate_extremes, (uint16_t)dimof(__steps_capability_baudrate_extremes), 0u, NULL },
 };
 
 /*============================ GLOBAL VARIABLES ==============================*/
@@ -227,6 +234,25 @@ static vsf_err_t __vsf_hal_spec_usart_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_usart_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 98u) {
+            vsf_usart_capability_t cap = vsf_usart_capability(dev);
+            if ((cap.min_baudrate == 0u) || (cap.max_baudrate < cap.min_baudrate)) {
+                return VSF_ERR_INVALID_RANGE;
+            }
+            vsf_usart_cfg_t cfg = {
+                .mode = VSF_USART_8_BIT_LENGTH | VSF_USART_1_STOPBIT | VSF_USART_NO_PARITY
+                      | VSF_USART_TX_ENABLE | VSF_USART_RX_ENABLE,
+                .baudrate = cap.min_baudrate,
+                .isr = { __vsf_hal_spec_usart_isr, state, vsf_arch_prio_0 },
+            };
+            vsf_err_t err = vsf_usart_init(dev, &cfg);
+            if (err != VSF_ERR_NONE) {
+                return err;
+            }
+            vsf_usart_fini(dev);
+            cfg.baudrate = cap.max_baudrate;
+            return vsf_usart_init(dev, &cfg);
+        }
         if (step->arg0 == 99u) {
             return (vsf_usart_irq_clear(dev, (vsf_usart_irq_mask_t)step->arg1) == 0u) ? VSF_ERR_NONE : VSF_ERR_FAIL;
         }
