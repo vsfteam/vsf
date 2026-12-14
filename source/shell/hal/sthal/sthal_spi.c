@@ -925,12 +925,11 @@ HAL_StatusTypeDef HAL_SPI_DMAPause(SPI_HandleTypeDef *hspi)
     VSF_STHAL_ASSERT(spi != NULL);
 
 #   ifdef VSF_SPI_CTRL_REQUEST_PAUSE
-    vsf_spi_ctrl(spi, VSF_SPI_CTRL_REQUEST_PAUSE);
+    vsf_spi_ctrl(spi, VSF_SPI_CTRL_REQUEST_PAUSE, NULL);
     return HAL_OK;
 #   else
     return HAL_ERROR;
 #   endif
-    return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_SPI_DMAResume(SPI_HandleTypeDef *hspi)
@@ -940,7 +939,7 @@ HAL_StatusTypeDef HAL_SPI_DMAResume(SPI_HandleTypeDef *hspi)
     VSF_STHAL_ASSERT(spi != NULL);
 
 #   ifdef VSF_SPI_CTRL_REQUEST_RESUME
-    vsf_spi_ctrl(spi, VSF_SPI_CTRL_REQUEST_RESUME);
+    vsf_spi_ctrl(spi, VSF_SPI_CTRL_REQUEST_RESUME, NULL);
     return HAL_OK;
 #   else
     return HAL_ERROR;
