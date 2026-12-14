@@ -79,7 +79,7 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
     uint_fast16_t buf_num_orig = (dynarr->length + item_num_per_buf - 1) >> dynarr->item_num_per_buf_bitlen;
     int_fast16_t buf_num_diff = buf_num - buf_num_orig;
 
-    uint_fast32_t buffer_size = buf_num_per_table * dynarr->item_size;
+    uint_fast32_t buffer_size = item_num_per_buf * dynarr->item_size;
     uint_fast16_t table_size = sizeof(vsf_dynarr_table_t) + sizeof(uint8_t *) * buf_num_per_table;
     int_fast16_t buf_idx;
 
