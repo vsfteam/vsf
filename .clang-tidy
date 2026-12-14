@@ -48,5 +48,5 @@ CheckOptions:
   - key: bugprone-assert-side-effect.AssertMacros
     value: 'assert,VSF_ASSERT,VSF_HAL_ASSERT'
   - key: bugprone-assert-side-effect.CheckFunctionCalls
-    value: 'false'
+    value: 'true'
 ...
