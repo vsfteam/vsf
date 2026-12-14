@@ -153,6 +153,10 @@ vsf_sdio_capability_t vsf_hw_sdio_capability(vsf_hw_sdio_t *sdio_ptr)
 
 vsf_err_t vsf_hw_sdio_set_clock(vsf_hw_sdio_t *sdio_ptr, uint32_t clock_hz, bool is_ddr)
 {
+    VSF_HAL_ASSERT(sdio_ptr != NULL);
+    if (0 == clock_hz) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     AIC_SDMMC_TypeDef *reg = sdio_ptr->sdio_const->reg;
     extern uint32_t SystemCoreClock;
     if (clock_hz > SystemCoreClock / 2) {

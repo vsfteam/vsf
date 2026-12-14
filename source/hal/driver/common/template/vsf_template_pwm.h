@@ -559,6 +559,7 @@ extern vsf_err_t vsf_pwm_set_ns(vsf_pwm_t *pwm_ptr,
 #   define vsf_pwm_irq_enable(__PM, ...)   VSF_MCONNECT(VSF_PWM_CFG_PREFIX, _pwm_irq_enable)       ((__vsf_pwm_t *)(__PM), ##__VA_ARGS__)
 #   define vsf_pwm_irq_disable(__PM, ...)  VSF_MCONNECT(VSF_PWM_CFG_PREFIX, _pwm_irq_disable)      ((__vsf_pwm_t *)(__PM), ##__VA_ARGS__)
 #   define vsf_pwm_irq_clear(__PM, ...)    VSF_MCONNECT(VSF_PWM_CFG_PREFIX, _pwm_irq_clear)        ((__vsf_pwm_t *)(__PM), ##__VA_ARGS__)
+#   define vsf_pwm_ctrl(__PM, ...)         VSF_MCONNECT(VSF_PWM_CFG_PREFIX, _pwm_ctrl)             ((__vsf_pwm_t *)(__PM), ##__VA_ARGS__)
 #endif
 /// @endcond
 

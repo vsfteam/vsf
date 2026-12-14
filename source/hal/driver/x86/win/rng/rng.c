@@ -73,7 +73,7 @@ vsf_err_t vsf_hostos_rng_generate_request(vsf_hostos_rng_t *rng, uint32_t *buffe
             void *param, vsf_rng_on_ready_callback_t *on_ready)
 {
     VSF_HAL_ASSERT(rng->hProv != (HCRYPTPROV)0);
-    if (!CryptGenRandom(rng->hProv, num, (BYTE *)buffer)) {
+    if (!CryptGenRandom(rng->hProv, num * sizeof(uint32_t), (BYTE *)buffer)) {
         DWORD error = GetLastError();
         vsf_trace_error("Fail to generate RNG, errcode is %d" VSF_TRACE_CFG_LINEEND, error);
         return VSF_ERR_FAIL;

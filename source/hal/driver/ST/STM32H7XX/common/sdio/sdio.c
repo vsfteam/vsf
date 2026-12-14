@@ -156,6 +156,9 @@ vsf_err_t VSF_MCONNECT(VSF_SDIO_CFG_IMP_PREFIX, _sdio_set_clock)(
     bool is_ddr
 ) {
     VSF_HAL_ASSERT(sdio_ptr != NULL);
+    if (0 == clock_hz) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     SDMMC_TypeDef *reg = sdio_ptr->reg;
     uint32_t tmp = reg->CLKCR & ~SDMMC_CLKCR_CLKDIV;
     uint32_t div = (vsf_hw_clk_get_freq_hz(sdio_ptr->clk) / clock_hz) >> 1;

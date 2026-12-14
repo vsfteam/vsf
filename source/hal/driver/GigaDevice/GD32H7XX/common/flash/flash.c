@@ -126,7 +126,7 @@ void VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_irq_enable)(
 ) {
     VSF_HAL_ASSERT(flash_ptr != NULL);
 
-    flash_ptr->irq_mask = irq_mask;
+    flash_ptr->irq_mask |= irq_mask;
     irq_mask &= __VSF_HW_FLASH_IRQ_MASK;
     if (irq_mask & VSF_FLASH_IRQ_WRITE_MASK) {
         irq_mask &= ~VSF_FLASH_IRQ_WRITE_MASK;

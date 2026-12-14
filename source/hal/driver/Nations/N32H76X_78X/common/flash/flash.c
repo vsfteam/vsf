@@ -118,7 +118,7 @@ void VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_irq_disable)(
     vsf_flash_irq_mask_t irq_mask
 ) {
     VSF_HAL_ASSERT(flash_ptr != NULL);
-    irq_mask &= ~irq_mask;
+    flash_ptr->irq_mask &= ~irq_mask;
 }
 
 vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_erase_multi_sector)(

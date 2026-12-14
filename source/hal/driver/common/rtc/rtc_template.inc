@@ -69,8 +69,8 @@ VSF_STATIC_ASSERT(sizeof(time_t) <= sizeof(vsf_rtc_time_t));
 #endif
 
 #if VSF_RTC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
-#   ifndef VSF_RTC_CFG_CAPABILITY_T_IRQ_MASK
-#       define VSF_RTC_CFG_CAPABILITY_T_IRQ_MASK        VSF_RTC_IRQ_ALL_BITS_MASK
+#   ifndef VSF_RTC_CFG_CAPABILITY_IRQ_MASK
+#       define VSF_RTC_CFG_CAPABILITY_IRQ_MASK          VSF_RTC_IRQ_ALL_BITS_MASK
 #   endif
 #endif
 
@@ -257,7 +257,7 @@ vsf_err_t vsf_real_rtc_get_configuration(vsf_real_rtc_t *rtc_ptr, vsf_rtc_cfg_t 
 #undef VSF_RTC_CFG_REIMPLEMENT_API_CAPABILITY
 #undef VSF_RTC_CFG_REIMPLEMENT_API_CTRL
 #undef VSF_RTC_CFG_REIMPLEMENT_API_GET_CONFIGURATION
-#undef VSF_RTC_CFG_CAPABILITY_T_IRQ_MASK
+#undef VSF_RTC_CFG_CAPABILITY_IRQ_MASK
 #undef vsf_real_rtc_t
 #undef vsf_real_rtc_capability
 #undef vsf_real_rtc_ctrl
@@ -273,6 +273,7 @@ vsf_err_t vsf_real_rtc_get_configuration(vsf_real_rtc_t *rtc_ptr, vsf_rtc_cfg_t 
 
 #   define vsf_imp_rtc_t                    VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_t)
 #   define vsf_imp_rtc_init                 VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_init)
+#   define vsf_imp_rtc_fini                 VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_fini)
 #   define vsf_imp_rtc_enable               VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_enable)
 #   define vsf_imp_rtc_disable              VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_disable)
 #   define vsf_imp_rtc_capability           VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_capability)
@@ -393,6 +394,7 @@ vsf_err_t vsf_real_rtc_get_configuration(vsf_real_rtc_t *rtc_ptr, vsf_rtc_cfg_t 
 
 #undef vsf_imp_rtc_t
 #undef vsf_imp_rtc_init
+#undef vsf_imp_rtc_fini
 #undef vsf_imp_rtc_enable
 #undef vsf_imp_rtc_disable
 #undef vsf_imp_rtc_capability
@@ -405,6 +407,7 @@ vsf_err_t vsf_real_rtc_get_configuration(vsf_real_rtc_t *rtc_ptr, vsf_rtc_cfg_t 
 
 #undef vsf_remap_rtc_t
 #undef vsf_remap_rtc_init
+#undef vsf_remap_rtc_fini
 #undef vsf_remap_rtc_enable
 #undef vsf_remap_rtc_disable
 #undef vsf_remap_rtc_capability

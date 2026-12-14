@@ -640,6 +640,7 @@ extern vsf_err_t vsf_rtc_ctrl(vsf_rtc_t *rtc_ptr, vsf_rtc_ctrl_t ctrl, void * pa
 #if VSF_RTC_CFG_FUNCTION_RENAME == ENABLED
 #   define __vsf_rtc_t                      VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_t)
 #   define vsf_rtc_init(__RTC, ...)         VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_init)             ((__vsf_rtc_t *)(__RTC), ##__VA_ARGS__)
+#   define vsf_rtc_fini(__RTC)              VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_fini)             ((__vsf_rtc_t *)(__RTC))
 #   define vsf_rtc_get_configuration(__RTC, ...) VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_get_configuration) ((__vsf_rtc_t *)(__RTC), ##__VA_ARGS__)
 #   define vsf_rtc_enable(__RTC)            VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_enable)           ((__vsf_rtc_t *)(__RTC))
 #   define vsf_rtc_disable(__RTC)           VSF_MCONNECT(VSF_RTC_CFG_PREFIX, _rtc_disable)          ((__vsf_rtc_t *)(__RTC))
