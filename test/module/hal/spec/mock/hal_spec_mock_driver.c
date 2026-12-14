@@ -462,7 +462,7 @@ static vsf_err_t __m_dma_ch_get_cfg(vsf_dma_t *p, uint8_t ch, vsf_dma_channel_cf
 static vsf_err_t __m_dma_ch_start(vsf_dma_t *p, uint8_t ch, vsf_dma_addr_t src, vsf_dma_addr_t dst, uint32_t cnt)
 {
     VSF_HAL_ASSERT(p != NULL);
-    if ((ch >= 4u) || (cnt == 0u)) {
+    if ((ch >= __m_dma_cap(p).channel_count) || (cnt == 0u)) {
         return VSF_ERR_INVALID_PARAMETER;
     }
     mock_dma_t *m = (mock_dma_t *)p;
