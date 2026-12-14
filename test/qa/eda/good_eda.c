@@ -3,6 +3,7 @@
 
 static uint32_t g_count = 0;
 static uint8_t g_tx_buf[8] = { 0 };
+static vsf_eda_t g_static_eda;
 
 void good_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {

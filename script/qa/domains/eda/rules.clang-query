@@ -253,3 +253,22 @@ m callExpr(
       allOf(callee(edaAsyncI2c), hasArgument(4, edaStackPtr))
     )
   ).bind("eda-async-stack-ptr-escape")
+
+# -----------------------------------------------------------------------------
+# 规则 10: eda-stack-instance
+# 意图: VSF 异步控制块（vsf_eda_t / vsf_teda_t / vsf_peda_t / vsf_pt_t /
+#       vsf_task_t / vsf_callback_timer_t / vsf_thread_t / vsf_thread_cb_t）
+#       及内嵌这些控制块的派生结构体，生命周期跨越函数返回，禁止作为栈上局部
+#       非 static 变量声明（否则函数返回后调度器继续访问已销毁栈帧直接踩栈崩溃）。
+# 正确: 必须声明为 static、全局对象、外设/模块实例成员或从 pool 分配；
+#       极少数在永不返回函数（如 main）或同步阻塞线程中使用的特例请行内显式豁免。
+# -----------------------------------------------------------------------------
+# rule-msg: eda-stack-instance: 禁止将 VSF 异步控制块（eda/teda/peda/pt/task/callback_timer/thread）声明为栈上局部变量（请改为 static 或持久化成员）
+let edaCtrlRec recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t|vsf_callback_timer_t|vsf_thread_t|vsf_thread_cb_t)$"))
+let edaCtrlType hasUnqualifiedDesugaredType(recordType(hasDeclaration(recordDecl(anyOf(edaCtrlRec, hasDescendant(fieldDecl(hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(edaCtrlRec)))))))))))
+m varDecl(
+    isExpansionInMainFile(),
+    hasLocalStorage(),
+    unless(parmVarDecl()),
+    hasType(edaCtrlType)
+  ).bind("eda-stack-instance")

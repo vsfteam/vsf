@@ -25,6 +25,8 @@ void bad_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt, uint32_t len)
     }
     uint32_t local_msg = 1U;
     uint8_t local_dma[8] = { 0 };
+    vsf_eda_t stack_eda = { 0 };
+    (void)stack_eda.state;
     (void)vsf_eda_post_msg(eda, &local_msg);
     (void)vsf_spi_request_transfer(eda, local_dma, local_dma, sizeof(local_dma));
     if (vsf_eda_sync_decrease(eda, -1) >= 0) {
