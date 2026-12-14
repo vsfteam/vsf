@@ -64,6 +64,7 @@ def main() -> int:
         "eda-rtos-blocking-sync": 1,
         "eda-thread-no-vsf-linux-api": 4,
         "eda-async-stack-ptr-escape": 2,
+        "eda-stack-instance": 1,
         "vsf-tick-direct-compare": 2,
     }
     expected_hal_tidy = ("vTaskDelay", "xTaskCreate", "malloc", "printf", "NullDereference", "bugprone-assert-side-effect")

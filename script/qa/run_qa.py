@@ -187,7 +187,29 @@ def run_query(query_bin: str, query_file: Path, build_dir: Path, src: Path, extr
     return (res.returncode == 0 and not findings), findings
 
 
-def check_file(src: Path, doms: list[str], domains: dict[str, dict], build_dir: Path, tidy_bin: str, query_bin: str, extra_args: list[str]) -> tuple[bool, list[str]]:
+def run_no_assert_tidy(tidy_bin: str, build_dir: Path, src: Path, extra_args: list[str]) -> tuple[bool, list[str]]:
+    checks = "-*,clang-analyzer-core.NullDereference,clang-analyzer-core.DivideZero,clang-analyzer-security.ArrayBound"
+    no_assert_args = [*extra_args, "-DNDEBUG", "-DVSF_ASSERT(...)=", "-DVSF_HAL_ASSERT(...)="]
+    cmd = [
+        tidy_bin,
+        f"--checks={checks}",
+        "--warnings-as-errors=*",
+        "--header-filter=",
+        "-p", str(build_dir),
+        *(f"--extra-arg={a}" for a in no_assert_args),
+        str(src),
+    ]
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    findings = [
+        f"[no-assert] {ln}"
+        for ln in res.stdout.splitlines()
+        if (": error:" in ln or ": warning:" in ln or ln.startswith("error:"))
+        and "clang-diagnostic-macro-redefined" not in ln
+    ]
+    return (not findings and res.returncode == 0), findings
+
+
+def check_file(src: Path, doms: list[str], domains: dict[str, dict], build_dir: Path, tidy_bin: str, query_bin: str, extra_args: list[str], no_assert_check: bool = False) -> tuple[bool, list[str]]:
     ok_all, findings = True, []
     tidy_cfgs: list[Path] = []
     qfiles: list[Path] = [ROOT_QUERY] if ROOT_QUERY.is_file() else []
@@ -208,6 +230,10 @@ def check_file(src: Path, doms: list[str], domains: dict[str, dict], build_dir: 
         ok_q, f_q = run_query(query_bin, qf, build_dir, src, extra_args)
         ok_all = ok_all and ok_q
         findings.extend(f_q)
+    if no_assert_check:
+        ok_na, f_na = run_no_assert_tidy(tidy_bin, build_dir, src, extra_args)
+        ok_all = ok_all and ok_na
+        findings.extend(f_na)
     return ok_all, findings
 
 
@@ -221,6 +247,7 @@ def main() -> int:
     ap.add_argument("--git-root", type=Path, default=REPO_ROOT, help="Git root for --git-diff")
     ap.add_argument("--all", action="store_true", help="Check all domain-matched C files in compile_commands.json")
     ap.add_argument("-j", "--jobs", type=int, default=1, help="Parallel worker count (0 = CPU count, default 1)")
+    ap.add_argument("--no-assert-check", action="store_true", help="Extra pass with VSF_ASSERT/NDEBUG compiled out to verify graceful error handling")
     ap.add_argument("--extra-arg", action="append", default=[], help="Extra flag passed to clang-tidy/clang-query")
     ap.add_argument("files", nargs="*", type=Path, help="C files to check")
     args = ap.parse_args()
@@ -256,7 +283,7 @@ def main() -> int:
 
     def _run_one(item: tuple[Path, list[str]]) -> tuple[Path, list[str], bool, list[str]]:
         src, doms = item
-        ok, findings = check_file(src, doms, domains, eff_build_dir, tidy_bin, query_bin, all_extra)
+        ok, findings = check_file(src, doms, domains, eff_build_dir, tidy_bin, query_bin, all_extra, args.no_assert_check)
         return src, doms, ok, findings
 
     try:
