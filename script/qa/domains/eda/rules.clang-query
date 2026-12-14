@@ -28,15 +28,29 @@ m callExpr(
 # -----------------------------------------------------------------------------
 # 规则 2: eda-thread-primitive
 # 意图: 禁止在纯 EDA evthandler 中调用仅限独立栈 vsf_thread_t 的阻塞等待原语
+#       （同时覆盖原始宏名与 vsf_thread.h 宏展开后的底层函数名，如
+#       vsf_thread_wait_for_evt / __vsf_thread_wait_for_sync / vk_thread_call_*）
 # -----------------------------------------------------------------------------
-# rule-msg: eda-thread-primitive: 纯 EDA evthandler 中禁止调用 vsf_thread_* 阻塞原语（请使用事件驱动回调）
+# rule-msg: eda-thread-primitive: 纯 EDA evthandler 中禁止调用 vsf_thread_* / vk_thread_* 阻塞原语（请使用事件驱动回调）
 m callExpr(
     isExpansionInMainFile(),
-    hasAncestor(functionDecl(matchesName("_evthandler"))),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("_evthandler"),
+      allOf(
+        hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+          recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_pt_t)$"))))
+        ))))),
+        hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t"))))
+      )
+    ))),
     callee(functionDecl(hasAnyName(
-      "vsf_thread_wait", "vsf_thread_wfe",
+      "vsf_thread_wait", "vsf_thread_wfe", "vsf_thread_wfm", "vsf_thread_wfem",
+      "vsf_thread_wait_for_evt", "vsf_thread_wait_for_msg", "vsf_thread_wait_for_evt_msg",
+      "__vsf_thread_wait_for_sync",
       "vsf_thread_delay", "vsf_thread_delay_ms", "vsf_thread_delay_us",
-      "vsf_thread_sem_pend", "vsf_thread_mutex_enter", "vsf_thread_trig_pend"
+      "vsf_thread_sem_pend", "vsf_thread_mutex_enter", "vsf_thread_trig_pend",
+      "vsf_thread_queue_send", "vsf_thread_queue_recv",
+      "vk_thread_call_eda", "vk_thread_call_task", "vk_thread_call_thread"
     )))
   ).bind("eda-thread-primitive")
 
@@ -113,3 +127,59 @@ m callExpr(
     ))),
     hasArgument(0, expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
   ).bind("eda-zero-tick-timer")
+
+# -----------------------------------------------------------------------------
+# 规则 7: eda-rtos-blocking-sync
+# 意图: 禁止在 EDA 事件处理函数或定时器回调中调用底层 RTOS 阻塞同步或任务创建 API
+#       （如 FreeRTOS xSemaphoreTake / xQueueReceive / xEventGroupWaitBits / xTaskCreate*、
+#       CMSIS-RTOS2 osSemaphoreAcquire / osMutexAcquire / osDelay、RT-Thread rt_sem_take 等）。
+#       这些调用会直接挂起整个 VSF 调度器线程，导致同核所有 EDA 任务饿死或死锁。
+# 正确: 使用 VSF 原生异步同步原语（vsf_eda_sem_pend / vsf_eda_trig_set / vsf_eda_post_evt）
+# -----------------------------------------------------------------------------
+# rule-msg: eda-rtos-blocking-sync: EDA 事件处理函数禁止调用底层 RTOS 阻塞同步或线程创建 API（会挂死整个 VSF 调度器）
+m callExpr(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    callee(functionDecl(hasAnyName(
+      "xSemaphoreTake", "xSemaphoreTakeRecursive",
+      "xQueueReceive", "xQueueSend", "xQueueSendToBack", "xQueueSendToFront",
+      "xEventGroupWaitBits", "ulTaskNotifyTake", "xTaskNotifyWait",
+      "xTaskCreate", "xTaskCreatePinnedToCore", "xTaskCreateStatic",
+      "osSemaphoreAcquire", "osMutexAcquire", "osMessageQueueGet", "osDelay",
+      "rt_sem_take", "rt_mutex_take", "rt_mq_recv", "rt_thread_mdelay"
+    )))
+  ).bind("eda-rtos-blocking-sync")
+
+# -----------------------------------------------------------------------------
+# 规则 8: eda-thread-no-vsf-linux-api
+# 意图: 禁止在 VSF EDA 事件处理函数（*_evthandler / *_on_timer / vsf_eda_t*）
+#       以及原生 vsf_thread（implement_vsf_thread 展开的 vsf_thread_*_entry /
+#       vsf_thread_cb_t*）中调用 vsf_linux / POSIX 兼容层 API：
+#       - EDA 无独立栈，调阻塞 POSIX/Linux API 会直接破坏栈或死锁；
+#       - 原生 vsf_thread 没有 vsf_linux_thread_t/vsf_linux_process_t 包装，
+#         调 vsf_linux API 时取当前 linux 上下文会得到 NULL 或类型强转错位崩溃。
+# 实现: 无需维护冗长 POSIX 函数名表，直接匹配声明位于 shell/sys/linux/ 下的任意函数
+#       及 vsf_linux_* 函数。
+# 允许: vsf_linux 启动桥接入口（vsf_linux_init / vsf_linux_create_raw_thread /
+#       vsf_linux_start_process）及纯字节序转换头（endian.h / byteswap.h / asm/byteorder.h）。
+# -----------------------------------------------------------------------------
+# rule-msg: eda-thread-no-vsf-linux-api: EDA 与原生 vsf_thread 环境禁止调用 vsf_linux/POSIX API（请改用 VSF 原生异步/内核接口）
+m callExpr(
+    isExpansionInMainFile(),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("(_evthandler|_on_timer|(^|::)vsf_thread_.*_entry$)"),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_pt_t|vsf_thread_cb_t)$"))))
+      )))))
+    ))),
+    callee(functionDecl(
+      anyOf(
+        isExpansionInFileMatching("shell[/\\\\]sys[/\\\\]linux[/\\\\]"),
+        matchesName("(^|::)vsf_linux_")
+      ),
+      unless(isExpansionInFileMatching("shell[/\\\\]sys[/\\\\]linux[/\\\\]include[/\\\\](endian|byteswap|asm[/\\\\]byteorder)\\.h")),
+      unless(hasAnyName(
+        "vsf_linux_init", "vsf_linux_create_raw_thread", "vsf_linux_start_process"
+      ))
+    ))
+  ).bind("eda-thread-no-vsf-linux-api")

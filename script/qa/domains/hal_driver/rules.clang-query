@@ -210,3 +210,31 @@ m returnStmt(
       declRefExpr(to(parmVarDecl(matchesName("(^|::)(irq_)?mask$"))))
     )))
   ).bind("irq-clear-echo-mask")
+
+# -----------------------------------------------------------------------------
+# 规则 8: hal-no-vsf-linux-or-thread-api
+# 意图: HAL LV0 驱动是最底层硬件抽象层，禁止反向依赖或调用：
+#       1. 任何 vsf_linux / POSIX 兼容层 API（声明位于 shell/sys/linux/ 或 vsf_linux_*）
+#       2. 任何 vsf_thread_* / vk_thread_* 阻塞内核原语
+# 正确: HAL 驱动只通过硬件寄存器/中断回调向上通知，不依赖上层线程或 POSIX 兼容层
+# -----------------------------------------------------------------------------
+# rule-msg: hal-no-vsf-linux-or-thread-api: HAL 驱动禁止反向调用 vsf_linux/POSIX API 或 vsf_thread 阻塞内核原语
+m callExpr(
+    isExpansionInMainFile(),
+    callee(functionDecl(
+      anyOf(
+        isExpansionInFileMatching("shell[/\\\\]sys[/\\\\]linux[/\\\\]"),
+        matchesName("(^|::)vsf_linux_"),
+        hasAnyName(
+          "vsf_thread_wait", "vsf_thread_wfe", "vsf_thread_wfm", "vsf_thread_wfem",
+          "vsf_thread_wait_for_evt", "vsf_thread_wait_for_msg", "vsf_thread_wait_for_evt_msg",
+          "__vsf_thread_wait_for_sync",
+          "vsf_thread_delay", "vsf_thread_delay_ms", "vsf_thread_delay_us",
+          "vsf_thread_sem_pend", "vsf_thread_mutex_enter", "vsf_thread_trig_pend",
+          "vsf_thread_queue_send", "vsf_thread_queue_recv",
+          "vk_thread_call_eda", "vk_thread_call_task", "vk_thread_call_thread"
+        )
+      ),
+      unless(isExpansionInFileMatching("shell[/\\\\]sys[/\\\\]linux[/\\\\]include[/\\\\](endian|byteswap|asm[/\\\\]byteorder)\\.h"))
+    ))
+  ).bind("hal-no-vsf-linux-or-thread-api")

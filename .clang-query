@@ -46,3 +46,26 @@ m returnStmt(
       )))
     ))
   ).bind("protect-region-escape")
+
+# -----------------------------------------------------------------------------
+# 规则 4: vsf-tick-direct-compare
+# 意图: 禁止用 < / <= / > / >= 直接比较自由运行的单调时钟值
+#       （如 vsf_systimer_get_tick() < deadline），32 位无符号计数回绕后
+#       大小关系直接翻转，导致超时提前触发或永久挂死。
+# 正确: 必须用模减法计算差值再比较，例如：
+#       (vsf_systimer_tick_t)(vsf_systimer_get_tick() - start) < timeout
+#       或 (int32_t)(vsf_systimer_get_tick() - deadline) >= 0
+# -----------------------------------------------------------------------------
+# rule-msg: vsf-tick-direct-compare: 禁止直接用 </<=/>/>= 比较 vsf_systimer_get_* 时钟值（32 位回绕失效，请改用模减法差值比较）
+m binaryOperator(
+    isExpansionInMainFile(),
+    hasAnyOperatorName("<", "<=", ">", ">="),
+    hasEitherOperand(expr(ignoringParenImpCasts(
+      callExpr(callee(functionDecl(hasAnyName(
+        "vsf_systimer_get_tick", "vsf_systimer_get_ms", "vsf_systimer_get_us"
+      ))))
+    ))),
+    unless(hasEitherOperand(expr(ignoringParenImpCasts(
+      binaryOperator(hasOperatorName("-"))
+    ))))
+  ).bind("vsf-tick-direct-compare")

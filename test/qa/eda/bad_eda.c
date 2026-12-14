@@ -1,9 +1,9 @@
-/* Defective VSF EDA event handler self-test (every violation must be caught). */
+/* Defective VSF EDA & native vsf_thread self-test (every violation must be caught). */
 #include "selftest_stubs.h"
 
 static volatile uint32_t g_ready = 0;
 
-void bad_app_evthandler(void *eda, int evt, uint32_t len)
+void bad_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt, uint32_t len)
 {
     (void)eda;
     (void)evt;
@@ -12,9 +12,23 @@ void bad_app_evthandler(void *eda, int evt, uint32_t len)
     (void)tmp[0];
     vTaskDelay(10);
     vsf_thread_delay_ms(5);
+    (void)__vsf_thread_wait_for_sync(eda, -1);
+    (void)xSemaphoreTake(eda, 100U);
+    (void)read(0, tmp, 1U);
     vsf_teda_set_timer_ms(0);
+    if (vsf_systimer_get_tick() < 1000U) {
+        g_ready = 1U;
+    }
     if (vsf_eda_sync_decrease(eda, -1) >= 0) {
         while (!g_ready) {
         }
     }
+}
+
+void vsf_thread_bad_entry(vsf_thread_cb_t *thread)
+{
+    uint8_t buf[4];
+    (void)thread;
+    (void)read(0, buf, sizeof(buf));
+    (void)vsf_linux_fd_get(0);
 }
