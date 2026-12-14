@@ -145,11 +145,18 @@ m binaryOperator(
 # rule-msg: eda-zero-tick-timer: 禁止给 vsf_teda_set_timer* 传入字面量 0（请改用 vsf_eda_post_evt 或非零延时）
 m callExpr(
     isExpansionInMainFile(),
-    callee(functionDecl(hasAnyName(
-      "vsf_teda_set_timer", "vsf_teda_set_timer_ex",
-      "vsf_teda_set_timer_ms", "vsf_teda_set_timer_us"
-    ))),
-    hasArgument(0, expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
+    anyOf(
+      allOf(
+        callee(functionDecl(hasAnyName(
+          "vsf_teda_set_timer", "vsf_teda_set_timer_ms", "vsf_teda_set_timer_us"
+        ))),
+        hasArgument(0, expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
+      ),
+      allOf(
+        callee(functionDecl(hasName("vsf_teda_set_timer_ex"))),
+        hasArgument(1, expr(ignoringParenImpCasts(integerLiteral(equals(0)))))
+      )
+    )
   ).bind("eda-zero-tick-timer")
 
 # -----------------------------------------------------------------------------
@@ -218,3 +225,31 @@ m callExpr(
       ))
     ))
   ).bind("eda-thread-no-vsf-linux-api")
+
+# -----------------------------------------------------------------------------
+# 规则 9: eda-async-stack-ptr-escape
+# 意图: 禁止将函数栈上局部非 static 变量/数组的地址传给异步投递/异步 DMA 请求 API
+#       （如 vsf_eda_post_msg / vsf_eda_post_evt_msg / vsf_callback_timer_add* /
+#       vsf_usbh_submit_urb / vsf_*_request_*），函数返回后栈帧销毁即成悬空指针/DMA 踩栈！
+# 正确: 异步缓冲/对象必须放在实例结构体成员、pool 或 static 持久化存储中。
+# -----------------------------------------------------------------------------
+# rule-msg: eda-async-stack-ptr-escape: 禁止将栈上局部变量/数组地址传给异步投递或异步请求 API（函数返回后悬空/DMA 踩栈）
+let edaLocal declRefExpr(to(varDecl(hasLocalStorage())))
+let edaLocalArr declRefExpr(to(varDecl(hasLocalStorage(), hasType(arrayType()))))
+let edaLocalSub memberExpr(unless(isArrow()), hasObjectExpression(ignoringParenImpCasts(edaLocal)))
+let edaLocalObj expr(anyOf(edaLocal, edaLocalSub, arraySubscriptExpr(hasBase(ignoringParenCasts(edaLocalArr)))))
+let edaStackPtr expr(ignoringParenCasts(anyOf(edaLocalArr, memberExpr(edaLocalSub, hasType(arrayType())), unaryOperator(hasOperatorName("&"), hasUnaryOperand(ignoringParenImpCasts(edaLocalObj))))))
+let edaAsyncAt0 functionDecl(matchesName("(^|::)vsf_(teda_set_(timer|due)_ex|callback_timer_add(_ms|_us|_due|_isr|_due_isr)?)$"))
+let edaAsyncAt1 functionDecl(anyOf(hasAnyName("vsf_eda_post_msg", "__vsf_eda_call_eda", "__vsf_eda_call_eda_ex", "vk_usbh_submit_urb"), matchesName("(^|::)vsf_([a-z0-9_]+_)?(usart_request_(tx|rx)|(adc|dac)_channel_request|rng_generate_request)$")))
+let edaAsyncSpi functionDecl(matchesName("(^|::)vsf_([a-z0-9_]+_)?spi_request_transfer$"))
+let edaAsyncI2c functionDecl(matchesName("(^|::)vsf_([a-z0-9_]+_)?i2c_master_request$"))
+m callExpr(
+    isExpansionInMainFile(),
+    anyOf(
+      allOf(callee(edaAsyncAt0), hasArgument(0, edaStackPtr)),
+      allOf(callee(edaAsyncAt1), hasArgument(1, edaStackPtr)),
+      allOf(callee(functionDecl(hasName("vsf_eda_post_evt_msg"))), hasArgument(2, edaStackPtr)),
+      allOf(callee(edaAsyncSpi), anyOf(hasArgument(1, edaStackPtr), hasArgument(2, edaStackPtr))),
+      allOf(callee(edaAsyncI2c), hasArgument(4, edaStackPtr))
+    )
+  ).bind("eda-async-stack-ptr-escape")

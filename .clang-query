@@ -51,24 +51,28 @@ m returnStmt(
   ).bind("protect-region-escape")
 
 # -----------------------------------------------------------------------------
-# 规则 4: vsf-tick-direct-compare
-# 意图: 禁止用 < / <= / > / >= 直接比较自由运行的单调时钟值
-#       （如 vsf_systimer_get_tick() < deadline），32 位无符号计数回绕后
-#       大小关系直接翻转，导致超时提前触发或永久挂死。
-# 正确: 必须用模减法计算差值再比较，例如：
-#       (vsf_systimer_tick_t)(vsf_systimer_get_tick() - start) < timeout
-#       或 (int32_t)(vsf_systimer_get_tick() - deadline) >= 0
+# 规则 4: vsf-tick-direct-compare（按定时器位宽自动判断）
+# 意图: 当比较双方存在非 64 位整型（如 32 位 vsf_systimer_tick_t 或将时间戳截断
+#       存进 uint32_t 字段）时，禁止用 < / <= / > / >= 直接比较自由运行的单调时钟，
+#       32 位计数回绕后大小关系直接翻转，导致超时提前触发或永久挂死。
+# 自动豁免: 当比较双方均为 64 位整型（uint64_t / int64_t / unsigned long long /
+#       long long，不会在设备寿命内回绕）时，自动放行不误报。
+# 正确: 32 位定时必须用模减法计算差值再比较，例如：
+#       (uint32_t)(vsf_systimer_get_ms() - start) < timeout
+#       或统一用 uint64_t 保存 64 位 systimer 时间戳。
 # -----------------------------------------------------------------------------
-# rule-msg: vsf-tick-direct-compare: 禁止直接用 </<=/>/>= 比较 vsf_systimer_get_* 时钟值（32 位回绕失效，请改用模减法差值比较）
+# rule-msg: vsf-tick-direct-compare: <=32 位时钟禁止直接用 </<=/>/>= 比较 vsf_systimer_get_*（回绕失效，请改用模减法差值比较或 64 位时间戳）
+let wide64 qualType(anyOf(asString("uint64_t"), asString("int64_t"), hasCanonicalType(anyOf(asString("unsigned long long"), asString("long long"), asString("const unsigned long long"), asString("const long long"), asString("volatile unsigned long long"), asString("volatile long long")))))
+let narrowInt qualType(isInteger(), unless(wide64))
+let tickGet callExpr(callee(functionDecl(hasAnyName("vsf_systimer_get_tick", "vsf_systimer_get_ms", "vsf_systimer_get_us"))))
+let tickCall callExpr(anyOf(tickGet, allOf(callee(functionDecl(hasAnyName("vsf_systimer_tick_to_ms", "vsf_systimer_tick_to_us"))), hasArgument(0, ignoringParenCasts(tickGet)))))
+let tickStamp expr(ignoringParenCasts(anyOf(tickCall, binaryOperator(hasOperatorName("+"), hasEitherOperand(ignoringParenCasts(tickCall))))))
+let tickOrigin expr(anyOf(tickStamp, ignoringParenCasts(declRefExpr(to(varDecl(hasInitializer(tickStamp)))))))
+let tickNarrow expr(ignoringParenImpCasts(anyOf(allOf(hasType(narrowInt), unless(integerLiteral())), memberExpr(member(fieldDecl(isBitField(), unless(hasBitWidth(64))))), allOf(tickStamp, ignoringParenCasts(callExpr(hasType(narrowInt)))), castExpr(hasSourceExpression(ignoringParenImpCasts(hasType(narrowInt)))))))
 m binaryOperator(
     isExpansionInMainFile(),
     hasAnyOperatorName("<", "<=", ">", ">="),
-    hasEitherOperand(expr(ignoringParenImpCasts(
-      callExpr(callee(functionDecl(hasAnyName(
-        "vsf_systimer_get_tick", "vsf_systimer_get_ms", "vsf_systimer_get_us"
-      ))))
-    ))),
-    unless(hasEitherOperand(expr(ignoringParenImpCasts(
-      binaryOperator(hasOperatorName("-"))
-    ))))
+    hasEitherOperand(tickOrigin),
+    hasEitherOperand(tickNarrow),
+    unless(hasEitherOperand(expr(ignoringParenImpCasts(binaryOperator(hasOperatorName("-"))))))
   ).bind("vsf-tick-direct-compare")

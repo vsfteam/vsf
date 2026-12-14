@@ -32,7 +32,7 @@ def main() -> int:
         (Path("vsf_priv_hal/chip/common/usb/dc/usbd.c"), ["hal_driver"]),
         (Path("SERIES/common/vendor/sdk_spi.c"), []),
         (Path("source/shell/sys/linux/vsf_linux.c"), []),
-        (Path("source/hal/driver/x86/win/uart/uart.c"), []),
+        (Path("source/hal/driver/x86/win/uart/uart.c"), ["hal_driver"]),
         (Path("source/kernel/vsf_eda.c"), ["eda"]),
     ]
     for probe, expect in probes:
@@ -63,7 +63,8 @@ def main() -> int:
         "eda-zero-tick-timer": 1,
         "eda-rtos-blocking-sync": 1,
         "eda-thread-no-vsf-linux-api": 4,
-        "vsf-tick-direct-compare": 1,
+        "eda-async-stack-ptr-escape": 2,
+        "vsf-tick-direct-compare": 2,
     }
     expected_hal_tidy = ("vTaskDelay", "xTaskCreate", "malloc", "printf", "NullDereference", "bugprone-assert-side-effect")
 

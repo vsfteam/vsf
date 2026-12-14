@@ -108,15 +108,9 @@ vsf_err_t vsf_hw_spi_silent_stub(void)
 }
 
 /* 6. Side effect inside VSF_HAL_ASSERT */
-static int helper_mutate(int *p)
-{
-    (*p)++;
-    return *p;
-}
-
 void bad_assert_side_effect(int *p)
 {
-    VSF_HAL_ASSERT(helper_mutate(p) > 0);
+    VSF_HAL_ASSERT(((*p)++) > 0);
 }
 
 /* 7. Function-local mutable static & empty conditional */

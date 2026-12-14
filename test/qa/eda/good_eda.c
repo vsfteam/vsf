@@ -2,6 +2,7 @@
 #include "selftest_stubs.h"
 
 static uint32_t g_count = 0;
+static uint8_t g_tx_buf[8] = { 0 };
 
 void good_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
@@ -13,6 +14,14 @@ void good_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         if ((vsf_systimer_tick_t)(vsf_systimer_get_tick() - start) < 100U) {
             g_count++;
         }
+        /* 64-bit systimer compared with 64-bit deadline: no wraparound, auto-allowed */
+        uint64_t deadline64 = 10000ULL;
+        if (vsf_systimer_get_ms() < deadline64) {
+            g_count++;
+        }
+        /* Static buffer passed to async API: safe */
+        (void)vsf_eda_post_msg(eda, &g_count);
+        (void)vsf_spi_request_transfer(eda, g_tx_buf, g_tx_buf, sizeof(g_tx_buf));
     }
 }
 
