@@ -1,8 +1,16 @@
 # =============================================================================
-# VSF EDA 事件驱动域 Clang AST 规则（中文可读版）
+# VSF 内核任务域（EDA / TEDA / PEDA / PT / Task / FSM / 原生 vsf_thread）Clang AST 规则
 #
-# 适用范围: vsf_eda 事件处理函数（*_evthandler / *_on_timer）
-# 核心原则: EDA 运行在协作式共享栈上，事件处理函数必须非阻塞、快速返回。
+# 适用范围:
+#   - 无栈协作任务: eda / teda / peda / pt / task / fsm
+#     （统一特征: *_evthandler / *_on_timer，或第 2 参数类型为 vsf_evt_t，
+#       或首参类型为 vsf_eda_t* / vsf_teda_t* / vsf_peda_t* / vsf_pt_t* / vsf_task_t*）
+#   - 原生有栈线程: vsf_thread
+#     （统一特征: implement_vsf_thread 展开的 vsf_thread_*_entry，
+#       或首参类型为 vsf_thread_cb_t* / vsf_thread_t*）
+# 核心原则:
+#   1. 无栈协作任务运行在共享栈上，必须非阻塞、快速返回；
+#   2. 无栈协作任务与原生 vsf_thread 均无 vsf_linux 进程上下文，禁止调用 vsf_linux/POSIX API。
 # 豁免语法: // vsf-qa: allow-<规则ID> (<具体原因>)
 # =============================================================================
 
@@ -10,13 +18,19 @@ set output diag
 
 # -----------------------------------------------------------------------------
 # 规则 1: eda-blocking-delay
-# 意图: 禁止在 EDA 事件处理函数或定时器回调中调用阻塞延时/睡眠 API
+# 意图: 禁止在无栈协作任务（EDA/TEDA/PEDA/PT/Task/FSM）及定时器回调中调用阻塞延时/睡眠 API
 # 正确: 使用 vsf_teda_set_timer() / vsf_callback_timer 异步定时唤醒
 # -----------------------------------------------------------------------------
-# rule-msg: eda-blocking-delay: EDA 事件处理函数禁止调用阻塞延时/睡眠（请改用 vsf_teda_set_timer 异步定时）
+# rule-msg: eda-blocking-delay: 无栈任务（EDA/PEDA/PT/Task/FSM）禁止调用阻塞延时/睡眠（请改用 vsf_teda_set_timer 异步定时）
 m callExpr(
     isExpansionInMainFile(),
-    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("(_evthandler|_on_timer)"),
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t)$"))))
+      )))))
+    ))),
     callee(functionDecl(hasAnyName(
       "vTaskDelay", "vTaskDelayUntil",
       "vsf_delay_ms", "vsf_delay_us",
@@ -27,21 +41,19 @@ m callExpr(
 
 # -----------------------------------------------------------------------------
 # 规则 2: eda-thread-primitive
-# 意图: 禁止在纯 EDA evthandler 中调用仅限独立栈 vsf_thread_t 的阻塞等待原语
+# 意图: 禁止在无栈协作任务（EDA/TEDA/PEDA/PT/Task/FSM）中调用仅限独立栈 vsf_thread_t 的阻塞原语
 #       （同时覆盖原始宏名与 vsf_thread.h 宏展开后的底层函数名，如
 #       vsf_thread_wait_for_evt / __vsf_thread_wait_for_sync / vk_thread_call_*）
 # -----------------------------------------------------------------------------
-# rule-msg: eda-thread-primitive: 纯 EDA evthandler 中禁止调用 vsf_thread_* / vk_thread_* 阻塞原语（请使用事件驱动回调）
+# rule-msg: eda-thread-primitive: 无栈任务（EDA/PEDA/PT/Task/FSM）禁止调用 vsf_thread_* / vk_thread_* 阻塞原语（请使用事件驱动回调）
 m callExpr(
     isExpansionInMainFile(),
     hasAncestor(functionDecl(anyOf(
       matchesName("_evthandler"),
-      allOf(
-        hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
-          recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_pt_t)$"))))
-        ))))),
-        hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t"))))
-      )
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t)$"))))
+      )))))
     ))),
     callee(functionDecl(hasAnyName(
       "vsf_thread_wait", "vsf_thread_wfe", "vsf_thread_wfm", "vsf_thread_wfem",
@@ -56,12 +68,18 @@ m callExpr(
 
 # -----------------------------------------------------------------------------
 # 规则 3: eda-unbounded-wait
-# 意图: 禁止在 EDA 事件处理函数中用无上界循环轮询等待标志位或硬件状态
+# 意图: 禁止在无栈协作任务（EDA/TEDA/PEDA/PT/Task/FSM）中用无上界循环轮询等待标志位或硬件状态
 # -----------------------------------------------------------------------------
-# rule-msg: eda-unbounded-wait: EDA 事件处理函数禁止无上界忙等循环（会饿死同优先级所有任务）
+# rule-msg: eda-unbounded-wait: 无栈任务（EDA/PEDA/PT/Task/FSM）禁止无上界忙等循环（会饿死同优先级所有任务）
 m whileStmt(
     isExpansionInMainFile(),
-    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("(_evthandler|_on_timer)"),
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t)$"))))
+      )))))
+    ))),
     unless(allOf(
       hasCondition(hasDescendant(binaryOperator(anyOf(
         hasOperatorName("<"), hasOperatorName("<="),
@@ -86,12 +104,18 @@ m whileStmt(
 
 # -----------------------------------------------------------------------------
 # 规则 4: eda-vla-forbidden
-# 意图: EDA 共享主协作栈，禁止使用变长数组（VLA）导致栈溢出
+# 意图: 无栈协作任务共享主协作栈，禁止使用变长数组（VLA）导致栈溢出
 # -----------------------------------------------------------------------------
-# rule-msg: eda-vla-forbidden: EDA 事件处理函数禁止使用变长数组（VLA）
+# rule-msg: eda-vla-forbidden: 无栈任务（EDA/PEDA/PT/Task/FSM）禁止使用变长数组（VLA）
 m varDecl(
     isExpansionInMainFile(),
-    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("(_evthandler|_on_timer)"),
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t)$"))))
+      )))))
+    ))),
     hasType(variableArrayType())
   ).bind("eda-vla-forbidden")
 
@@ -130,16 +154,23 @@ m callExpr(
 
 # -----------------------------------------------------------------------------
 # 规则 7: eda-rtos-blocking-sync
-# 意图: 禁止在 EDA 事件处理函数或定时器回调中调用底层 RTOS 阻塞同步或任务创建 API
-#       （如 FreeRTOS xSemaphoreTake / xQueueReceive / xEventGroupWaitBits / xTaskCreate*、
-#       CMSIS-RTOS2 osSemaphoreAcquire / osMutexAcquire / osDelay、RT-Thread rt_sem_take 等）。
-#       这些调用会直接挂起整个 VSF 调度器线程，导致同核所有 EDA 任务饿死或死锁。
+# 意图: 禁止在无栈协作任务（EDA/TEDA/PEDA/PT/Task/FSM）及定时器回调中调用底层 RTOS
+#       阻塞同步或任务创建 API（如 FreeRTOS xSemaphoreTake / xQueueReceive /
+#       xEventGroupWaitBits / xTaskCreate*、CMSIS-RTOS2 osSemaphoreAcquire /
+#       osMutexAcquire / osDelay、RT-Thread rt_sem_take 等）。
+#       这些调用会直接挂起整个 VSF 调度器线程，导致同核所有任务饿死或死锁。
 # 正确: 使用 VSF 原生异步同步原语（vsf_eda_sem_pend / vsf_eda_trig_set / vsf_eda_post_evt）
 # -----------------------------------------------------------------------------
-# rule-msg: eda-rtos-blocking-sync: EDA 事件处理函数禁止调用底层 RTOS 阻塞同步或线程创建 API（会挂死整个 VSF 调度器）
+# rule-msg: eda-rtos-blocking-sync: 无栈任务（EDA/PEDA/PT/Task/FSM）禁止调用底层 RTOS 阻塞同步或线程创建 API（会挂死整个 VSF 调度器）
 m callExpr(
     isExpansionInMainFile(),
-    hasAncestor(functionDecl(matchesName("(_evthandler|_on_timer)"))),
+    hasAncestor(functionDecl(anyOf(
+      matchesName("(_evthandler|_on_timer)"),
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
+      hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
+        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t)$"))))
+      )))))
+    ))),
     callee(functionDecl(hasAnyName(
       "xSemaphoreTake", "xSemaphoreTakeRecursive",
       "xQueueReceive", "xQueueSend", "xQueueSendToBack", "xQueueSendToFront",
@@ -152,24 +183,28 @@ m callExpr(
 
 # -----------------------------------------------------------------------------
 # 规则 8: eda-thread-no-vsf-linux-api
-# 意图: 禁止在 VSF EDA 事件处理函数（*_evthandler / *_on_timer / vsf_eda_t*）
-#       以及原生 vsf_thread（implement_vsf_thread 展开的 vsf_thread_*_entry /
-#       vsf_thread_cb_t*）中调用 vsf_linux / POSIX 兼容层 API：
-#       - EDA 无独立栈，调阻塞 POSIX/Linux API 会直接破坏栈或死锁；
-#       - 原生 vsf_thread 没有 vsf_linux_thread_t/vsf_linux_process_t 包装，
-#         调 vsf_linux API 时取当前 linux 上下文会得到 NULL 或类型强转错位崩溃。
+# 意图: 禁止在全部 VSF 原生任务环境中调用 vsf_linux / POSIX 兼容层 API，覆盖：
+#       - 无栈协作任务: EDA / TEDA / PEDA (implement_vsf_peda) / PT (implement_vsf_pt) /
+#         Task (implement_vsf_task) / FSM (implement_vsf_fsm) — 共享栈，调阻塞
+#         POSIX/Linux API 会直接破坏栈或死锁；
+#       - 原生有栈线程: vsf_thread (implement_vsf_thread / vsf_thread_cb_t* / vsf_thread_t*) —
+#         无 vsf_linux_thread_t / vsf_linux_process_t 包装，调 vsf_linux API 时取当前
+#         linux 上下文会得到 NULL 或类型强转错位崩溃。
 # 实现: 无需维护冗长 POSIX 函数名表，直接匹配声明位于 shell/sys/linux/ 下的任意函数
 #       及 vsf_linux_* 函数。
 # 允许: vsf_linux 启动桥接入口（vsf_linux_init / vsf_linux_create_raw_thread /
 #       vsf_linux_start_process）及纯字节序转换头（endian.h / byteswap.h / asm/byteorder.h）。
 # -----------------------------------------------------------------------------
-# rule-msg: eda-thread-no-vsf-linux-api: EDA 与原生 vsf_thread 环境禁止调用 vsf_linux/POSIX API（请改用 VSF 原生异步/内核接口）
+# rule-msg: eda-thread-no-vsf-linux-api: VSF 原生任务（EDA/TEDA/PEDA/PT/Task/FSM/vsf_thread）禁止调用 vsf_linux/POSIX API（请改用 VSF 原生异步/内核接口）
 m callExpr(
     isExpansionInMainFile(),
     hasAncestor(functionDecl(anyOf(
       matchesName("(_evthandler|_on_timer|(^|::)vsf_thread_.*_entry$)"),
+      hasParameter(1, parmVarDecl(hasType(asString("vsf_evt_t")))),
       hasParameter(0, parmVarDecl(hasType(pointsTo(hasUnqualifiedDesugaredType(
-        recordType(hasDeclaration(recordDecl(matchesName("(^|::)(vsf_eda_t|vsf_teda_t|vsf_pt_t|vsf_thread_cb_t)$"))))
+        recordType(hasDeclaration(recordDecl(matchesName(
+          "(^|::)(vsf_eda_t|vsf_teda_t|vsf_peda_t|vsf_pt_t|vsf_task_t|vsf_thread_cb_t|vsf_thread_t)$"
+        ))))
       )))))
     ))),
     callee(functionDecl(

@@ -54,13 +54,13 @@ def main() -> int:
     }
     expected_eda_rules = {
         "eda-blocking-delay": 1,
-        "eda-thread-primitive": 2,
+        "eda-thread-primitive": 3,
         "eda-unbounded-wait": 1,
         "eda-vla-forbidden": 1,
         "eda-sync-nonnegative-success": 1,
         "eda-zero-tick-timer": 1,
         "eda-rtos-blocking-sync": 1,
-        "eda-thread-no-vsf-linux-api": 3,
+        "eda-thread-no-vsf-linux-api": 4,
         "vsf-tick-direct-compare": 1,
     }
     expected_hal_tidy = ("vTaskDelay", "xTaskCreate", "malloc", "printf", "NullDereference", "bugprone-assert-side-effect")
