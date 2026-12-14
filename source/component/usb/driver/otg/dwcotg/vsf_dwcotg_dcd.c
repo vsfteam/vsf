@@ -513,6 +513,9 @@ static vsf_err_t __vk_dwcotg_dcd_ep_out_transfer(vk_dwcotg_dcd_t *dwcotg_dcd, ui
     uint_fast32_t size = trans->remain, max_size;
 
     VSF_USB_ASSERT(ep_size != 0);
+    if (0 == ep_size) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     if (0 == ep_idx) {
         // pkt_cnt can only be 1(has only 1 bit) for EP0
         max_size = ep_size;
@@ -586,6 +589,9 @@ static vsf_err_t __vk_dwcotg_dcd_ep_in_transfer(vk_dwcotg_dcd_t *dwcotg_dcd, uin
     uint_fast32_t size = trans->remain, max_size;
 
     VSF_USB_ASSERT(ep_size != 0);
+    if (0 == ep_size) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     if (0 == ep_idx) {
         // pkt_cnt can only be 1(has only 1 bit) for EP0
         max_size = ep_size;
