@@ -382,12 +382,71 @@ module dma_contract_core {
     }
   }
 
+  // 负向/越界域：OOB 通道号（ch < 0 或 ch >= 2）操作（config/start/cancel/release/irq），干净拒绝
+  action actOobChannelReject: bool = {
+    val acceptBad = (MUT_ID == 5)
+    all {
+      inited,
+      ch0' = ch0, ch1' = ch1,
+      inited' = inited,
+      lastReject' = not(acceptBad),
+      lastAcqFail' = false,
+      sgUnsupported' = false,
+      lastCbResubmit' = false,
+      ownerViolation' = (ownerViolation or acceptBad),
+      xferViolation' = xferViolation,
+      irqViolation' = irqViolation,
+      countViolation' = countViolation,
+    }
+  }
+
+  // 负向/越界域：channel_start(i, count == 0) 在禁用零长度时干净拒绝
+  action actStartZeroCountReject(i: int): bool = {
+    val c = getCh(i, ch0, ch1)
+    all {
+      inited,
+      not(P_COUNT_ZERO_START),
+      c.apiGroup == "linear",
+      c.rState != "running",
+      ch0' = ch0, ch1' = ch1,
+      inited' = inited,
+      lastReject' = true,
+      lastAcqFail' = false,
+      sgUnsupported' = false,
+      lastCbResubmit' = false,
+      ownerViolation' = ownerViolation,
+      xferViolation' = xferViolation,
+      irqViolation' = irqViolation,
+      countViolation' = countViolation,
+    }
+  }
+
+  // 负向/越界域：保留/未定义 irq_mask 位使能或禁能，干净拒绝且不修改通道 IRQ 掩码
+  action actIrqInvalidMask(i: int): bool = {
+    val acceptBad = (MUT_ID == 6)
+    all {
+      inited,
+      i.in(Set(0, 1)),
+      ch0' = ch0, ch1' = ch1,
+      inited' = inited,
+      lastReject' = not(acceptBad),
+      lastAcqFail' = false,
+      sgUnsupported' = false,
+      lastCbResubmit' = false,
+      ownerViolation' = ownerViolation,
+      xferViolation' = xferViolation,
+      irqViolation' = (irqViolation or acceptBad),
+      countViolation' = countViolation,
+    }
+  }
+
   action step = any {
     actInit,
     actFini,
     actAcquireSpecific(0),
     actAcquireSpecific(1),
     actAcquireFail,
+    actOobChannelReject,
     actRelease(0),
     actRelease(1),
     actConfig(0),
@@ -395,6 +454,8 @@ module dma_contract_core {
     actSgAttempt,
     actStart(0),
     actStart(1),
+    actStartZeroCountReject(0),
+    actStartZeroCountReject(1),
     actBusyReject(0),
     actBusyReject(1),
     actHwProgress(0),
@@ -405,6 +466,8 @@ module dma_contract_core {
     actIsrCpl(1),
     actIrqConfig(0),
     actIrqConfig(1),
+    actIrqInvalidMask(0),
+    actIrqInvalidMask(1),
     actCancel(0),
     actCancel(1),
   }
@@ -589,4 +652,14 @@ module dma_mut3_count_kept_after_cpl {
 // 变异 4: channel_status().is_busy 恒为 false
 module dma_mut4_status_always_idle {
   import dma_contract_core(MODE = "mut4", P_STATIC_ALLOC = false, P_RELEASE_BUSY = "implicit_cancel", P_COUNT_ZERO_START = false, P_EPOCH_GUARD = true, MUT_ID = 4).*
+}
+
+// 变异 5: 接受越界通道号 (OOB channel) 请求
+module dma_mut5_oob_channel_accept {
+  import dma_contract_core(MODE = "mut5", P_STATIC_ALLOC = false, P_RELEASE_BUSY = "implicit_cancel", P_COUNT_ZERO_START = false, P_EPOCH_GUARD = true, MUT_ID = 5).*
+}
+
+// 变异 6: 接受保留/非法 irq_mask 位
+module dma_mut6_reserved_irq_mask {
+  import dma_contract_core(MODE = "mut6", P_STATIC_ALLOC = false, P_RELEASE_BUSY = "implicit_cancel", P_COUNT_ZERO_START = false, P_EPOCH_GUARD = true, MUT_ID = 6).*
 }

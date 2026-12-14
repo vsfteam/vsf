@@ -403,10 +403,50 @@ module spi_contract_core {
     }
   }
 
+  // 负向/越界域：count == 0（默认禁止）/ 双空缓冲指针，干净拒绝且不更改请求或总线状态
+  action actParamReject = {
+    nondet badKind = oneOf(Set("zero_count", "both_null"))
+    val zeroReject = (badKind == "zero_count" and not(P_ALLOW_COUNT_ZERO))
+    val nullReject = (badKind == "both_null" and not(P_ALLOW_BOTH_NULL))
+    all {
+      life == "enabled",
+      (zeroReject or nullReject),
+      life' = life, inited' = inited, softCs' = softCs, csActive' = csActive,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      reqState' = reqState, reqCount' = reqCount, transferred' = transferred, reportedCount' = reportedCount,
+      bufOwned' = bufOwned,
+      irqCpl' = irqCpl, irqTxCpl' = irqTxCpl, irqFifo' = irqFifo, irqErr' = irqErr,
+      lastEv' = lastEv, reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = true, lastCbResubmit' = false,
+      syncCbHappened' = syncCbHappened, bufViolation' = bufViolation, irqViolation' = irqViolation,
+      paramViolation' = paramViolation, countViolation' = countViolation, staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
+  // 负向/越界域：保留/未定义 irq_mask 位使能或禁能，干净拒绝且不修改 IRQ 掩码
+  action actIrqInvalidMask = {
+    val acceptBad = (MUT_ID == 10)
+    all {
+      life.in(Set("inited", "enabled")),
+      life' = life, inited' = inited, softCs' = softCs, csActive' = csActive,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      reqState' = reqState, reqCount' = reqCount, transferred' = transferred, reportedCount' = reportedCount,
+      bufOwned' = bufOwned,
+      irqCpl' = irqCpl, irqTxCpl' = irqTxCpl, irqFifo' = irqFifo, irqErr' = irqErr,
+      lastEv' = lastEv, reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBad), lastCbResubmit' = false,
+      syncCbHappened' = syncCbHappened, bufViolation' = bufViolation,
+      irqViolation' = (irqViolation or acceptBad),
+      paramViolation' = paramViolation, countViolation' = countViolation, staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
   action step = any {
     actInit, actFini, actEnableStep, actDisableStep,
-    actCsToggle, actIrqConfig, actFifoTransfer, actBusyReject,
-    actRequestTransfer, actTransferStep, actTransferErr,
+    actCsToggle, actIrqConfig, actIrqInvalidMask, actFifoTransfer, actBusyReject,
+    actRequestTransfer, actParamReject, actTransferStep, actTransferErr,
     actCancelTransfer, actCancelFinish, actLateEvent,
   }
 
@@ -675,5 +715,14 @@ module spi_mut9_dirty_config_leak {
     P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
     P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
     P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 9
+  ).*
+}
+
+// 变异 10: 接受保留/非法 irq_mask 位
+module spi_mut10_reserved_irq_mask {
+  import spi_contract_core(
+    P_CANCEL_MODE = "sync_complete", P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "must_cancel",
+    P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false, P_ALLOW_COUNT_ZERO = false,
+    P_ALLOW_BOTH_NULL = false, P_EPOCH_GUARD = true, MUT_ID = 10
   ).*
 }

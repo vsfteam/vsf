@@ -15,11 +15,13 @@ module vsf_linux_fd_core {
   var cloexecStuck: bool
   var allocEnabled: bool
   var seenDup2Overwrite: bool
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
   val fdVars = (
     fdMap, bitmap, fdFlags, privRef, privAlive,
     uafDetected, leakDetected, dup2WrongTarget, cloexecStuck,
-    allocEnabled, seenDup2Overwrite
+    allocEnabled, seenDup2Overwrite, negRejectSeen, negDomainOk
   )
 
   pure def minFreeFd(bm: Set[int], minFd: int): int =
@@ -47,6 +49,8 @@ module vsf_linux_fd_core {
     cloexecStuck' = false,
     allocEnabled' = true,
     seenDup2Overwrite' = false,
+    negRejectSeen' = false,
+    negDomainOk' = true,
   }
 
   action actOpen = {
@@ -67,6 +71,8 @@ module vsf_linux_fd_core {
       cloexecStuck' = cloexecStuck,
       allocEnabled' = allocEnabled,
       seenDup2Overwrite' = seenDup2Overwrite,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -92,6 +98,8 @@ module vsf_linux_fd_core {
           cloexecStuck' = cloexecStuck,
           allocEnabled' = allocEnabled,
           seenDup2Overwrite' = seenDup2Overwrite,
+          negRejectSeen' = negRejectSeen,
+          negDomainOk' = negDomainOk,
         }
       } else all {
         nextFd != -1,
@@ -106,6 +114,8 @@ module vsf_linux_fd_core {
         cloexecStuck' = cloexecStuck,
         allocEnabled' = allocEnabled,
         seenDup2Overwrite' = seenDup2Overwrite,
+        negRejectSeen' = negRejectSeen,
+        negDomainOk' = negDomainOk,
       },
     }
   }
@@ -132,6 +142,8 @@ module vsf_linux_fd_core {
             cloexecStuck' = cloexecStuck,
             allocEnabled' = allocEnabled,
             seenDup2Overwrite' = seenDup2Overwrite,
+            negRejectSeen' = negRejectSeen,
+            negDomainOk' = negDomainOk,
           }
         } else {
           all {
@@ -146,6 +158,8 @@ module vsf_linux_fd_core {
             cloexecStuck' = cloexecStuck,
             allocEnabled' = allocEnabled,
             seenDup2Overwrite' = seenDup2Overwrite,
+            negRejectSeen' = negRejectSeen,
+            negDomainOk' = negDomainOk,
           }
         }
       } else if (dstPriv == -1) {
@@ -161,6 +175,8 @@ module vsf_linux_fd_core {
           cloexecStuck' = cloexecStuck,
           allocEnabled' = allocEnabled,
           seenDup2Overwrite' = seenDup2Overwrite,
+          negRejectSeen' = negRejectSeen,
+          negDomainOk' = negDomainOk,
         }
       } else if (dstPriv == oldPriv) {
         all {
@@ -175,6 +191,8 @@ module vsf_linux_fd_core {
           cloexecStuck' = cloexecStuck,
           allocEnabled' = allocEnabled,
           seenDup2Overwrite' = true,
+          negRejectSeen' = negRejectSeen,
+          negDomainOk' = negDomainOk,
         }
       } else {
         val dstNewRef = privRef.get(dstPriv) - 1
@@ -192,6 +210,8 @@ module vsf_linux_fd_core {
           cloexecStuck' = cloexecStuck,
           allocEnabled' = allocEnabled,
           seenDup2Overwrite' = true,
+          negRejectSeen' = negRejectSeen,
+          negDomainOk' = negDomainOk,
         }
       },
     }
@@ -217,6 +237,8 @@ module vsf_linux_fd_core {
       cloexecStuck' = (cloexecStuck or (valFlag == 0 and nextFlag != 0)),
       allocEnabled' = allocEnabled,
       seenDup2Overwrite' = seenDup2Overwrite,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -237,6 +259,8 @@ module vsf_linux_fd_core {
       cloexecStuck' = cloexecStuck,
       allocEnabled' = allocEnabled,
       seenDup2Overwrite' = seenDup2Overwrite,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -253,6 +277,8 @@ module vsf_linux_fd_core {
     cloexecStuck' = cloexecStuck,
     allocEnabled' = false,
     seenDup2Overwrite' = seenDup2Overwrite,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actStutter = all {
@@ -267,6 +293,29 @@ module vsf_linux_fd_core {
     cloexecStuck' = cloexecStuck,
     allocEnabled' = allocEnabled,
     seenDup2Overwrite' = seenDup2Overwrite,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negInvalidOrClosedFdRw = {
+    nondet fd = oneOf(Set(-1, 0, 1, 2, 3, 4))
+    val isBadFd = not(FD_IDS.contains(fd)) or fdMap.get(fd) == -1
+    all {
+      isBadFd,
+      fdMap' = fdMap,
+      bitmap' = bitmap,
+      fdFlags' = fdFlags,
+      privRef' = privRef,
+      privAlive' = privAlive,
+      uafDetected' = uafDetected,
+      leakDetected' = leakDetected,
+      dup2WrongTarget' = dup2WrongTarget,
+      cloexecStuck' = cloexecStuck,
+      allocEnabled' = allocEnabled,
+      seenDup2Overwrite' = seenDup2Overwrite,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and isBadFd),
+    }
   }
 
   action step = any {
@@ -276,6 +325,7 @@ module vsf_linux_fd_core {
     actSetFdFlags,
     actClose,
     actStopAlloc,
+    negInvalidOrClosedFdRw,
     actStutter,
   }
 
@@ -296,6 +346,7 @@ module vsf_linux_fd_core {
       and not(leakDetected)
       and not(dup2WrongTarget)
       and not(cloexecStuck)
+      and negDomainOk
 
   val noWitnessDup2Overwrite = not(seenDup2Overwrite)
 

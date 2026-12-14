@@ -17,6 +17,8 @@ module vsf_elf_core {
   var refInitLog: List[int]
   var refFiniLog: List[int]
   var completedFullCycles: int
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
   pure val forwardInitSeq: List[int] =
     range(0, INIT_LEN)
@@ -41,6 +43,8 @@ module vsf_elf_core {
     refInitLog' = [],
     refFiniLog' = [],
     completedFullCycles' = 0,
+    negRejectSeen' = false,
+    negDomainOk' = true,
   }
 
   action actLoad = all {
@@ -63,6 +67,8 @@ module vsf_elf_core {
       refInitLog' = [],
       refFiniLog' = [],
       completedFullCycles' = completedFullCycles,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -85,6 +91,8 @@ module vsf_elf_core {
       refInitLog' = if (canRunRef) forwardInitSeq else refInitLog,
       refFiniLog' = refFiniLog,
       completedFullCycles' = completedFullCycles,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -109,6 +117,8 @@ module vsf_elf_core {
       refInitLog' = refInitLog,
       refFiniLog' = if (canRunRef) reverseFiniSeq else refFiniLog,
       completedFullCycles' = completedFullCycles,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -130,6 +140,8 @@ module vsf_elf_core {
       refInitLog' = [],
       refFiniLog' = [],
       completedFullCycles' = if (finishedFull and completedFullCycles < MAX_CYCLES) completedFullCycles + 1 else completedFullCycles,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -149,6 +161,28 @@ module vsf_elf_core {
     refInitLog' = refInitLog,
     refFiniLog' = refFiniLog,
     completedFullCycles' = completedFullCycles,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negRejectMalformedElf(kind: str): bool = all {
+    not(loaded),
+    Set("invalid_magic", "truncated_header", "oob_section_offset").contains(kind),
+    loaded' = false,
+    cycle' = cycle,
+    hasInitArr' = hasInitArr,
+    hasFiniArr' = hasFiniArr,
+    initDone' = initDone,
+    finiDone' = finiDone,
+    implInitLog' = implInitLog,
+    implFiniLog' = implFiniLog,
+    refInitCalled' = refInitCalled,
+    refFiniCalled' = refFiniCalled,
+    refInitLog' = refInitLog,
+    refFiniLog' = refFiniLog,
+    completedFullCycles' = completedFullCycles,
+    negRejectSeen' = true,
+    negDomainOk' = (negDomainOk and not(loaded)),
   }
 
   action step = any {
@@ -156,6 +190,9 @@ module vsf_elf_core {
     actCallInit,
     actCallFini,
     actCleanup,
+    negRejectMalformedElf("invalid_magic"),
+    negRejectMalformedElf("truncated_header"),
+    negRejectMalformedElf("oob_section_offset"),
     actStutter,
   }
 
@@ -172,7 +209,7 @@ module vsf_elf_core {
     not(loaded) implies (not(initDone) and not(finiDone))
 
   val Safety =
-    invCallbackMatch and invFlagsResetWhenIdle
+    invCallbackMatch and invFlagsResetWhenIdle and negDomainOk
 
   val witnessTwoFullCycles =
     completedFullCycles >= 2

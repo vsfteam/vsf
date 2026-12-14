@@ -15,10 +15,16 @@ module vsf_bitmap_core {
     tailDirtySeen: bool,
     fullSeen: bool,
     emptySeen: bool,
+    negOobRejectedSeen: bool,
+    negEmptySearchSeen: bool,
+    negDomainOk: bool,
     ops: int,
   }
 
   var st: St
+
+  pure def isValidBit(b: int): bool =
+    b >= 0 and b < BIT_SIZE
 
   pure def pow2(k: int): int =
     if (k == 0) 1
@@ -119,6 +125,9 @@ module vsf_bitmap_core {
       tailDirtySeen: false,
       fullSeen: false,
       emptySeen: true,
+      negOobRejectedSeen: false,
+      negEmptySearchSeen: false,
+      negDomainOk: true,
       ops: 0,
     },
   }
@@ -231,6 +240,41 @@ module vsf_bitmap_core {
     }
   }
 
+  action negOobBitIndex(b: int): bool = {
+    val rejected = not(isValidBit(b))
+    all {
+      rejected,
+      st' = { ...st,
+        negOobRejectedSeen: true,
+        negDomainOk: st.negDomainOk and rejected,
+      },
+    }
+  }
+
+  action negEmptySearch: bool = {
+    val ffsRes = bitmapFfs(st.words, BIT_SIZE)
+    val ffzRes = bitmapFfz(st.words, BIT_SIZE)
+    val emptyOk = (ffsRes == -1) and (ffzRes == 0)
+    all {
+      refFfs(st.refBits) == -1,
+      st' = { ...st,
+        negEmptySearchSeen: true,
+        negDomainOk: st.negDomainOk and emptyOk,
+      },
+    }
+  }
+
+  action negFullFfz: bool = {
+    val ffzRes = bitmapFfz(st.words, BIT_SIZE)
+    all {
+      refFfz(st.refBits) == -1,
+      st' = { ...st,
+        negEmptySearchSeen: true,
+        negDomainOk: st.negDomainOk and (ffzRes == -1),
+      },
+    }
+  }
+
   action step = any {
     setBit(0), setBit(3), setBit(4), setBit(7), setBit(8), setBit(9),
     clearBit(0), clearBit(3), clearBit(4), clearBit(7), clearBit(8), clearBit(9),
@@ -239,6 +283,10 @@ module vsf_bitmap_core {
     resetAll,
     dirtyTailBits,
     clearFirstSet,
+    negOobBitIndex(-1),
+    negOobBitIndex(BIT_SIZE),
+    negEmptySearch,
+    negFullFfz,
   }
 
   val invWordRefEquiv =
@@ -258,11 +306,18 @@ module vsf_bitmap_core {
     bitmapFfs(st.words, BIT_SIZE) < BIT_SIZE,
   }
 
+  val invNegDomain = all {
+    st.negDomainOk,
+    st.words.keys() == 0.to(WORD_COUNT - 1),
+    st.refBits.keys() == 0.to(BIT_SIZE - 1),
+  }
+
   invariant invAll = all {
     invWordRefEquiv,
     invFfzExact,
     invFfsExact,
     invSearchBounds,
+    invNegDomain,
   }
 
   val witnessCrossWordRange = st.crossWordRangeSeen

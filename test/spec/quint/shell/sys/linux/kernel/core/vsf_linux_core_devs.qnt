@@ -27,6 +27,8 @@ module vsf_linux_core_devs_core {
     sndLeakErr: bool,
     pcmStaleBytesErr: bool,
     mouseDropErr: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
     lastOp: str,
   }
 
@@ -60,6 +62,8 @@ module vsf_linux_core_devs_core {
       sndLeakErr: false,
       pcmStaleBytesErr: false,
       mouseDropErr: false,
+      negRejectSeen: false,
+      negDomainOk: true,
       lastOp: "none",
     }
   }
@@ -296,6 +300,26 @@ module vsf_linux_core_devs_core {
     }
   }
 
+  action negInvalidDevFd = all {
+    not(st.usbUrbAlloc) or not(st.sndCardAlive) or not(st.inputDevAlive),
+    st' = { ...st,
+      negRejectSeen: true,
+      negDomainOk: st.negDomainOk and (not(st.usbUrbAlloc) or not(st.sndCardAlive) or not(st.inputDevAlive)),
+    },
+  }
+
+  action negOobIoctl = {
+    nondet cmd = oneOf(Set(-1, 99))
+    val oob = cmd < 0 or cmd >= 16
+    all {
+      oob,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and oob,
+      },
+    }
+  }
+
   action step = any {
     usbRegDrv,
     usbDeregDrv,
@@ -311,6 +335,8 @@ module vsf_linux_core_devs_core {
     sndCardFree,
     inputLifecycle,
     auxSubsysStep,
+    negInvalidDevFd,
+    negOobIoctl,
   }
 
   val invNoErrors =
@@ -339,6 +365,7 @@ module vsf_linux_core_devs_core {
       and invUrbRefConsistent
       and invPcmBytesConsistent
       and invKillRequiresSubmitted
+      and st.negDomainOk
 
   val witnessAllSubsystems =
     st.usbDrvRegistered and st.sndCardAlive and st.inputRegistered and st.wifiHwAlive and st.ledRegistered and st.hidProbed

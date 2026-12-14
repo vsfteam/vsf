@@ -16,10 +16,17 @@ module vsf_pool_core {
   var lastAllocRes: int
   var lastOpOk: bool
   var feedViolation: bool
+  var cfgIsNull: bool
+  var regionPtr: str
+  var targetPtr: int
+  var poolName: str
+  var itemInitFn: str
+  var nullDeref: bool
 
   val vars = (freeList, freeCnt, usedCnt, totalBacked, heapFed,
     isNoFeedOnHeap, allocated, knownItems, initialized,
-    lastAllocRes, lastOpOk, feedViolation)
+    lastAllocRes, lastOpOk, feedViolation,
+    cfgIsNull, regionPtr, targetPtr, poolName, itemInitFn, nullDeref)
 
   pure def listToSet(xs: List[int]): Set[int] =
     range(0, MAX_ITEMS).foldl(Set(), (acc, i) =>
@@ -34,19 +41,61 @@ module vsf_pool_core {
   pure def pushHead(xs: List[int], x: int): List[int] =
     [x].concat(xs)
 
-  action init = all {
-    freeList' = [],
-    freeCnt' = 0,
-    usedCnt' = 0,
-    totalBacked' = 0,
-    heapFed' = 0,
-    isNoFeedOnHeap' = false,
-    allocated' = Set(),
-    knownItems' = Set(),
-    initialized' = Set(),
-    lastAllocRes' = -1,
-    lastOpOk' = true,
-    feedViolation' = false,
+  action init = {
+    nondet isNullCfg = oneOf(Set(false, true))
+    nondet hasCustomRegion = oneOf(Set(false, true))
+    nondet customTarget = oneOf(Set(0, 1))
+    nondet customName = oneOf(Set("none", "pool_a"))
+    nondet customInitFn = oneOf(Set("none", "fn_a"))
+    val effNullDeref = isNullCfg and (MODE == "m11_init_null_cfg_deref")
+    all {
+      freeList' = [],
+      freeCnt' = 0,
+      usedCnt' = 0,
+      totalBacked' = 0,
+      heapFed' = 0,
+      isNoFeedOnHeap' = false,
+      allocated' = Set(),
+      knownItems' = Set(),
+      initialized' = Set(),
+      lastAllocRes' = -1,
+      lastOpOk' = true,
+      feedViolation' = false,
+      cfgIsNull' = isNullCfg,
+      regionPtr' = if (isNullCfg or not(hasCustomRegion)) "default" else "custom",
+      targetPtr' = if (isNullCfg) 0 else customTarget,
+      poolName' = if (isNullCfg) "none" else customName,
+      itemInitFn' = if (isNullCfg) "none" else customInitFn,
+      nullDeref' = effNullDeref,
+    }
+  }
+
+  // Explicit init(cfg_ptr = NULL) / default-config initialization path on an empty pool:
+  // must succeed without NULL dereference and fall back to default protect region + zeroed fields.
+  action actInitNullCfg = all {
+    totalBacked == 0,
+    allocated.size() == 0,
+    val effNullDeref = (MODE == "m11_init_null_cfg_deref")
+    all {
+      freeList' = [],
+      freeCnt' = 0,
+      usedCnt' = 0,
+      totalBacked' = 0,
+      heapFed' = 0,
+      isNoFeedOnHeap' = false,
+      allocated' = Set(),
+      knownItems' = Set(),
+      initialized' = Set(),
+      lastAllocRes' = -1,
+      lastOpOk' = true,
+      feedViolation' = false,
+      cfgIsNull' = true,
+      regionPtr' = "default",
+      targetPtr' = 0,
+      poolName' = "none",
+      itemInitFn' = "none",
+      nullDeref' = (nullDeref or effNullDeref),
+    }
   }
 
   action actAddBuffer = {
@@ -89,6 +138,12 @@ module vsf_pool_core {
           lastAllocRes' = lastAllocRes,
           lastOpOk' = knownItems.intersect(addedSet).size() == 0,
           feedViolation' = feedViolation,
+          cfgIsNull' = cfgIsNull,
+          regionPtr' = regionPtr,
+          targetPtr' = targetPtr,
+          poolName' = poolName,
+          itemInitFn' = itemInitFn,
+          nullDeref' = nullDeref,
         }
       }
     }
@@ -113,6 +168,12 @@ module vsf_pool_core {
         lastAllocRes' = lastAllocRes,
         lastOpOk' = true,
         feedViolation' = feedViolation,
+        cfgIsNull' = cfgIsNull,
+        regionPtr' = regionPtr,
+        targetPtr' = targetPtr,
+        poolName' = poolName,
+        itemInitFn' = itemInitFn,
+        nullDeref' = nullDeref,
       }
     }
   }
@@ -140,6 +201,12 @@ module vsf_pool_core {
       lastAllocRes' = id,
       lastOpOk' = not(allocated.contains(id)),
       feedViolation' = feedViolation,
+      cfgIsNull' = cfgIsNull,
+      regionPtr' = regionPtr,
+      targetPtr' = targetPtr,
+      poolName' = poolName,
+      itemInitFn' = itemInitFn,
+      nullDeref' = nullDeref,
     }
   }
 
@@ -168,6 +235,12 @@ module vsf_pool_core {
       lastAllocRes' = id,
       lastOpOk' = not(allocated.contains(id)),
       feedViolation' = (feedViolation or illegalFeed),
+      cfgIsNull' = cfgIsNull,
+      regionPtr' = regionPtr,
+      targetPtr' = targetPtr,
+      poolName' = poolName,
+      itemInitFn' = itemInitFn,
+      nullDeref' = nullDeref,
     }
   }
 
@@ -186,6 +259,12 @@ module vsf_pool_core {
     lastAllocRes' = -1,
     lastOpOk' = freeCnt == 0,
     feedViolation' = feedViolation,
+    cfgIsNull' = cfgIsNull,
+    regionPtr' = regionPtr,
+    targetPtr' = targetPtr,
+    poolName' = poolName,
+    itemInitFn' = itemInitFn,
+    nullDeref' = nullDeref,
   }
 
   action actFree = all {
@@ -208,10 +287,17 @@ module vsf_pool_core {
       lastAllocRes' = lastAllocRes,
       lastOpOk' = allocated.contains(id),
       feedViolation' = feedViolation,
+      cfgIsNull' = cfgIsNull,
+      regionPtr' = regionPtr,
+      targetPtr' = targetPtr,
+      poolName' = poolName,
+      itemInitFn' = itemInitFn,
+      nullDeref' = nullDeref,
     }
   }
 
   action step = any {
+    actInitNullCfg,
     actAddBuffer,
     actAddBufferReject,
     actAllocFromFree,
@@ -233,6 +319,12 @@ module vsf_pool_core {
     lastAllocRes' = lastAllocRes,
     lastOpOk' = lastOpOk,
     feedViolation' = feedViolation,
+    cfgIsNull' = cfgIsNull,
+    regionPtr' = regionPtr,
+    targetPtr' = targetPtr,
+    poolName' = poolName,
+    itemInitFn' = itemInitFn,
+    nullDeref' = nullDeref,
   }
 
   action stepDrain = any {
@@ -292,6 +384,17 @@ module vsf_pool_core {
     lastAllocRes == -1 or knownItems.contains(lastAllocRes),
   }
 
+  val invInitNullCfgSafe = all {
+    not(nullDeref),
+    Set("default", "custom").contains(regionPtr),
+    cfgIsNull implies (
+      regionPtr == "default"
+      and targetPtr == 0
+      and poolName == "none"
+      and itemInitFn == "none"
+    ),
+  }
+
   invariant invAll =
     invUniqueOwnership
     and invCountExact
@@ -299,6 +402,7 @@ module vsf_pool_core {
     and invFeedPolicy
     and invEmptyFull
     and invRefinement
+    and invInitNullCfgSafe
 
   temporal propDrain =
     actFree.weakFair(vars) implies eventually(usedCnt == 0 and freeCnt == totalBacked)
@@ -341,6 +445,10 @@ module vsf_pool_m7_no_cap_wrap {
 
 module vsf_pool_m8_free_only_cap_wrap {
   import vsf_pool_core(MAX_ITEMS = 4, COUNT_LIMIT = 3, HEAP_LIMIT = 2, MODE = "m8_free_only_cap_wrap").*
+}
+
+module vsf_pool_m11_init_null_cfg_deref {
+  import vsf_pool_core(MAX_ITEMS = 4, COUNT_LIMIT = 3, HEAP_LIMIT = 2, MODE = "m11_init_null_cfg_deref").*
 }
 
 module vsf_pool_lifecycle_core {

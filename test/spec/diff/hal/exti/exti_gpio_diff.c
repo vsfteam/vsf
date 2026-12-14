@@ -1,11 +1,16 @@
 #include "hal/driver/driver.h"
 #include "hal/driver/common/gpio/exti_gpio.h"
 #include <inttypes.h>
+#include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+extern bool g_vsf_test_catch_assert;
+extern int g_vsf_test_assert_count;
+extern jmp_buf g_vsf_test_assert_jmp;
 
 #define MOCK_PIN_COUNT 8
 
@@ -32,6 +37,9 @@ static vsf_err_t hw_port_config_pins(vsf_gpio_t *p, vsf_gpio_pin_mask_t mask, vs
 static vsf_err_t hw_get_pin_cfg(vsf_gpio_t *p, uint16_t pin_idx, vsf_gpio_cfg_t *cfg)
 {
     mock_hw_gpio_t *m = (mock_hw_gpio_t *)p;
+    if (pin_idx >= MOCK_PIN_COUNT) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     *cfg = m->pin_cfg[pin_idx];
     return VSF_ERR_NONE;
 }
@@ -175,7 +183,7 @@ int main(void)
     memset(&hw, 0, sizeof(hw));
     hw.use_as__vsf_gpio_t.op = &s_hw_op;
 
-    vsf_gpio_irq_distributor_irq_t irqs[MOCK_PIN_COUNT];
+    vsf_gpio_irq_distributor_irq_t irqs[VSF_GPIO_CFG_PIN_COUNT];
     memset(irqs, 0, sizeof(irqs));
 
     vsf_exti_gpio_t exti;
@@ -288,7 +296,62 @@ int main(void)
         }
     }
 
-    printf("PASS exti_gpio_diff: steps=%" PRIu64 " cfg_ok=%" PRIu64 " cfg_reject=%" PRIu64 " isr_fires=%" PRIu64 "\n",
+    /* Negative-domain check: out-of-range high pin_mask must not corrupt valid pins or abort */
+    vsf_gpio_cfg_t saved_pin_cfg[MOCK_PIN_COUNT];
+    vsf_gpio_irq_distributor_irq_t saved_irqs[MOCK_PIN_COUNT];
+    memcpy(saved_pin_cfg, hw.pin_cfg, sizeof(saved_pin_cfg));
+    memcpy(saved_irqs, irqs, sizeof(saved_irqs));
+    vsf_gpio_pin_mask_t saved_dir_mask = hw.dir_mask;
+    vsf_gpio_pin_mask_t saved_en_mask = hw.exti_en_mask;
+    vsf_arch_prio_t saved_prio = exti.distributor.prio;
+
+    vsf_gpio_pin_mask_t oob_mask = (vsf_gpio_pin_mask_t)1 << MOCK_PIN_COUNT;
+    vsf_err_t oob_mode_err = VSF_ERR_NONE;
+    g_vsf_test_catch_assert = true;
+    g_vsf_test_assert_count = 0;
+    if (setjmp(g_vsf_test_assert_jmp) == 0) {
+        oob_mode_err = vsf_exti_gpio_config_mode(
+            &exti, oob_mask, VSF_GPIO_INPUT | VSF_GPIO_EXTI_MODE_RISING);
+    }
+    g_vsf_test_catch_assert = false;
+    if (oob_mode_err == VSF_ERR_NONE && g_vsf_test_assert_count == 0) {
+        fprintf(stderr, "FAIL: out-of-range config_mode unexpectedly succeeded\n");
+        return 1;
+    }
+
+    vsf_gpio_exti_irq_cfg_t oob_icfg = {
+        .handler_fn = s_handlers[0],
+        .target_ptr = &s_slots[0][0],
+        .prio = (saved_prio != vsf_arch_prio_invalid) ? saved_prio : vsf_arch_prio_0,
+    };
+    g_vsf_test_catch_assert = true;
+    g_vsf_test_assert_count = 0;
+    if (setjmp(g_vsf_test_assert_jmp) == 0) {
+        (void)vsf_exti_gpio_config_pin(&exti, oob_mask, &oob_icfg);
+    }
+    g_vsf_test_catch_assert = false;
+
+    g_vsf_test_catch_assert = true;
+    g_vsf_test_assert_count = 0;
+    if (setjmp(g_vsf_test_assert_jmp) == 0) {
+        (void)vsf_exti_gpio_config_pin(&exti, (vsf_gpio_pin_mask_t)0, &oob_icfg);
+    }
+    g_vsf_test_catch_assert = false;
+    if (g_vsf_test_assert_count == 0) {
+        fprintf(stderr, "FAIL: zero pin_mask config_pin expected assert guard\n");
+        return 1;
+    }
+
+    if (memcmp(saved_pin_cfg, hw.pin_cfg, sizeof(saved_pin_cfg)) != 0
+        || memcmp(saved_irqs, irqs, sizeof(saved_irqs)) != 0
+        || hw.dir_mask != saved_dir_mask
+        || hw.exti_en_mask != saved_en_mask
+        || exti.distributor.prio != saved_prio) {
+        fprintf(stderr, "FAIL: out-of-range pin_mask corrupted valid pin state\n");
+        return 1;
+    }
+
+    printf("PASS exti_gpio_diff: steps=%" PRIu64 " cfg_ok=%" PRIu64 " cfg_reject=%" PRIu64 " isr_fires=%" PRIu64 " neg_oob=ok\n",
            total_steps, cfg_ok, cfg_reject, isr_fires);
     return 0;
 }

@@ -40,6 +40,8 @@ module vsf_linux_pthread_core {
   var semWaiters: Set[int]
   var semLastRet: int
   var semExpectedRet: int
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
   pure def isActive(st: str): bool =
     st == "RUNNING" or st == "DETACHED"
@@ -72,6 +74,8 @@ module vsf_linux_pthread_core {
       semWaiters' = Set(),
       semLastRet' = SEM_OK,
       semExpectedRet' = SEM_OK,
+      negRejectSeen' = false,
+      negDomainOk' = true,
     }
   }
 
@@ -105,6 +109,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -136,6 +142,8 @@ module vsf_linux_pthread_core {
     semWaiters' = semWaiters,
     semLastRet' = semLastRet,
     semExpectedRet' = semExpectedRet,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actExitT2 = all {
@@ -175,6 +183,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -205,6 +215,8 @@ module vsf_linux_pthread_core {
     semWaiters' = semWaiters,
     semLastRet' = semLastRet,
     semExpectedRet' = semExpectedRet,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actSetCancelState = all {
@@ -237,6 +249,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -269,6 +283,8 @@ module vsf_linux_pthread_core {
     semWaiters' = semWaiters,
     semLastRet' = semLastRet,
     semExpectedRet' = semExpectedRet,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actTestCancelT2 = all {
@@ -304,6 +320,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -335,6 +353,8 @@ module vsf_linux_pthread_core {
     semWaiters' = semWaiters,
     semLastRet' = semLastRet,
     semExpectedRet' = semExpectedRet,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actSetSpecific = all {
@@ -368,6 +388,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -406,6 +428,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -439,6 +463,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -476,6 +502,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -514,6 +542,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -551,6 +581,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -589,6 +621,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -627,6 +661,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -666,6 +702,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -710,6 +748,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = semLastRet,
       semExpectedRet' = semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -746,6 +786,8 @@ module vsf_linux_pthread_core {
       semWaiters' = if (got) semWaiters else semWaiters.union(Set(t)),
       semLastRet' = if (got) SEM_OK else semLastRet,
       semExpectedRet' = if (got) SEM_OK else semExpectedRet,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -783,6 +825,8 @@ module vsf_linux_pthread_core {
       semWaiters' = semWaiters,
       semLastRet' = ret,
       semExpectedRet' = SEM_ERR,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -818,6 +862,8 @@ module vsf_linux_pthread_core {
       semWaiters' = if (hasWaiter) semWaiters.exclude(Set(woken)) else semWaiters,
       semLastRet' = SEM_OK,
       semExpectedRet' = SEM_OK,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -856,6 +902,77 @@ module vsf_linux_pthread_core {
     semWaiters' = semWaiters,
     semLastRet' = semLastRet,
     semExpectedRet' = semExpectedRet,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negJoinInvalidOrDetached = {
+    val badJoin = subsys == "THR_TLS_CANCEL" and (tState.get(T2) == "DETACHED" or tState.get(T2) == "IDLE")
+    all {
+      badJoin,
+      subsys' = subsys,
+      tState' = tState,
+      tCancelEnabled' = tCancelEnabled,
+      tCancelPending' = tCancelPending,
+      tCancelledWhileDisabled' = tCancelledWhileDisabled,
+      keyAlloc' = keyAlloc,
+      tlsVal' = tlsVal,
+      mtxOwner' = mtxOwner,
+      mtxRecCnt' = mtxRecCnt,
+      mtxWaiters' = mtxWaiters,
+      mtxTimedLockFalseAcquire' = mtxTimedLockFalseAcquire,
+      condWaiters' = condWaiters,
+      rwReaders' = rwReaders,
+      rwWriter' = rwWriter,
+      rwRdList' = rwRdList,
+      rwWrList' = rwWrList,
+      rwRdPend' = rwRdPend,
+      rwWrPend' = rwWrPend,
+      rwRdPendCnt' = rwRdPendCnt,
+      rwWrPendCnt' = rwWrPendCnt,
+      semInit' = semInit,
+      semCount' = semCount,
+      semWaiters' = semWaiters,
+      semLastRet' = semLastRet,
+      semExpectedRet' = semExpectedRet,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and badJoin),
+    }
+  }
+
+  action negUnlockUnownedMutex = {
+    nondet t = oneOf(TIDS)
+    val unowned = subsys == "MTX_COND" and mtxOwner != t
+    all {
+      unowned,
+      subsys' = subsys,
+      tState' = tState,
+      tCancelEnabled' = tCancelEnabled,
+      tCancelPending' = tCancelPending,
+      tCancelledWhileDisabled' = tCancelledWhileDisabled,
+      keyAlloc' = keyAlloc,
+      tlsVal' = tlsVal,
+      mtxOwner' = mtxOwner,
+      mtxRecCnt' = mtxRecCnt,
+      mtxWaiters' = mtxWaiters,
+      mtxTimedLockFalseAcquire' = mtxTimedLockFalseAcquire,
+      condWaiters' = condWaiters,
+      rwReaders' = rwReaders,
+      rwWriter' = rwWriter,
+      rwRdList' = rwRdList,
+      rwWrList' = rwWrList,
+      rwRdPend' = rwRdPend,
+      rwWrPend' = rwWrPend,
+      rwRdPendCnt' = rwRdPendCnt,
+      rwWrPendCnt' = rwWrPendCnt,
+      semInit' = semInit,
+      semCount' = semCount,
+      semWaiters' = semWaiters,
+      semLastRet' = semLastRet,
+      semExpectedRet' = semExpectedRet,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and unowned),
+    }
   }
 
   action step = any {
@@ -880,6 +997,8 @@ module vsf_linux_pthread_core {
     actSemWait,
     actSemTimedWaitTimeout,
     actSemPost,
+    negJoinInvalidOrDetached,
+    negUnlockUnownedMutex,
   }
 
   action stepDrain = any {
@@ -928,13 +1047,15 @@ module vsf_linux_pthread_core {
     invCancelSafety,
     invSemSafety,
     invTlsCleanup,
+    negDomainOk,
   }
 
   val vars = (
     subsys, tState, tCancelEnabled, tCancelPending, tCancelledWhileDisabled,
     keyAlloc, tlsVal, mtxOwner, mtxRecCnt, mtxWaiters, mtxTimedLockFalseAcquire,
     condWaiters, rwReaders, rwWriter, rwRdList, rwWrList, rwRdPend, rwWrPend,
-    rwRdPendCnt, rwWrPendCnt, semInit, semCount, semWaiters, semLastRet, semExpectedRet
+    rwRdPendCnt, rwWrPendCnt, semInit, semCount, semWaiters, semLastRet, semExpectedRet,
+    negRejectSeen, negDomainOk
   )
 
   temporal propDrain =

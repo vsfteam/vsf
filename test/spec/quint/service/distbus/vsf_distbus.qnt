@@ -14,8 +14,10 @@ module vsf_distbus_core {
   var freeCount: int -> int
   var orderOk: bool
   var droppedOnce: bool
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
-  val vars = (nextId, msgTx, txPhase, txQueue, refFifo, sentOrder, owner, freeCount, orderOk, droppedOnce)
+  val vars = (nextId, msgTx, txPhase, txQueue, refFifo, sentOrder, owner, freeCount, orderOk, droppedOnce, negRejectSeen, negDomainOk)
 
   pure def popHead(xs: List[int]): List[int] =
     range(1, MAX_MSGS + 1).foldl([], (acc, i) =>
@@ -41,6 +43,8 @@ module vsf_distbus_core {
     freeCount' = MSG_IDS.mapBy(_ => 0),
     orderOk' = true,
     droppedOnce' = false,
+    negRejectSeen' = false,
+    negDomainOk' = true,
   }
 
   action actSendMsg = {
@@ -54,6 +58,8 @@ module vsf_distbus_core {
       freeCount' = freeCount,
       orderOk' = orderOk,
       droppedOnce' = droppedOnce,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
       if (msgTx == -1) all {
         msgTx' = id,
         txPhase' = if (sync) "sync_done" else "inflight",
@@ -86,6 +92,8 @@ module vsf_distbus_core {
       freeCount' = freeCount.set(cur, freeCount.get(cur) + 1),
       orderOk' = (orderOk and expOk),
       droppedOnce' = (droppedOnce or shouldDropAdvance),
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
       txQueue' = nextQueue,
       if (hasNext) all {
         msgTx' = nextMsg,
@@ -110,11 +118,54 @@ module vsf_distbus_core {
     freeCount' = freeCount,
     orderOk' = orderOk,
     droppedOnce' = droppedOnce,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negMalformedZeroFrame = {
+    val frameLen = 0
+    all {
+      frameLen <= 0,
+      nextId' = nextId,
+      msgTx' = msgTx,
+      txPhase' = txPhase,
+      txQueue' = txQueue,
+      refFifo' = refFifo,
+      sentOrder' = sentOrder,
+      owner' = owner,
+      freeCount' = freeCount,
+      orderOk' = orderOk,
+      droppedOnce' = droppedOnce,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and frameLen <= 0),
+    }
+  }
+
+  action negUnknownMsgId = {
+    nondet badId = oneOf(Set(0, -1, MAX_MSGS + 1))
+    val unknown = not(MSG_IDS.contains(badId))
+    all {
+      unknown,
+      nextId' = nextId,
+      msgTx' = msgTx,
+      txPhase' = txPhase,
+      txQueue' = txQueue,
+      refFifo' = refFifo,
+      sentOrder' = sentOrder,
+      owner' = owner,
+      freeCount' = freeCount,
+      orderOk' = orderOk,
+      droppedOnce' = droppedOnce,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and unknown),
+    }
   }
 
   action step = any {
     actSendMsg,
     actCompleteTx,
+    negMalformedZeroFrame,
+    negUnknownMsgId,
     actIdle,
   }
 
@@ -149,7 +200,7 @@ module vsf_distbus_core {
 
   val invQueueProgress = (msgTx == -1) implies (txQueue.length() == 0)
 
-  val invAll = invOrder and invOwnership and invQueueProgress
+  val invAll = invOrder and invOwnership and invQueueProgress and negDomainOk
 
   temporal propDrain =
     actCompleteTx.weakFair(vars) implies

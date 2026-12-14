@@ -457,10 +457,32 @@ module dac_contract_core {
     }
   }
 
+  // 负向/越界域：OOB 通道号 / count == 0（默认禁止）/ NULL cfg 或缓冲，干净拒绝且不破坏状态
+  action actNegParamReject = {
+    nondet badKind = oneOf(Set("oob_channel", "zero_count", "null_cfg"))
+    val rejectZero = (badKind == "zero_count" and P_COUNT_ZERO_REJECT)
+    val activeBad = (badKind != "zero_count" or rejectZero)
+    val acceptOob = (badKind == "oob_channel" and MUT_ID == 7)
+    all {
+      life.in(Set("inited", "enabled")),
+      activeBad,
+      life' = life, inited' = inited, cfgCount' = cfgCount,
+      reqState' = reqState, reqKind' = reqKind, reqCount' = reqCount, written' = written, bufOwned' = bufOwned,
+      irqCpl' = irqCpl, irqIdle' = irqIdle, pendingCpl' = pendingCpl, pendingIdle' = pendingIdle,
+      lastEv' = lastEv, reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptOob), lastCbResubmit' = false,
+      syncCbHappened' = syncCbHappened, bufViolation' = bufViolation, irqViolation' = irqViolation,
+      cfgViolation' = (cfgViolation or acceptOob),
+      countViolation' = countViolation, staleViolation' = staleViolation,
+      commonViolation' = commonViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
   action step = any {
     actInit, actFini, actEnableStep, actDisableStep,
     actIrqConfig, actIrqClear, actChannelConfig,
-    actBusyReject, actRequestOnce, actChannelRequest,
+    actBusyReject, actNegParamReject, actRequestOnce, actChannelRequest,
     actOutputStep, actSettleIdle, actLateIrq,
   }
 
@@ -692,5 +714,13 @@ module dac_prefix_legacy_stub_assert {
     P_IDLE_SEPARATE = true, P_ONCE_SYNC_CPL = false, P_CPL_NEEDS_IRQ_EN = true,
     P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "abort_release", P_REQ_NEEDS_CFG = true,
     P_ONCE_INVALIDATES_CFG = false, P_COUNT_ZERO_REJECT = true, P_EPOCH_GUARD = true, MUT_ID = 6
+  ).*
+}
+
+module dac_mut7_oob_channel_accept {
+  import dac_contract_core(
+    P_IDLE_SEPARATE = true, P_ONCE_SYNC_CPL = false, P_CPL_NEEDS_IRQ_EN = true,
+    P_REENTER_REJECT = true, P_DISABLE_INFLIGHT = "abort_release", P_REQ_NEEDS_CFG = true,
+    P_ONCE_INVALIDATES_CFG = false, P_COUNT_ZERO_REJECT = true, P_EPOCH_GUARD = true, MUT_ID = 7
   ).*
 }

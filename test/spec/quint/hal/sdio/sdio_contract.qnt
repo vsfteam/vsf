@@ -184,20 +184,27 @@ module sdio_contract_core {
   }
 
   action actConfigBus = {
-    nondet bw = oneOf(Set(1, 4, 8))
+    nondet bw = oneOf(Set(0, 1, 2, 4, 8, 16))
+    nondet clkHz = oneOf(Set(0, 1, 2))
+    nondet nullCfg = oneOf(Set(false, true))
     nondet ddr = oneOf(Set(false, true))
-    val nextAbs = mkAbs(inited, phase, reqKind, bw, true)
+    val cfgOk = bw.in(Set(1, 4, 8)) and clkHz > 0 and not(nullCfg)
+    val acceptBad = (not(cfgOk) and MUT_ID == 6)
+    val nextBw = if (cfgOk) bw else busWidth
+    val nextClk = if (cfgOk) true else clockSet
+    val nextDdr = if (cfgOk) ddr else isDdr
+    val nextAbs = mkAbs(inited, phase, reqKind, nextBw, nextClk)
     all {
       inited, not(isActivePhase(phase)), not(inCallback),
       inited' = inited,
-      busWidth' = bw, clockSet' = true, isDdr' = ddr,
+      busWidth' = nextBw, clockSet' = nextClk, isDdr' = nextDdr,
       phase' = phase, reqKind' = reqKind, respReceived' = respReceived, bufOwned' = bufOwned,
       inCallback' = false,
       irqResp' = irqResp, irqData' = irqData, irqAbort' = irqAbort,
       lastEv' = lastEv, lastReqSts' = lastReqSts,
       reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
-      lastReject' = false, lastCbResubmit' = false,
-      paramViolation' = paramViolation, bufViolation' = bufViolation,
+      lastReject' = (not(cfgOk) and not(acceptBad)), lastCbResubmit' = false,
+      paramViolation' = (paramViolation or acceptBad), bufViolation' = bufViolation,
       orderViolation' = orderViolation, irqViolation' = irqViolation,
       staleViolation' = staleViolation,
       stepRefines' = (stepRefines and absSdioStepValid(absView, nextAbs)),
@@ -224,6 +231,24 @@ module sdio_contract_core {
     }
   }
 
+  action actIrqInvalidMask = {
+    val acceptBad = (MUT_ID == 7)
+    all {
+      inited,
+      inited' = inited, busWidth' = busWidth, clockSet' = clockSet, isDdr' = isDdr,
+      phase' = phase, reqKind' = reqKind, respReceived' = respReceived, bufOwned' = bufOwned,
+      inCallback' = inCallback,
+      irqResp' = irqResp, irqData' = irqData, irqAbort' = irqAbort,
+      lastEv' = lastEv, lastReqSts' = lastReqSts,
+      reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBad), lastCbResubmit' = false,
+      paramViolation' = paramViolation, bufViolation' = bufViolation,
+      orderViolation' = orderViolation, irqViolation' = (irqViolation or acceptBad),
+      staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
   action actIrqClear = all {
     inited,
     inited' = inited, busWidth' = busWidth, clockSet' = clockSet, isDdr' = isDdr,
@@ -243,9 +268,10 @@ module sdio_contract_core {
   action actHostRequest = {
     nondet rk = oneOf(Set("no_resp", "resp_only", "r1b", "data_read", "data_write"))
     nondet dataAligned = oneOf(Set(false, true))
+    nondet blkSize = oneOf(Set(0, 1))
     val allowUninit = (MUT_ID == 1)
     val isData = hasDataKind(rk)
-    val paramOk = (not(isData) or dataAligned)
+    val paramOk = (not(isData) or (dataAligned and blkSize > 0))
     val implParamAccept = if (MUT_ID == 4) true else paramOk
     val busy = isActivePhase(phase)
     val accept = implParamAccept and (not(busy) or not(P_REENTER_REJECT))
@@ -449,6 +475,7 @@ module sdio_contract_core {
     actFini,
     actConfigBus,
     actIrqToggle,
+    actIrqInvalidMask,
     actIrqClear,
     actHostRequest,
     actRespPhase,
@@ -554,6 +581,7 @@ module sdio_contract_core {
   invariant noWitRespErr = not(phase == "err" and lastReqSts == "err_resp_none")
   invariant noWitDataAbort = not(phase == "aborted")
   invariant noWitBusyReject = not(lastReject and isActivePhase(phase))
+  invariant noWitNegReject = not(lastReject and not(isActivePhase(phase)))
   invariant noWitCbResubmit = not(lastCbResubmit)
 
   // ===== Liveness =====
@@ -649,5 +677,19 @@ module sdio_mut5_masked_irq_deliver {
   import sdio_contract_core(
     P_REENTER_REJECT = true, P_RESP_ERR_TERMINATES = true,
     P_R1B_WAIT_BUSY = true, P_STOP_ABORT_DATA = true, P_EPOCH_GUARD = true, MUT_ID = 5
+  ).*
+}
+
+module sdio_mut6_invalid_bus_cfg {
+  import sdio_contract_core(
+    P_REENTER_REJECT = true, P_RESP_ERR_TERMINATES = true,
+    P_R1B_WAIT_BUSY = true, P_STOP_ABORT_DATA = true, P_EPOCH_GUARD = true, MUT_ID = 6
+  ).*
+}
+
+module sdio_mut7_reserved_irq_mask {
+  import sdio_contract_core(
+    P_REENTER_REJECT = true, P_RESP_ERR_TERMINATES = true,
+    P_R1B_WAIT_BUSY = true, P_STOP_ABORT_DATA = true, P_EPOCH_GUARD = true, MUT_ID = 7
   ).*
 }

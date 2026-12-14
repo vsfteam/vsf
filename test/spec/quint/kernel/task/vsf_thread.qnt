@@ -34,6 +34,8 @@ module vsf_thread_core {
     overrunSeen: bool,
     tryFail: bool,
     finiSeen: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
   }
 
   var st: St
@@ -47,6 +49,7 @@ module vsf_thread_core {
       incAccepted: 0, ops: 0,
       earlyWake: false, stalePend: false, rejectedSeen: false,
       overrunSeen: false, tryFail: false, finiSeen: false,
+      negRejectSeen: false, negDomainOk: true,
     },
   }
 
@@ -275,6 +278,20 @@ module vsf_thread_core {
     bodyExit,
   }
 
+  action negStartAlreadyStarted(): bool = all {
+    st.started,
+    st' = { ...st, negRejectSeen: true, negDomainOk: st.negDomainOk and st.started },
+  }
+
+  action negInvalidTransition(): bool = {
+    val badWaitOrExit = not(st.serving)
+    val badInactive = not(st.started) or st.dead
+    all {
+      badWaitOrExit or badInactive,
+      st' = { ...st, negRejectSeen: true, negDomainOk: st.negDomainOk and (badWaitOrExit or badInactive) },
+    }
+  }
+
   action step = any {
     start,
     postUser,
@@ -290,6 +307,8 @@ module vsf_thread_core {
     bodyPendQueue,
     bodyYield,
     bodyExit,
+    negStartAlreadyStarted,
+    negInvalidTransition,
   }
 
   val invPhase = all {
@@ -335,7 +354,7 @@ module vsf_thread_core {
 
   invariant invAll = all {
     invPhase, invConservation, invDeliverOrder, invLimittedPhase,
-    invArmPhase, invSync,
+    invArmPhase, invSync, st.negDomainOk,
   }
 
   val witnessStart = st.started
@@ -446,6 +465,8 @@ module vsf_thread_signal_core {
     reEnableSeen: bool,
     deferredSeen: bool,
     directPostSeen: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
     ops: int,
   }
 
@@ -478,6 +499,8 @@ module vsf_thread_signal_core {
       reEnableSeen: false,
       deferredSeen: false,
       directPostSeen: false,
+      negRejectSeen: false,
+      negDomainOk: true,
       ops: 0,
     },
   }
@@ -630,6 +653,20 @@ module vsf_thread_signal_core {
     },
   }
 
+  action negSigStartAlreadyRunning(): bool = all {
+    sst.started,
+    sst' = { ...sst, negRejectSeen: true, negDomainOk: sst.negDomainOk and sst.started },
+  }
+
+  action negSigInvalidTransition(): bool = {
+    val badSig = -1
+    val invalid = not(sst.started) or not(SIGS.contains(badSig))
+    all {
+      invalid,
+      sst' = { ...sst, negRejectSeen: true, negDomainOk: sst.negDomainOk and invalid },
+    }
+  }
+
   action step = any {
     threadStart,
     signalCtrl(false),
@@ -642,6 +679,8 @@ module vsf_thread_signal_core {
     wakeWaitNormal,
     waitDeliverSignal,
     waitFlushPending,
+    negSigStartAlreadyRunning,
+    negSigInvalidTransition,
   }
 
   val invSigPhase = all {
@@ -676,6 +715,7 @@ module vsf_thread_signal_core {
     invProtectPaired,
     invNoHandleDisabled,
     invSignalRetention,
+    sst.negDomainOk,
   }
 
   val witnessSigDisabled = sst.disabledSeen

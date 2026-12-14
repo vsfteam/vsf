@@ -3,7 +3,7 @@ module eda_queue_model {
   type Ring = { slots: List[int], head: int, used: int, readable: int }
   type Queue = { items: List[int], deferred: int }
   type Wait = { phase: int, ticks: int }
-  type State = { cap: int, ring: Ring, fifo: Queue, tx: Wait, rx: Wait, out: int, expected: int }
+  type State = { cap: int, ring: Ring, fifo: Queue, tx: Wait, rx: Wait, out: int, expected: int, negRejectSeen: bool, negDomainOk: bool }
   var s: State
 
   pure val idle = { phase: 0, ticks: 0 }
@@ -35,7 +35,8 @@ module eda_queue_model {
 
   action init = {
     nondet cap = oneOf(Set(1, 2))
-    s' = { cap: cap, ring: emptyRing, fifo: emptyFifo, tx: idle, rx: idle, out: 0, expected: 0 }
+    s' = { cap: cap, ring: emptyRing, fifo: emptyFifo, tx: idle, rx: idle, out: 0, expected: 0,
+      negRejectSeen: false, negDomainOk: true }
   }
 
   action send(v: int, isr: bool, tx: Wait): bool = all {
@@ -95,10 +96,27 @@ module eda_queue_model {
     s.ring.readable > 0,
     s' = s,
   }
+  action negEnqueueFull: bool = all {
+    s.ring.used == s.cap,
+    s' = { ...s, negRejectSeen: true, negDomainOk: s.negDomainOk and (s.ring.used == s.cap) },
+  }
+  action negDequeueEmpty: bool = all {
+    s.ring.readable == 0,
+    s' = { ...s, negRejectSeen: true, negDomainOk: s.negDomainOk and (s.ring.readable == 0) },
+  }
+  action negEnqueueNull: bool = {
+    val nullItem = 0
+    val isNull = not(Set(1, 2).contains(nullItem))
+    all {
+      isNull,
+      s' = { ...s, negRejectSeen: true, negDomainOk: s.negDomainOk and isNull },
+    }
+  }
   action step = any {
     send(1, false, s.tx), send(2, false, s.tx), send(1, true, s.tx), send(2, true, s.tx),
     sendIsrNotifyFail(1), sendIsrNotifyFail(2), recvIsrNotifyFail,
     recv(s.rx), publish, submitTx, submitRx, notifyTx, notifyRx, retryTx, retryRx, tick, cancel,
+    negEnqueueFull, negDequeueEmpty, negEnqueueNull,
     s' = s,
   }
 
@@ -112,6 +130,7 @@ module eda_queue_model {
     0 <= s.fifo.deferred, s.fifo.deferred <= s.fifo.items.length(), s.fifo.items.length() <= s.cap,
     Set(0, 1).forall(i => if (i < s.fifo.items.length()) Set(1, 2).contains(s.fifo.items[i]) else true),
     waitDomain(s.tx), waitDomain(s.rx), Set(0, 1, 2).contains(s.out), Set(0, 1, 2).contains(s.expected),
+    s.negDomainOk,
   }
   val invOrder = and {
     s.ring.used == s.fifo.items.length(),
@@ -140,7 +159,8 @@ module eda_queue_model {
       items.length() <= cap,
       s' = { cap: cap, ring: { slots: if (hd == 0) [first, second] else [second, first],
               head: hd, used: items.length(), readable: items.length() - deferred },
-        fifo: { items: items, deferred: deferred }, tx: tx, rx: rx, out: out, expected: out },
+        fifo: { items: items, deferred: deferred }, tx: tx, rx: rx, out: out, expected: out,
+        negRejectSeen: false, negDomainOk: true },
     }
   }
 

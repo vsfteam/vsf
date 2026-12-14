@@ -21,6 +21,9 @@ module wdt_contract_core {
   var fedAtExpiry: bool
   // capability.support_disable（vsf_template_wdt.h:404）
   var capDisable: bool
+  // 负向/越界输入违例与干净拒绝观测位
+  var paramViolation: bool
+  var lastReject: bool
 
   pure def flagAnd(a: bool, b: bool): bool = a and b
   pure def flagOr(a: bool, b: bool): bool = a or b
@@ -43,6 +46,8 @@ module wdt_contract_core {
       disableClaimedOk' = false,
       fedAtExpiry' = false,
       capDisable' = cd,
+      paramViolation' = false,
+      lastReject' = false,
     }
   }
 
@@ -62,6 +67,8 @@ module wdt_contract_core {
       disableClaimedOk' = false,
       fedAtExpiry' = fedAtExpiry,
       capDisable' = capDisable,
+      paramViolation' = paramViolation,
+      lastReject' = false,
     }
   }
 
@@ -76,6 +83,7 @@ module wdt_contract_core {
       inited' = inited, modeEarly' = modeEarly, modeResetNone' = modeResetNone,
       earlyFired' = earlyFired, resetFired' = resetFired,
       disableClaimedOk' = false, fedAtExpiry' = fedAtExpiry, capDisable' = capDisable,
+      paramViolation' = paramViolation, lastReject' = false,
     }
 
   // vsf_wdt_feed（vsf_template_wdt.h:538）：清窗口；到期时刻（tick==MAX_TICK）喂狗无效——超时已闩锁
@@ -92,6 +100,7 @@ module wdt_contract_core {
       modeEarly' = modeEarly, modeResetNone' = modeResetNone,
       earlyFired' = earlyFired, resetFired' = resetFired,
       disableClaimedOk' = disableClaimedOk, capDisable' = capDisable,
+      paramViolation' = paramViolation, lastReject' = false,
     }
   }
 
@@ -109,6 +118,7 @@ module wdt_contract_core {
       modeEarly' = modeEarly, modeResetNone' = modeResetNone,
       resetFired' = resetFired,
       disableClaimedOk' = disableClaimedOk, fedAtExpiry' = fedAtExpiry, capDisable' = capDisable,
+      paramViolation' = paramViolation, lastReject' = false,
     }
   }
 
@@ -125,6 +135,7 @@ module wdt_contract_core {
       modeEarly' = modeEarly, modeResetNone' = modeResetNone,
       earlyFired' = earlyFired,
       disableClaimedOk' = disableClaimedOk, fedAtExpiry' = fedAtExpiry, capDisable' = capDisable,
+      paramViolation' = paramViolation, lastReject' = false,
     }
 
   // vsf_wdt_disable（vsf_template_wdt.h:486）：推荐契约 = 无能力位时失败并保持运行；
@@ -141,8 +152,66 @@ module wdt_contract_core {
       modeEarly' = modeEarly, modeResetNone' = modeResetNone,
       earlyFired' = earlyFired, resetFired' = resetFired,
       fedAtExpiry' = fedAtExpiry, capDisable' = capDisable,
+      paramViolation' = paramViolation, lastReject' = false,
     }
   }
+
+  // 负向域：timeout_ms == 0 / NULL cfg / 非法 mode 初始化请求，干净拒绝且不破坏状态
+  action actInitInvalidReject: bool = {
+    nondet badKind = oneOf(Set("zero_timeout", "null_cfg", "invalid_mode"))
+    val acceptBad = (MUT_ID == 4 and badKind == "zero_timeout")
+    all {
+      not(wdtOn),
+      inited' = if (acceptBad) true else inited,
+      wdtOn' = wdtOn,
+      tick' = tick,
+      modeEarly' = modeEarly,
+      modeResetNone' = modeResetNone,
+      earlyFired' = earlyFired,
+      resetFired' = resetFired,
+      disableClaimedOk' = disableClaimedOk,
+      fedAtExpiry' = fedAtExpiry,
+      capDisable' = capDisable,
+      paramViolation' = flagOr(paramViolation, acceptBad),
+      lastReject' = flagNot(acceptBad),
+    }
+  }
+
+  // 负向域：未使能 / 已 disable / 已复位后调用 feed，干净拒绝且不改窗口
+  action actFeedInvalidStateReject: bool =
+    all {
+      flagOr(flagNot(wdtOn), resetFired),
+      inited' = inited,
+      wdtOn' = wdtOn,
+      tick' = tick,
+      modeEarly' = modeEarly,
+      modeResetNone' = modeResetNone,
+      earlyFired' = earlyFired,
+      resetFired' = resetFired,
+      disableClaimedOk' = disableClaimedOk,
+      fedAtExpiry' = fedAtExpiry,
+      capDisable' = capDisable,
+      paramViolation' = paramViolation,
+      lastReject' = true,
+    }
+
+  // 负向域：未 init 调用 enable 或未运行调用 disable，干净拒绝
+  action actCtrlInvalidStateReject: bool =
+    all {
+      flagOr(flagNot(inited), flagOr(flagNot(wdtOn), resetFired)),
+      inited' = inited,
+      wdtOn' = wdtOn,
+      tick' = tick,
+      modeEarly' = modeEarly,
+      modeResetNone' = modeResetNone,
+      earlyFired' = earlyFired,
+      resetFired' = resetFired,
+      disableClaimedOk' = disableClaimedOk,
+      fedAtExpiry' = fedAtExpiry,
+      capDisable' = capDisable,
+      paramViolation' = paramViolation,
+      lastReject' = true,
+    }
 
   action step = any {
     actInit,
@@ -151,6 +220,9 @@ module wdt_contract_core {
     actTick,
     actExpire,
     actDisable,
+    actInitInvalidReject,
+    actFeedInvalidStateReject,
+    actCtrlInvalidStateReject,
   }
 
   // [W-1] 生命周期：仅 init 后可 enable；enable 后必须有在途窗口或已复位
@@ -174,10 +246,14 @@ module wdt_contract_core {
     flagImplies(flagAnd(resetFired, modeEarly), earlyFired)
     and flagImplies(resetFired, flagOr(flagNot(wdtOn), modeResetNone))
 
+  // [W-6] 负向/越界输入（timeout_ms==0、NULL cfg、非法 mode、非法状态喂狗/控制）干净拒绝且不污染状态
+  invariant invW6NegativeDomain =
+    flagNot(paramViolation)
+
   // [IND] 归纳合取
   invariant invInductive =
     invW1Lifecycle and invW2Window and invW3DisableTruthful
-    and invW4NoFeedAtExpiry and invW5EarlyWakeup
+    and invW4NoFeedAtExpiry and invW5EarlyWakeup and invW6NegativeDomain
 
   invariant invInductiveApalache =
     inited.in(Set(false, true))
@@ -190,6 +266,8 @@ module wdt_contract_core {
     and disableClaimedOk.in(Set(false, true))
     and fedAtExpiry.in(Set(false, true))
     and capDisable.in(Set(false, true))
+    and paramViolation.in(Set(false, true))
+    and lastReject.in(Set(false, true))
     and ((tick == MAX_TICK and modeEarly and wdtOn) implies earlyFired)
     and invInductive
 
@@ -199,6 +277,8 @@ module wdt_contract_core {
   invariant noWitWdtDisableNoCap = not(flagAnd(disableClaimedOk, flagNot(capDisable)))
   // [WIT-3] 早唤醒触发可达
   invariant noWitWdtEarly = not(flagAnd(flagAnd(modeEarly, earlyFired), flagNot(resetFired)))
+  // [WIT-4] 负向/越界输入干净拒绝可达
+  invariant noWitWdtNegReject = not(lastReject)
 }
 
 module wdt_contract {
@@ -220,4 +300,8 @@ module wdt_mut2_feed_at_expiry {
 
 module wdt_mut3_disable_ignores_capability {
   import wdt_contract_core(MUT_ID = 3, P_DISABLE_ERR = true).*
+}
+
+module wdt_mut4_accept_zero_timeout {
+  import wdt_contract_core(MUT_ID = 4, P_DISABLE_ERR = true).*
 }
