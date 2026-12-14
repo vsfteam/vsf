@@ -19,6 +19,14 @@ void bad_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt, uint32_t len)
     if (vsf_systimer_get_tick() < 1000U) {
         g_ready = 1U;
     }
+    uint32_t deadline32 = 1000U;
+    if (vsf_systimer_get_ms() < deadline32) {
+        g_ready = 2U;
+    }
+    uint32_t local_msg = 1U;
+    uint8_t local_dma[8] = { 0 };
+    (void)vsf_eda_post_msg(eda, &local_msg);
+    (void)vsf_spi_request_transfer(eda, local_dma, local_dma, sizeof(local_dma));
     if (vsf_eda_sync_decrease(eda, -1) >= 0) {
         while (!g_ready) {
         }

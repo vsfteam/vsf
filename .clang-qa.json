@@ -31,7 +31,7 @@
         "**/common/usb/**/*.c",
         "**/common/wdt/**/*.c"
       ],
-      "exclude": ["**/vendor/**", "**/3rd-party/**", "**/raw/**", "**/test/**", "**/shell/sys/linux/**", "**/hal/driver/x86/**", "**/hal/driver/linux/**"],
+      "exclude": ["**/vendor/**", "**/3rd-party/**", "**/raw/**", "**/test/**", "**/shell/sys/linux/**"],
       "tidy_config": "script/qa/domains/hal_driver/.clang-tidy",
       "query_files": ["script/qa/domains/hal_driver/rules.clang-query"],
       "selftest_dir": "test/qa/hal_driver"

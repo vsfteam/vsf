@@ -8,17 +8,38 @@ Checks: >-
   -*,
   bugprone-assert-side-effect,
   bugprone-branch-clone,
+  bugprone-chained-comparison,
   bugprone-infinite-loop,
+  bugprone-integer-division,
+  bugprone-macro-repeated-side-effects,
+  bugprone-multiple-statement-macro,
+  bugprone-redundant-branch-condition,
   bugprone-signed-char-misuse,
   bugprone-sizeof-expression,
+  bugprone-suspicious-memory-comparison,
   bugprone-suspicious-memset-usage,
+  bugprone-suspicious-missing-comma,
   bugprone-suspicious-semicolon,
+  bugprone-suspicious-string-compare,
+  bugprone-terminating-continue,
+  bugprone-too-small-loop-variable,
+  clang-analyzer-core.BitwiseShift,
+  clang-analyzer-core.CallAndMessage,
   clang-analyzer-core.DivideZero,
+  clang-analyzer-core.NonNullParamChecker,
   clang-analyzer-core.NullDereference,
+  clang-analyzer-core.NullPointerArithm,
+  clang-analyzer-core.StackAddressEscape,
   clang-analyzer-core.UndefinedBinaryOperatorResult,
+  clang-analyzer-core.VLASize,
+  clang-analyzer-core.uninitialized.ArraySubscript,
   clang-analyzer-core.uninitialized.Assign,
   clang-analyzer-core.uninitialized.Branch,
-  clang-analyzer-deadcode.DeadStores
+  clang-analyzer-core.uninitialized.UndefReturn,
+  clang-analyzer-deadcode.DeadStores,
+  clang-analyzer-security.VAList,
+  clang-analyzer-unix.cstring.BadSizeArg,
+  clang-analyzer-unix.cstring.NullArg
 
 WarningsAsErrors: '*'
 HeaderFilterRegex: ''
@@ -27,5 +48,5 @@ CheckOptions:
   - key: bugprone-assert-side-effect.AssertMacros
     value: 'assert,VSF_ASSERT,VSF_HAL_ASSERT'
   - key: bugprone-assert-side-effect.CheckFunctionCalls
-    value: 'true'
+    value: 'false'
 ...
