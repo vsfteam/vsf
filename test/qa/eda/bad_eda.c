@@ -32,3 +32,13 @@ void vsf_thread_bad_entry(vsf_thread_cb_t *thread)
     (void)read(0, buf, sizeof(buf));
     (void)vsf_linux_fd_get(0);
 }
+
+/* Custom-named peda / pt / task / fsm entry (identified by 2nd param vsf_evt_t). */
+void custom_peda_worker(void *vsf_plocal, vsf_evt_t evt)
+{
+    uint8_t buf[4];
+    (void)vsf_plocal;
+    (void)evt;
+    (void)read(0, buf, sizeof(buf));
+    vsf_thread_delay_ms(1);
+}
