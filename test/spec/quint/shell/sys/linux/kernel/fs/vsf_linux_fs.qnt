@@ -299,7 +299,7 @@ module vsf_linux_fd_core {
 
   action negInvalidOrClosedFdRw = {
     nondet fd = oneOf(Set(-1, 0, 1, 2, 3, 4))
-    val isBadFd = not(FD_IDS.contains(fd)) or fdMap.get(fd) == -1
+    val isBadFd = if (FD_IDS.contains(fd)) fdMap.get(fd) == -1 else true
     all {
       isBadFd,
       fdMap' = fdMap,
