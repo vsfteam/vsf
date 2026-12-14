@@ -30,7 +30,7 @@
 #    endif
 
 #    ifndef VSF_STHAL_CFG_GPIO_EXTI_RPIO
-#        define VSF_STHAL_CFG_GPIO_EXTI_RPIO VSF_ARCH_PRIO_1
+#        define VSF_STHAL_CFG_GPIO_EXTI_RPIO vsf_arch_prio_0
 #    endif
 
 /*============================ MACROFIED FUNCTIONS ===========================*/
