@@ -69,16 +69,16 @@ extern "C" {
 #define GPIO_PULLDOWN VSF_GPIO_PULL_DOWN
 
 #if defined(VSF_GPIO_SPEED_MASK)
-#    if define VSF_GPIO_SPEED_LOW
+#    if defined(VSF_GPIO_SPEED_LOW)
 #        define GPIO_SPEED_FREQ_LOW VSF_GPIO_SPEED_LOW
 #    endif
-#    if define VSF_GPIO_SPEED_MEDIUM
+#    if defined(VSF_GPIO_SPEED_MEDIUM)
 #        define GPIO_SPEED_FREQ_MEDIUM VSF_GPIO_SPEED_MEDIUM
 #    endif
-#    if define VSF_GPIO_SPEED_HIGH
+#    if defined(VSF_GPIO_SPEED_HIGH)
 #        define GPIO_SPEED_FREQ_HIGH VSF_GPIO_SPEED_HIGH
 #    endif
-#    if define VSF_GPIO_SPEED_VERY_HIGH
+#    if defined(VSF_GPIO_SPEED_VERY_HIGH)
 #        define GPIO_SPEED_FREQ_VERY_HIGH VSF_GPIO_SPEED_VERY_HIGH
 #    endif
 #endif
