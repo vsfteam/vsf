@@ -485,6 +485,19 @@ static vsf_err_t __vsf_hal_spec_spi_exec(void *inst_ptr, vsf_spec_state_t *state
             *skip_reason = "assert_trap_required";
             return VSF_ERR_NONE;
 #endif
+        } else if (step->arg0 == 11u) {
+            /* Live ITF negative-parameter reject probe (preserves current lifecycle state) */
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            if (state->enabled != 0u) {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_request_transfer(dev, NULL, NULL, 16u));
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_request_transfer(dev, state->tx_buf, state->rx_buf, 0u));
+            } else {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_spi_init(dev, NULL));
+            }
+            return VSF_ERR_NONE;
+#else
+            return VSF_ERR_NONE;
+#endif
         } else if (step->arg0 == 2u) {
             if (state->role == (uint32_t)VSF_SPEC_ROLE_SLAVE) {
 #ifdef VSF_HW_SPI_CTRL_GET_SLAVE_ARMED

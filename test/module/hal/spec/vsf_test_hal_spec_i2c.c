@@ -359,6 +359,19 @@ static vsf_err_t __vsf_hal_spec_i2c_exec(void *inst_ptr, vsf_spec_state_t *state
             *skip_reason = "assert_trap_required";
             return VSF_ERR_NONE;
 #endif
+        } else if (step->arg0 == 12u) {
+            /* Live ITF negative-parameter reject probe (preserves current lifecycle state) */
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            if (state->enabled != 0u) {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner,
+                    vsf_i2c_master_request(dev, 0x50u, VSF_I2C_CMD_7_BITS | VSF_I2C_CMD_WRITE | VSF_I2C_CMD_START | VSF_I2C_CMD_STOP, 4u, NULL));
+            } else {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_i2c_init(dev, NULL));
+            }
+            return VSF_ERR_NONE;
+#else
+            return VSF_ERR_NONE;
+#endif
         }
         return VSF_ERR_NONE;
     default: return VSF_ERR_NONE;

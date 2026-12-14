@@ -254,6 +254,23 @@ static vsf_err_t __vsf_hal_spec_dma_exec(void *inst_ptr, vsf_spec_state_t *state
             return VSF_ERR_NONE;
 #endif
         }
+        if (step->arg0 == 6u) {
+            /* Live ITF negative-parameter reject probe (OOB channel / zero count / NULL hint) */
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            if (state->inited != 0u) {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_channel_acquire(dev, NULL));
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_channel_start(dev, 0x7Eu, (vsf_dma_addr_t)state->tx_buf, (vsf_dma_addr_t)state->rx_buf, 16u));
+                if (state->aux_acquired != 0u) {
+                    VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_channel_start(dev, ch, (vsf_dma_addr_t)state->tx_buf, (vsf_dma_addr_t)state->rx_buf, 0u));
+                }
+            } else {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_dma_init(dev, NULL));
+            }
+            return VSF_ERR_NONE;
+#else
+            return VSF_ERR_NONE;
+#endif
+        }
         vsf_dma_channel_release(dev, ch);
         state->aux_acquired = 0u;
         return VSF_ERR_NONE;
