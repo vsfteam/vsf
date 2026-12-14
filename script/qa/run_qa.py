@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
+import os
 import re
 import shlex
 import shutil
@@ -217,6 +219,8 @@ def main() -> int:
     ap.add_argument("--domain", action="append", default=[], help="Force QA domain(s) instead of path auto-detection")
     ap.add_argument("--git-diff", help="Check modified C files vs git ref (must exist in compile_commands.json)")
     ap.add_argument("--git-root", type=Path, default=REPO_ROOT, help="Git root for --git-diff")
+    ap.add_argument("--all", action="store_true", help="Check all domain-matched C files in compile_commands.json")
+    ap.add_argument("-j", "--jobs", type=int, default=1, help="Parallel worker count (0 = CPU count, default 1)")
     ap.add_argument("--extra-arg", action="append", default=[], help="Extra flag passed to clang-tidy/clang-query")
     ap.add_argument("files", nargs="*", type=Path, help="C files to check")
     args = ap.parse_args()
@@ -229,6 +233,13 @@ def main() -> int:
 
     domains = load_domains([args.config, *args.extra_config])
     targets = [f.resolve() for f in args.files]
+    if args.all:
+        seen_all: set[Path] = set(targets)
+        for e in json.loads(cc_path.read_text(encoding="utf-8")):
+            fp = Path(e["file"]).resolve()
+            if fp.suffix == ".c" and fp.is_file() and fp not in seen_all and (args.domain or match_domains(fp, domains)):
+                seen_all.add(fp)
+                targets.append(fp)
     if args.git_diff:
         compiled = {Path(e["file"]).resolve() for e in json.loads(cc_path.read_text(encoding="utf-8"))}
         out = subprocess.check_output(["git", "-C", str(args.git_root), "diff", "--name-only", "--diff-filter=ACMR", args.git_diff], text=True, encoding="utf-8")
@@ -236,14 +247,27 @@ def main() -> int:
 
     eff_build_dir, auto_args, tmp_cdb = prepare_cdb(args.build_dir)
     all_extra = [*auto_args, *args.extra_arg]
+    work_items = [
+        (src, doms)
+        for src in targets
+        if (doms := args.domain or match_domains(src, domains) or (["__baseline__"] if args.files else []))
+    ]
+    jobs = (os.cpu_count() or 4) if args.jobs <= 0 else args.jobs
+
+    def _run_one(item: tuple[Path, list[str]]) -> tuple[Path, list[str], bool, list[str]]:
+        src, doms = item
+        ok, findings = check_file(src, doms, domains, eff_build_dir, tidy_bin, query_bin, all_extra)
+        return src, doms, ok, findings
+
     try:
         checked, failed = 0, 0
-        for src in targets:
-            doms = args.domain or match_domains(src, domains) or (["__baseline__"] if args.files else [])
-            if not doms:
-                continue
+        if jobs > 1 and len(work_items) > 1:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+                results = list(ex.map(_run_one, work_items))
+        else:
+            results = [_run_one(it) for it in work_items]
+        for src, doms, ok, findings in results:
             checked += 1
-            ok, findings = check_file(src, doms, domains, eff_build_dir, tidy_bin, query_bin, all_extra)
             print(f"[{'PASS' if ok else 'FAIL'}] ({','.join(doms)}) {src}")
             for ln in findings:
                 print(f"  {ln}")

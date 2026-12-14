@@ -32,6 +32,8 @@ def main() -> int:
         (Path("vsf_priv_hal/chip/common/usb/dc/usbd.c"), ["hal_driver"]),
         (Path("SERIES/common/vendor/sdk_spi.c"), []),
         (Path("source/shell/sys/linux/vsf_linux.c"), []),
+        (Path("source/hal/driver/x86/win/uart/uart.c"), []),
+        (Path("source/kernel/vsf_eda.c"), ["eda"]),
     ]
     for probe, expect in probes:
         got = run_qa.match_domains(probe, domains)

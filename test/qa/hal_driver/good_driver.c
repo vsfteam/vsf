@@ -68,3 +68,23 @@ void vsf_hw_spi_init_sync(dummy_hw_reg_t *reg)
         }
     }
 }
+
+/* Allowed: weak startup/vector default handler and weak extern alias declaration */
+void Reset_Handler_Hook(void) __attribute__((weak));
+void __attribute__((weak)) Default_Handler(void)
+{
+    while (1) {
+    }
+}
+
+/* Allowed: Cortex-M LL/SC atomic retry loop (expands from vsf_atom32_op) */
+static inline uint32_t __LDREXW(volatile uint32_t *addr) { return *addr; }
+static inline uint32_t __STREXW(uint32_t value, volatile uint32_t *addr) { *addr = value; return 0u; }
+uint32_t vsf_hw_spi_atomic_or(volatile uint32_t *flags, uint32_t mask)
+{
+    uint32_t prev;
+    do {
+        prev = __LDREXW(flags);
+    } while (__STREXW(prev | mask, flags) != 0u);
+    return prev;
+}

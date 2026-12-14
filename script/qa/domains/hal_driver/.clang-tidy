@@ -1,10 +1,34 @@
 ---
-# VSF HAL Driver Domain Overlay (inherits root .clang-tidy)
-InheritParentConfig: true
+# VSF HAL Driver Domain Clang-Tidy Config
+# Standalone (InheritParentConfig: false) so embedding VSF as a submodule inside
+# an outer repo with its own .clang-tidy never leaks unrelated checks into HAL.
+InheritParentConfig: false
 
-Checks: 'bugprone-unsafe-functions'
+Checks: >-
+  -*,
+  bugprone-assert-side-effect,
+  bugprone-branch-clone,
+  bugprone-infinite-loop,
+  bugprone-signed-char-misuse,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memset-usage,
+  bugprone-suspicious-semicolon,
+  bugprone-unsafe-functions,
+  clang-analyzer-core.DivideZero,
+  clang-analyzer-core.NullDereference,
+  clang-analyzer-core.UndefinedBinaryOperatorResult,
+  clang-analyzer-core.uninitialized.Assign,
+  clang-analyzer-core.uninitialized.Branch,
+  clang-analyzer-deadcode.DeadStores
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: ''
 
 CheckOptions:
+  - key: bugprone-assert-side-effect.AssertMacros
+    value: 'assert,VSF_ASSERT,VSF_HAL_ASSERT'
+  - key: bugprone-assert-side-effect.CheckFunctionCalls
+    value: 'true'
   - key: bugprone-unsafe-functions.ReportDefaultFunctions
     value: 'false'
   - key: bugprone-unsafe-functions.ReportMoreUnsafeFunctions

@@ -12,11 +12,16 @@ set output diag
 # 规则 1: unbounded-wait（全局生效，含 *_fifo_*）
 # 意图: 禁止无超时上界的死循环等待硬件寄存器或全局标志位
 # 禁止: while (REG->SR & BUSY); / while (!g_done) {} / for (;;) / for (i=0; flag; i++)
-# 允许: 条件中明确检查计数器上界 (<, <=, >, >=) 或递减计数器 (limit--)
+# 允许:
+#   1. 条件中明确检查计数器上界 (<, <=, >, >=) 或递减计数器 (limit--)
+#   2. __attribute__((weak)) 默认异常/启动死循环处理函数（如 Default_Handler）
+#   3. 架构级 LL/SC 或 CAS 原子重试循环（如 Cortex-M vsf_atom*_op 展开的
+#      do { ... } while (__STREXW(...))，单指令无锁 RMW，非外设轮询）
 # -----------------------------------------------------------------------------
 # rule-msg: unbounded-wait: 禁止无超时上界的等待循环（条件中必须包含有界计数器比较或递减）
 m whileStmt(
     isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(hasAttr("attr::Weak")))),
     unless(allOf(
       hasCondition(hasDescendant(binaryOperator(anyOf(
         hasOperatorName("<"), hasOperatorName("<="),
@@ -41,6 +46,8 @@ m whileStmt(
 
 m doStmt(
     isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(hasAttr("attr::Weak")))),
+    unless(hasCondition(hasDescendant(callExpr(callee(functionDecl(matchesName("(__STREX[BHW]|__builtin_arm_strex|atomic_compare_exchange)"))))))),
     unless(allOf(
       hasCondition(hasDescendant(binaryOperator(anyOf(
         hasOperatorName("<"), hasOperatorName("<="),
@@ -65,6 +72,7 @@ m doStmt(
 
 m forStmt(
     isExpansionInMainFile(),
+    unless(hasAncestor(functionDecl(hasAttr("attr::Weak")))),
     anyOf(
       allOf(
         unless(hasIncrement(stmt())),
@@ -106,6 +114,8 @@ m whileStmt(
 m doStmt(
     isExpansionInMainFile(),
     unless(hasAncestor(functionDecl(matchesName("fifo")))),
+    unless(hasAncestor(functionDecl(hasAttr("attr::Weak")))),
+    unless(hasCondition(hasDescendant(callExpr(callee(functionDecl(matchesName("(__STREX[BHW]|__builtin_arm_strex|atomic_compare_exchange)"))))))),
     anyOf(
       hasCondition(hasDescendant(expr(hasType(isVolatileQualified())))),
       hasCondition(hasDescendant(declRefExpr(to(varDecl(hasGlobalStorage()))))),
