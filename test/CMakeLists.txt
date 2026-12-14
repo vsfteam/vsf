@@ -168,6 +168,7 @@ set(VSF_COV_SOURCES_usb
         test_usbd_uac_unit
         test_usbip_dcd_unit
         test_hal_unit_all
+        test_hal_sthal
         test_hal_spec_all
         test_spec_runner_unit
         test_kernel_spec_all
