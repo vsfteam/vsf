@@ -89,9 +89,13 @@ set(VSF_COV_SOURCES_crypto
     \"source/component/crypto/hash/crc/vsf_crc.c\"
 )
 set(VSF_COV_OBJECTS_service
+    \"$<TARGET_FILE:test_dynarr>\"
+    \"$<TARGET_FILE:test_pool>\"
     \"$<TARGET_FILE:test_trace_assert>\"
 )
 set(VSF_COV_SOURCES_service
+    \"source/service/dynarr/vsf_dynarr.c\"
+    \"source/service/pool/vsf_pool.c\"
     \"source/service/trace/vsf_trace.c\"
 )
 set(VSF_COV_OBJECTS_test
@@ -112,6 +116,8 @@ set(VSF_COV_SOURCES_audio
     set(_vsf_cov_deps
         test_audio
         test_crc
+        test_dynarr
+        test_pool
         test_trace_assert
         test_vsf_test
         test_hal_unit_all
