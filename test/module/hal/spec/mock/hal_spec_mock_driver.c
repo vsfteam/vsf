@@ -461,7 +461,10 @@ static vsf_err_t __m_dma_ch_get_cfg(vsf_dma_t *p, uint8_t ch, vsf_dma_channel_cf
 }
 static vsf_err_t __m_dma_ch_start(vsf_dma_t *p, uint8_t ch, vsf_dma_addr_t src, vsf_dma_addr_t dst, uint32_t cnt)
 {
-    VSF_UNUSED_PARAM(ch);
+    VSF_HAL_ASSERT(p != NULL);
+    if ((ch >= 4u) || (cnt == 0u)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     mock_dma_t *m = (mock_dma_t *)p;
     m->src = (void *)src;
     m->dst = (void *)dst;
@@ -948,6 +951,10 @@ static fsm_rt_t __m_i2c_mfifo(vsf_i2c_t *p, uint16_t a, vsf_i2c_cmd_t cmd, uint_
 }
 static vsf_err_t __m_i2c_mreq(vsf_i2c_t *p, uint16_t a, vsf_i2c_cmd_t cmd, uint_fast16_t cnt, uint8_t *b)
 {
+    VSF_HAL_ASSERT(p != NULL);
+    if ((cnt > 0u) && (b == NULL)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
     mock_i2c_t *m = (mock_i2c_t *)p;
     if (((m->inited == 0u) || (m->enabled == 0u)) && (__hal_spec_mock_mutant != HAL_SPEC_MUTANT_I2C_REQ_DISABLED)) {
         return VSF_ERR_FAIL;

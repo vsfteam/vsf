@@ -188,6 +188,11 @@ def translate_spi_itf(
             active_len = 0
             continue
 
+        # Negative-domain parameter rejection from hardened Quint spec
+        if not bool(prev.get("lastReject", False)) and bool(cur.get("lastReject", False)) and active_len == 0:
+            steps.extend([SpecStep("CUSTOM", 11, 0), SpecStep("EXPECT_ERR", 0, 0)])
+            continue
+
     # Clean teardown so every replayed ITF trace leaves hardware idle
     if active_len > 0:
         steps.extend([SpecStep("CANCEL", 0, 0), SpecStep("EXPECT_BUSY", 0, 0)])
@@ -295,6 +300,11 @@ def translate_usart_itf(
             tx_active_len = 0
             continue
 
+        # Negative-domain parameter rejection from hardened Quint spec
+        if not bool(prev.get("lastReject", False)) and bool(cur.get("lastReject", False)) and tx_active_len == 0:
+            steps.extend([SpecStep("CUSTOM", 94, 0), SpecStep("EXPECT_ERR", 0, 0)])
+            continue
+
     if tx_active_len > 0:
         steps.append(SpecStep("CANCEL", 0, 0))
         if not is_mock:
@@ -395,6 +405,11 @@ def translate_dma_itf(
                 SpecStep("EXPECT_BUSY", 0, 0),
             ])
             active_len = 0
+            continue
+
+        # Negative-domain parameter rejection from hardened Quint spec
+        if not bool(prev.get("lastReject", False)) and bool(cur.get("lastReject", False)) and active_len == 0:
+            steps.extend([SpecStep("CUSTOM", 6, 0), SpecStep("EXPECT_ERR", 0, 0)])
             continue
 
     if active_len > 0:
@@ -522,6 +537,11 @@ def translate_i2c_itf(
                     SpecStep("EXPECT_BUSY", 0, 0),
                 ])
             active_len = 0
+            continue
+
+        # Negative-domain parameter rejection from hardened Quint spec
+        if not bool(prev.get("lastReject", False)) and bool(cur.get("lastReject", False)) and active_len == 0:
+            steps.extend([SpecStep("CUSTOM", 12, 0), SpecStep("EXPECT_ERR", 0, 0)])
             continue
 
     if enabled:

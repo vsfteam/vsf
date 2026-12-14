@@ -276,6 +276,20 @@ static vsf_err_t __vsf_hal_spec_usart_exec(void *inst_ptr, vsf_spec_state_t *sta
     case VSF_SPEC_OP_EXPECT_BUSY: state->busy = (uint8_t)vsf_usart_status(dev).is_busy;
         return VSF_ERR_NONE;
     case VSF_SPEC_OP_CUSTOM:
+        if (step->arg0 == 94u) {
+            /* Live ITF negative-parameter reject probe (preserves current lifecycle state) */
+#if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
+            if (state->enabled != 0u) {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_tx(dev, NULL, 8u));
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_request_rx(dev, NULL, 8u));
+            } else {
+                VSF_TEST_EXPECT_ASSERT_OR_ERR_CTX(state->runner, vsf_usart_init(dev, NULL));
+            }
+            return VSF_ERR_NONE;
+#else
+            return VSF_ERR_NONE;
+#endif
+        }
         if (step->arg0 == 95u) {
 #if (VSF_TEST_CFG_ASSERT_TRAP == ENABLED) && (VSF_TEST_CFG_LONGJMP == ENABLED)
             vsf_usart_cfg_t cfg = {
