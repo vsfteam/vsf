@@ -395,6 +395,9 @@ uint32_t vsf_hw_clk_get_freq_hz(const vsf_hw_clk_t *clk)
         switch (clk->clkprescaler_type) {
         case VSF_HW_CLK_PRESCALER_DIV:
             VSF_HAL_ASSERT(prescaler > 0);
+            if (0 == prescaler) {
+                return 0;
+            }
             clk_freq_hz /= prescaler;
             break;
         case VSF_HW_CLK_PRESCALER_RSHIFT:
