@@ -1,13 +1,24 @@
-/* Compliant VSF EDA event handler self-test (must produce 0 findings). */
+/* Compliant VSF EDA & native vsf_thread self-test (must produce 0 findings). */
 #include "selftest_stubs.h"
 
 static uint32_t g_count = 0;
 
-void good_app_evthandler(void *eda, int evt)
+void good_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
     (void)eda;
     if (evt == 1) {
         g_count++;
         vsf_teda_set_timer_ms(10);
+        vsf_systimer_tick_t start = vsf_systimer_get_tick();
+        if ((vsf_systimer_tick_t)(vsf_systimer_get_tick() - start) < 100U) {
+            g_count++;
+        }
     }
+}
+
+void vsf_thread_good_entry(vsf_thread_cb_t *thread)
+{
+    (void)thread;
+    vsf_thread_delay_ms(10);
+    (void)vsf_linux_init(0);
 }

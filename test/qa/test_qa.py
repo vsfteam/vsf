@@ -31,6 +31,7 @@ def main() -> int:
         (Path("SERIES/common/usb/usbhs_hcd/usbhs_hcd.c"), ["hal_driver"]),
         (Path("vsf_priv_hal/chip/common/usb/dc/usbd.c"), ["hal_driver"]),
         (Path("SERIES/common/vendor/sdk_spi.c"), []),
+        (Path("source/shell/sys/linux/vsf_linux.c"), []),
     ]
     for probe, expect in probes:
         got = run_qa.match_domains(probe, domains)
@@ -53,11 +54,14 @@ def main() -> int:
     }
     expected_eda_rules = {
         "eda-blocking-delay": 1,
-        "eda-thread-primitive": 1,
+        "eda-thread-primitive": 2,
         "eda-unbounded-wait": 1,
         "eda-vla-forbidden": 1,
         "eda-sync-nonnegative-success": 1,
         "eda-zero-tick-timer": 1,
+        "eda-rtos-blocking-sync": 1,
+        "eda-thread-no-vsf-linux-api": 3,
+        "vsf-tick-direct-compare": 1,
     }
     expected_hal_tidy = ("vTaskDelay", "xTaskCreate", "malloc", "printf", "NullDereference", "bugprone-assert-side-effect")
 
