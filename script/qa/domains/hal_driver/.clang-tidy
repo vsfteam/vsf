@@ -40,7 +40,9 @@ Checks: >-
   clang-analyzer-deadcode.DeadStores,
   clang-analyzer-security.VAList,
   clang-analyzer-unix.cstring.BadSizeArg,
-  clang-analyzer-unix.cstring.NullArg
+  clang-analyzer-unix.cstring.NullArg,
+  readability-misleading-indentation,
+  readability-suspicious-call-argument
 
 WarningsAsErrors: '*'
 HeaderFilterRegex: ''
