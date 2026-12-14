@@ -21,12 +21,15 @@ m ifStmt(
 # -----------------------------------------------------------------------------
 # 规则 2: extern-prototype-in-c
 # 意图: 禁止在 .c 文件中私自手写非 static 函数原型绕过头文件声明（容易造成签名漂移）
+# 允许: 带 __attribute__((weak)) 或 __attribute__((alias(...))) 的启动文件/中断向量弱符号声明
 # -----------------------------------------------------------------------------
 # rule-msg: extern-prototype-in-c: 禁止在 .c 中手写 extern/非 static 函数原型，请通过对应头文件声明
 m functionDecl(
     isExpansionInMainFile(),
     unless(isStaticStorageClass()),
-    unless(isDefinition())
+    unless(isDefinition()),
+    unless(hasAttr("attr::Weak")),
+    unless(hasAttr("attr::Alias"))
   ).bind("extern-prototype-in-c")
 
 # -----------------------------------------------------------------------------
