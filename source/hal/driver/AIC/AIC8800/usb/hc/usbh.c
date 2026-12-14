@@ -34,7 +34,7 @@
 
 static uint_fast32_t __aic8800_usbh_workaround_reset_port_prepare(void *param);
 static uint_fast32_t __aic8800_usbh_workaround_enable_port(void *param, uint8_t speed);
-static static bool __aic8800_usbh_workaround_check_dma_addr(void *param, uintptr_t addr);
+static bool __aic8800_usbh_workaround_check_dma_addr(void *param, uintptr_t addr);
 
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
