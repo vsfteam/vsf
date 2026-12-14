@@ -151,7 +151,9 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
     }
 #else
 #   if VSF_POOL_CFG_SUPPORT_USER_OBJECT == ENABLED
-    vsf_this.target_ptr = cfg_ptr->target_ptr;
+    if (NULL != cfg_ptr) {
+        vsf_this.target_ptr = cfg_ptr->target_ptr;
+    }
 #   endif
 #endif
 
@@ -161,11 +163,15 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
         align = sizeof(uint_fast8_t);
     }
     vsf_this.statistic.u15_align = align;
-    vsf_this.item_init_fn = cfg_ptr->item_init_fn;
+    if (NULL != cfg_ptr) {
+        vsf_this.item_init_fn = cfg_ptr->item_init_fn;
+    }
 #endif
 
 #if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
-    vsf_this.statistic.pool_name = cfg_ptr->pool_name_str;
+    if (NULL != cfg_ptr) {
+        vsf_this.statistic.pool_name = cfg_ptr->pool_name_str;
+    }
     //! add pool to the pool list
     {
         __pool_statistic_chain.pool_cnt++;
