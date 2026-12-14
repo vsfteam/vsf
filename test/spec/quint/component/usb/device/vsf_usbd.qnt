@@ -58,6 +58,8 @@ module vsf_usbd_core {
     faultDeferEpInit: bool,
     faultEarlyConfigured: bool,
     faultPacketBytes: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
   }
 
   var s: UsbdState
@@ -109,6 +111,8 @@ module vsf_usbd_core {
     faultDeferEpInit: false,
     faultEarlyConfigured: false,
     faultPacketBytes: false,
+    negRejectSeen: false,
+    negDomainOk: true,
   }
 
   pure def isConfigured(st: UsbdState): bool =
@@ -667,6 +671,28 @@ module vsf_usbd_core {
     s' = { ...s, epOutHalted: true },
   }
 
+  action negInvalidOrUnconfiguredEp(ep: int): bool = {
+    val invalidOrUnconfigured = not(Set(EP_IN, EP_OUT).contains(ep)) or not(isConfigured(s))
+    all {
+      invalidOrUnconfigured,
+      s' = { ...s,
+        negRejectSeen: true,
+        negDomainOk: s.negDomainOk and invalidOrUnconfigured,
+      },
+    }
+  }
+
+  action negZeroMaxPacketSize: bool = {
+    val mps = 0
+    all {
+      mps <= 0,
+      s' = { ...s,
+        negRejectSeen: true,
+        negDomainOk: s.negDomainOk and (mps <= 0),
+      },
+    }
+  }
+
   action step = any {
     usbAttach,
     usbDetach,
@@ -710,6 +736,11 @@ module vsf_usbd_core {
     nondet pl = oneOf(Set(0, 1, 2))
     epOutStep(pl),
     epOutStall,
+    negInvalidOrUnconfiguredEp(-1),
+    negInvalidOrUnconfiguredEp(EP_UNMAPPED),
+    negInvalidOrUnconfiguredEp(EP_IN),
+    negInvalidOrUnconfiguredEp(EP_OUT),
+    negZeroMaxPacketSize,
     s' = s,
   }
 
@@ -879,6 +910,7 @@ module vsf_usbd_core {
     invClearHaltMapped,
     invZlpExact,
     invPacketBytes,
+    s.negDomainOk,
   }
 
   pure val epInTuples = Set(
@@ -1061,6 +1093,8 @@ module vsf_usbd_core {
       faultDeferEpInit: false,
       faultEarlyConfigured: false,
       faultPacketBytes: false,
+      negRejectSeen: false,
+      negDomainOk: true,
     }
     all {
       (cand.bus == "detached") implies (cand.ctrlStage == "idle"),

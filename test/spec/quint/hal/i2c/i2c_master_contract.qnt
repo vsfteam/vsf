@@ -648,13 +648,59 @@ module i2c_master_contract_core {
     stepRefines' = stepRefines,
   }
 
+  // 负向/越界域：7-bit 地址 > 0x7F / count == 0（当不允许时）/ NULL 缓冲，干净拒绝且不破坏总线或请求状态
+  action actInvalidParamReject = {
+    nondet badKind = oneOf(Set("invalid_7bit_addr", "zero_count", "null_buf"))
+    val rejectZero = (badKind == "zero_count" and not(P_COUNT_ZERO_OK))
+    val activeBad = (badKind != "zero_count" or rejectZero)
+    val acceptBadAddr = (badKind == "invalid_7bit_addr" and MUT_ID == 11)
+    all {
+      life.in(Set("inited", "enabled")),
+      activeBad,
+      life' = life, inited' = inited, bus' = bus, needStart' = needStart,
+      reqState' = reqState, reqCmd' = reqCmd, reqRead' = reqRead, reqAddr10' = reqAddr10,
+      reqCount' = reqCount, transferred' = transferred, reportedCount' = reportedCount, bufOwned' = bufOwned,
+      irqCplEn' = irqCplEn, irqErrEn' = irqErrEn, irqInfoEn' = irqInfoEn,
+      effCplEn' = effCplEn, effErrEn' = effErrEn, effInfoEn' = effInfoEn,
+      lastEvent' = lastEvent, inCallback' = inCallback,
+      reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBadAddr), lastCbResubmit' = false,
+      wireViolation' = (wireViolation or acceptBadAddr),
+      bufViolation' = bufViolation, countViolation' = countViolation,
+      eventViolation' = eventViolation, staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
+  // 负向/越界域：保留/未定义 irq_mask 位使能或禁能，干净拒绝
+  action actIrqInvalidMask = {
+    val acceptBad = (MUT_ID == 12)
+    all {
+      life.in(Set("inited", "enabled")),
+      life' = life, inited' = inited, bus' = bus, needStart' = needStart,
+      reqState' = reqState, reqCmd' = reqCmd, reqRead' = reqRead, reqAddr10' = reqAddr10,
+      reqCount' = reqCount, transferred' = transferred, reportedCount' = reportedCount, bufOwned' = bufOwned,
+      irqCplEn' = irqCplEn, irqErrEn' = irqErrEn, irqInfoEn' = irqInfoEn,
+      effCplEn' = effCplEn, effErrEn' = effErrEn, effInfoEn' = effInfoEn,
+      lastEvent' = lastEvent, inCallback' = inCallback,
+      reqEpoch' = reqEpoch, stalePending' = stalePending, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBad), lastCbResubmit' = false,
+      wireViolation' = wireViolation, bufViolation' = bufViolation, countViolation' = countViolation,
+      eventViolation' = (eventViolation or acceptBad),
+      staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
   action step = any {
     actInit,
     actFini,
     actEnableStep,
     actDisableStep,
     actIrqConfig,
+    actIrqInvalidMask,
     actMasterRequest,
+    actInvalidParamReject,
     actBusyReject,
     actTransferByte,
     actCompleteOk,
@@ -735,7 +781,7 @@ module i2c_master_contract_core {
     and (reqState != "none" implies reqEpoch.in(Set(1, 2)))
     and (stalePending implies (staleEpoch.in(Set(1, 2)) and reqEpoch.in(Set(1, 2))))
     and (not(stalePending) implies staleEpoch == 0)
-    and (lastReject implies (life == "enabled" and reqState == "active"))
+    and (lastReject implies life.in(Set("inited", "enabled")))
     and (lastCbResubmit implies (life == "enabled" and reqState == "active" and transferred == 0))
     and not(lastReject and lastCbResubmit)
 
@@ -1083,5 +1129,23 @@ module i2c_mut10_partial_cpl {
     P_AFTER_ERR_START = true, P_REENTER_REJECT = true, P_IRQ_IMMEDIATE = true,
     P_INFO_EVENTS = false, P_BUSY_ON_OPEN = false, P_COUNT_HOLD = true,
     P_RESTART_IDLE_OK = true, P_COUNT_ZERO_OK = true, P_EPOCH_GUARD = true, MUT_ID = 10
+  ).*
+}
+
+module i2c_mut11_invalid_addr_accept {
+  import i2c_master_contract_core(
+    P_DISABLE_STOP = "nondet", P_DISABLE_INFLIGHT = "abort_silent", P_ERR_BUS_STATE = "unknown",
+    P_AFTER_ERR_START = true, P_REENTER_REJECT = true, P_IRQ_IMMEDIATE = true,
+    P_INFO_EVENTS = false, P_BUSY_ON_OPEN = false, P_COUNT_HOLD = true,
+    P_RESTART_IDLE_OK = true, P_COUNT_ZERO_OK = true, P_EPOCH_GUARD = true, MUT_ID = 11
+  ).*
+}
+
+module i2c_mut12_reserved_irq_mask {
+  import i2c_master_contract_core(
+    P_DISABLE_STOP = "nondet", P_DISABLE_INFLIGHT = "abort_silent", P_ERR_BUS_STATE = "unknown",
+    P_AFTER_ERR_START = true, P_REENTER_REJECT = true, P_IRQ_IMMEDIATE = true,
+    P_INFO_EVENTS = false, P_BUSY_ON_OPEN = false, P_COUNT_HOLD = true,
+    P_RESTART_IDLE_OK = true, P_COUNT_ZERO_OK = true, P_EPOCH_GUARD = true, MUT_ID = 12
   ).*
 }

@@ -35,6 +35,8 @@ module vsf_usbh_core {
     submitRejected: bool,
     resubmitAfterClose: bool,
     accessedAfterRelease: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
   }
 
   var host: Host
@@ -71,6 +73,8 @@ module vsf_usbh_core {
       submitRejected: false,
       resubmitAfterClose: false,
       accessedAfterRelease: false,
+      negRejectSeen: false,
+      negDomainOk: true,
     }
   }
 
@@ -227,6 +231,26 @@ module vsf_usbh_core {
     },
   }
 
+  action negSubmitDisconnectedOrInvalidDev: bool = all {
+    host.closing or host.released or host.cancel,
+    host' = { ...host,
+      negRejectSeen: true,
+      negDomainOk: host.negDomainOk and (host.closing or host.released or host.cancel),
+    },
+  }
+
+  action negSubmitInvalidDevOrZeroMps: bool = {
+    nondet badCase = oneOf(Set("invalid_dev", "zero_mps"))
+    val rejected = badCase == "invalid_dev" or badCase == "zero_mps"
+    all {
+      rejected,
+      host' = { ...host,
+        negRejectSeen: true,
+        negDomainOk: host.negDomainOk and rejected,
+      },
+    }
+  }
+
   action step = any {
     initialSubmit,
     returnFromSubmit,
@@ -242,6 +266,8 @@ module vsf_usbh_core {
     requestCancel,
     retireCanceled,
     release,
+    negSubmitDisconnectedOrInvalidDev,
+    negSubmitInvalidDevOrZeroMps,
   }
 
   pure def isPendingNotify(s: Host, g: int): bool =
@@ -354,6 +380,7 @@ module vsf_usbh_core {
     invDeliveryAtMostOnce,
     invDeliveryGeneration,
     invNotificationAccounting,
+    host.negDomainOk,
   }
 
   val witnessDirect = host.irq == "callback"

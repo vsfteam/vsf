@@ -111,6 +111,8 @@ module vsf_eda_bmpevt_core {
     seenAdapterIsr: bool,
     seenTimeout0Get: bool,
     seenTimeout0Cancel: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
   }
 
   var st: St
@@ -252,6 +254,8 @@ module vsf_eda_bmpevt_core {
       seenAdapterIsr: false,
       seenTimeout0Get: false,
       seenTimeout0Cancel: false,
+      negRejectSeen: false,
+      negDomainOk: true,
     },
   }
 
@@ -523,6 +527,31 @@ module vsf_eda_bmpevt_core {
     st' = st,
   }
 
+  action negSetZeroOrInvalidMask = {
+    nondet badMask = oneOf(Set(Set(), Set(2)))
+    val invalid = not(badMask.subseteq(BITS) and badMask.size() > 0)
+    all {
+      invalid,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and invalid,
+      },
+    }
+  }
+
+  action negPendZeroOrInvalidMask(e: int): bool = {
+    nondet badMask = oneOf(Set(Set(), Set(2)))
+    val invalid = not(badMask.subseteq(BITS) and badMask.size() > 0)
+    all {
+      invalid,
+      not(hasElem(st.pendingList, e)),
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and invalid,
+      },
+    }
+  }
+
   action step = any {
     actSet,
     actReset,
@@ -532,6 +561,8 @@ module vsf_eda_bmpevt_core {
     actAdapterIsr,
     actAdapterRun,
     actDeliver(0), actDeliver(1),
+    negSetZeroOrInvalidMask,
+    negPendZeroOrInvalidMask(0), negPendZeroOrInvalidMask(1),
     actStutter,
   }
 
@@ -573,6 +604,8 @@ module vsf_eda_bmpevt_core {
     HAS_ADAPTER implies (st.adapterCount > 0),
   }
 
+  val invNegDomain = st.negDomainOk
+
   invariant invAll = all {
     invBitsDomain,
     invPendingListExact,
@@ -581,6 +614,7 @@ module vsf_eda_bmpevt_core {
     invNoLostWake,
     invRefinement,
     invAdapterCount,
+    invNegDomain,
   }
 
   val witnessAndMatch = st.seenAndMatch

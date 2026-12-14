@@ -755,8 +755,52 @@ module usart_contract_core {
     }
   }
 
+  // 负向/越界域：baudrate == 0 / NULL cfg 初始化，干净拒绝且不破坏硬件/FIFO 状态
+  action actInitInvalidBaudReject = {
+    val acceptBad = (MUT_ID == 8)
+    all {
+      life.in(Set("uninit", "inited")),
+      life' = life, inited' = inited,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      txReqActive' = txReqActive, txReqCount' = txReqCount, txTransferred' = txTransferred, txBufOwned' = txBufOwned,
+      rxReqActive' = rxReqActive, rxReqCount' = rxReqCount, rxTransferred' = rxTransferred, rxBufOwned' = rxBufOwned,
+      irqTxCpl' = irqTxCpl, irqRxCpl' = irqRxCpl, irqTxFifo' = irqTxFifo, irqRxFifo' = irqRxFifo, irqErr' = irqErr,
+      lastTxEv' = lastTxEv, lastRxEv' = lastRxEv, rxErrPending' = rxErrPending,
+      txEpoch' = txEpoch, rxEpoch' = rxEpoch, staleDir' = staleDir, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBad), lastCbResubmit' = false,
+      syncCbHappened' = syncCbHappened,
+      bufViolation' = bufViolation, irqViolation' = irqViolation,
+      overflowCorrupt' = overflowCorrupt,
+      countViolation' = (countViolation or acceptBad),
+      staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
+  // 负向/越界域：保留/未定义 irq_mask 位使能或禁能，干净拒绝且不修改 IRQ 掩码
+  action actIrqInvalidMask = {
+    val acceptBad = (MUT_ID == 9)
+    all {
+      life.in(Set("inited", "enabled")),
+      life' = life, inited' = inited,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      txReqActive' = txReqActive, txReqCount' = txReqCount, txTransferred' = txTransferred, txBufOwned' = txBufOwned,
+      rxReqActive' = rxReqActive, rxReqCount' = rxReqCount, rxTransferred' = rxTransferred, rxBufOwned' = rxBufOwned,
+      irqTxCpl' = irqTxCpl, irqRxCpl' = irqRxCpl, irqTxFifo' = irqTxFifo, irqRxFifo' = irqRxFifo, irqErr' = irqErr,
+      lastTxEv' = lastTxEv, lastRxEv' = lastRxEv, rxErrPending' = rxErrPending,
+      txEpoch' = txEpoch, rxEpoch' = rxEpoch, staleDir' = staleDir, staleEpoch' = staleEpoch,
+      lastReject' = not(acceptBad), lastCbResubmit' = false,
+      syncCbHappened' = syncCbHappened,
+      bufViolation' = bufViolation,
+      irqViolation' = (irqViolation or acceptBad),
+      overflowCorrupt' = overflowCorrupt, countViolation' = countViolation, staleViolation' = staleViolation,
+      stepRefines' = stepRefines,
+    }
+  }
+
   action step = any {
-    actInit, actFini, actEnableStep, actDisableStep, actIrqConfig,
+    actInit, actInitInvalidBaudReject, actFini, actEnableStep, actDisableStep,
+    actIrqConfig, actIrqInvalidMask,
     actWireTxDrain, actWireRxArrive, actFifoWrite, actFifoRead,
     actBusyReject, actRequestTx, actTxStep, actCancelTx,
     actRequestRx, actRxStep, actRxFrameErr, actCancelRx,
@@ -1085,5 +1129,25 @@ module usart_mut7_reject_cap_baud_extreme {
     P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
     P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
     P_EPOCH_GUARD = true, MUT_ID = 7
+  ).*
+}
+
+// 变异 8: 接受 baudrate == 0 非法初始化
+module usart_mut8_accept_zero_baud {
+  import usart_contract_core(
+    P_ERR_ABORT_RX = false, P_REENTER_REJECT = true, P_CANCEL_EMIT_EV = false,
+    P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
+    P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
+    P_EPOCH_GUARD = true, MUT_ID = 8
+  ).*
+}
+
+// 变异 9: 接受保留/非法 irq_mask 位
+module usart_mut9_reserved_irq_mask {
+  import usart_contract_core(
+    P_ERR_ABORT_RX = false, P_REENTER_REJECT = true, P_CANCEL_EMIT_EV = false,
+    P_DISABLE_INFLIGHT = "must_cancel", P_FORBID_MIXED_IRQ = true, P_ALLOW_SYNC_CB = false,
+    P_COUNT_RESET_ON_REQ = true, P_COUNT_ZERO_REJECT = true, P_RX_OVERFLOW_DROP = true,
+    P_EPOCH_GUARD = true, MUT_ID = 9
   ).*
 }

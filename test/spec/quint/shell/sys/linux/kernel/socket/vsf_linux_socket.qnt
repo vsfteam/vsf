@@ -33,6 +33,8 @@ module vsf_linux_socket_core {
   var leakedFd: int
 
   var draining: bool
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
   val allVars = (
     inetState, inetSfdAlive, inetConnAlive, inetSlotBound,
@@ -41,7 +43,7 @@ module vsf_linux_socket_core {
     leakedConn, leakedSlot,
     unixListen, unixBacklog, unixChildCount, unixState,
     unixRdOpen, unixWrOpen, unixAttached, unixBufLen,
-    pairActive, leakedFd, draining
+    pairActive, leakedFd, draining, negRejectSeen, negDomainOk
   )
 
   action init = all {
@@ -71,6 +73,8 @@ module vsf_linux_socket_core {
     pairActive' = false,
     leakedFd' = 0,
     draining' = false,
+    negRejectSeen' = false,
+    negDomainOk' = true,
   }
 
   action actStartDrain = all {
@@ -101,6 +105,8 @@ module vsf_linux_socket_core {
     unixBufLen' = unixBufLen,
     pairActive' = pairActive,
     leakedFd' = leakedFd,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetSocket = all {
@@ -132,6 +138,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetBind = all {
@@ -163,6 +171,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetListen = all {
@@ -194,6 +204,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetPreFdRcvPlus = all {
@@ -226,6 +238,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetAccept = all {
@@ -260,6 +274,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -292,6 +308,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetSend = all {
@@ -324,6 +342,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetRecvPartial = all {
@@ -358,6 +378,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actInetRecvDrainPbuf = all {
@@ -392,6 +414,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -428,6 +452,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -462,6 +488,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -512,6 +540,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -546,6 +576,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -578,6 +610,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actUnixConnectAccept = all {
@@ -611,6 +645,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actUnixSend = all {
@@ -644,6 +680,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actUnixRecv = all {
@@ -676,6 +714,8 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actUnixShutdown = all {
@@ -713,6 +753,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -746,6 +788,8 @@ module vsf_linux_socket_core {
       pairActive' = pairActive,
       leakedFd' = leakedFd,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -781,6 +825,8 @@ module vsf_linux_socket_core {
       unixAttached' = unixAttached,
       unixBufLen' = unixBufLen,
       draining' = draining,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -812,6 +858,8 @@ module vsf_linux_socket_core {
     unixAttached' = unixAttached,
     unixBufLen' = unixBufLen,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actStutter = all {
@@ -841,6 +889,72 @@ module vsf_linux_socket_core {
     pairActive' = pairActive,
     leakedFd' = leakedFd,
     draining' = draining,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negInvalidFd = all {
+    not(inetSfdAlive) or unixState == "CLOSED",
+    inetState' = inetState,
+    inetSfdAlive' = inetSfdAlive,
+    inetConnAlive' = inetConnAlive,
+    inetSlotBound' = inetSlotBound,
+    inetPreFdRcvPlus' = inetPreFdRcvPlus,
+    inetRxCnt' = inetRxCnt,
+    inetPollIn' = inetPollIn,
+    inetPollOut' = inetPollOut,
+    inetPbufHeld' = inetPbufHeld,
+    inetDelCount' = inetDelCount,
+    inetRdOpen' = inetRdOpen,
+    inetWrOpen' = inetWrOpen,
+    inetUafHit' = inetUafHit,
+    leakedConn' = leakedConn,
+    leakedSlot' = leakedSlot,
+    unixListen' = unixListen,
+    unixBacklog' = unixBacklog,
+    unixChildCount' = unixChildCount,
+    unixState' = unixState,
+    unixRdOpen' = unixRdOpen,
+    unixWrOpen' = unixWrOpen,
+    unixAttached' = unixAttached,
+    unixBufLen' = unixBufLen,
+    pairActive' = pairActive,
+    leakedFd' = leakedFd,
+    draining' = draining,
+    negRejectSeen' = true,
+    negDomainOk' = (negDomainOk and (not(inetSfdAlive) or unixState == "CLOSED")),
+  }
+
+  action negSendUnconnected = all {
+    inetState != "CONNECTED" or unixState != "CONNECTED",
+    inetState' = inetState,
+    inetSfdAlive' = inetSfdAlive,
+    inetConnAlive' = inetConnAlive,
+    inetSlotBound' = inetSlotBound,
+    inetPreFdRcvPlus' = inetPreFdRcvPlus,
+    inetRxCnt' = inetRxCnt,
+    inetPollIn' = inetPollIn,
+    inetPollOut' = inetPollOut,
+    inetPbufHeld' = inetPbufHeld,
+    inetDelCount' = inetDelCount,
+    inetRdOpen' = inetRdOpen,
+    inetWrOpen' = inetWrOpen,
+    inetUafHit' = inetUafHit,
+    leakedConn' = leakedConn,
+    leakedSlot' = leakedSlot,
+    unixListen' = unixListen,
+    unixBacklog' = unixBacklog,
+    unixChildCount' = unixChildCount,
+    unixState' = unixState,
+    unixRdOpen' = unixRdOpen,
+    unixWrOpen' = unixWrOpen,
+    unixAttached' = unixAttached,
+    unixBufLen' = unixBufLen,
+    pairActive' = pairActive,
+    leakedFd' = leakedFd,
+    draining' = draining,
+    negRejectSeen' = true,
+    negDomainOk' = (negDomainOk and (inetState != "CONNECTED" or unixState != "CONNECTED")),
   }
 
   action step = any {
@@ -866,6 +980,8 @@ module vsf_linux_socket_core {
     actUnixClose,
     actSocketpair,
     actSocketpairClose,
+    negInvalidFd,
+    negSendUnconnected,
     actStutter,
   }
 
@@ -899,6 +1015,7 @@ module vsf_linux_socket_core {
     and invUnixBacklog
     and invFdNoLeak
     and invRxCntNonNeg
+    and negDomainOk
 
   temporal propDrain =
     (

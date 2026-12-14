@@ -35,6 +35,8 @@ module vsf_linux_proc_sig_core {
   var dworkQueued: Set[int]
   var dworkOrderOk: bool
   var irqLockDepth: int
+  var negRejectSeen: bool
+  var negDomainOk: bool
 
   action init = {
     nondet s = oneOf(Set("PROC_WAIT_FD", "SIG_TRIG", "WORKQUEUE"))
@@ -61,6 +63,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = Set(),
       dworkOrderOk' = true,
       irqLockDepth' = 0,
+      negRejectSeen' = false,
+      negDomainOk' = true,
     }
   }
 
@@ -90,6 +94,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actStartProcess = all {
@@ -117,6 +123,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actCreateThread = all {
@@ -145,6 +153,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actDetachThread = all {
@@ -172,6 +182,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actThreadExit = all {
@@ -201,6 +213,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -229,6 +243,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actFdOpen = all {
@@ -257,6 +273,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actFdClose = all {
@@ -285,6 +303,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actSigAction = all {
@@ -314,6 +334,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -345,6 +367,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -381,6 +405,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -413,6 +439,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -443,6 +471,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actTriggerPend = all {
@@ -473,6 +503,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -501,6 +533,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actDaemonize = all {
@@ -528,6 +562,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actExitProcess = all {
@@ -560,6 +596,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -593,6 +631,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -624,6 +664,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued,
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -652,6 +694,8 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
   }
 
   action actQueueDelayedWork = all {
@@ -683,6 +727,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued.union(Set(w)),
       dworkOrderOk' = (dworkOrderOk and not(staleBug)),
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -714,6 +760,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued.union(Set(w)),
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = if (lockLeak) irqLockDepth + 1 else irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -744,6 +792,8 @@ module vsf_linux_proc_sig_core {
       dworkQueued' = dworkQueued.exclude(Set(w)),
       dworkOrderOk' = dworkOrderOk,
       irqLockDepth' = irqLockDepth,
+      negRejectSeen' = negRejectSeen,
+      negDomainOk' = negDomainOk,
     }
   }
 
@@ -774,6 +824,72 @@ module vsf_linux_proc_sig_core {
     dworkQueued' = dworkQueued,
     dworkOrderOk' = dworkOrderOk,
     irqLockDepth' = irqLockDepth,
+    negRejectSeen' = negRejectSeen,
+    negDomainOk' = negDomainOk,
+  }
+
+  action negInvalidSigNum = {
+    nondet badSig = oneOf(Set(-1, 0, 99))
+    val invalid = not(ALL_SIGS.contains(badSig))
+    all {
+      invalid,
+      subsys' = subsys,
+      procState' = procState,
+      procInList' = procInList,
+      procInChildList' = procInChildList,
+      procPpid' = procPpid,
+      procExitCode' = procExitCode,
+      thrState' = thrState,
+      parentWaitState' = parentWaitState,
+      lastWaitRet' = lastWaitRet,
+      expectedWaitRet' = expectedWaitRet,
+      sigMask' = sigMask,
+      sigPending' = sigPending,
+      sigIntHandler' = sigIntHandler,
+      lastDeliveredSig' = lastDeliveredSig,
+      triggerArmed' = triggerArmed,
+      triggerInList' = triggerInList,
+      triggerEarlyWake' = triggerEarlyWake,
+      fdCount' = fdCount,
+      fdPrivRef' = fdPrivRef,
+      dworkQueued' = dworkQueued,
+      dworkOrderOk' = dworkOrderOk,
+      irqLockDepth' = irqLockDepth,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and invalid),
+    }
+  }
+
+  action negKillInvalidPid = {
+    nondet pid = oneOf(Set(-1, 0, 99))
+    val badPid = (pid <= 0) or (procState == "NONE")
+    all {
+      badPid,
+      subsys' = subsys,
+      procState' = procState,
+      procInList' = procInList,
+      procInChildList' = procInChildList,
+      procPpid' = procPpid,
+      procExitCode' = procExitCode,
+      thrState' = thrState,
+      parentWaitState' = parentWaitState,
+      lastWaitRet' = lastWaitRet,
+      expectedWaitRet' = expectedWaitRet,
+      sigMask' = sigMask,
+      sigPending' = sigPending,
+      sigIntHandler' = sigIntHandler,
+      lastDeliveredSig' = lastDeliveredSig,
+      triggerArmed' = triggerArmed,
+      triggerInList' = triggerInList,
+      triggerEarlyWake' = triggerEarlyWake,
+      fdCount' = fdCount,
+      fdPrivRef' = fdPrivRef,
+      dworkQueued' = dworkQueued,
+      dworkOrderOk' = dworkOrderOk,
+      irqLockDepth' = irqLockDepth,
+      negRejectSeen' = true,
+      negDomainOk' = (negDomainOk and badPid),
+    }
   }
 
   action step = any {
@@ -800,6 +916,8 @@ module vsf_linux_proc_sig_core {
     actQueueDelayedWork,
     actModDelayedWork,
     actRunDelayedWork,
+    negInvalidSigNum,
+    negKillInvalidPid,
   }
 
   action stepDrain = any {
@@ -846,6 +964,7 @@ module vsf_linux_proc_sig_core {
     invWaitRetMatch,
     invNoUnmaskedPending,
     invWorkqueueSafety,
+    negDomainOk,
   }
 
   val vars = (
@@ -853,7 +972,8 @@ module vsf_linux_proc_sig_core {
     thrState, parentWaitState, lastWaitRet, expectedWaitRet,
     sigMask, sigPending, sigIntHandler, lastDeliveredSig,
     triggerArmed, triggerInList, triggerEarlyWake,
-    fdCount, fdPrivRef, dworkQueued, dworkOrderOk, irqLockDepth
+    fdCount, fdPrivRef, dworkQueued, dworkOrderOk, irqLockDepth,
+    negRejectSeen, negDomainOk
   )
 
   temporal propDrain =

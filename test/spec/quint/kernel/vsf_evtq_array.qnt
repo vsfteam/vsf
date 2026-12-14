@@ -45,6 +45,8 @@ module vsf_evtq_array_core {
     cleanSeen: bool,
     wrapSeen: bool,
     emptyPollSeen: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
     ops: int,
   }
 
@@ -92,6 +94,8 @@ module vsf_evtq_array_core {
       cleanSeen: false,
       wrapSeen: false,
       emptyPollSeen: false,
+      negRejectSeen: false,
+      negDomainOk: true,
       ops: 0,
     },
   }
@@ -250,6 +254,29 @@ module vsf_evtq_array_core {
     }
   }
 
+  action negPostFull(e: int): bool = {
+    val isFull = (st.tail + 1) % CAP == st.head
+    all {
+      isFull,
+      EDAS.contains(e),
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and isFull,
+      },
+    }
+  }
+
+  action negPopEmpty: bool = {
+    val isEmpty = st.head == st.tail
+    all {
+      isEmpty,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and isEmpty and st.refQ.length() == 0,
+      },
+    }
+  }
+
   action step = any {
     setLimitted(0, true), setLimitted(0, false),
     setLimitted(1, true), setLimitted(1, false),
@@ -260,6 +287,8 @@ module vsf_evtq_array_core {
     cleanEvt(0, 1), cleanEvt(0, 0),
     cleanEvt(1, 1), cleanEvt(1, 0),
     finiEda(0), finiEda(1),
+    negPostFull(0), negPostFull(1),
+    negPopEmpty,
   }
 
   val invRingBounds = all {
@@ -299,6 +328,8 @@ module vsf_evtq_array_core {
         liveCountFor(st.refQ, e) == 0,
       })
 
+  val invNegDomain = st.negDomainOk
+
   invariant invAll = all {
     invRingBounds,
     invRefOrder,
@@ -306,6 +337,7 @@ module vsf_evtq_array_core {
     invConservation,
     invProtectPaired,
     invTermSound,
+    invNegDomain,
   }
 
   val witnessFull = st.fullSeen

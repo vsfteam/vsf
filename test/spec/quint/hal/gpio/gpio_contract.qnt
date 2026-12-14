@@ -6,6 +6,7 @@ module gpio_contract_core {
   pure val P: Set[int] = Set(0, 1, 2)
   pure val MASKS: Set[Set[int]] = Set(Set(), Set(0), Set(1), Set(2), Set(0, 1), Set(0, 2), Set(1, 2), Set(0, 1, 2))
   pure val MASKS_NZ: Set[Set[int]] = Set(Set(0), Set(1), Set(2), Set(0, 1), Set(0, 2), Set(1, 2), Set(0, 1, 2))
+  pure val OOB_MASKS: Set[Set[int]] = Set(Set(3), Set(0, 3))
 
   type Gpio = {
     outReg: Set[int],
@@ -33,6 +34,8 @@ module gpio_contract_core {
   // 批量配置首错即返的部分提交语义（gpio_template.inc:406-419）
   var batchApplied: int
   var batchErr: str
+  // 越界引脚掩码访问标记（不得访问 P 之外的位）
+  var oobAccess: bool
 
   pure def refWrite(o: Set[int], m: Set[int], v: Set[int]): Set[int] =
     o.exclude(m).union(m.intersect(v))
@@ -68,6 +71,7 @@ module gpio_contract_core {
       oacEffectNoCap' = false,
       batchApplied' = 0,
       batchErr' = "none",
+      oobAccess' = false,
     }
   }
 
@@ -86,6 +90,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -103,6 +108,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -121,6 +127,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -139,6 +146,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -162,6 +170,7 @@ module gpio_contract_core {
       okWrite' = okWrite, okToggle' = okToggle, okDir' = okDir, okOac' = okOac,
       oacAssert' = oacAssert, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -185,6 +194,7 @@ module gpio_contract_core {
       okWrite' = okWrite, okToggle' = okToggle, okDir' = okDir, okOas' = okOas,
       oasAssert' = oasAssert, oasEffectNoCap' = oasEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -198,6 +208,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -213,6 +224,7 @@ module gpio_contract_core {
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
       batchApplied' = batchApplied, batchErr' = batchErr,
+      oobAccess' = oobAccess,
     }
   }
 
@@ -229,6 +241,37 @@ module gpio_contract_core {
       okWrite' = okWrite, okToggle' = okToggle, okDir' = okDir, okOas' = okOas, okOac' = okOac,
       oasAssert' = oasAssert, oacAssert' = oacAssert,
       oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
+      oobAccess' = oobAccess,
+    }
+  }
+
+  // 负域测试：传入 P 之外的越界 pin_mask（如 Set(3), Set(0, 3)），不得越界访问或污染合法引脚
+  action actOutOfRangePinMask: bool = {
+    nondet m = oneOf(OOB_MASKS)
+    nondet v = oneOf(MASKS)
+    nondet op = oneOf(Set("write", "toggle", "dir", "cfg"))
+    val mIn = m.intersect(P)
+    val nextOut =
+      if (op == "write") refWrite(g.outReg, mIn, v)
+      else if (op == "toggle") refToggle(g.outReg, mIn)
+      else g.outReg
+    val nextDir =
+      if (op == "dir") refDir(g.dir, mIn, v)
+      else g.dir
+    val nextCfg =
+      if (op == "cfg") g.cfgMask.union(mIn)
+      else g.cfgMask
+    val badOob = (MUT_ID == 7)
+    val outWithMut = if (badOob) nextOut.union(m.exclude(P)) else nextOut
+    all {
+      g' = { outReg: outWithMut, dir: nextDir, cfgMask: nextCfg },
+      oobAccess' = flagOr(oobAccess, badOob),
+      envLvl' = envLvl, capOuSet' = capOuSet, capOuClr' = capOuClr,
+      okWrite' = flagAnd(okWrite, setsEq(outWithMut.intersect(P), nextOut.intersect(P))),
+      okToggle' = okToggle, okDir' = okDir, okOas' = okOas, okOac' = okOac,
+      oasAssert' = oasAssert, oacAssert' = oacAssert,
+      oasEffectNoCap' = oasEffectNoCap, oacEffectNoCap' = oacEffectNoCap,
+      batchApplied' = batchApplied, batchErr' = batchErr,
     }
   }
 
@@ -242,6 +285,7 @@ module gpio_contract_core {
     actEnvDrive,
     actPortConfigPins,
     actBatch2,
+    actOutOfRangePinMask,
   }
 
   // [G-1] 掩码封域：任何写不得触及可用引脚域之外
@@ -271,10 +315,13 @@ module gpio_contract_core {
     and (batchErr == "ok" implies batchApplied == 2)
     and (batchErr == "none" implies batchApplied == 0)
 
+  // [G-7] 越界掩码不得触发 OOB 访问
+  invariant invNoOobAccess = not(oobAccess)
+
   // [IND] 归纳合取
   invariant invInductive =
     invMaskConfine and invWriteRef and invToggleRef and invDirRef
-    and invOasCapRespected and invBatchPrefix
+    and invOasCapRespected and invBatchPrefix and invNoOobAccess
 
   pure def assignGpio(x: Gpio): bool =
     MASKS.exists(o =>
@@ -299,6 +346,7 @@ module gpio_contract_core {
     and oacEffectNoCap.in(Set(false, true))
     and batchApplied.in(0.to(2))
     and batchErr.in(Set("none", "err1", "err2", "ok"))
+    and oobAccess.in(Set(false, true))
     and invInductive
 
   // [WIT-1] 输出脚被读出驱动电平可达
@@ -337,4 +385,8 @@ module gpio_prefix_oas_assert_toggle {
 // 修复前反例(G-3): gpio_template.inc:254 switch_direction 截断高位引脚掩码
 module gpio_prefix_switch_dir_trunc {
   import gpio_contract_core(MUT_ID = 6).*
+}
+
+module gpio_mut7_oob_pin_mask {
+  import gpio_contract_core(MUT_ID = 7).*
 }

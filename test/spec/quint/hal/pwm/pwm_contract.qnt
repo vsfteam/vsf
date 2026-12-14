@@ -197,6 +197,34 @@ module pwm_contract_core {
     }
   }
 
+  // 负向/越界域：period == 0 / pulse > period / OOB channel（<0 或 >=2），干净拒绝且不破坏状态
+  action actSetNegativeReject = {
+    nondet badKind = oneOf(Set("zero_period", "pulse_gt_period", "oob_channel"))
+    val acceptBad = (MUT_ID == 7)
+    all {
+      life == "inited",
+      life' = life, enLatch' = enLatch, freq' = freq, period' = period,
+      ch0' = ch0, ch1' = ch1,
+      lastSetErr' = not(acceptBad), lastAutoStart' = false,
+      unitViolation' = unitViolation,
+      dutyViolation' = (dutyViolation or acceptBad),
+      isrViolation' = isrViolation,
+    }
+  }
+
+  // 负向/越界域：freq == 0 时 set_us/set_ns 干净拒绝，无除零 UB
+  action actSetUsZeroFreqReject = {
+    all {
+      life == "inited",
+      life' = life, enLatch' = enLatch, freq' = freq, period' = period,
+      ch0' = ch0, ch1' = ch1,
+      lastSetErr' = true, lastAutoStart' = false,
+      unitViolation' = (unitViolation or (MUT_ID == 5)),
+      dutyViolation' = dutyViolation,
+      isrViolation' = isrViolation,
+    }
+  }
+
   action step = any {
     actInit,
     actFini,
@@ -207,6 +235,8 @@ module pwm_contract_core {
     actPeerConflict,
     actSetUsProbe,
     actWrapIsr,
+    actSetNegativeReject,
+    actSetUsZeroFreqReject,
   }
 
   pure def chTypeOk(c: PwmCh): bool =
@@ -334,4 +364,9 @@ module pwm_prefix_zero_freq {
 // 修复前反例: timer_to_pwm.inc:109-114 丢弃 cfg_ptr->isr 致 WRAP 回调不可达
 module pwm_prefix_drop_isr {
   import pwm_contract_core(MODE = "fixed", P_PEER_PERIOD = true, MUT_ID = 6).*
+}
+
+// 变异 7: 接受 period == 0 / pulse > period / 越界通道配置
+module pwm_mut7_accept_invalid_duty_or_period {
+  import pwm_contract_core(MODE = "fixed", P_PEER_PERIOD = true, MUT_ID = 7).*
 }

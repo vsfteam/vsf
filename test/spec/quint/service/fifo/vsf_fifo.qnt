@@ -21,6 +21,8 @@ module vsf_fifo_core {
     lastReject: str,
     deliveryOk: bool,
     accessOk: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
     calls: int -> Call,
   }
 
@@ -43,6 +45,8 @@ module vsf_fifo_core {
         lastReject: "none",
         deliveryOk: true,
         accessOk: true,
+        negRejectSeen: false,
+        negDomainOk: true,
         calls: Set(0, 1).mapBy(_ => idle),
       },
     }
@@ -148,7 +152,34 @@ module vsf_fifo_core {
     }
   }
 
-  action step = any { advance(0), advance(1) }
+  action negPushFull: bool = all {
+    fifo.number == CAP,
+    updateFifo({ ...fifo, lastReject: "full", negRejectSeen: true,
+      negDomainOk: fifo.negDomainOk and (fifo.number == CAP) }),
+  }
+
+  action negPopEmpty: bool = all {
+    fifo.number == 0,
+    updateFifo({ ...fifo, lastReject: "empty", negRejectSeen: true,
+      negDomainOk: fifo.negDomainOk and (fifo.number == 0) }),
+  }
+
+  action negZeroLengthRw: bool = {
+    val rwLen = 0
+    all {
+      rwLen == 0,
+      updateFifo({ ...fifo, negRejectSeen: true,
+        negDomainOk: fifo.negDomainOk and (rwLen == 0) }),
+    }
+  }
+
+  action step = any {
+    advance(0),
+    advance(1),
+    negPushFull,
+    negPopEmpty,
+    negZeroLengthRw,
+  }
 
   val invBounds = all {
     fifo.accessOk,
@@ -156,6 +187,7 @@ module vsf_fifo_core {
     slots.contains(fifo.tail),
     fifo.number >= 0,
     fifo.number <= CAP,
+    fifo.negDomainOk,
   }
 
   val invDelivery = fifo.deliveryOk

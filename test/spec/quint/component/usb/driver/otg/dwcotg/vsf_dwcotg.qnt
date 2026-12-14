@@ -11,6 +11,8 @@ module vsf_dwcotg_core {
     ep0OutArmed: bool,
     ep1InAdded: bool,
     ep1OutAdded: bool,
+    ep1InSize: int,
+    ep1OutSize: int,
     ep1InArmed: bool,
     ep1InRemain: int,
     ep1InZlp: bool,
@@ -26,6 +28,8 @@ module vsf_dwcotg_core {
     pioOverrun: bool,
     pioOutLeftArmed: bool,
     resetDirty: bool,
+    divByZero: bool,
+    lastTransferErr: bool,
     lastOp: str,
   }
 
@@ -40,6 +44,8 @@ module vsf_dwcotg_core {
     ep0OutArmed: false,
     ep1InAdded: false,
     ep1OutAdded: false,
+    ep1InSize: 0,
+    ep1OutSize: 0,
     ep1InArmed: false,
     ep1InRemain: 0,
     ep1InZlp: false,
@@ -55,6 +61,8 @@ module vsf_dwcotg_core {
     pioOverrun: false,
     pioOutLeftArmed: false,
     resetDirty: false,
+    divByZero: false,
+    lastTransferErr: false,
     lastOp: "init",
   }
 
@@ -72,6 +80,7 @@ module vsf_dwcotg_core {
           s' = {
             ...s,
             ep1InAdded: true,
+            ep1InSize: 64,
             daintMskIn: true,
             bufferWordPos: s.bufferWordPos - words,
             lastOp: "ep1_in_add_unchecked",
@@ -83,6 +92,7 @@ module vsf_dwcotg_core {
             s' = {
               ...s,
               ep1InAdded: true,
+              ep1InSize: 64,
               daintMskIn: true,
               bufferWordPos: s.bufferWordPos - words,
               lastOp: "ep1_in_add",
@@ -95,6 +105,7 @@ module vsf_dwcotg_core {
           s' = {
             ...s,
             ep1OutAdded: true,
+            ep1OutSize: 64,
             daintMskOut: true,
             lastOp: "ep1_out_add",
           },
@@ -282,7 +293,34 @@ module vsf_dwcotg_core {
           pioOverrun: s.pioOverrun,
           pioOutLeftArmed: s.pioOutLeftArmed,
           resetDirty: s.resetDirty,
+          divByZero: s.divByZero,
           lastOp: "usb_reset_clean",
+        }
+      }
+    }
+  }
+
+  // Negative-domain action: transfer attempt when ep_size == 0 (unconfigured/zero-maxpacket endpoint)
+  // Must reject with error without dividing by zero (pkt_cnt = (size + ep_size - 1) / ep_size)
+  // and preserve endpoint state.
+  action epTransferZeroMaxPacket = {
+    nondet isIn = oneOf(Bool)
+    val epSize = if (isIn) s.ep1InSize else s.ep1OutSize
+    all {
+      epSize == 0,
+      if (MODE == "zero_ep_size_div") {
+        s' = {
+          ...s,
+          divByZero: true,
+          lastTransferErr: false,
+          lastOp: if (isIn) "ep1_in_zero_size_div" else "ep1_out_zero_size_div",
+        }
+      } else {
+        s' = {
+          ...s,
+          divByZero: s.divByZero,
+          lastTransferErr: true,
+          lastOp: if (isIn) "ep1_in_zero_size_reject" else "ep1_out_zero_size_reject",
         }
       }
     }
@@ -298,11 +336,14 @@ module vsf_dwcotg_core {
     ep1InXfrc,
     ep1OutStart,
     ep1OutRxAndXfrc,
+    epTransferZeroMaxPacket,
     usbReset,
   }
 
   val invTypeOK =
     Set("SETUP", "DATA", "STATUS").contains(s.ctrlState)
+    and s.ep1InSize >= 0
+    and s.ep1OutSize >= 0
     and s.ep1InRemain >= 0 and s.ep1InRemain <= 2
     and s.ep1OutRemain >= 0 and s.ep1OutRemain <= 2
 
@@ -324,6 +365,9 @@ module vsf_dwcotg_core {
   val invDmaEp0SetupArmed =
     (s.dmaEn and s.ctrlState == "SETUP") implies s.ep0SetupArmed
 
+  val invNoDivByZero =
+    not(s.divByZero)
+
   val invAll =
     invTypeOK
     and invFifoNoUnderflow
@@ -332,6 +376,7 @@ module vsf_dwcotg_core {
     and invPioOutDisarmedOnDone
     and invNoBufferOverrun
     and invDmaEp0SetupArmed
+    and invNoDivByZero
 
   temporal propLiveness =
     (ep0StatusDone.weakFair(vars)
@@ -370,4 +415,8 @@ module vsf_dwcotg_mut_pio_unaligned_overrun {
 
 module vsf_dwcotg_mut_dma_no_setup_rearm {
   import vsf_dwcotg_core(MODE = "dma_no_setup_rearm").*
+}
+
+module vsf_dwcotg_mut_zero_ep_size_div {
+  import vsf_dwcotg_core(MODE = "zero_ep_size_div").*
 }

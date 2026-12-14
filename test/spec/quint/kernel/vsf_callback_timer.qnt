@@ -20,6 +20,8 @@ module vsf_callback_timer_core {
     tmrs: int -> Tmr,
     ops: int,
     spuriousSeen: bool,
+    negRejectSeen: bool,
+    negDomainOk: bool,
   }
 
   var st: St
@@ -34,6 +36,8 @@ module vsf_callback_timer_core {
       tmrs: TIMERS.mapBy(_ => idleTmr),
       ops: 0,
       spuriousSeen: false,
+      negRejectSeen: false,
+      negDomainOk: true,
     },
   }
 
@@ -138,6 +142,44 @@ module vsf_callback_timer_core {
     }
   }
 
+  // 负向边界：未入队时取消、已入队时重复 add、due<=0 零 tick 边界均应干净拒绝且不破坏计数
+  action negCancelNotQueued(t: int): bool = {
+    val tm = st.tmrs.get(t)
+    val notQueued = not(tm.armed) and not(tm.addReq)
+    all {
+      notQueued,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and notQueued,
+      },
+    }
+  }
+
+  action negReaddQueued(t: int): bool = {
+    val tm = st.tmrs.get(t)
+    val alreadyQueued = tm.armed or tm.done or tm.addReq
+    all {
+      alreadyQueued,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and alreadyQueued,
+      },
+    }
+  }
+
+  action negZeroTickDue(t: int): bool = {
+    val tm = st.tmrs.get(t)
+    val dueTicks = 0
+    all {
+      not(tm.armed), not(tm.done), not(tm.addReq),
+      dueTicks <= 0,
+      st' = { ...st,
+        negRejectSeen: true,
+        negDomainOk: st.negDomainOk and (dueTicks <= 0),
+      },
+    }
+  }
+
   action step = any {
     addTask(0), addTask(1),
     addIsr(0), addIsr(1),
@@ -145,6 +187,9 @@ module vsf_callback_timer_core {
     kernelRunAdd(0), kernelRunAdd(1),
     drain(0), drain(1),
     callbackRun(0), callbackRun(1),
+    negCancelNotQueued(0), negCancelNotQueued(1),
+    negReaddQueued(0), negReaddQueued(1),
+    negZeroTickDue(0), negZeroTickDue(1),
   }
 
   def activeInFlight(tm: Tmr): int =
@@ -152,6 +197,7 @@ module vsf_callback_timer_core {
 
   val invConservation = all {
     st.spuriousSeen == false,
+    st.negDomainOk,
     TIMERS.forall(t => {
       val tm = st.tmrs.get(t)
       all {

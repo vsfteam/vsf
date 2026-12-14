@@ -19,6 +19,7 @@ module wdt_state_count {
     and (not(fedAtExpiry))
     and (disableClaimedOk implies not(wdtOn))
     and (wdtOn implies flagOr(flagNot(resetFired), modeResetNone))
+    and not(lastReject)
 
   // 不变式域全赋值探针：initAllInv 枚举 invSmallInductive 兼容的初态全集，stepNoop 恒等
   action initAllInv = {
@@ -42,6 +43,8 @@ module wdt_state_count {
       disableClaimedOk' = dco,
       fedAtExpiry' = false,
       capDisable' = cd,
+      paramViolation' = false,
+      lastReject' = false,
       invSmallInductive,
     }
   }
@@ -51,5 +54,6 @@ module wdt_state_count {
     modeEarly' = modeEarly, modeResetNone' = modeResetNone,
     earlyFired' = earlyFired, resetFired' = resetFired,
     disableClaimedOk' = disableClaimedOk, fedAtExpiry' = fedAtExpiry, capDisable' = capDisable,
+    paramViolation' = paramViolation, lastReject' = lastReject,
   }
 }

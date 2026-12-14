@@ -461,6 +461,63 @@ module timer_contract_core {
     }
   }
 
+  // 负向/越界域：period == 0 / NULL cfg（init 或 set_period），干净拒绝且不破坏 period >= 1
+  action actZeroPeriodReject = {
+    val acceptBad = (MUT_ID == 9)
+    all {
+      apiBusy' = true,
+      life.in(Set("uninit", "inited", "enabled")),
+      life' = life, period' = period, counter' = counter, oneshot' = oneshot,
+      runningTimer' = runningTimer, oneshotStopped' = oneshotStopped,
+      irqEn' = irqEn, pending' = pending, lastEv' = lastEv,
+      chCfgd' = chCfgd, pulse' = pulse, chRunning' = chRunning,
+      reqActive' = reqActive, reqIdx' = reqIdx, reqOwned' = reqOwned,
+      setValue' = setValue, setPend' = setPend, wrapPending' = wrapPending,
+      lastClearNonzero' = false, lastReqStop' = false,
+      irqViolation' = irqViolation,
+      reqViolation' = reqViolation,
+      countViolation' = (countViolation or acceptBad),
+    }
+  }
+
+  // 负向/越界域：channel_config(pulse > period)，干净拒绝且不破坏通道占空
+  action actPulseGtPeriodReject = {
+    val acceptBad = (MUT_ID == 10)
+    all {
+      apiBusy' = true,
+      life.in(Set("inited", "enabled")),
+      life' = life, period' = period, counter' = counter, oneshot' = oneshot,
+      runningTimer' = runningTimer, oneshotStopped' = oneshotStopped,
+      irqEn' = irqEn, pending' = pending, lastEv' = lastEv,
+      chCfgd' = chCfgd, pulse' = pulse, chRunning' = chRunning,
+      reqActive' = reqActive, reqIdx' = reqIdx, reqOwned' = reqOwned,
+      setValue' = setValue, setPend' = setPend, wrapPending' = wrapPending,
+      lastClearNonzero' = false, lastReqStop' = false,
+      irqViolation' = irqViolation,
+      reqViolation' = reqViolation,
+      countViolation' = (countViolation or acceptBad),
+    }
+  }
+
+  // 负向/越界域：保留/未定义 irq_mask 位使能或禁能，干净拒绝且不修改 irqEn/pending
+  action actIrqInvalidMask = {
+    val acceptBad = (MUT_ID == 11)
+    all {
+      apiBusy' = true,
+      life.in(Set("inited", "enabled")),
+      life' = life, period' = period, counter' = counter, oneshot' = oneshot,
+      runningTimer' = runningTimer, oneshotStopped' = oneshotStopped,
+      irqEn' = irqEn, pending' = pending, lastEv' = lastEv,
+      chCfgd' = chCfgd, pulse' = pulse, chRunning' = chRunning,
+      reqActive' = reqActive, reqIdx' = reqIdx, reqOwned' = reqOwned,
+      setValue' = setValue, setPend' = setPend, wrapPending' = wrapPending,
+      lastClearNonzero' = false, lastReqStop' = false,
+      irqViolation' = (irqViolation or acceptBad),
+      reqViolation' = reqViolation,
+      countViolation' = countViolation,
+    }
+  }
+
   action step = any {
     actInit,
     actFini,
@@ -478,6 +535,9 @@ module timer_contract_core {
     actRequestStart,
     actRequestStop,
     actReqBusyReject,
+    actZeroPeriodReject,
+    actPulseGtPeriodReject,
+    actIrqInvalidMask,
   }
 
   // [TYPE] 有限域类型不变式
@@ -633,9 +693,24 @@ module timer_mut7_direct_reinit_leaks_irq {
   import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 7).*
 }
 
-// 变异 8: 空闲态 irq_clear 误返回已使能掩码而非 0
+  // 变异 8: 空闲态 irq_clear 误返回已使能掩码而非 0
 module timer_mut8_idle_irq_clear_returns_mask {
   import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 8).*
+}
+
+// 变异 9: 接受 period == 0 非法配置
+module timer_mut9_accept_zero_period {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 9).*
+}
+
+// 变异 10: 接受 pulse > period 占空越界配置
+module timer_mut10_accept_pulse_gt_period {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 10).*
+}
+
+// 变异 11: 接受保留/非法 irq_mask 位
+module timer_mut11_reserved_irq_mask {
+  import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 11).*
 }
 
 // 活性探针: 前提为「观察窗口内调用方不再写计数器(set_counter/set_period)」——
@@ -659,5 +734,8 @@ module timer_liveness_probe {
     actRequestStart,
     actRequestStop,
     actReqBusyReject,
+    actZeroPeriodReject,
+    actPulseGtPeriodReject,
+    actIrqInvalidMask,
   }
 }
