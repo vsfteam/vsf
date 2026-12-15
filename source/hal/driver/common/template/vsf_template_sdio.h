@@ -609,7 +609,7 @@ typedef union vsf_sdio_csd_t {
         uint32_t TAAC               : 8;        //  112
 
         // different part from mmc
-        uint32_t                    : 2;        //  120
+        uint32_t                    : 6;        //  120
 
         uint32_t CSD_STRUCTURE      : 2;        //  126
     } VSF_CAL_PACKED sd_v2;
