@@ -44,6 +44,31 @@
 #   define VSF_ELFLOADER_CFG_STRICT_LINK            DISABLED
 #endif
 
+// log2 of the alignment requested for the base of the loaded segment
+// (ram_base). Every load address of the image is computed from that base
+// (ram_base + vaddr - ram_base_vaddr), so with 0 the low bits of every
+// location follow whatever the heap hands out at exec time, while with N the
+// low N bits of every location are decided by the link layout alone.
+//
+// Use this for a platform-specific base alignment requirement, or when an
+// image needs a reproducible address phase. For the latter, N must cover the
+// phase bits used by the link layout; smaller N leaves the higher phase bits
+// to the heap.
+//
+// Alignment alone does not guarantee better performance. The useful value,
+// if any, is specific to the image and execution mode. Keep 0 unless a target
+// or an image has a demonstrated placement requirement; 0 preserves the
+// historical behaviour. A link-time phase pin and a change to ram_base
+// alignment are separate variables from the image's internal section layout.
+//
+// Constraints and cost: 2**N must be a power of two (vsf_heap_malloc_aligned
+// asserts it), and the allocation asks for up to 2**N - 1 extra bytes. Any
+// change to the writable segment layout (code, rodata, imports) changes the
+// phase, so it has to be re-taken on the final binary.
+#ifndef VSF_ELFLOADER_CFG_RAM_BASE_ALIGN_BIT
+#   define VSF_ELFLOADER_CFG_RAM_BASE_ALIGN_BIT     (0)
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 
 #if VSF_ELFLOADER_CFG_DEBUG == ENABLED
@@ -442,6 +467,12 @@ static int __vsf_elfloader_rel_rela(vsf_elfloader_t *elfloader, vsf_loader_targe
 #endif
                     continue;
                 }
+#ifdef VSF_ELFLOADER_TRACE_LINK
+                // TEMP stage-1 wedge diagnosis (evidence 1.5): print every
+                // resolved import so a garbage target stands out; remove
+                // with the diagnostic.
+                printf("ldbg: %s -> %p\r\n", symname, (void *)(uintptr_t)tgtvalue);
+#endif
             } else if (__vsf_elfloader_is_vaddr_loaded(elfloader, u.rel->r_offset)) {
                 tgtvalue = (Elf_Addr)0;
                 if (parse_only) { continue; }
@@ -537,7 +568,7 @@ second_round_for_ram_base:
     }
 
     if ((elfloader->ram_base_size > 0) && (NULL == elfloader->ram_base)) {
-        elfloader->ram_base = vsf_loader_malloc(elfloader, elfloader->is_xip ? VSF_LOADER_MEM_RW : VSF_LOADER_MEM_RWX, elfloader->ram_base_size, 0);
+        elfloader->ram_base = vsf_loader_malloc(elfloader, elfloader->is_xip ? VSF_LOADER_MEM_RW : VSF_LOADER_MEM_RWX, elfloader->ram_base_size, VSF_ELFLOADER_CFG_RAM_BASE_ALIGN_BIT);
         if (NULL == elfloader->ram_base) {
             vsf_trace_error("fail to allocate ram_base" VSF_TRACE_CFG_LINEEND);
             goto cleanup_and_fail;
@@ -747,6 +778,11 @@ second_round_for_ram_base:
     elfloader->entry = elfloader->is_xip ?
                         (void *)(target->object + linfo.entry_offset_in_file)
                     :   (void *)((uintptr_t)elfloader->ram_base + linfo.elf_hdr.e_entry - elfloader->ram_base_vaddr);
+#ifdef ESP32S31_LOADER_ALIGN_DIAG
+    if (!elfloader->is_xip && (elfloader->ram_base != NULL)) {
+        vsf_arch_code_sync((uintptr_t)elfloader->ram_base, elfloader->ram_base_size);
+    }
+#endif
     return 0;
 
 cleanup_and_fail:

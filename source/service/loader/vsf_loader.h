@@ -197,10 +197,17 @@ vsf_class(vsf_loader_t) {
 #if VSF_USE_HEAP == ENABLED
 /**
  \~english default heap op.
- @note alignment is not supported.
+ @note alignment is 2**alignment bytes, 0 leaves the placement to the heap.
+    The loader can use it to make the address phase of a loaded segment
+    follow the link layout. It does not guarantee better performance or
+    provide a universally optimal alignment value.
+    Cost: an honored alignment asks for up to 2**alignment - 1 extra bytes.
 
  \~chinese 默认heap操作。
- @note 不支持对其。
+ @note alignment 为 2**alignment 字节， 0 表示位置由堆决定。
+    加载器可用它让加载段的地址相位跟随链接布局。它不保证性能提升，
+    也不存在对所有镜像都最优的对齐值。
+    代价：被采纳的对齐最多多申请 2**alignment - 1 字节。
 */
 extern const vsf_loader_heap_op_t vsf_loader_default_heap_op;
 extern void * vsf_loader_heap_malloc(vsf_loader_t *loader, vsf_loader_mem_attr_t attr, uint32_t size, uint32_t alignment);

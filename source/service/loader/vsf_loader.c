@@ -73,7 +73,9 @@ static void __vsf_loader_arch_exe_free(vsf_loader_t *loader, vsf_loader_mem_attr
 VSF_CAL_WEAK(vsf_loader_heap_malloc)
 void * vsf_loader_heap_malloc(vsf_loader_t *loader, vsf_loader_mem_attr_t attr, uint32_t size, uint32_t alignment)
 {
-    return vsf_heap_malloc(size);
+    // alignment is 2**alignment bytes; 0 leaves the placement to the heap
+    return alignment ? vsf_heap_malloc_aligned(size, (uint_fast32_t)1 << alignment)
+                     : vsf_heap_malloc(size);
 }
 
 VSF_CAL_WEAK(vsf_loader_heap_free)
