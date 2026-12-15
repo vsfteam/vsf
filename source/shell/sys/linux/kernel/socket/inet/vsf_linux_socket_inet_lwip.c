@@ -24,7 +24,9 @@
 
 #define __VSF_LINUX_FS_CLASS_INHERIT__
 #define __VSF_LINUX_SOCKET_CLASS_INHERIT__
-#define __VSF_LINUX_CLASS_INHERIT__
+// vsf_linux_fd_pend_events reports a signal interruption through trig.sig, a
+// private member of vsf_linux_trigger_t: open the class for implementation
+#define __VSF_LINUX_CLASS_IMPLEMENT
 #define __VSF_FS_CLASS_INHERIT__
 #include "vsf.h"
 
