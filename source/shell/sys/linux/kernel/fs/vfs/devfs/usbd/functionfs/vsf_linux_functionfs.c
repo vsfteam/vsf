@@ -167,7 +167,7 @@ static ssize_t __vsf_linux_usbdep_read(vsf_linux_fd_t *sfd, void *buf, size_t co
     vsf_protect_t orig = vsf_protect_sched();
     if (!vsf_linux_fd_get_status(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLIN)) {
         if (vsf_linux_fd_is_block(sfd)) {
-            if (!vsf_linux_fd_pend_events(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig)) {
+            if (!vsf_linux_fd_pend_events(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig, -1)) {
                 // triggered by signal
                 return -1;
             }
@@ -215,7 +215,7 @@ again:
     orig = vsf_protect_sched();
     if (!vsf_linux_fd_get_status(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLOUT)) {
         if (vsf_linux_fd_is_block(sfd)) {
-            if (!vsf_linux_fd_pend_events(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLOUT, &trig, orig)) {
+            if (!vsf_linux_fd_pend_events(&ep_priv->use_as__vsf_linux_fd_priv_t, POLLOUT, &trig, orig, -1)) {
                 // triggered by signal
                 return -1;
             }

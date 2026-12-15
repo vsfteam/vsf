@@ -1562,7 +1562,7 @@ static ssize_t __vsf_linux_audio_timer_read(vsf_linux_fd_t *sfd, void *buf, size
             vsf_linux_trigger_t trig;
             vsf_linux_trigger_init(&trig);
 
-            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig)) {
+            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig, -1)) {
                 // triggered by signal
                 return -1;
             }

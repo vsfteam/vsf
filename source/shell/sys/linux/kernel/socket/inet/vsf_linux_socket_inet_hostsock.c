@@ -886,7 +886,7 @@ static int __vsf_linux_socket_inet_accept(vsf_linux_socket_priv_t *socket_priv,
     if (!priv->is_nonblock) {
         vsf_linux_trigger_t trig;
         vsf_linux_trigger_init(&trig);
-        short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLIN, &trig, vsf_protect_sched());
+        short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLIN, &trig, vsf_protect_sched(), -1);
         if (!(events & VSF_LINUX_POLLIN)) {
             return VSF_LINUX_SOCKET_INVALID_SOCKET;
         }
@@ -977,7 +977,7 @@ static int __vsf_linux_socket_inet_connect(vsf_linux_socket_priv_t *socket_priv,
         if (!priv->is_nonblock) {
             vsf_linux_trigger_t trig;
             vsf_linux_trigger_init(&trig);
-            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLOUT, &trig, vsf_protect_sched());
+            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLOUT, &trig, vsf_protect_sched(), -1);
             if (!(events & VSF_LINUX_POLLOUT)) {
                 return VSF_LINUX_SOCKET_INVALID_SOCKET;
             }
@@ -1009,7 +1009,7 @@ static ssize_t __vsf_linux_socket_inet_send(vsf_linux_socket_inet_priv_t *priv, 
             vsf_linux_trigger_t trig;
             vsf_linux_trigger_init(&trig);
 
-            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLOUT, &trig, orig);
+            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLOUT, &trig, orig, -1);
             if (!(events & VSF_LINUX_POLLOUT)) {
                 return VSF_LINUX_SOCKET_INVALID_SOCKET;
             }
@@ -1044,7 +1044,7 @@ static ssize_t __vsf_linux_socket_inet_recv(vsf_linux_socket_inet_priv_t *priv, 
             vsf_linux_trigger_t trig;
             vsf_linux_trigger_init(&trig);
 
-            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLIN, &trig, orig);
+            short events = vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, VSF_LINUX_POLLIN, &trig, orig, -1);
             if (!(events & VSF_LINUX_POLLIN)) {
                 return VSF_LINUX_SOCKET_INVALID_SOCKET;
             }

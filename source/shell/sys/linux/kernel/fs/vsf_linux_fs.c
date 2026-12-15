@@ -646,7 +646,7 @@ static ssize_t __vsf_linux_eventfd_read(vsf_linux_fd_t *sfd, void *buf, size_t c
 again:
     if (!priv->counter) {
         if (vsf_linux_fd_is_block(sfd)) {
-            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig)) {
+            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig, -1)) {
                 // triggered by signal
                 return -1;
             }
@@ -1235,7 +1235,11 @@ void vsf_linux_fd_release_calback(vsf_linux_fd_priv_t *priv, vsf_linux_fd_priv_c
     callback->cb = NULL;
 }
 
-short vsf_linux_fd_pend_events(vsf_linux_fd_priv_t *priv, short events, vsf_linux_trigger_t *trig, vsf_protect_t orig)
+// timeout is in ticks, -1 waits forever. on return:
+//  non-zero: events triggered;
+//  0: timed out, or interrupted by a signal - check trig->sig to tell them apart
+//  (the handler has already been delivered by vsf_linux_trigger_pend, errno is EINTR)
+short vsf_linux_fd_pend_events(vsf_linux_fd_priv_t *priv, short events, vsf_linux_trigger_t *trig, vsf_protect_t orig, vsf_timeout_tick_t timeout)
 {
     uint16_t events_triggered = priv->events & events;
     if (events_triggered) {
@@ -1257,7 +1261,7 @@ short vsf_linux_fd_pend_events(vsf_linux_fd_priv_t *priv, short events, vsf_linu
         callback->cb = __vsf_linux_fd_on_events;
         vsf_unprotect_sched(orig);
 
-        int ret = vsf_linux_trigger_pend(trig, -1);
+        int ret = vsf_linux_trigger_pend(trig, timeout);
         orig = vsf_protect_sched();
             vsf_linux_fd_release_calback(priv, callback);
         vsf_unprotect_sched(orig);
@@ -3093,7 +3097,7 @@ ssize_t __vsf_linux_stream_read(vsf_linux_fd_t *sfd, void *buf, size_t count)
                 is_eof = true;
                 break;
             } else if (vsf_linux_fd_is_block(sfd)) {
-                if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig)) {
+                if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLIN, &trig, orig, -1)) {
                     // triggered by signal
                     goto do_return;
                 }
@@ -3254,7 +3258,7 @@ ssize_t __vsf_linux_stream_write(vsf_linux_fd_t *sfd, const void *buf, size_t co
     while (size > 0) {
         orig = vsf_protect_sched();
         if (!vsf_linux_fd_get_status(&priv->use_as__vsf_linux_fd_priv_t, POLLOUT)) {
-            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLOUT, &trig, orig)) {
+            if (!vsf_linux_fd_pend_events(&priv->use_as__vsf_linux_fd_priv_t, POLLOUT, &trig, orig, -1)) {
                 // triggered by signal
                 return -1;
             }
