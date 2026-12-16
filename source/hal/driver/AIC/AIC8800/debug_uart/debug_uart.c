@@ -84,11 +84,20 @@ static void __VSF_DEBUG_STREAM_TX_INIT(void)
 
 static void __VSF_DEBUG_STREAM_TX_WRITE_BLOCKED(uint8_t *buf, uint_fast32_t size)
 {
-    while (!ipc_mutex_get(IPC_MUTEX_UART_OUTPUT));
+    bool acquired = false;
+    // vsf-qa: allow-non-fifo-hw-wait (bounded IPC mutex acquire for blocked debug UART TX)
+    for (uint32_t timeout = 0x100000U; timeout > 0U; timeout--) {
+        if (ipc_mutex_get(IPC_MUTEX_UART_OUTPUT)) {
+            acquired = true;
+            break;
+        }
+    }
     for (uint_fast32_t i = 0; i < size; i++) {
         stdio_uart_putc(*buf++);
     }
-    ipc_mutex_set(IPC_MUTEX_UART_OUTPUT, 1);
+    if (acquired) {
+        ipc_mutex_set(IPC_MUTEX_UART_OUTPUT, 1);
+    }
 }
 
 #include "hal/driver/common/debug_stream/debug_stream_tx_blocked.inc"

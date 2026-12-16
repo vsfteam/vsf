@@ -78,6 +78,7 @@ typedef struct vsf_hw_spi_t {
 
     struct {
         uint32_t count;
+        uint32_t dummy_rx;
 
         struct {
             void *buffer;
@@ -326,7 +327,7 @@ static void __request_dma(int channel, int cid_num,
 
 static void __spi_request_transfer(vsf_hw_spi_t *hw_spi_ptr)
 {
-    static uint32_t __dummy;
+    static const uint32_t __dummy_tx = 0;
 
     const vsf_hw_spi_const_t *spi_const = hw_spi_ptr->spi_const;
     VSF_HAL_ASSERT(spi_const != NULL);
@@ -346,7 +347,7 @@ static void __spi_request_transfer(vsf_hw_spi_t *hw_spi_ptr)
         recv_buffer += hw_spi_ptr->request.recv.offset * byte_cnt;
     } else {
         recv_const_addr = true;
-        recv_buffer = (uint8_t *)&__dummy;
+        recv_buffer = (uint8_t *)&hw_spi_ptr->request.dummy_rx;
     }
     __request_dma(spi_const->request.recv.channel,
                   spi_const->request.recv.cid,
@@ -354,12 +355,12 @@ static void __spi_request_transfer(vsf_hw_spi_t *hw_spi_ptr)
                   sizeof(reg->IOR), byte_cnt, true, recv_const_addr);
 
     bool send_const_addr;
-    uint8_t *send_buffer = hw_spi_ptr->request.send.buffer;
+    const uint8_t *send_buffer = hw_spi_ptr->request.send.buffer;
     if (send_buffer != NULL) {
         send_const_addr = false;
         send_buffer += hw_spi_ptr->request.send.offset * byte_cnt;
     } else {
-        send_buffer = (uint8_t *)&__dummy;
+        send_buffer = (const uint8_t *)&__dummy_tx;
         send_const_addr = true;
     }
     __request_dma(spi_const->request.send.channel,
