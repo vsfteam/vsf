@@ -1,4 +1,9 @@
 #include <stdint.h>
+#include "../../vsf_wifi_cfg.h"
+
+/* gated: SDIO-only targets drop the USB-transport image(-328KB),
+ * ref/plan/wifi.md 2 P5 */
+#if VSF_WIFI_AIC8800D_USE_USB_FW == ENABLED
 
 const uint8_t __aic8800d_firmware_data[] = {
     0x00, 0x00, 0x1a, 0x00, 0xa9, 0x01, 0x12, 0x00, 0x71, 0x27, 0x13, 0x00, 0x4d, 0x37, 0x13, 0x00,
@@ -20555,3 +20560,4 @@ const uint8_t __aic8800d_patch_table_data[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 const uint32_t __aic8800d_patch_table_size = 984;
+#endif      /* VSF_WIFI_AIC8800D_USE_USB_FW */

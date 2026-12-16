@@ -123,6 +123,10 @@ static const uint32_t __aic8800d_syscfg_masked[AIC8800D_SYSCFG_MASKED_COUNT][3] 
 
 #define AIC8800D_MM_SET_RF_CALIB_REQ    (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 105)
 #define AIC8800D_MM_SET_RF_CALIB_CFM    (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 106)
+/* DC protocol family gain-table upload(official lmac_msg.h: right before
+ * MM_SET_RF_CALIB in the MM enum) */
+#define AIC8800D_MM_SET_RF_CONFIG_REQ   (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 103)
+#define AIC8800D_MM_SET_RF_CONFIG_CFM   (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 104)
 #define AIC8800D_MM_SET_COEX_REQ        (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 101)
 #define AIC8800D_MM_SET_COEX_CFM        (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 102)
 #define AIC8800D_MM_SET_TXPWR_IDX_LVL_REQ (AIC8800D_LMAC_FIRST_MSG(AIC8800D_TASK_MM) + 119)
@@ -878,6 +882,17 @@ typedef struct aic8800d_priv_t {
     uint8_t             vif_idx;
     uint8_t             mac_addr[6];
     bool                mac_addr_valid;
+    bool                dc_txpwr_done;      /* DC chain TXPWR send-once gate */
+    /* key-install BUSY retry: MM_KEY_ADD rides the single-request bus and
+     * hits VSF_ERR_BUSY when the handshake's last EAPOL TX is still in
+     * flight; a failed install leaves the die without the PTK and it then
+     * silently drops every encrypted unicast RX (DHCP OFFER included) */
+    vsf_callback_timer_t key_timer;
+    uint8_t             key_pend_key[32];
+    uint8_t             key_pend_len;
+    uint8_t             key_pend_idx;
+    bool                key_pend_pairwise;
+    uint8_t             key_retries;
 
     /* Command manager */
     aic8800d_cmd_t      cmds[AIC8800D_MAX_PENDING_CMDS];
@@ -904,6 +919,14 @@ typedef struct aic8800d_priv_t {
     uint16_t            patch_tbl_idx;
     uint16_t            patch_tbl_count;
     uint32_t            patch_tbl_pairs[160][2];
+    /* pair index right AFTER a PWRON record: the write step inserts the SDK
+     * 500us settle there(0xFFFF = no PWRON record in this table) */
+    uint16_t            patch_tbl_delay_idx;
+    /* PWRON settle: the walker consumes patch_tbl_delay_idx and arms this
+     * timer instead of spinning; the callback resumes patch_settle_resume
+     * once the window elapsed(NULL = no settle pending) */
+    vsf_callback_timer_t patch_settle_timer;
+    vsf_wifi_done_t     patch_settle_resume;
 
     /* Patch config state */
     uint8_t             patch_step;
@@ -961,7 +984,102 @@ typedef struct aic8800d_priv_t {
      * answer MM_SET_STACK_START_REQ), the timer fires and reboots the chip
      * into boot ROM so the cold download flow can run. */
     vsf_callback_timer_t init_wd_timer;
+
+    /* die identity, shared by both download chains(D126 MAC fallback reads
+     * it in shared init): DC latches from 0x20 / 0x40500000, the D80-breed
+     * chain latches chip_id_word in system_config_step(same read that
+     * yields chip_rev) */
+    uint8_t             chip_sub_id;        /* read from 0x20: 1=u02, 2=h_u02 */
+    uint32_t            chip_id_word;       /* full 0x40500000 read, MAC fallback */
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+    /* DC protocol family state(D126 die, ref/plan/wifi.md 4.4) */
+    uint8_t             dc_step;            /* DC download orchestration step */
+    uint8_t             dc_tbl_idx;         /* syscfg / wifisetting walker */
+    bool                dc_msk_started;     /* masked walk armed(first entry only) */
+    uint16_t            dc_blk_chunk;       /* block-write message chunk(0=single) */
+    uint32_t            dc_misc_ram_addr;   /* from 0x10164+0x14 */
+    uint32_t            dc_wifisetting_base;/* from 0x10164 */
+    uint32_t            dc_ldpc_addr;       /* from cfg_base+8 */
+    uint32_t            dc_agc_addr;        /* from cfg_base+0xc */
+    uint32_t            dc_txgain_addr;     /* from cfg_base+0x10 */
+    uint32_t            dc_patch_tbl_base;  /* describe block base */
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+    /* bt patch phase carriers(luban aicbt_init DC branch, steps 100-106):
+     * upload addresses come from the bt patch table INF record */
+    uint32_t            dc_bt_addr_adid;
+    uint32_t            dc_bt_addr_patch;
+    uint32_t            dc_bt_addr_ext;
+    uint32_t            dc_bt_ext_nb;
+#endif
+#endif
 } aic8800d_priv_t;
+
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+/* firmware_dc.c(extracted from the official v1.3.3 tree) */
+extern const uint32_t __aic8800d_dc_patch_u02[];
+extern const uint32_t __aic8800d_dc_patch_u02_len;
+extern const uint32_t __aic8800d_dc_patch_h_u02[];
+extern const uint32_t __aic8800d_dc_patch_h_u02_len;
+extern const uint32_t __aic8800d_dc_patch_tbl_u02[];
+extern const uint32_t __aic8800d_dc_patch_tbl_u02_len;
+extern const uint32_t __aic8800d_dc_patch_tbl_h_u02[];
+extern const uint32_t __aic8800d_dc_patch_tbl_h_u02_len;
+extern const uint32_t __aic8800d_dc_ldpc_cfg[];
+extern const uint32_t __aic8800d_dc_ldpc_cfg_len;
+extern const uint32_t __aic8800d_dc_agc_cfg[];
+extern const uint32_t __aic8800d_dc_agc_cfg_len;
+extern const uint32_t __aic8800d_dc_txgain_map[];
+extern const uint32_t __aic8800d_dc_txgain_map_len;
+extern const uint32_t __aic8800d_dc_txgain_map_h[];
+extern const uint32_t __aic8800d_dc_txgain_map_h_len;
+extern const uint32_t __aic8800d_dc_txgain_24g[];
+extern const uint32_t __aic8800d_dc_txgain_24g_len;
+extern const uint32_t __aic8800d_dc_txgain_24g_1[];
+extern const uint32_t __aic8800d_dc_txgain_24g_1_len;
+extern const uint32_t __aic8800d_dc_txgain_24g_h[];
+extern const uint32_t __aic8800d_dc_txgain_24g_h_len;
+extern const uint32_t __aic8800d_dc_txgain_24g_1_h[];
+extern const uint32_t __aic8800d_dc_txgain_24g_1_h_len;
+extern const uint32_t __aic8800d_dc_rxgain_24g_20m[];
+extern const uint32_t __aic8800d_dc_rxgain_24g_20m_len;
+extern const uint32_t __aic8800d_dc_rxgain_24g_40m[];
+extern const uint32_t __aic8800d_dc_rxgain_24g_40m_len;
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+/* bt_dc.c(DC-family BT patch suite, luban fw/ regenerated u8 LE) */
+extern const uint8_t __aic8800d_bt_dc_adid_u02[];
+extern const uint32_t __aic8800d_bt_dc_adid_u02_size;
+extern const uint8_t __aic8800d_bt_dc_adid_u02h[];
+extern const uint32_t __aic8800d_bt_dc_adid_u02h_size;
+extern const uint8_t __aic8800d_bt_dc_patch_u02[];
+extern const uint32_t __aic8800d_bt_dc_patch_u02_size;
+extern const uint8_t __aic8800d_bt_dc_patch_u02h[];
+extern const uint32_t __aic8800d_bt_dc_patch_u02h_size;
+extern const uint8_t __aic8800d_bt_dc_patch_ext0[];
+extern const uint32_t __aic8800d_bt_dc_patch_ext0_size;
+extern const uint8_t __aic8800d_bt_dc_table_u02[];
+extern const uint32_t __aic8800d_bt_dc_table_u02_size;
+extern const uint8_t __aic8800d_bt_dc_table_u02h[];
+extern const uint32_t __aic8800d_bt_dc_table_u02h_size;
+#endif
+void vsf_wifi_aic8800d_sdio_release_func2(void);
+void vsf_wifi_aic8800d_sdio_rx_use_func1(void);
+struct vsf_wifi_t;
+#endif
+/* interrupt handover over the card IRQ - both breeds now(2026-12-02) */
+void vsf_wifi_aic8800d_sdio_use_card_irq(vsf_wifi_done_t done);
+/* download-failure hook shared by both SDIO transports(poll exhaustion, TX
+ * errors) - defined per breed: DC in the gated block above, D80 breed maps
+ * it onto fw_done(FAIL) */
+void vsf_wifi_aic8800d_dl_fail(struct vsf_wifi_t *wifi);
+void vsf_wifi_aic8800d_sdio_set_fw_running(bool running);
+/* RF config message payload(official mm_set_rf_config_req) */
+struct aic8800d_mm_set_rf_config_req {
+    uint8_t  table_sel;
+    uint8_t  table_ofst;
+    uint8_t  table_num;
+    uint8_t  deft_page;
+    uint32_t data[64];
+};
 
 /*============================ GLOBAL VARIABLES ==============================*/
 

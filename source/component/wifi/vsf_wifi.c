@@ -2199,11 +2199,14 @@ vsf_err_t vsf_wifi_tx(vsf_wifi_t *wifi, const uint8_t *frame, uint16_t len)
      * (wpa_hw_crypto) - EXCEPT for group-addressed frames in hybrid mode:
      * the chip group-key path is bypassed (GTK stays in software), so group
      * DA frames are always software-encapped with the PTK (STA -> AP group
-     * frames are pairwise-protected per 802.11i).  Never applied to frames
-     * that are already Protected or are not data type. */
+     * frames are pairwise-protected per 802.11i).  FullMAC group traffic must
+     * stay plaintext here: its firmware owns encryption, and the FullMAC
+     * Ethernet converter does not accept a software-inserted CCMP header.
+     * Never applied to frames that are already Protected or are not data type. */
     if (wifi->wpa_ptk_valid &&
             (!wifi->wpa_hw_crypto ||
-             ((len >= 17) && ((frame[16] & 0x01) != 0))) &&
+             (!(wifi->drv->flags & VSF_WIFI_CHIP_FLAG_FULLMAC) &&
+              (len >= 17) && ((frame[16] & 0x01) != 0))) &&
             (len >= 2) && (((frame[0] >> 2) & 0x03) == 2) &&
             ((frame[1] & 0x40) == 0)) {
         uint8_t *enc = (uint8_t *)wifi->wpa_ccmp_tx_buf;

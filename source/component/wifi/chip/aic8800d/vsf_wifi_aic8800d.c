@@ -55,6 +55,7 @@ static void __aic8800d_scan_finish(vsf_wifi_t *wifi);
 static void __aic8800d_scan_finish_timer_cb(vsf_callback_timer_t *timer);
 static void __aic8800d_connect_cancel_cfm(vsf_wifi_t *wifi, vsf_err_t err);
 static void __aic8800d_init_wd_cb(vsf_callback_timer_t *timer);
+static void __aic8800d_key_retry(vsf_callback_timer_t *timer);
 
 /*============================ LOCAL FUNCTIONS ===============================*/
 
@@ -168,35 +169,9 @@ vsf_err_t __aic8800d_send_msg(vsf_wifi_t *wifi, uint16_t id,
                 creq->ctrl_port_ethertype, creq->ie_len,
                 creq->auth_type, creq->uapsd_queues, creq->vif_idx,
                 priv->ap_rsn_cap);
-        vsf_wifi_aic8800d_trace_debug("aic8800d: SM_CONNECT_REQ bytes=");
-        for (uint16_t i = 0; i < usb_len; i++) {
-            vsf_wifi_aic8800d_trace_debug("%02X", buf[i]);
-        }
-        vsf_wifi_aic8800d_trace_debug(VSF_TRACE_CFG_LINEEND);
     }
 
     vsf_err_t err = bus_ops->send(wifi, buf, usb_len, NULL);
-
-    /* Dump every LMAC message to a file for offline comparison with Linux pcaps.
-     * Use Win32 API directly: stdio fopen() may call getcwd(), which asserts
-     * when invoked from a non-process (EDA) context in the VSF linux sim. */
-#if defined(_WIN32)
-    {
-        extern __declspec(dllimport) void *__stdcall CreateFileA(const char *,
-                unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
-        extern __declspec(dllimport) int __stdcall WriteFile(void *, const void *,
-                unsigned long, unsigned long *, void *);
-        extern __declspec(dllimport) int __stdcall CloseHandle(void *);
-        void *hf = CreateFileA("C:/project/vsf.demo/aic_vsf_msg_dump.bin",
-                0x00000004UL /* FILE_APPEND_DATA */, 0, NULL,
-                4UL /* OPEN_ALWAYS */, 0x80UL /* FILE_ATTRIBUTE_NORMAL */, NULL);
-        if (hf != (void *)-1 /* INVALID_HANDLE_VALUE */) {
-            unsigned long written;
-            WriteFile(hf, buf, usb_len, &written, NULL);
-            CloseHandle(hf);
-        }
-    }
-#endif
 
     vsf_heap_free(buf);
     if (VSF_ERR_NONE != err) {
@@ -226,9 +201,6 @@ static void __aic8800d_handle_e2a(vsf_wifi_t *wifi,
         const struct aic8800d_ipc_e2a_msg *msg)
 {
     aic8800d_priv_t *priv = __aic8800d_priv(wifi);
-
-    vsf_wifi_aic8800d_trace_info("aic8800d: e2a id=0x%04X len=%u"
-            VSF_TRACE_CFG_LINEEND, msg->id, msg->param_len);
 
     /* Confirmations first */
     aic8800d_cmd_t *cmd = __aic8800d_cmd_find_by_cfm(priv, msg->id);
@@ -303,14 +275,25 @@ static void __aic8800d_handle_e2a(vsf_wifi_t *wifi,
         uint16_t frame_len = ind->length;
         uint16_t freq = ind->center_freq;
 
-        vsf_wifi_aic8800d_trace_info("aic8800d: scan_result len=%u rssi=%d freq=%u fc=0x%04X"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: scan_result len=%u rssi=%d freq=%u fc=0x%04X"
                 VSF_TRACE_CFG_LINEEND, ind->length, ind->rssi, freq, ind->framectrl);
 
         if (priv->scan_finish_pending) {
             /* Results keep arriving after SCANU_START_CFM; extend the guard
-             * window so the upper layer sees all of them before scan_done. */
-            vsf_callback_timer_remove(&priv->scan_finish_timer);
-            vsf_callback_timer_add_ms(&priv->scan_finish_timer, 500);
+             * window so the upper layer sees all of them before scan_done.
+             * HARD CAP on the total number of extensions: with beacon-heavy
+             * channels the results arrive every <500ms and a plain re-arm
+             * extends forever, hanging the shell in wifi_scan(2026-11-21).
+             * scan_finish_retries is shared with the cb's lost-IND budget;
+             * >=30 extensions (~15s of guard) forces the finish. */
+            if (priv->scan_finish_retries >= 30) {
+                vsf_wifi_aic8800d_trace_flow("aic8800d: scan guard hard cap, forcing finish"
+                        VSF_TRACE_CFG_LINEEND);
+            } else {
+                priv->scan_finish_retries++;
+                vsf_callback_timer_remove(&priv->scan_finish_timer);
+                vsf_callback_timer_add_ms(&priv->scan_finish_timer, 500);
+            }
         }
         priv->scan_results_received++;
 
@@ -360,7 +343,7 @@ static void __aic8800d_handle_e2a(vsf_wifi_t *wifi,
             ie += 2 + l;
         }
 
-        vsf_wifi_aic8800d_trace_info(
+        vsf_wifi_aic8800d_trace_flow(
                 "aic8800d: scan bssid=%02X:%02X:%02X:%02X:%02X:%02X "
                 "ssid=%.*s ch=%u rssi=%d caps=0x%04X wmm=%u ht40=%u%s rsn_cap=0x%04X"
                 VSF_TRACE_CFG_LINEEND,
@@ -386,7 +369,7 @@ static void __aic8800d_handle_e2a(vsf_wifi_t *wifi,
     case AIC8800D_SCANU_START_CFM: {
         struct aic8800d_scanu_start_cfm *cfm =
                 (struct aic8800d_scanu_start_cfm *)msg->param;
-        vsf_wifi_aic8800d_trace_info("aic8800d: scanu_start_cfm vif=%u status=%u result_cnt=%u"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: scanu_start_cfm vif=%u status=%u result_cnt=%u"
                 VSF_TRACE_CFG_LINEEND,
                 cfm->vif_idx, cfm->status, cfm->result_cnt);
         if (priv->scan_active) {
@@ -421,16 +404,6 @@ static void __aic8800d_on_rx_subpacket(vsf_wifi_t *wifi,
     uint16_t payload_len;
     uint8_t  type;
     (void)priv;
-
-    vsf_wifi_aic8800d_trace_debug("aic8800d: on_rx len=%u hdr=%02X%02X%02X%02X" VSF_TRACE_CFG_LINEEND,
-            (unsigned)len, buf[0], buf[1], buf[2], buf[3]);
-    if (len <= 32) {
-        vsf_wifi_aic8800d_trace_debug("aic8800d: on_rx data=");
-        for (uint16_t i = 0; i < len; i++) {
-            vsf_wifi_aic8800d_trace_debug("%02X", buf[i]);
-        }
-        vsf_wifi_aic8800d_trace_debug(VSF_TRACE_CFG_LINEEND);
-    }
 
     if (len < 4) return;
     payload_len = buf[0] | ((buf[1] & 0x0F) << 8);
@@ -499,10 +472,6 @@ static void __aic8800d_on_rx_subpacket(vsf_wifi_t *wifi,
         uint16_t ethertype = ((uint16_t)llc[6] << 8) | (uint16_t)llc[7];
         uint16_t eth_payload_len = mpdu_len - hdr_len - 8;
 
-        vsf_wifi_aic8800d_trace_debug("aic8800d: rx data fc=%02X%02X hdrlen=%u et=0x%04X state=%u da=%02X:%02X:%02X:%02X:%02X:%02X"
-                VSF_TRACE_CFG_LINEEND, mpdu[0], mpdu[1], hdr_len, ethertype,
-                wifi->mlme_state, da[0], da[1], da[2], da[3], da[4], da[5]);
-
 #if VSF_WIFI_USE_WPA == ENABLED
         if ((ethertype == 0x888E) && (wifi->mlme_state == WIFI_MLME_4WAY)) {
             /* EAPOL frame during the 4-way handshake: hand the EAPOL payload
@@ -514,7 +483,7 @@ static void __aic8800d_on_rx_subpacket(vsf_wifi_t *wifi,
             eth[12] = llc[6];
             eth[13] = llc[7];
             memcpy(eth + 14, llc + 8, eth_payload_len);
-            vsf_wifi_aic8800d_trace_info("aic8800d: EAPOL -> supplicant len=%u state=%u anonce=%02X%02X%02X%02X"
+            vsf_wifi_aic8800d_trace_flow("aic8800d: EAPOL -> supplicant len=%u state=%u anonce=%02X%02X%02X%02X"
                     VSF_TRACE_CFG_LINEEND, eth_payload_len, wifi->mlme_state,
                     eth[14+17], eth[14+18], eth[14+19], eth[14+20]);
             vsf_wifi_eapol_rx(wifi, eth + 14, eth_payload_len);
@@ -555,7 +524,7 @@ static void __aic8800d_on_rx_subpacket(vsf_wifi_t *wifi,
                                     areq.enable  = 1;   /* secured (CCMP) */
                                     areq.vif_idx = priv->vif_idx;
                                     priv->arp_offload_done = true;
-                                    vsf_wifi_aic8800d_trace_info("aic8800d: MM_SET_ARPOFFLOAD_REQ ip=%u.%u.%u.%u"
+                                    vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_ARPOFFLOAD_REQ ip=%u.%u.%u.%u"
                                             VSF_TRACE_CFG_LINEEND,
                                             dhcp[16], dhcp[17], dhcp[18], dhcp[19]);
                                     __aic8800d_send_msg(wifi, AIC8800D_MM_SET_ARPOFFLOAD_REQ,
@@ -620,7 +589,7 @@ static void __aic8800d_on_rx_subpacket(vsf_wifi_t *wifi,
 
     if (type == AIC8800D_USB_TYPE_CFG_PRINT) {
         /* firmware print string */
-        vsf_wifi_aic8800d_trace_info("aic8800d_fw: %.*s" VSF_TRACE_CFG_LINEEND,
+        vsf_wifi_aic8800d_trace_flow("aic8800d_fw: %.*s" VSF_TRACE_CFG_LINEEND,
                 payload_len, (char *)buf + 4);
         return;
     }
@@ -725,12 +694,18 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
 
     switch (priv->init_step) {
     case 0:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_SET_STACK_START_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_STACK_START_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&stack_req, 0, sizeof(stack_req));
         stack_req.is_stack_start = 1;
         stack_req.efuse_valid = 0;
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+        /* DC/D40L: 2.4G only, no CO_BIT(5) vendor page(official sends
+         * (1,0,0,0) and forces is_5g_support false) */
+        stack_req.set_vendor_info = 0;
+#else
         stack_req.set_vendor_info = 0x20; /* CO_BIT(5) */
+#endif
         stack_req.fwtrace_redir = 0;
         priv->init_step++;
         __aic8800d_send_msg(wifi, AIC8800D_MM_SET_STACK_START_REQ,
@@ -740,16 +715,18 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 1:
-        vsf_wifi_aic8800d_trace_info("aic8800d: stack_start_cfm 5g=%u vendor=0x%02X"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: stack_start_cfm 5g=%u vendor=0x%02X"
                 VSF_TRACE_CFG_LINEEND, stack_cfm.is_5g_support, stack_cfm.vendor_info);
 
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_GET_FW_VERSION_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_GET_FW_VERSION_REQ"
                 VSF_TRACE_CFG_LINEEND);
         {
             struct aic8800d_mm_get_fw_version_req fw_req;
             struct aic8800d_mm_get_fw_version_cfm fw_cfm;
             memset(&fw_req, 0, sizeof(fw_req));
             priv->init_step++;
+            extern volatile uint8_t __aic8800d_sdio_event_rx;
+            __aic8800d_sdio_event_rx = 1;
             __aic8800d_send_msg(wifi, AIC8800D_MM_GET_FW_VERSION_REQ,
                     &fw_req, sizeof(fw_req),
                     AIC8800D_MM_GET_FW_VERSION_CFM, &fw_cfm, sizeof(fw_cfm),
@@ -758,7 +735,91 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 2:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_SET_TXPWR_IDX_LVL_REQ"
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+    {   /* DC: the official DC chain sends MM_SET_TXPWR_IDX_LVL_REQ here
+         * (between STACK_START and the gain tables) - the wire capture
+         * (wifi_3b_official_payload3_20261121.log, msg 0x0077) carries a
+         * 69-byte payload replicated VERBATIM below. Note: with the official
+         * build's CONFIG_LOAD_USERCONFIG off, rwnx_send_txpwr_lvl_req sends
+         * UNINITIALIZED STACK as the conf table (the capture even contains
+         * leftover message ids 0x7b/0x7c and PSRAM pointers past byte ~35) -
+         * the die firmware accepted that stream and produced working RF, so
+         * these bytes are the validated baseline, NOT meaningful calibration
+         * data; inventing "cleaner" values would diverge from it. */
+        static const uint8_t __aic8800d_dc_txpwr_lvl_v2[69] = {
+            0x01, 0x12, 0x12, 0x12, 0x12, 0x14, 0x14, 0x14,
+            0x14, 0x12, 0x12, 0x10, 0x10, 0x14, 0x14, 0x14,
+            0x14, 0x12, 0x12, 0x10, 0x10, 0x10, 0x10, 0x14,
+            0x14, 0x14, 0x14, 0x12, 0x12, 0x10, 0x10, 0x10,
+            0x10, 0x0f, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x7b, 0x00, 0x7c, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x0c, 0x3d, 0xe1, 0x40, 0x48, 0x24, 0x23, 0x23,
+            0x22, 0x00, 0x00, 0x00, 0xf4, 0x13, 0xe0, 0x40,
+            0x00, 0x00, 0x00, 0x00, 0xa0,
+        };
+        if (!priv->dc_txpwr_done) {
+            priv->dc_txpwr_done = true;
+            vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_TXPWR_IDX_LVL_REQ"
+                    VSF_TRACE_CFG_LINEEND);
+            __aic8800d_send_msg(wifi, AIC8800D_MM_SET_TXPWR_IDX_LVL_REQ,
+                    __aic8800d_dc_txpwr_lvl_v2,
+                    sizeof(__aic8800d_dc_txpwr_lvl_v2),
+                    AIC8800D_MM_SET_TXPWR_IDX_LVL_CFM, NULL, 0,
+                    __aic8800d_init_done_cb);
+            return;
+        }
+        /* DC: the official set_rf_config_8800dc pushes 4 gain tables before
+         * rf_calib(rf_cfg_idx walks them). txgain tables are H-variant
+         * selected, rxgain tables are shared */
+        struct aic8800d_mm_set_rf_config_req rf_req;
+        static const struct {
+            uint8_t sel; uint8_t ofst;
+            const uint32_t *tbl; const uint32_t *tbl_len;
+            const uint32_t *tbl_h; const uint32_t *tbl_h_len;
+        } rf_cfgs[4] = {
+            { 1,  0, __aic8800d_dc_txgain_24g,     &__aic8800d_dc_txgain_24g_len,
+                   __aic8800d_dc_txgain_24g_h,     &__aic8800d_dc_txgain_24g_h_len },
+            { 1, 16, __aic8800d_dc_txgain_24g_1,   &__aic8800d_dc_txgain_24g_1_len,
+                   __aic8800d_dc_txgain_24g_1_h,   &__aic8800d_dc_txgain_24g_1_h_len },
+            { 0,  0, __aic8800d_dc_rxgain_24g_20m, &__aic8800d_dc_rxgain_24g_20m_len,
+                   NULL, NULL },
+            { 0, 32, __aic8800d_dc_rxgain_24g_40m, &__aic8800d_dc_rxgain_24g_40m_len,
+                   NULL, NULL },
+        };
+        bool is_h = (priv->chip_rev & 0xC0) == 0xC0;
+        if (priv->rf_cfg_idx >= dimof(rf_cfgs)) {
+            priv->rf_cfg_idx = 0;
+            priv->init_step++;
+            __aic8800d_init_done_cb(wifi, VSF_ERR_NONE);
+            return;
+        }
+        memset(&rf_req, 0, sizeof(rf_req));
+        rf_req.table_sel  = rf_cfgs[priv->rf_cfg_idx].sel;
+        rf_req.table_ofst = rf_cfgs[priv->rf_cfg_idx].ofst;
+        rf_req.table_num  = 16;
+        rf_req.deft_page  = 0;
+        {
+            const uint32_t *tbl   = is_h && rf_cfgs[priv->rf_cfg_idx].tbl_h
+                    ? rf_cfgs[priv->rf_cfg_idx].tbl_h
+                    : rf_cfgs[priv->rf_cfg_idx].tbl;
+            uint32_t len = is_h && rf_cfgs[priv->rf_cfg_idx].tbl_h
+                    ? *rf_cfgs[priv->rf_cfg_idx].tbl_h_len
+                    : *rf_cfgs[priv->rf_cfg_idx].tbl_len;
+            memcpy(rf_req.data, tbl, len > sizeof(rf_req.data)
+                    ? sizeof(rf_req.data) : len);
+        }
+        priv->rf_cfg_idx++;
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_RF_CONFIG_REQ"
+                " sel=%u ofst=%u(%u/4)" VSF_TRACE_CFG_LINEEND,
+                rf_req.table_sel, rf_req.table_ofst, priv->rf_cfg_idx);
+        __aic8800d_send_msg(wifi, AIC8800D_MM_SET_RF_CONFIG_REQ,
+                &rf_req, sizeof(rf_req),
+                AIC8800D_MM_SET_RF_CONFIG_CFM, NULL, 0,
+                __aic8800d_init_done_cb);
+        return;
+    }
+#else
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_TXPWR_IDX_LVL_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&txpwr_req, 0, sizeof(txpwr_req));
         txpwr_req.u.txpwr_lvl_v3 = __aic8800d_txpwr_lvl_v3_default;
@@ -768,9 +829,10 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
                 AIC8800D_MM_SET_TXPWR_IDX_LVL_CFM, NULL, 0,
                 __aic8800d_init_done_cb);
         break;
+#endif
 
     case 3:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_SET_RF_CALIB_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_RF_CALIB_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&rf_calib_req, 0, sizeof(rf_calib_req));
         rf_calib_req.cal_cfg_24g = 0x0f8f;
@@ -787,7 +849,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 4:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_GET_MAC_ADDR_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_GET_MAC_ADDR_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&mac_req, 0, sizeof(mac_req));
         priv->init_step++;
@@ -801,12 +863,12 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         memcpy(priv->mac_addr, mac_cfm.mac_addr, 6);
         priv->mac_addr_valid = true;
         memcpy(wifi->mac, mac_cfm.mac_addr, 6);
-        vsf_wifi_aic8800d_trace_info("aic8800d: MAC="
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MAC="
                 "%02X:%02X:%02X:%02X:%02X:%02X" VSF_TRACE_CFG_LINEEND,
                 mac_cfm.mac_addr[0], mac_cfm.mac_addr[1], mac_cfm.mac_addr[2],
                 mac_cfm.mac_addr[3], mac_cfm.mac_addr[4], mac_cfm.mac_addr[5]);
 
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_RESET_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_RESET_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&reset_req, 0, sizeof(reset_req));
         priv->init_step++;
@@ -817,7 +879,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 6:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_VERSION_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_VERSION_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&version_req, 0, sizeof(version_req));
         priv->init_step++;
@@ -828,9 +890,9 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 7:
-        vsf_wifi_aic8800d_trace_info("aic8800d: FW version=0x%08X"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: FW version=0x%08X"
                 VSF_TRACE_CFG_LINEEND, version_cfm.version_lmac);
-        vsf_wifi_aic8800d_trace_info("aic8800d: ME_CONFIG_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: ME_CONFIG_REQ"
                 VSF_TRACE_CFG_LINEEND);
         {
             /* ME_CONFIG copied byte-for-byte (including the 112-byte length)
@@ -863,7 +925,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 8:
-        vsf_wifi_aic8800d_trace_info("aic8800d: ME_CHAN_CONFIG_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: ME_CHAN_CONFIG_REQ"
                 VSF_TRACE_CFG_LINEEND);
         {
             struct aic8800d_me_chan_config_req req;
@@ -909,7 +971,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         /* Linux sends MM_SET_COEX_REQ (bt_on=1, enable_nullcts=1) before
          * MM_START_REQ; without it the firmware's BT/WiFi coexistence logic
          * can suppress the WiFi data path. */
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_SET_COEX_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_SET_COEX_REQ"
                 VSF_TRACE_CFG_LINEEND);
         {
             struct aic8800d_mm_set_coex_req coex_req;
@@ -929,7 +991,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
          * ME_CHAN_CONFIG_REQ have been programmed at probe time. Keep the same
          * order: starting the MAC before the channel table is configured makes
          * the firmware reject SM_CONNECT_REQ with CO_BAD_PARAM. */
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_START_REQ"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_START_REQ"
                 VSF_TRACE_CFG_LINEEND);
         {
             struct aic8800d_mm_start_req start_req;
@@ -945,7 +1007,25 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
 
     case 11:
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_ADD_IF_REQ"
+        if (0 == (priv->mac_addr[0] | priv->mac_addr[1] | priv->mac_addr[2]
+                  | priv->mac_addr[3] | priv->mac_addr[4]
+                  | priv->mac_addr[5])) {
+            /* A zero MAC cannot be used for VIF registration or DHCP.
+             * Generate a deterministic locally-administered MAC from the
+             * die's identity word. */
+            priv->mac_addr[0] = 0x02;   /* locally administered */
+            priv->mac_addr[1] = 0xD1;
+            priv->mac_addr[2] = 0x26;
+            priv->mac_addr[3] = (uint8_t)(priv->chip_id_word >> 16);
+            priv->mac_addr[4] = (uint8_t)(priv->chip_id_word >> 8);
+            priv->mac_addr[5] = (uint8_t)priv->chip_id_word;
+            memcpy(priv->wifi->mac, priv->mac_addr, 6);
+            vsf_wifi_aic8800d_trace_flow("aic8800d: MAC fallback (chipid)="
+                    "%02X:%02X:%02X:%02X:%02X:%02X" VSF_TRACE_CFG_LINEEND,
+                    priv->mac_addr[0], priv->mac_addr[1], priv->mac_addr[2],
+                    priv->mac_addr[3], priv->mac_addr[4], priv->mac_addr[5]);
+        }
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_ADD_IF_REQ"
                 VSF_TRACE_CFG_LINEEND);
         memset(&add_if_req, 0, sizeof(add_if_req));
         memcpy(&add_if_req.addr, priv->mac_addr, 6);
@@ -959,7 +1039,7 @@ static void __aic8800d_init_step(vsf_wifi_t *wifi, vsf_err_t err)
 
     case 12:
         priv->vif_idx = add_if_cfm.inst_nbr;
-        vsf_wifi_aic8800d_trace_info("aic8800d: vif_idx=%u status=%u"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: vif_idx=%u status=%u"
                 VSF_TRACE_CFG_LINEEND, add_if_cfm.inst_nbr, add_if_cfm.status);
 
         /* Linux probe does NOT send MM_SET_FILTER_REQ (firmware default RX
@@ -994,6 +1074,9 @@ static void __aic8800d_fw_done(vsf_wifi_t *wifi, vsf_err_t err)
     vsf_wifi_done_t done = priv->fw_done;
 
     priv->fw_done = NULL;
+    /* a pending PWRON settle must not resume a finished chain */
+    vsf_callback_timer_remove(&priv->patch_settle_timer);
+    priv->patch_settle_resume = NULL;
     /* fw_buf points to embedded const array; do not free. */
     priv->fw_buf = NULL;
     priv->fw_size   = 0;
@@ -1005,11 +1088,26 @@ static void __aic8800d_fw_done(vsf_wifi_t *wifi, vsf_err_t err)
     } else {
         vsf_wifi_aic8800d_trace_info("aic8800d: firmware load completed"
                 VSF_TRACE_CFG_LINEEND);
+        /* fw is up: its flow-control credit service starts serving now */
+        vsf_wifi_aic8800d_sdio_set_fw_running(true);
     }
 
     if (done != NULL) {
         done(wifi, err);
     }
+}
+
+/* D80-breed download chain(variant selection, runtime patch config, boot
+ * patch table, main image upload, D80 system config). Not compiled in the
+ * DC breed - the DC machine below reuses the fw_* fields only. */
+#if VSF_WIFI_AIC8800D_PROTO_DC != ENABLED
+
+/* download-failure hook the shared SDIO transport calls(poll exhaustion, TX
+ * errors): the DC breed defines it below, the D80 breed maps it onto
+ * fw_done like every other chain abort */
+void vsf_wifi_aic8800d_dl_fail(vsf_wifi_t *wifi)
+{
+    __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
 }
 
 static void __aic8800d_fw_step(vsf_wifi_t *wifi, vsf_err_t err);
@@ -1052,7 +1150,7 @@ static void __aic8800d_patch_config_step(vsf_wifi_t *wifi, vsf_err_t err)
 
     switch (priv->patch_step) {
     case 0:
-        vsf_wifi_aic8800d_trace_info("aic8800d: patch config start"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: patch config start"
                 VSF_TRACE_CFG_LINEEND);
         rd_req.mem_addr = AIC8800D_FW_LOAD_ADDR + 0x0198;
         priv->patch_step = 1;
@@ -1247,7 +1345,7 @@ static void __aic8800d_patch_config_step(vsf_wifi_t *wifi, vsf_err_t err)
     }
 
     case 15:
-        vsf_wifi_aic8800d_trace_info("aic8800d: patch config done"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: patch config done"
                 VSF_TRACE_CFG_LINEEND);
         /* Proceed to RF config, then start app */
         priv->rf_cfg_idx = 0;
@@ -1285,7 +1383,7 @@ static void __aic8800d_rf_config_step(vsf_wifi_t *wifi, vsf_err_t err)
     }
 
     if (priv->rf_cfg_idx >= AIC8800D_RF_CFG_COUNT) {
-        vsf_wifi_aic8800d_trace_info("aic8800d: rf config done"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: rf config done"
                 VSF_TRACE_CFG_LINEEND);
         memset(&start_req, 0, sizeof(start_req));
         start_req.boot_addr = AIC8800D_FW_LOAD_ADDR;
@@ -1313,6 +1411,9 @@ static void __aic8800d_rf_config_step(vsf_wifi_t *wifi, vsf_err_t err)
             AIC8800D_DBG_MEM_MASK_WRITE_CFM, NULL, 0,
             __aic8800d_rf_config_next);
 }
+#endif      /* !PROTO_DC(D80 download chain, part 1 - family-neutral helpers
+             * below serve both breeds: the DC bt phase(100-106) parses the
+             * bt patch table too) */
 
 static uint32_t __aic8800d_get_le32(const uint8_t *p)
 {
@@ -1320,18 +1421,153 @@ static uint32_t __aic8800d_get_le32(const uint8_t *p)
             | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-/* Select the firmware bundle for the attached chip and log it.  Only the
- * AIC8800D80 (chip_rev U02/U03) variant used by the current Mercury/TP-Link
- * dongle is supported so far; its aic_load_fw uploads just the patch table
- * and the main image (no adid/patch/ext files).  Key further variants on
- * chip_rev / chip_sub_rev / USB VID:PID here when adding more AIC8800D
- * series chips — always verify the image matches the chip, otherwise the
- * download stalls or the firmware misbehaves (e.g. no data forwarding). */
-static void __aic8800d_fw_select_variant(aic8800d_priv_t *priv)
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+/* Parse the AICBT_PT_INF record(type 0) of the patch table for the boot
+ * image upload addresses, replicating aicbt_patch_info_unpack() semantics:
+ * the record data is u32 pairs {adid_addrinf, addr_adid, patch_addrinf,
+ * addr_patch, reset_addr, reset_val, adid_flag_addr, adid_flag,
+ * ext_patch_nb_addr, ext_patch_nb, [ext (id, addr) pairs...]}. ext ids are
+ * ignored(SDK uploads the same EXT image to every ext address). */
+static bool __aic8800d_bt_inf_parse(const uint8_t *table, uint32_t size,
+        uint32_t *addr_adid, uint32_t *addr_patch, uint32_t *addr_ext,
+        uint32_t *ext_nb)
+{
+    uint32_t offset = 16;       /* AICBT_PT_TAG */
+
+    if ((size < 16) || memcmp(table, "AICBT_PT_TAG", 12)) {
+        return false;
+    }
+    while (offset + 24 <= size) {
+        uint32_t type = __aic8800d_get_le32(table + offset + 16);
+        uint32_t len  = __aic8800d_get_le32(table + offset + 20);
+        const uint8_t *data = table + offset + 24;
+
+        offset += 24;
+        if (type >= 1000 || len == 0) {
+            continue;
+        }
+        if (offset + len * 8 > size) {
+            return false;
+        }
+        if (0 == type) {        /* AICBT_PT_INF */
+            if (len < 4) {
+                return false;
+            }
+            *addr_adid  = __aic8800d_get_le32(data + 1 * 4);
+            *addr_patch = __aic8800d_get_le32(data + 3 * 4);
+            *ext_nb     = len > 5 ? __aic8800d_get_le32(data + 9 * 4) : 0;
+            *addr_ext   = *ext_nb > 0 ? __aic8800d_get_le32(data + 11 * 4) : 0;
+            return true;
+        }
+        offset += len * 8;
+    }
+    return false;
+}
+#endif
+
+/* Select the firmware bundle for the attached chip and log it.
+ * The default bundle is the AIC8800D80 U02 USB-transport image(the Mercury/
+ * TP-Link dongle baseline); SDIO-attached dies(D126 in-package AIC8800D40L
+ * among them) take the SDIO build embedded in
+ * vsf_wifi_aic8800d_firmware_sdio.c, with the h_u02 image for chip_sub_rev 2
+ * chosen at runtime. Key further variants on chip_rev / chip_sub_rev / USB
+ * VID:PID here when adding more AIC8800D series chips - always verify the
+ * image matches the chip, otherwise the download stalls or the firmware
+ * misbehaves (e.g. no data forwarding). */
+#if VSF_WIFI_AIC8800D_USE_SDIO_FW == ENABLED
+extern const uint8_t __aic8800d_sdio_fw_u02[];
+extern const uint32_t __aic8800d_sdio_fw_u02_size;
+#if VSF_WIFI_AIC8800D_SDIO_FW_H_U02 == ENABLED
+extern const uint8_t __aic8800d_sdio_fw_h_u02[];
+extern const uint32_t __aic8800d_sdio_fw_h_u02_size;
+#endif
+extern const uint8_t __aic8800d_sdio_adid[];
+extern const uint32_t __aic8800d_sdio_adid_size;
+extern const uint8_t __aic8800d_sdio_patch[];
+extern const uint32_t __aic8800d_sdio_patch_size;
+extern const uint8_t __aic8800d_sdio_patch_ext0[];
+extern const uint32_t __aic8800d_sdio_patch_ext0_size;
+extern const uint8_t __aic8800d_sdio_patch_table[];
+extern const uint32_t __aic8800d_sdio_patch_table_size;
+#endif
+
+static vsf_err_t __aic8800d_fw_select_variant(aic8800d_priv_t *priv)
 {
     aic8800d_fw_variant_t *v = &priv->fw_variant;
     memset(v, 0, sizeof(*v));
 
+#if VSF_WIFI_AIC8800D_USE_SDIO_FW == ENABLED
+    if ((priv->bus_ops != NULL) && priv->bus_ops->is_sdio) {
+        /* chip_sub_rev: 1 -> u02, 2 -> h_u02(SDK aic_fw.c:331-346). The
+         * sub-rev is not latched from the die yet(only chip_rev is), so the
+         * u02 image runs by default - a bring-up item, see
+         * ref/wifi_bt.md section 7 item 1. */
+        const uint8_t *fw = __aic8800d_sdio_fw_u02;
+        uint32_t fw_size = __aic8800d_sdio_fw_u02_size;
+        const char *name = "aic8800d80-sdio-u02";
+        if (priv->chip_rev == 0xFE) {          /* placeholder for sub_rev 2 */
+#if VSF_WIFI_AIC8800D_SDIO_FW_H_U02 == ENABLED
+            fw = __aic8800d_sdio_fw_h_u02;
+            fw_size = __aic8800d_sdio_fw_h_u02_size;
+            name = "aic8800d80-sdio-h_u02";
+#else
+            /* the h_u02 image is not embedded(VSF_WIFI_AIC8800D_SDIO_FW_H_U02
+             * DISABLED): fail the download chain loudly rather than feed the
+             * die the wrong-variant image(ref/plan/wifi.md 2 P5) */
+            vsf_wifi_aic8800d_trace_error("aic8800d: die asks for h_u02 but"
+                    " VSF_WIFI_AIC8800D_SDIO_FW_H_U02 is DISABLED"
+                    VSF_TRACE_CFG_LINEEND);
+            return VSF_ERR_NOT_SUPPORT;
+#endif
+        }
+
+        v->name        = name;
+        v->img[AIC8800D_FW_IMG_MAIN].addr = AIC8800D_FW_LOAD_ADDR;
+        v->img[AIC8800D_FW_IMG_MAIN].data = fw;
+        v->img[AIC8800D_FW_IMG_MAIN].size = fw_size;
+        v->patch_table      = __aic8800d_sdio_patch_table;
+        v->patch_table_size = __aic8800d_sdio_patch_table_size;
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+        /* BT boot chain(SDK aicbt_init -> aicbt_patch_trap_data_load): the
+         * adid and boot-patch images are uploaded to the AICBT_PT_INF record
+         * addresses BEFORE the patch-table direct writes, both through the
+         * existing DBG_MEM(BLOCK_)WRITE chain below. This table build has
+         * ext_patch_nb == 0, so the ext slot stays empty(ext0/ext1 unused:
+         * the SDK FW_PATCH_8800D80_U02_EXT1 record has no consumer either). */
+        {
+            uint32_t addr_adid = 0, addr_patch = 0, addr_ext = 0, ext_nb = 0;
+            if (__aic8800d_bt_inf_parse(v->patch_table, v->patch_table_size,
+                    &addr_adid, &addr_patch, &addr_ext, &ext_nb)) {
+                v->img[AIC8800D_FW_IMG_ADID].addr  = addr_adid;
+                v->img[AIC8800D_FW_IMG_ADID].data  = (const uint8_t *)__aic8800d_sdio_adid;
+                v->img[AIC8800D_FW_IMG_ADID].size  = __aic8800d_sdio_adid_size;
+                v->img[AIC8800D_FW_IMG_PATCH].addr = addr_patch;
+                v->img[AIC8800D_FW_IMG_PATCH].data = (const uint8_t *)__aic8800d_sdio_patch;
+                v->img[AIC8800D_FW_IMG_PATCH].size = __aic8800d_sdio_patch_size;
+                if (ext_nb > 0) {
+                    v->img[AIC8800D_FW_IMG_EXT].addr = addr_ext;
+                    v->img[AIC8800D_FW_IMG_EXT].data = (const uint8_t *)__aic8800d_sdio_patch_ext0;
+                    v->img[AIC8800D_FW_IMG_EXT].size = __aic8800d_sdio_patch_ext0_size;
+                }
+                vsf_wifi_aic8800d_trace_debug("aic8800d: bt boot chain adid@0x%08X patch@0x%08X ext=%u"
+                        VSF_TRACE_CFG_LINEEND, addr_adid, addr_patch, (unsigned int)ext_nb);
+            } else {
+                vsf_wifi_aic8800d_trace_error("aic8800d: no AICBT_PT_INF record, bt boot chain skipped"
+                        VSF_TRACE_CFG_LINEEND);
+            }
+        }
+#else
+        (void)__aic8800d_sdio_adid; (void)__aic8800d_sdio_patch; (void)__aic8800d_sdio_patch_ext0;
+#endif
+
+        vsf_wifi_aic8800d_trace_flow("aic8800d: fw variant=%s chip_rev=0x%02X size=%u"
+                VSF_TRACE_CFG_LINEEND, v->name, priv->chip_rev,
+                v->img[AIC8800D_FW_IMG_MAIN].size);
+        return VSF_ERR_NONE;
+    }
+#endif
+
+#if VSF_WIFI_AIC8800D_USE_USB_FW == ENABLED
     v->name        = "aic8800d80-u02";
     v->img[AIC8800D_FW_IMG_MAIN].addr = AIC8800D_FW_LOAD_ADDR;
     v->img[AIC8800D_FW_IMG_MAIN].data = __aic8800d_firmware_data;
@@ -1339,9 +1575,17 @@ static void __aic8800d_fw_select_variant(aic8800d_priv_t *priv)
     v->patch_table      = __aic8800d_patch_table_data;
     v->patch_table_size = __aic8800d_patch_table_size;
 
-    vsf_wifi_aic8800d_trace_info("aic8800d: fw variant=%s chip_rev=0x%02X size=%u"
+    vsf_wifi_aic8800d_trace_flow("aic8800d: fw variant=%s chip_rev=0x%02X size=%u"
             VSF_TRACE_CFG_LINEEND, v->name, priv->chip_rev,
             v->img[AIC8800D_FW_IMG_MAIN].size);
+    return VSF_ERR_NONE;
+#else
+    /* non-SDIO attach with the USB bundle compiled out: no image to serve */
+    vsf_wifi_aic8800d_trace_error("aic8800d: USB bundle not embedded"
+                    " (VSF_WIFI_AIC8800D_USE_USB_FW DISABLED)"
+                    VSF_TRACE_CFG_LINEEND);
+    return VSF_ERR_NOT_SUPPORT;
+#endif
 }
 
 static void __aic8800d_fw_set_image(aic8800d_priv_t *priv, uint8_t idx)
@@ -1357,6 +1601,7 @@ static void __aic8800d_fw_set_image(aic8800d_priv_t *priv, uint8_t idx)
  * [name 16B][type u32][len u32][len * (addr,value) pairs], skip type 0x06
  * (version string) and type >= 1000 / len == 0; fill BTMODE host fields. */
 #define AIC8800D_PT_REC_BTMODE    3
+#define AIC8800D_PT_REC_PWRON     4
 #define AIC8800D_PT_REC_VER_INFO  6
 static vsf_err_t __aic8800d_patch_table_parse(aic8800d_priv_t *priv)
 {
@@ -1364,10 +1609,12 @@ static vsf_err_t __aic8800d_patch_table_parse(aic8800d_priv_t *priv)
     uint32_t size      = priv->fw_variant.patch_table_size;
     uint32_t offset    = 16; /* AICBT_PT_TAG */
     uint16_t count     = 0;
+    bool is_sdio       = (priv->bus_ops != NULL) && priv->bus_ops->is_sdio;
 
     if (size < 16 || memcmp(p, "AICBT_PT_TAG", 12)) {
         return VSF_ERR_FAIL;
     }
+    priv->patch_tbl_delay_idx = 0xFFFF;
     while (offset + 24 <= size && count < dimof(priv->patch_tbl_pairs)) {
         uint32_t type, len, i;
         offset += 16; /* name */
@@ -1389,14 +1636,49 @@ static vsf_err_t __aic8800d_patch_table_parse(aic8800d_priv_t *priv)
             uint32_t val  = __aic8800d_get_le32(p + offset + i * 8 + 4);
             if (type == AIC8800D_PT_REC_BTMODE) {
                 /* aicbt_patch_table_load() fills host-side fields (pairs 0-8
-                 * only; later pairs keep the values from the file) */
-                switch (i) {
-                case 0:  val = 1;          break; /* hwinfo < 0 */
-                case 1:  val = 0xFFFFFFFF; break; /* hwinfo */
-                case 2:  val = 0;          break; /* cpmode = WORK */
-                case 3: case 4: case 5: case 6: case 7: case 8:
-                         val = 0;          break; /* btmode..txpwr: none for D81 */
-                default: break;                   /* keep file value */
+                 * only; later pairs keep the values from the file). USB
+                 * bundle(D81): zeros, no bt fields. SDIO bundle(D80/D40L):
+                 * the aicbt_info_880080 profile - EXCEPT flow control: the
+                 * SDK default is ENABLE, but the D126 16550 driver has no
+                 * RTS/CTS mode and an FC-enabled die waiting for host CTS
+                 * would stall, so it is stamped DISABLE(deviation from the
+                 * SDK default, see ref/plan/bt_hci.md). */
+                if (is_sdio) {
+                    switch (i) {
+                    case 0:  val = 1;          break; /* hwinfo < 0 */
+                    case 1:  val = 0xFFFFFFFF; break; /* hwinfo = -1 */
+                    case 2:  val = 0;          break; /* cpmode: 0 on non-DC */
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+                    /* luban DC profile(aicbt_info_8800dc): BT_WIFI_COMBO */
+                    case 3:  val = 1;          break; /* btmode = COMBO */
+#else
+                    case 3:  val = 2;          break; /* btmode = BT_ONLY */
+#endif
+                    case 4:  val = 2;          break; /* btport = UART */
+                    case 5:  val = 1500000;    break; /* uart_baud = 1.5M */
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+                    /* luban DC stamps ENABLE and runs its NimBLE H4 transport
+                     * with CTSRTS+auto-flow(ble_hci_rtthread_uart.c:473) - the
+                     * old DISABLE deviation left the die TX-gated on our RTS
+                     * (measured 2026-12-02: hci silence). the d126 uart driver
+                     * now asserts RTS on enable */
+                    case 6:  val = 1;          break; /* flowctrl ENABLE(luban) */
+#else
+                    case 6:  val = 0;          break; /* flowctrl DISABLE(deviation) */
+#endif
+                    case 7:  val = 0;          break; /* lpm */
+                    case 8:  val = 0x00006f2f; break; /* txpwr */
+                    default: break;                   /* keep file value */
+                    }
+                } else {
+                    switch (i) {
+                    case 0:  val = 1;          break; /* hwinfo < 0 */
+                    case 1:  val = 0xFFFFFFFF; break; /* hwinfo */
+                    case 2:  val = 0;          break; /* cpmode = WORK */
+                    case 3: case 4: case 5: case 6: case 7: case 8:
+                             val = 0;          break; /* btmode..txpwr: none for D81 */
+                    default: break;                   /* keep file value */
+                    }
                 }
             }
             priv->patch_tbl_pairs[count][0] = addr;
@@ -1404,11 +1686,66 @@ static vsf_err_t __aic8800d_patch_table_parse(aic8800d_priv_t *priv)
             count++;
         }
         offset += len * 8;
+        if (type == AIC8800D_PT_REC_PWRON) {
+            /* SDK settles 500us after each PWRON record's writes */
+            priv->patch_tbl_delay_idx = count;
+        }
     }
     priv->patch_tbl_count = count;
     priv->patch_tbl_idx   = 0;
     return VSF_ERR_NONE;
 }
+
+/* PWRON settle(SDK aicbt: 500us after the record's writes). Realized as a
+ * callback timer instead of a spin, so the kernel stays free during the
+ * window: 1ms >= the SDK's 500us and matches the length of the spin it
+ * replaces(the D126 CORET systimer runs at 4MHz, so ms granularity is
+ * exact). */
+static void __aic8800d_patch_settle_cb(vsf_callback_timer_t *timer)
+{
+    aic8800d_priv_t *priv = vsf_container_of(timer, aic8800d_priv_t,
+            patch_settle_timer);
+    vsf_wifi_done_t resume = priv->patch_settle_resume;
+
+    priv->patch_settle_resume = NULL;
+    if (resume != NULL) {
+        resume(priv->wifi, VSF_ERR_NONE);
+    }
+}
+
+/* Defer the walker to resume() until the settle window elapsed. The marker
+ * patch_tbl_delay_idx is consumed here, so the resumed walker does not
+ * re-enter the settle. */
+static void __aic8800d_patch_settle(aic8800d_priv_t *priv,
+        vsf_wifi_done_t resume)
+{
+    priv->patch_tbl_delay_idx = 0xFFFF;
+    priv->patch_settle_resume = resume;
+    if (VSF_ERR_NONE != vsf_callback_timer_add_ms(&priv->patch_settle_timer, 1)) {
+        /* the walker is strictly sequential, so a busy timer cannot happen
+         * unless something else armed it: fail explicitly, never spin */
+        priv->patch_settle_resume = NULL;
+        vsf_wifi_aic8800d_trace_error("aic8800d: patch settle timer busy"
+                VSF_TRACE_CFG_LINEEND);
+        __aic8800d_fw_done(priv->wifi, VSF_ERR_FAIL);
+    }
+}
+
+/* Arm the settle timer for a download chain. MUST run before the chain
+ * starts: the patch table walk lives in __aic8800d_firmware_load, which
+ * runs BEFORE __aic8800d_init, and the kernel silently skips a NULL
+ * on_timer(vsf_eda.c:1113) - a walker armed with no callback just stalls
+ * forever with no error line. */
+static void __aic8800d_patch_settle_init(aic8800d_priv_t *priv)
+{
+    vsf_callback_timer_remove(&priv->patch_settle_timer);
+    vsf_callback_timer_init(&priv->patch_settle_timer);
+    priv->patch_settle_timer.on_timer = __aic8800d_patch_settle_cb;
+    priv->patch_settle_resume = NULL;
+}
+
+#if VSF_WIFI_AIC8800D_PROTO_DC != ENABLED
+/* D80-breed download chain resumes(patch table walk + fw upload ladder) */
 
 static void __aic8800d_patch_table_step(vsf_wifi_t *wifi, vsf_err_t err);
 
@@ -1440,7 +1777,7 @@ static void __aic8800d_patch_table_step(vsf_wifi_t *wifi, vsf_err_t err)
             __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
             return;
         }
-        vsf_wifi_aic8800d_trace_info("aic8800d: patch table writes=%u"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: patch table writes=%u"
                 VSF_TRACE_CFG_LINEEND, priv->patch_tbl_count);
     }
 
@@ -1449,6 +1786,13 @@ static void __aic8800d_patch_table_step(vsf_wifi_t *wifi, vsf_err_t err)
         priv->fw_img_idx = 3;
         __aic8800d_fw_set_image(priv, 3);
         __aic8800d_fw_step(wifi, VSF_ERR_NONE);
+        return;
+    }
+
+    /* SDK aicbt: 500us settle after the PWRON record's writes: deferred
+     * with a callback timer instead of spinning the CPU. */
+    if (priv->patch_tbl_idx == priv->patch_tbl_delay_idx) {
+        __aic8800d_patch_settle(priv, __aic8800d_patch_table_step);
         return;
     }
 
@@ -1524,7 +1868,626 @@ static void __aic8800d_fw_step(vsf_wifi_t *wifi, vsf_err_t err)
         __aic8800d_fw_done(wifi, send_err);
     }
 }
+#endif      /* !PROTO_DC(D80 download chain, first half) */
 
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+/* ---------------------------------------------------------------------------
+ * DC protocol family(D126 in-package die, official PRODUCT_ID_AIC8800DC).
+ * Mirrors luban-lite v1.3.3 rwnx_fdrv_init for the DC/DW branch:
+ * system_config_8800dc -> rwnx_plat_patch_load(patch@0x180000 +
+ * misc_ram) -> aicwf_patch_config_8800dc(wifisetting/ldpc/agc/txgain/
+ * patch table) -> start_from_bootrom_8800dc(start_app DUMMY) ->
+ * sdio_release_func2. The shared init chain then takes over(stack_start
+ * without the 5G bit, rf-config gain tables, rf_calib). Map documented in
+ * ref/plan/wifi.md 4.4. The D80 chain is not compiled in this breed, so
+ * the fw_* download fields are reused for the block uploads.
+ * ------------------------------------------------------------------------ */
+#define AIC8800D_DC_ROM_PATCH_ADDR       0x00180000
+#define AIC8800D_DC_RAM_FMAC_ADDR        0x00120000
+#define AIC8800D_DC_CFG_BASE             0x10164
+#define AIC8800D_DC_START_APP_DUMMY      5
+
+/* aicwf_compat_8800dc.c syscfg_tbl_8800dc */
+static const uint32_t __aic8800d_dc_syscfg[][2] = {
+    {0x40500010, 0x00000004},
+    {0x40500010, 0x00000006},          /* 160m clk */
+};
+/* syscfg_tbl_8800dc_sdio_u02(chip_mcu_id == 0 only) */
+static const uint32_t __aic8800d_dc_syscfg_sdio_u02[][2] = {
+    {0x40030000, 0x00036DA4},          /* loop forever after assert_err */
+    {0x0011E800, 0xE7FE4070},
+    {0x40030084, 0x0011E800},
+    {0x40030080, 0x00000001},
+    {0x4010001C, 0x00000000},
+};
+/* syscfg_tbl_masked_8800dc, VRF_DCDC rows(walker stops on the zero row,
+ * exactly like the official loop) */
+static const uint32_t __aic8800d_dc_syscfg_masked[][3] = {
+    {0x7000216C, (0x3 << 2), (0x1 << 2)},
+    {0x700021BC, (0x3 << 2), (0x1 << 2)},
+    {0x70002118, ((0x7 << 4) | (0x1 << 7)), ((0x2 << 4) | (0x1 << 7))},
+    {0x70002104, ((0x3F << 0) | (0x1 << 6)), ((0x2 << 0) | (0x1 << 6))},
+    {0x7000210C, ((0x3F << 0) | (0x1 << 6)), ((0x2 << 0) | (0x1 << 6))},
+    {0x70002170, (0xF << 0), (0x1 << 0)},
+    {0x70002190, (0x3F << 0), (24 << 0)},
+    {0x700021CC, ((0x7 << 4) | (0x1 << 7)), ((0x0 << 4) | (0x0 << 7))},
+    {0x700010A0, (0x1 << 11), (0x1 << 11)},
+    {0x70001034, ((0x1 << 20) | (0x7 << 26)), ((0x0 << 20) | (0x2 << 26))},
+    {0x70001038, (0x1 << 8), (0x1 << 8)},
+    {0x70001094, (0x3 << 2), (0x0 << 2)},
+    {0x700021D0, ((0x1 << 5) | (0x1 << 6)), ((0x1 << 5) | (0x1 << 6))},
+    {0x70001000, ((0x1 << 0) | (0x1 << 20) | (0x1 << 22)),
+                 ((0x1 << 0) | (0x1 << 20) | (0x0 << 22))},
+    {0x70001028, (0xf << 2), (0x1 << 2)},
+    {0x00000000, 0x00000000, 0x00000000},
+};
+/* syscfg_tbl_masked_8800dc_h(chip_id & 0xC0 == 0xC0) */
+static const uint32_t __aic8800d_dc_syscfg_masked_h[][3] = {
+    {0x7000216C, ((0x3 << 2) | (0x3 << 4)), ((0x2 << 2) | (0x2 << 4))},
+    {0x70002138, (0xFF << 0), (0xFF << 0)},
+    {0x7000213C, (0xFF << 0), (0xFF << 0)},
+    {0x70002144, (0xFF << 0), (0xFF << 0)},
+    {0x700021BC, (0x3 << 2), (0x1 << 2)},
+    {0x70002118, ((0x7 << 4) | (0x1 << 7)), ((0x2 << 4) | (0x1 << 7))},
+    {0x70002104, ((0x3F << 0) | (0x1 << 6)), ((0x2 << 0) | (0x1 << 6))},
+    {0x7000210C, ((0x3F << 0) | (0x1 << 6)), ((0x2 << 0) | (0x1 << 6))},
+    {0x70002170, (0xF << 0), (0x1 << 0)},
+    {0x70002190, (0x3F << 0), (24 << 0)},
+    {0x700021CC, ((0x7 << 4) | (0x1 << 7)), ((0x0 << 4) | (0x0 << 7))},
+    {0x700010A0, (0x1 << 11), (0x1 << 11)},
+    {0x70001038, (0x1 << 8), (0x1 << 8)},
+    {0x70001094, (0x3 << 2), (0x0 << 2)},
+    {0x700021D0, ((0x1 << 5) | (0x1 << 6)), ((0x1 << 5) | (0x1 << 6))},
+    {0x70001000, ((0x1 << 0) | (0x1 << 20) | (0x1 << 22)),
+                 ((0x1 << 0) | (0x1 << 20) | (0x0 << 22))},
+    {0x70001028, (0xf << 2), (0x1 << 2)},
+    {0x00000000, 0x00000000, 0x00000000},
+};
+/* patch_tbl_wifisetting_8800dc_u02(no bus-pwrctrl build). the 0x0124 row
+ * also flips the die's SDIO routing - the transport RX moves to func1
+ * right after this write(official func_flag_rx=false) */
+static const uint32_t __aic8800d_dc_wifisetting[][2] = {
+    {0x0124, 0x01001E01},
+};
+
+static void __aic8800d_dc_step(vsf_wifi_t *wifi, vsf_err_t err);
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+static void __aic8800d_dc_bt_tbl_step(vsf_wifi_t *wifi, vsf_err_t err);
+static bool __aic8800d_bt_inf_parse(const uint8_t *table, uint32_t size,
+        uint32_t *addr_adid, uint32_t *addr_patch, uint32_t *addr_ext,
+        uint32_t *ext_nb);
+#endif
+static vsf_err_t __aic8800d_patch_table_parse(aic8800d_priv_t *priv);
+
+/* streams priv->fw_buf -> priv->fw_addr in dc_blk_chunk-sized message
+ * chunks(0 = whole image in one message), chaining back into the DC machine;
+ * chunk sizes follow the official callers: patch 1024B
+ * (rwnx_plat_bin_fw_upload_2), ldpc/agc 512B (aicwf_patch_config_8800dc),
+ * txgain one message */
+static void __aic8800d_dc_blk_step(vsf_wifi_t *wifi, vsf_err_t err)
+{
+    aic8800d_priv_t *priv = __aic8800d_priv(wifi);
+    struct aic8800d_dbg_mem_block_write_req *wr;
+    uint32_t chunk, remaining, param_len;
+    uint8_t *param;
+
+    if (VSF_ERR_NONE != err) {
+        __aic8800d_fw_done(wifi, err);
+        return;
+    }
+    if (priv->fw_offset >= priv->fw_size) {
+        __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        return;
+    }
+    remaining = priv->fw_size - priv->fw_offset;
+    chunk = (priv->dc_blk_chunk != 0) && (remaining > priv->dc_blk_chunk)
+            ? priv->dc_blk_chunk : remaining;
+
+    param_len = (uint32_t)(sizeof(*wr) + chunk);
+    param = vsf_heap_malloc(param_len);
+    if (NULL == param) {
+        __aic8800d_fw_done(wifi, VSF_ERR_NOT_ENOUGH_RESOURCES);
+        return;
+    }
+    memset(param, 0, param_len);
+    wr = (struct aic8800d_dbg_mem_block_write_req *)param;
+    wr->mem_addr = priv->fw_addr + priv->fw_offset;
+    wr->mem_size = chunk;
+    memcpy(wr->mem_data, priv->fw_buf + priv->fw_offset, chunk);
+    priv->fw_offset += chunk;
+
+    vsf_err_t send_err = __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_BLOCK_WRITE_REQ,
+            param, (uint16_t)param_len,
+            AIC8800D_DBG_MEM_BLOCK_WRITE_CFM, NULL, 0,
+            __aic8800d_dc_blk_step);
+    vsf_heap_free(param);
+    if (VSF_ERR_NONE != send_err) {
+        __aic8800d_fw_done(wifi, send_err);
+    }
+}
+
+static void __aic8800d_dc_blk_start(aic8800d_priv_t *priv,
+            const uint32_t *words, uint32_t len_bytes, uint32_t addr,
+            uint16_t chunk)
+{
+    priv->fw_buf    = (uint8_t *)words;
+    priv->fw_size   = len_bytes;
+    priv->fw_offset = 0;
+    priv->fw_addr   = addr;
+    priv->dc_blk_chunk = chunk;
+}
+
+/* {addr,val} table walker; the table pointer rides patch_buff_base */
+static void __aic8800d_dc_tbl_step(vsf_wifi_t *wifi, vsf_err_t err)
+{
+    aic8800d_priv_t *priv = __aic8800d_priv(wifi);
+    struct aic8800d_dbg_mem_write_req wr_req;
+    const uint32_t (*tbl)[2];
+
+    if (VSF_ERR_NONE != err) {
+        __aic8800d_fw_done(wifi, err);
+        return;
+    }
+    tbl = (const uint32_t (*)[2])(uintptr_t)priv->patch_buff_base;
+    if (priv->dc_tbl_idx >= priv->patch_tbl_count) {
+        __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        return;
+    }
+    if ((tbl == __aic8800d_dc_wifisetting) && (tbl[priv->dc_tbl_idx][0] == 0x0124)) {
+        /* sdio_func_config row: die-side routing change, mirror it host-side
+         * BEFORE the write so the confirm is read from func1(official sets
+         * func_flag_rx=false in the same spot) */
+        vsf_wifi_aic8800d_sdio_rx_use_func1();
+    }
+    wr_req.mem_addr = tbl[priv->dc_tbl_idx][0];
+    if (tbl == __aic8800d_dc_wifisetting) {
+        /* official writes wifisetting_cfg_addr + row offset, not the raw
+         * offset(aicwf_patch_config_8800dc) */
+        wr_req.mem_addr += priv->dc_wifisetting_base;
+    }
+    wr_req.mem_data = tbl[priv->dc_tbl_idx][1];
+    priv->dc_tbl_idx++;
+    __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+            &wr_req, sizeof(wr_req),
+            AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0,
+            __aic8800d_dc_tbl_step);
+}
+
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+/* DC bt patch-table walker(priv->patch_tbl_pairs, stamped by
+ * __aic8800d_patch_table_parse): one DBG_MEM_WRITE per pair, ~1ms settle
+ * after the PWRON record(same pattern as the d80 walker), then back into
+ * the ladder at step 3 */
+static void __aic8800d_dc_bt_tbl_step(vsf_wifi_t *wifi, vsf_err_t err)
+{
+    aic8800d_priv_t *priv = __aic8800d_priv(wifi);
+    struct aic8800d_dbg_mem_write_req wr_req;
+
+    if (VSF_ERR_NONE != err) {
+        __aic8800d_fw_done(wifi, err);
+        return;
+    }
+    if (priv->patch_tbl_idx >= priv->patch_tbl_count) {
+        vsf_wifi_aic8800d_trace_flow("aic8800d-dc: bt patch table writes=%u"
+                VSF_TRACE_CFG_LINEEND, priv->patch_tbl_count);
+        priv->dc_step = 3;
+        __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        return;
+    }
+    if (priv->patch_tbl_idx == priv->patch_tbl_delay_idx) {
+        __aic8800d_patch_settle(priv, __aic8800d_dc_bt_tbl_step);
+        return;
+    }
+    wr_req.mem_addr = priv->patch_tbl_pairs[priv->patch_tbl_idx][0];
+    wr_req.mem_data = priv->patch_tbl_pairs[priv->patch_tbl_idx][1];
+    priv->patch_tbl_idx++;
+    __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+            &wr_req, sizeof(wr_req),
+            AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0,
+            __aic8800d_dc_bt_tbl_step);
+}
+#endif
+
+static void __aic8800d_dc_walk(aic8800d_priv_t *priv,
+            const uint32_t (*tbl)[2], uint16_t count, uint8_t next_step)
+{
+    priv->patch_buff_base = (uint32_t)(uintptr_t)tbl;
+    priv->dc_tbl_idx = 0;
+    priv->patch_tbl_count = count;
+    priv->dc_step = next_step;
+}
+
+static void __aic8800d_dc_step(vsf_wifi_t *wifi, vsf_err_t err)
+{
+    aic8800d_priv_t *priv = __aic8800d_priv(wifi);
+    struct aic8800d_dbg_mem_read_req rd_req;
+    struct aic8800d_dbg_mem_mask_write_req mwr_req;
+    struct aic8800d_dbg_mem_write_req wr_req;
+    struct aic8800d_dbg_start_app_req app_req;
+    bool is_h = (priv->chip_rev & 0xC0) == 0xC0;
+    const uint32_t (*msk)[3];
+
+    if (VSF_ERR_NONE != err) {
+        vsf_wifi_aic8800d_trace_error("aic8800d-dc: step %u err=%d"
+                VSF_TRACE_CFG_LINEEND, priv->dc_step, err);
+        __aic8800d_fw_done(wifi, err);
+        return;
+    }
+
+    switch (priv->dc_step) {
+    case 0:    /* chip identity @0x40500000 */
+        rd_req.mem_addr = 0x40500000;
+        priv->dc_step = 1;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 1:
+        priv->chip_id_word = priv->sysconfig_rd_cfm.mem_data;
+        priv->chip_rev    = (uint8_t)(priv->sysconfig_rd_cfm.mem_data >> 16);
+        priv->chip_mcu_id = ((priv->sysconfig_rd_cfm.mem_data >> 25) & 1) ? 0 : 1;
+        rd_req.mem_addr = 0x00000020;      /* sub id: full byte on DC */
+        priv->dc_step = 2;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 2:
+        priv->chip_sub_id = (uint8_t)priv->sysconfig_rd_cfm.mem_data;
+        vsf_wifi_aic8800d_trace_flow("aic8800d-dc: chip_id=0x%02X sub_id=%u"
+                " mcu=%u%s" VSF_TRACE_CFG_LINEEND,
+                priv->chip_rev, priv->chip_sub_id, priv->chip_mcu_id,
+                is_h ? " [H]" : "");
+        if ((priv->chip_sub_id != 1) && (priv->chip_sub_id != 2)) {
+            vsf_wifi_aic8800d_trace_error("aic8800d-dc: unsupported sub_id %u"
+                    VSF_TRACE_CFG_LINEEND, priv->chip_sub_id);
+            __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
+            return;
+        }
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+        /* bt phase first(luban order: aicbt_init before the whole fw
+         * download, rwnx_main.c:912) - steps 100-106 then back to step 3 */
+        priv->dc_step = 100;
+        __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        return;
+#else
+        rd_req.mem_addr = 0x40500010;      /* official reads it, unused */
+        priv->dc_step = 3;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+#endif
+    case 3: {  /* syscfg walk(common rows) */
+        /* official walks the sdio variant table for mcu_id==0 && sub_id==1
+         * ONLY(aicwf_compat_8800dc.c:1525-1545); h_u02(sub_id=2) goes straight
+         * to the masked phase */
+        priv->dc_msk_started = false;
+        __aic8800d_dc_walk(priv, __aic8800d_dc_syscfg,
+                dimof(__aic8800d_dc_syscfg),
+                ((priv->chip_mcu_id == 0) && (priv->chip_sub_id == 1)) ? 4 : 5);
+        __aic8800d_dc_tbl_step(wifi, VSF_ERR_NONE);
+        break;
+    }
+    case 4:    /* mcu_id==0 && sub_id==1 only: sdio_u02 rows */
+        __aic8800d_dc_walk(priv, __aic8800d_dc_syscfg_sdio_u02,
+                dimof(__aic8800d_dc_syscfg_sdio_u02), 5);
+        __aic8800d_dc_tbl_step(wifi, VSF_ERR_NONE);
+        break;
+    case 5:    /* masked rows from 0(H picks its own table); official walks
+                * every row from index 0(aicwf_compat_8800dc.c:1564-1581) */
+        if (!priv->dc_msk_started) {
+            priv->dc_msk_started = true;
+            priv->dc_tbl_idx = 0;
+        }
+        msk = is_h ? __aic8800d_dc_syscfg_masked_h : __aic8800d_dc_syscfg_masked;
+        if (msk[priv->dc_tbl_idx][0] == 0) {
+            priv->dc_msk_started = false;
+            priv->dc_step = 6;
+            __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+            return;
+        }
+        mwr_req.mem_addr = msk[priv->dc_tbl_idx][0];
+        mwr_req.mem_mask = msk[priv->dc_tbl_idx][1];
+        mwr_req.mem_data = msk[priv->dc_tbl_idx][2];
+        if ((mwr_req.mem_addr == 0x70001000) && (priv->chip_mcu_id == 0)) {
+            mwr_req.mem_mask |= ((1UL << 8) | (1UL << 15));
+            mwr_req.mem_data |= ((1UL << 8) | (1UL << 15));
+        }
+        priv->dc_tbl_idx++;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_MASK_WRITE_REQ,
+                &mwr_req, sizeof(mwr_req),
+                AIC8800D_DBG_MEM_MASK_WRITE_CFM, NULL, 0,
+                __aic8800d_dc_step);
+        break;
+    case 6:    /* ROM fmac patch upload(1024B chunks @0x180000, official
+                * rwnx_plat_bin_fw_upload_2) */
+        priv->dc_step = 7;
+        __aic8800d_dc_blk_start(priv,
+                (priv->chip_sub_id == 2) ? __aic8800d_dc_patch_h_u02
+                                         : __aic8800d_dc_patch_u02,
+                (uint32_t)((priv->chip_sub_id == 2) ? __aic8800d_dc_patch_h_u02_len
+                                                    : __aic8800d_dc_patch_u02_len),
+                AIC8800D_DC_ROM_PATCH_ADDR, 1024);
+        vsf_wifi_aic8800d_trace_flow("aic8800d-dc: patch upload %uB @0x%08X"
+                VSF_TRACE_CFG_LINEEND, priv->fw_size, priv->fw_addr);
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    case 7:    /* misc ram base from cfg_base+0x14 */
+        rd_req.mem_addr = AIC8800D_DC_CFG_BASE + 0x14;
+        priv->dc_step = 8;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 8:    /* clear 12 bytes of rf misc ram(3 word writes) */
+        priv->dc_misc_ram_addr = priv->sysconfig_rd_cfm.mem_data;
+        priv->dc_tbl_idx = 0;
+        priv->dc_step = 9;
+        wr_req.mem_addr = priv->dc_misc_ram_addr;
+        wr_req.mem_data = 0;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+                &wr_req, sizeof(wr_req),
+                AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+    case 9:
+        priv->dc_tbl_idx++;
+        if (priv->dc_tbl_idx < 3) {
+            wr_req.mem_addr = priv->dc_misc_ram_addr
+                            + (uint32_t)priv->dc_tbl_idx * 4;
+            wr_req.mem_data = 0;
+            __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+                    &wr_req, sizeof(wr_req),
+                    AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0, __aic8800d_dc_step);
+        } else {
+            /* advance before re-entering: re-entry with dc_step still 9
+             * loops this case forever(the chain never got here before the
+             * FBR block-size fix made the multi-block path pass) */
+            priv->dc_step = 10;
+            __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        }
+        break;
+    case 10:   /* wifisetting base @cfg_base */
+        rd_req.mem_addr = AIC8800D_DC_CFG_BASE;
+        priv->dc_step = 11;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 11:   /* ldpc base @cfg+8(official reads all image bases before the
+                * wifisetting rows: aicwf_patch_config_8800dc) */
+        priv->dc_wifisetting_base = priv->sysconfig_rd_cfm.mem_data;
+        rd_req.mem_addr = AIC8800D_DC_CFG_BASE + 0x08;
+        priv->dc_step = 12;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 12:
+        priv->dc_ldpc_addr = priv->sysconfig_rd_cfm.mem_data;
+        rd_req.mem_addr = AIC8800D_DC_CFG_BASE + 0x0C;
+        priv->dc_step = 13;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 13:
+        priv->dc_agc_addr = priv->sysconfig_rd_cfm.mem_data;
+        rd_req.mem_addr = AIC8800D_DC_CFG_BASE + 0x10;
+        priv->dc_step = 14;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, &priv->sysconfig_rd_cfm,
+                sizeof(priv->sysconfig_rd_cfm), __aic8800d_dc_step);
+        break;
+    case 14:   /* wifisetting walk(base + row offset) */
+        priv->dc_txgain_addr = priv->sysconfig_rd_cfm.mem_data;
+        __aic8800d_dc_walk(priv, __aic8800d_dc_wifisetting,
+                dimof(__aic8800d_dc_wifisetting), 15);
+        __aic8800d_dc_tbl_step(wifi, VSF_ERR_NONE);
+        break;
+    case 15:   /* ldpc config image(512B chunks, official aicwf_patch_config) */
+        priv->dc_step = 16;
+        __aic8800d_dc_blk_start(priv, __aic8800d_dc_ldpc_cfg,
+                (uint32_t)__aic8800d_dc_ldpc_cfg_len,
+                priv->dc_ldpc_addr, 512);
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    case 16:   /* agc config image(512B chunks) */
+        priv->dc_step = 17;
+        __aic8800d_dc_blk_start(priv, __aic8800d_dc_agc_cfg,
+                (uint32_t)__aic8800d_dc_agc_cfg_len,
+                priv->dc_agc_addr, 512);
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    case 17:   /* txgain map(one message, official sends the full size once) */
+        priv->dc_step = 18;
+        __aic8800d_dc_blk_start(priv,
+                is_h ? __aic8800d_dc_txgain_map_h : __aic8800d_dc_txgain_map,
+                (uint32_t)(is_h ? __aic8800d_dc_txgain_map_h_len
+                                : __aic8800d_dc_txgain_map_len),
+                priv->dc_txgain_addr, 0);
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    case 18: { /* patch table: 128B describe block then (addr,val) pairs */
+        const uint32_t *tbl = (priv->chip_sub_id == 2)
+                ? __aic8800d_dc_patch_tbl_h_u02 : __aic8800d_dc_patch_tbl_u02;
+        priv->dc_step = 19;
+        priv->dc_tbl_idx = 0;
+        /* describe = tbl[0](base) + 124B descriptor, one block write */
+        priv->dc_patch_tbl_base = tbl[0];
+        __aic8800d_dc_blk_start(priv, tbl, 128, tbl[0], 0);
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    }
+    case 19: { /* remaining (addr,val) pairs from word 32 on */
+        const uint32_t *tbl = (priv->chip_sub_id == 2)
+                ? __aic8800d_dc_patch_tbl_h_u02 : __aic8800d_dc_patch_tbl_u02;
+        uint32_t words = ((uint32_t)((priv->chip_sub_id == 2)
+                ? __aic8800d_dc_patch_tbl_h_u02_len
+                : __aic8800d_dc_patch_tbl_u02_len)) / 4;
+        if (priv->dc_tbl_idx == 0) {
+            priv->dc_tbl_idx = 32;      /* describe block was 128B = 32 words */
+        }
+        if ((uint32_t)priv->dc_tbl_idx + 1 >= words) {
+            priv->dc_step = 20;
+            __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+            return;
+        }
+        wr_req.mem_addr = tbl[priv->dc_tbl_idx];
+        wr_req.mem_data = tbl[priv->dc_tbl_idx + 1];
+        priv->dc_tbl_idx += 2;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+                &wr_req, sizeof(wr_req),
+                AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+    }
+    case 20:   /* read the RAM fmac entry(official logs it), then start */
+        rd_req.mem_addr = AIC8800D_DC_RAM_FMAC_ADDR;
+        priv->dc_step = 21;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_READ_REQ,
+                &rd_req, sizeof(rd_req),
+                AIC8800D_DBG_MEM_READ_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+    case 21:   /* start the ROM fmac + patch(HOST_START_APP_DUMMY) */
+        memset(&app_req, 0, sizeof(app_req));
+        app_req.boot_addr = AIC8800D_DC_RAM_FMAC_ADDR;
+        app_req.boot_type = AIC8800D_DC_START_APP_DUMMY;
+        priv->dc_step = 22;
+        vsf_wifi_aic8800d_trace_flow("aic8800d-dc: start_app 0x%08X DUMMY"
+                VSF_TRACE_CFG_LINEEND, app_req.boot_addr);
+        /* the die DOES confirm this one(0x040E observed on the wire, official
+         * waits for it too via the msgcfm poll); cfm_id=0 drops the done
+         * callback silently(the cmd object is never allocated) and the chain
+         * hung right here */
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_START_APP_REQ,
+                &app_req, sizeof(app_req),
+                AIC8800D_DBG_START_APP_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+    case 22:   /* TX back to func1(official sdio_release_func2), done.
+                * the die interrupt enables went out before the chain
+                * started(stage 3B: official sdio_host_init order) */
+        vsf_wifi_aic8800d_sdio_release_func2();
+        __aic8800d_fw_done(wifi, VSF_ERR_NONE);
+        break;
+#if VSF_WIFI_AIC8800D_SDIO_BT == ENABLED
+    case 100: { /* bt: INF addresses from the DC bt patch table, then the
+                 * DC-specific boot remap pokes - LUBAN ORDER: the two
+                 * 0x40506004 writes come BEFORE the image uploads
+                 * (aicbt_patch_trap_data_load DC branch) */
+        bool bt_h = (priv->chip_sub_id == 2);
+        const uint8_t *tbl = bt_h ? __aic8800d_bt_dc_table_u02h
+                                  : __aic8800d_bt_dc_table_u02;
+        uint32_t tbl_size = bt_h ? __aic8800d_bt_dc_table_u02h_size
+                                 : __aic8800d_bt_dc_table_u02_size;
+        if (!__aic8800d_bt_inf_parse(tbl, tbl_size,
+                &priv->dc_bt_addr_adid, &priv->dc_bt_addr_patch,
+                &priv->dc_bt_addr_ext, &priv->dc_bt_ext_nb)) {
+            vsf_wifi_aic8800d_trace_error("aic8800d-dc: no bt INF record,"
+                    " bt boot chain skipped" VSF_TRACE_CFG_LINEEND);
+            __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
+            return;
+        }
+        vsf_wifi_aic8800d_trace_flow("aic8800d-dc: bt boot chain adid@0x%08X"
+                " patch@0x%08X ext=%u" VSF_TRACE_CFG_LINEEND,
+                priv->dc_bt_addr_adid, priv->dc_bt_addr_patch,
+                (unsigned)priv->dc_bt_ext_nb);
+        {
+            struct aic8800d_dbg_mem_write_req wr_req = {
+                .mem_addr = 0x40506004, .mem_data = 0x04318000,
+            };
+            priv->dc_step = 101;
+            __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+                    &wr_req, sizeof(wr_req),
+                    AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0, __aic8800d_dc_step);
+        }
+        break;
+    }
+    case 101: { /* bt: remap poke #2(0x04338000) */
+        struct aic8800d_dbg_mem_write_req wr_req = {
+            .mem_addr = 0x40506004, .mem_data = 0x04338000,
+        };
+        priv->dc_step = 102;
+        __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
+                &wr_req, sizeof(wr_req),
+                AIC8800D_DBG_MEM_WRITE_CFM, NULL, 0, __aic8800d_dc_step);
+        break;
+    }
+    case 102: { /* bt: adid image upload */
+        bool bt_h = (priv->chip_sub_id == 2);
+        __aic8800d_dc_blk_start(priv,
+                (const uint32_t *)(bt_h ? __aic8800d_bt_dc_adid_u02h
+                                        : __aic8800d_bt_dc_adid_u02),
+                bt_h ? __aic8800d_bt_dc_adid_u02h_size
+                     : __aic8800d_bt_dc_adid_u02_size,
+                priv->dc_bt_addr_adid, 512);
+        priv->dc_step = 103;
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    }
+    case 103: { /* bt: boot patch image upload */
+        bool bt_h = (priv->chip_sub_id == 2);
+        __aic8800d_dc_blk_start(priv,
+                (const uint32_t *)(bt_h ? __aic8800d_bt_dc_patch_u02h
+                                        : __aic8800d_bt_dc_patch_u02),
+                bt_h ? __aic8800d_bt_dc_patch_u02h_size
+                     : __aic8800d_bt_dc_patch_u02_size,
+                priv->dc_bt_addr_patch, 512);
+        priv->dc_step = 104;
+        __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        break;
+    }
+    case 104:   /* bt: ext patch(if the INF declares one) or straight on */
+        if (priv->dc_bt_ext_nb > 0) {
+            __aic8800d_dc_blk_start(priv,
+                    (const uint32_t *)__aic8800d_bt_dc_patch_ext0,
+                    __aic8800d_bt_dc_patch_ext0_size,
+                    priv->dc_bt_addr_ext, 512);
+            priv->dc_step = 105;
+            __aic8800d_dc_blk_step(wifi, VSF_ERR_NONE);
+        } else {
+            priv->dc_step = 105;
+            __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+        }
+        break;
+    case 105: { /* bt: stamp + walk the DC bt patch table(BTMODE=COMBO,
+                 * UART@1.5M, FC disabled - the h4 port has no RTS/CTS,
+                 * same deviation as the d80 path); back to step 3 after */
+        bool bt_h = (priv->chip_sub_id == 2);
+        priv->fw_variant.patch_table = bt_h ? __aic8800d_bt_dc_table_u02h
+                                            : __aic8800d_bt_dc_table_u02;
+        priv->fw_variant.patch_table_size = bt_h
+                ? __aic8800d_bt_dc_table_u02h_size
+                : __aic8800d_bt_dc_table_u02_size;
+        if (VSF_ERR_NONE != __aic8800d_patch_table_parse(priv)) {
+            __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
+            return;
+        }
+        priv->patch_tbl_idx = 0;
+        __aic8800d_dc_bt_tbl_step(wifi, VSF_ERR_NONE);
+        break;
+    }
+#endif
+    default:
+        __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
+        break;
+    }
+}
+
+void vsf_wifi_aic8800d_dl_fail(vsf_wifi_t *wifi)
+{
+    __aic8800d_fw_done(wifi, VSF_ERR_FAIL);
+}
+#endif      /* PROTO_DC */
+
+/* D80 system config ladder(the rest of the D80 download chain) */
+#if VSF_WIFI_AIC8800D_PROTO_DC != ENABLED
 static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
 {
     aic8800d_priv_t *priv = __aic8800d_priv(wifi);
@@ -1537,7 +2500,7 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
 
     switch (priv->fw_load_step) {
     case 0:
-        vsf_wifi_aic8800d_trace_info("aic8800d: system_config read 0x40500000"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: system_config read 0x40500000"
                 VSF_TRACE_CFG_LINEEND);
         rd_req.mem_addr = 0x40500000;
         priv->fw_load_step = 1;
@@ -1551,13 +2514,13 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
         uint32_t rd_data = priv->sysconfig_rd_cfm.mem_data;
         priv->chip_mcu_id = ((rd_data >> 25) & 0x01UL) ? 0 : 1;
         priv->chip_rev    = (uint8_t)(rd_data >> 16);
-        vsf_wifi_aic8800d_trace_info("aic8800d: chip_id=0x%02X chip_mcu_id=%u"
+        priv->chip_id_word = rd_data;
+        vsf_wifi_aic8800d_trace_flow("aic8800d: chip_id=0x%02X chip_mcu_id=%u"
                 VSF_TRACE_CFG_LINEEND, priv->chip_rev, priv->chip_mcu_id);
         /* chip_rev is known now: pick the matching firmware bundle */
-        __aic8800d_fw_select_variant(priv);
-        __aic8800d_fw_set_image(priv, 0);
+        vsf_err_t verr = __aic8800d_fw_select_variant(priv);
         priv->fw_load_step = 2;
-        __aic8800d_system_config_step(wifi, VSF_ERR_NONE);
+        __aic8800d_system_config_step(wifi, verr);
         break;
     }
 
@@ -1566,7 +2529,7 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
             struct aic8800d_dbg_mem_write_req wr_req;
             wr_req.mem_addr = __aic8800d_syscfg[priv->syscfg_idx][0];
             wr_req.mem_data = __aic8800d_syscfg[priv->syscfg_idx][1];
-            vsf_wifi_aic8800d_trace_info("aic8800d: syscfg write 0x%08X=0x%08X"
+            vsf_wifi_aic8800d_trace_flow("aic8800d: syscfg write 0x%08X=0x%08X"
                     VSF_TRACE_CFG_LINEEND, wr_req.mem_addr, wr_req.mem_data);
             priv->syscfg_idx++;
             __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_WRITE_REQ,
@@ -1585,7 +2548,7 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
             wr_req.mem_addr = __aic8800d_syscfg_masked[priv->syscfg_masked_idx][0];
             wr_req.mem_mask = __aic8800d_syscfg_masked[priv->syscfg_masked_idx][1];
             wr_req.mem_data = __aic8800d_syscfg_masked[priv->syscfg_masked_idx][2];
-            vsf_wifi_aic8800d_trace_info("aic8800d: syscfg mask write 0x%08X mask=0x%08X data=0x%08X"
+            vsf_wifi_aic8800d_trace_flow("aic8800d: syscfg mask write 0x%08X mask=0x%08X data=0x%08X"
                     VSF_TRACE_CFG_LINEEND, wr_req.mem_addr, wr_req.mem_mask, wr_req.mem_data);
             priv->syscfg_masked_idx++;
             __aic8800d_send_msg(wifi, AIC8800D_DBG_MEM_MASK_WRITE_REQ,
@@ -1593,7 +2556,7 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
                     AIC8800D_DBG_MEM_MASK_WRITE_CFM, NULL, 0,
                     __aic8800d_system_config_step);
         } else {
-            vsf_wifi_aic8800d_trace_info("aic8800d: system_config done"
+            vsf_wifi_aic8800d_trace_flow("aic8800d: system_config done"
                     VSF_TRACE_CFG_LINEEND);
             priv->fw_load_step = 4;
             __aic8800d_fw_step(wifi, VSF_ERR_NONE);
@@ -1605,13 +2568,14 @@ static void __aic8800d_system_config_step(vsf_wifi_t *wifi, vsf_err_t err)
         break;
     }
 }
+#endif      /* !PROTO_DC(D80 download chain) */
 
 static vsf_err_t __aic8800d_firmware_load(vsf_wifi_t *wifi, vsf_wifi_done_t done)
 {
     aic8800d_priv_t *priv = __aic8800d_priv(wifi);
     const vsf_wifi_aic8800d_bus_ops_t *bus_ops = __aic8800d_bus_ops(wifi);
 
-    vsf_wifi_aic8800d_trace_info("aic8800d: firmware_load entry"
+    vsf_wifi_aic8800d_trace_flow("aic8800d: firmware_load entry"
             VSF_TRACE_CFG_LINEEND);
 
     if (NULL == priv) {
@@ -1623,6 +2587,8 @@ static vsf_err_t __aic8800d_firmware_load(vsf_wifi_t *wifi, vsf_wifi_done_t done
         wifi->chip_priv = priv;
     }
 
+    __aic8800d_patch_settle_init(priv);
+
     if ((bus_ops != NULL) && bus_ops->skip_firmware_load) {
         vsf_wifi_aic8800d_trace_info("aic8800d: runtime device, skip firmware load"
                 VSF_TRACE_CFG_LINEEND);
@@ -1632,8 +2598,13 @@ static vsf_err_t __aic8800d_firmware_load(vsf_wifi_t *wifi, vsf_wifi_done_t done
         return VSF_ERR_NONE;
     }
 
-    vsf_wifi_aic8800d_trace_info("aic8800d: loading firmware (embedded, size=%u)"
+#if VSF_WIFI_AIC8800D_USE_USB_FW == ENABLED
+    vsf_wifi_aic8800d_trace_flow("aic8800d: loading firmware (embedded, size=%u)"
             VSF_TRACE_CFG_LINEEND, __aic8800d_firmware_size);
+#else
+    vsf_wifi_aic8800d_trace_flow("aic8800d: loading firmware (SDIO bundle)"
+            VSF_TRACE_CFG_LINEEND);
+#endif
 
     priv->fw_img_idx = 0;
     priv->fw_done   = done;
@@ -1641,7 +2612,15 @@ static vsf_err_t __aic8800d_firmware_load(vsf_wifi_t *wifi, vsf_wifi_done_t done
     priv->patch_tbl_count = 0;
     priv->patch_tbl_idx   = 0;
 
+#if VSF_WIFI_AIC8800D_PROTO_DC == ENABLED
+    priv->dc_step = 0;
+    priv->dc_tbl_idx = 0;
+    vsf_wifi_aic8800d_trace_flow("aic8800d-dc: download chain start"
+            VSF_TRACE_CFG_LINEEND);
+    __aic8800d_dc_step(wifi, VSF_ERR_NONE);
+#else
     __aic8800d_system_config_step(wifi, VSF_ERR_NONE);
+#endif
     return VSF_ERR_NONE;
 }
 
@@ -1685,6 +2664,13 @@ static vsf_err_t __aic8800d_init(vsf_wifi_t *wifi, vsf_wifi_done_t done)
     priv->init_done = done;
     vsf_callback_timer_init(&priv->init_wd_timer);
     priv->init_wd_timer.on_timer = __aic8800d_init_wd_cb;
+    vsf_callback_timer_init(&priv->key_timer);
+#if VSF_WIFI_USE_WPA == ENABLED
+    /* the retry handler lives in the WPA-only section below(key install is
+     * a WPA-path concern); a !WPA build never adds this timer */
+    priv->key_timer.on_timer = __aic8800d_key_retry;
+#endif
+    __aic8800d_patch_settle_init(priv);
     if ((priv->bus_ops != NULL) && priv->bus_ops->skip_firmware_load) {
         /* Runtime device whose firmware was NOT loaded by us: it may be a
          * stale one from a previous run that never answers the init chain.
@@ -1702,7 +2688,9 @@ static void __aic8800d_fini(vsf_wifi_t *wifi)
     aic8800d_priv_t *priv = __aic8800d_priv(wifi);
     if (priv != NULL) {
         vsf_callback_timer_remove(&priv->init_wd_timer);
+        vsf_callback_timer_remove(&priv->key_timer);
         vsf_callback_timer_remove(&priv->scan_finish_timer);
+        vsf_callback_timer_remove(&priv->patch_settle_timer);
         vsf_heap_free(priv);
         wifi->chip_priv = NULL;
     }
@@ -1799,14 +2787,14 @@ static void __aic8800d_scan_cfm_cb(vsf_wifi_t *wifi, vsf_err_t err)
     /* 0x1009 (SCANU_START_CFM_ADDITIONAL) is an early "scan started" confirm.
      * The actual scan completion message with result count is 0x1001
      * (SCANU_START_CFM), which is handled in handle_e2a. */
-    vsf_wifi_aic8800d_trace_info("aic8800d: scanu_start_cfm_additional (scan started)" VSF_TRACE_CFG_LINEEND);
+    vsf_wifi_aic8800d_trace_flow("aic8800d: scanu_start_cfm_additional (scan started)" VSF_TRACE_CFG_LINEEND);
 }
 
 static void __aic8800d_scan_finish_timer_cb(vsf_callback_timer_t *timer)
 {
     aic8800d_priv_t *priv = vsf_container_of(timer, aic8800d_priv_t, scan_finish_timer);
     vsf_wifi_t *wifi = priv->wifi;
-    vsf_wifi_aic8800d_trace_info("aic8800d: scan finish timer fired pending=%u got=%u/%u"
+    vsf_wifi_aic8800d_trace_flow("aic8800d: scan finish timer fired pending=%u got=%u/%u"
             VSF_TRACE_CFG_LINEEND,
             priv->scan_finish_pending, priv->scan_results_received,
             priv->scan_results_expected);
@@ -1821,12 +2809,12 @@ static void __aic8800d_scan_finish_timer_cb(vsf_callback_timer_t *timer)
             if (priv->scan_finish_retries < 3) {
                 priv->scan_finish_retries++;
                 vsf_callback_timer_add_ms(timer, 1500);
-                vsf_wifi_aic8800d_trace_info(
+                vsf_wifi_aic8800d_trace_flow(
                         "aic8800d: scan finish delayed, got %u/%u results" VSF_TRACE_CFG_LINEEND,
                         priv->scan_results_received, priv->scan_results_expected);
                 return;
             }
-            vsf_wifi_aic8800d_trace_info(
+            vsf_wifi_aic8800d_trace_flow(
                     "aic8800d: scan finish with %u/%u results (lost IND)" VSF_TRACE_CFG_LINEEND,
                     priv->scan_results_received, priv->scan_results_expected);
         }
@@ -1970,7 +2958,7 @@ static vsf_err_t __aic8800d_connect(vsf_wifi_t *wifi,
         for (uint8_t k = 0; k < priv->scan_rsn_cap_cache_num; k++) {
             if (!memcmp(priv->scan_rsn_cap_cache[k].bssid, bssid, 6)) {
                 rsn_cap = priv->scan_rsn_cap_cache[k].rsn_cap;
-                vsf_wifi_aic8800d_trace_info("aic8800d: rsn_cap cache hit idx=%u bssid=%02X:%02X:%02X:%02X:%02X:%02X rsn_cap=0x%04X" VSF_TRACE_CFG_LINEEND,
+                vsf_wifi_aic8800d_trace_flow("aic8800d: rsn_cap cache hit idx=%u bssid=%02X:%02X:%02X:%02X:%02X:%02X rsn_cap=0x%04X" VSF_TRACE_CFG_LINEEND,
                         k, bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5], rsn_cap);
                 break;
             }
@@ -2133,20 +3121,12 @@ static vsf_err_t __aic8800d_tx(vsf_wifi_t *wifi,
     /* Ethernet payload follows the descriptor */
     memcpy(buf + AIC8800D_USB_TX_HEADER_LEN + AIC8800D_TXDESC_API_SIZE, frame + 14, len - 14);
 
-    if ((desc->host.ethertype == 0x8E88) || (desc->host.ethertype == 0x888E)) {
-        char hexbuf[8 * 48 + 1];
-        uint16_t n = (usb_len < 48) ? usb_len : 48;
-        for (uint16_t i = 0; i < n; i++) {
-            static const char hexdig[] = "0123456789ABCDEF";
-            hexbuf[i * 2]     = hexdig[(buf[i] >> 4) & 0xF];
-            hexbuf[i * 2 + 1] = hexdig[buf[i] & 0xF];
-        }
-        hexbuf[n * 2] = '\0';
-        vsf_wifi_aic8800d_trace_debug("aic8800d: EAPOL tx usb_len=%u: %s" VSF_TRACE_CFG_LINEEND, usb_len, hexbuf);
-    }
-
     err = bus_ops->send(wifi, buf, usb_len, NULL);
     vsf_heap_free(buf);
+    if (VSF_ERR_NONE != err) {
+        vsf_wifi_aic8800d_trace_error("aic8800d: tx send err=%d"
+                VSF_TRACE_CFG_LINEEND, (int)err);
+    }
     return err;
 }
 
@@ -2182,7 +3162,7 @@ static void __aic8800d_key_install_done(vsf_wifi_t *wifi, vsf_err_t err)
         bareq.tid     = 0;
         bareq.bufsz   = 64;
         bareq.ssn     = 0;
-        vsf_wifi_aic8800d_trace_info("aic8800d: MM_BA_ADD_REQ sta=%u tid=0 bufsz=64 ssn=0"
+        vsf_wifi_aic8800d_trace_flow("aic8800d: MM_BA_ADD_REQ sta=%u tid=0 bufsz=64 ssn=0"
                 VSF_TRACE_CFG_LINEEND, priv->sta_idx);
         __aic8800d_send_msg(wifi, AIC8800D_MM_BA_ADD_REQ,
                 &bareq, sizeof(bareq),
@@ -2198,6 +3178,8 @@ static void __aic8800d_key_add_done(vsf_wifi_t *wifi, vsf_err_t err)
 {
     aic8800d_priv_t *priv = __aic8800d_priv(wifi);
 
+    vsf_wifi_aic8800d_trace_flow("aic8800d: key_add done err=%d status=%u"
+            VSF_TRACE_CFG_LINEEND, (int)err, priv->key_add_cfm.status);
     if ((err == VSF_ERR_NONE) && (priv->key_add_cfm.status != 0)) {
         err = VSF_ERR_FAIL;
     }
@@ -2210,6 +3192,8 @@ static void __aic8800d_key_add_done(vsf_wifi_t *wifi, vsf_err_t err)
         struct aic8800d_me_set_control_port_req req;
         req.sta_idx           = priv->sta_idx;
         req.control_port_open = 1;
+        vsf_wifi_aic8800d_trace_flow("aic8800d: ME_SET_CONTROL_PORT open"
+                VSF_TRACE_CFG_LINEEND);
         vsf_err_t send_err = __aic8800d_send_msg(wifi,
                 AIC8800D_ME_SET_CONTROL_PORT_REQ, &req, sizeof(req),
                 AIC8800D_ME_SET_CONTROL_PORT_CFM, NULL, 0,
@@ -2220,6 +3204,47 @@ static void __aic8800d_key_add_done(vsf_wifi_t *wifi, vsf_err_t err)
         return;
     }
     __aic8800d_key_install_done(wifi, VSF_ERR_NONE);
+}
+
+/* Bounded BUSY retry for key installation; see __aic8800d_install_key. */
+static void __aic8800d_key_retry(vsf_callback_timer_t *timer)
+{
+    aic8800d_priv_t *priv = vsf_container_of(timer, aic8800d_priv_t, key_timer);
+    vsf_wifi_t *wifi = priv->wifi;
+    struct aic8800d_mm_key_add_req req;
+
+    if ((priv->key_done == NULL) || (priv->key_retries >= 20)) {
+        vsf_err_t err = (priv->key_retries >= 20) ? VSF_ERR_TIMEOUT
+                                                  : VSF_ERR_FAIL;
+        priv->key_done = NULL;
+        priv->key_open_port = false;
+        __aic8800d_key_install_done(wifi, err);
+        return;
+    }
+    priv->key_retries++;
+    vsf_wifi_aic8800d_trace_flow("aic8800d: key install retry %u"
+            VSF_TRACE_CFG_LINEEND, priv->key_retries);
+    memset(&req, 0, sizeof(req));
+    req.key_idx      = priv->key_pend_pairwise ? 0 : priv->key_pend_idx;
+    req.sta_idx      = priv->key_pend_pairwise ? priv->sta_idx : 0xFF;
+    req.key_len      = priv->key_pend_len;
+    memcpy(req.key, priv->key_pend_key, priv->key_pend_len);
+    req.cipher_suite = AIC8800D_CIPHER_CCMP;
+    req.inst_nbr     = priv->vif_idx;
+    req.pairwise     = priv->key_pend_pairwise ? 1 : 0;
+    vsf_err_t err = __aic8800d_send_msg(wifi, AIC8800D_MM_KEY_ADD_REQ,
+            &req, sizeof(req),
+            AIC8800D_MM_KEY_ADD_CFM, &priv->key_add_cfm, sizeof(priv->key_add_cfm),
+            __aic8800d_key_add_done);
+    if (VSF_ERR_BUSY == err) {
+        vsf_callback_timer_add_ms(&priv->key_timer, 10);
+        return;
+    }
+    if (err != VSF_ERR_NONE) {
+        priv->key_done      = NULL;
+        priv->key_open_port = false;
+        __aic8800d_key_install_done(wifi, err);
+    }
 }
 
 static vsf_err_t __aic8800d_install_key(vsf_wifi_t *wifi, uint8_t key_idx,
@@ -2252,6 +3277,20 @@ static vsf_err_t __aic8800d_install_key(vsf_wifi_t *wifi, uint8_t key_idx,
             &req, sizeof(req),
             AIC8800D_MM_KEY_ADD_CFM, &priv->key_add_cfm, sizeof(priv->key_add_cfm),
             __aic8800d_key_add_done);
+    if (VSF_ERR_BUSY == err) {
+        /* bounded retry: the busy window is the handshake's own EAPOL TX in
+         * flight - a dropped install leaves the die HW keyless and every
+         * encrypted unicast RX gets dropped on the die (DHCP wedge) */
+        memcpy(priv->key_pend_key, key, key_len);
+        priv->key_pend_len      = key_len;
+        priv->key_pend_idx      = key_idx;
+        priv->key_pend_pairwise = pairwise;
+        priv->key_retries       = 0;
+        vsf_wifi_aic8800d_trace_flow("aic8800d: key install BUSY, retrying"
+                VSF_TRACE_CFG_LINEEND);
+        vsf_callback_timer_add_ms(&priv->key_timer, 10);
+        return VSF_ERR_NONE;    /* install is PENDING, not failed */
+    }
     if (err != VSF_ERR_NONE) {
         priv->key_done      = NULL;
         priv->key_open_port = false;
