@@ -97,12 +97,34 @@ extern void vsf_systimer_set_reload_value(vsf_systimer_tick_t tick_cnt);
 extern void vsf_systimer_reset_counter_value(void);
 extern void vsf_systimer_clear_int_pending_bit(void);
 extern vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void);
+#   if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+/*! \note caller must hold interrupts disabled; SysTick CSR/CVR are exclusively
+ *!       owned by the systimer driver (external CSR reads clear COUNTFLAG).
+ */
+extern vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                        vsf_systimer_tick_t *new_reload);
+/*! \note caller must hold interrupts disabled
+ *! \retval 0   overflow was already absorbed by a preempting rearm (skip base add & int_disable)
+ *! \retval >=1 number of reload periods to add to base
+ */
+extern uint32_t vsf_systimer_low_level_ovf_ack(void);
+/*! \note caller must hold interrupts disabled; returns elapsed ticks since the
+ *!       last base update, including any pending overflow periods.
+ *!       Architectures with narrow counters and separate overflow flags (such as
+ *!       Cortex-M 24-bit SysTick) override this to perform an arch-local
+ *!       consistent snapshot without adding overhead to other architectures
+ *!       (such as 64-bit hardware timers).
+ */
+extern vsf_systimer_tick_t vsf_systimer_low_level_get_elapsed(vsf_systimer_tick_t cur_reload);
+#   endif
 
 /*! \brief check whether a systimer overflow is pending without stopping the timer
  *!
- *! \Note  This is a read-only check with no side effects on the timer state.
- *!        It checks the overflow/interrupt pending flag of the underlying timer
- *!        hardware without disabling the timer or clearing any flags.
+ *! \Note  Caller should hold interrupts disabled. Does not stop the timer.
+ *!        On architectures with read-clear hardware overflow flags (such as
+ *!        ARM Cortex-M SysTick CSR.COUNTFLAG), this helper may read-clear the
+ *!        hardware flag and latch it into the arch's software wrap counter so
+ *!        that no wrap is lost.
  *!
  *! \param none
  *! \retval true  overflow is pending (timer has wrapped but ISR hasn't run)
@@ -118,7 +140,7 @@ extern bool vsf_systimer_low_level_check_pending(void);
  *! \Note  IMPORTANT: If the timer peripheral automatically clear the over flow
  *!        flag in register when interrupt is served, you have to create a
  *!        software bit to simulate a flag which will be cleared by calling
- *!        vsf_systimer_low_level_disable().
+ *!        vsf_systimer_low_level_ovf_ack() / vsf_systimer_low_level_disable().
  */
 extern void vsf_systimer_ovf_evt_handler(void);
 

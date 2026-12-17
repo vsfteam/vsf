@@ -50,6 +50,42 @@ function(vsf_add_cm_demo demo_name)
     )
 endfunction()
 
+function(vsf_add_cm_demo_icount target_suffix app_name)
+    set(CMAKE_C_FLAGS "${__SAVED_C_FLAGS}" CACHE INTERNAL "C compiler common flags" FORCE)
+    set(CMAKE_CXX_FLAGS "${__SAVED_CXX_FLAGS}" CACHE INTERNAL "C++ compiler common flags" FORCE)
+    set(CMAKE_ASM_FLAGS "${__SAVED_ASM_FLAGS}" CACHE INTERNAL "asm compiler common flags" FORCE)
+
+    set(VSF_CM_DEMO_NAME "${target_suffix}")
+    set(VSF_CM_APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/application/${app_name}")
+    set(VSF_CM_BOARD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/board")
+    set(VSF_CM_LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/linker.ld")
+
+    add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/${target_suffix}"
+    )
+
+    target_compile_definitions("cm_systimer_${target_suffix}" PRIVATE
+        VSF_TEST_SYSTIMER_ICOUNT=1
+    )
+
+    add_test(
+        NAME "cm_systimer_${target_suffix}"
+        COMMAND "${QEMU_ARM}"
+            -M mps2-an500
+            -icount shift=3,align=off,sleep=off
+            -nographic
+            -monitor none
+            -serial stdio
+            -semihosting-config enable=on,target=native
+            -kernel "$<TARGET_FILE:cm_systimer_${target_suffix}>"
+    )
+    set_tests_properties("cm_systimer_${target_suffix}" PROPERTIES
+        TIMEOUT 20
+        LABELS "module;hal"
+    )
+endfunction()
+
 vsf_add_cm_demo(tickless_normal)
 vsf_add_cm_demo(tick_1khz)
 vsf_add_cm_demo(tick_10khz)
@@ -57,6 +93,10 @@ vsf_add_cm_demo(normal_tick)
 vsf_add_cm_demo(none_tick)
 vsf_add_cm_demo(none_notimer)
 vsf_add_cm_demo(arch_normal)
+vsf_add_cm_demo(arch_normal_weak)
 vsf_add_cm_demo(arch_tick)
 vsf_add_cm_demo(arch_none)
 vsf_add_cm_demo(repro_icsr_rmw)
+vsf_add_cm_demo(systick_4bugs)
+vsf_add_cm_demo_icount(systick_4bugs_icount systick_4bugs)
+vsf_add_cm_demo(systick_multiprio)
