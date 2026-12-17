@@ -91,19 +91,23 @@ static uint32_t __vsf_hw_wdt_calc_timeout(uint32_t timeout_ms, uint8_t *divider,
     // reload_value range: 0x0000~0x0FFF (0~4095)
     // divider: 4, 8, 16, 32, 64, 128, 256
 
-    uint32_t ticks = (timeout_ms * WDT_CLK_FREQ_HZ) / 1000;
+    uint64_t ticks = ((uint64_t)timeout_ms * WDT_CLK_FREQ_HZ) / 1000ULL;
     uint8_t div_idx;
     uint16_t reload_val;
 
     // Try different dividers to find the best match
     for (div_idx = 0; div_idx <= WDT_DIV_256; div_idx++) {
-        uint32_t div_value = 4 << div_idx;
-        reload_val = (ticks + div_value - 1) / div_value;  // Round up
+        uint64_t div_value = 4ULL << div_idx;
+        uint64_t reload_u64 = (ticks + div_value - 1ULL) / div_value;  // Round up
+        if (reload_u64 == 0ULL) {
+            reload_u64 = 1ULL;
+        }
 
-        if (reload_val <= 0x0FFF) {
+        if (reload_u64 <= 0x0FFFULL) {
+            reload_val = (uint16_t)reload_u64;
             *divider = div_idx;
             *reload = reload_val - 1;  // Hardware uses reload_val - 1
-            return ((reload_val * div_value * 1000) / WDT_CLK_FREQ_HZ);
+            return (uint32_t)(((uint64_t)reload_val * div_value * 1000ULL) / WDT_CLK_FREQ_HZ);
         }
     }
 

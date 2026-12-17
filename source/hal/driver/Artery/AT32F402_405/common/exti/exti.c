@@ -172,7 +172,7 @@ static vsf_exti_channel_mask_t VSF_MCONNECT(__, VSF_EXTI_CFG_IMP_PREFIX, _exti_i
 
     exint_type *reg = exti_ptr->reg;
     vsf_exti_channel_mask_t irq_status = reg->intsts & channel_mask;
-    reg->intsts |= irq_status;
+    reg->intsts = irq_status;
     return irq_status;
 }
 
@@ -201,7 +201,6 @@ vsf_exti_capability_t VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_capability)(
         .irq_num                        = dimof(exti_ptr->irq),
     };
     for (int i = 0; i < dimof(exti_ptr->irq); i++) {
-        cap.irq_channel_mask[i]         = exti_ptr->irq[i].channel_mask;
         cap.channel_mask                |= exti_ptr->irq[i].channel_mask;
     }
     return cap;

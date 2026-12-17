@@ -205,7 +205,7 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_write_multi_sector)(
         reg->ctrl_bit.errie = 1;
     }
     reg->ctrl_bit.fprgm = 1;
-    *(uint32_t *)flash_ptr->cur_addr = get_unaligned_le32(flash_ptr->cur_buffer);
+    *(uint32_t *)(flash_ptr->addr + flash_ptr->cur_addr) = get_unaligned_le32(flash_ptr->cur_buffer);
 
     return VSF_ERR_NONE;
 }
@@ -270,7 +270,7 @@ static void VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_irqhandler)(
         }
         if (flash_ptr->cur_size > 0) {
             reg->ctrl_bit.fprgm = 1;
-            *(uint32_t *)flash_ptr->cur_addr = get_unaligned_le32(flash_ptr->cur_buffer);
+            *(uint32_t *)(flash_ptr->addr + flash_ptr->cur_addr) = get_unaligned_le32(flash_ptr->cur_buffer);
             return;
         }
     } else if (irq_mask & VSF_FLASH_IRQ_ERASE_MASK) {

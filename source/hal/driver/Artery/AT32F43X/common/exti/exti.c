@@ -206,7 +206,6 @@ vsf_exti_capability_t VSF_MCONNECT(VSF_EXTI_CFG_IMP_PREFIX, _exti_capability)(
         .irq_num                        = dimof(exti_ptr->irq),
     };
     for (int i = 0; i < dimof(exti_ptr->irq); i++) {
-        cap.irq_channel_mask[i]         = exti_ptr->irq[i].channel_mask;
         cap.channel_mask                |= exti_ptr->irq[i].channel_mask;
     }
     return cap;

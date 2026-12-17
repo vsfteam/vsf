@@ -70,7 +70,7 @@ vsf_err_t vsf_hw_wdt_init(vsf_hw_wdt_t *wdt_ptr, vsf_wdt_cfg_t *cfg_ptr)
     cpusysctrl_oclkme_set(wdt_const->oclk);
 
     AIC_AONSYSCTRL->WDTRE |= (0x01UL /*<< 0*/); // wdt reset enable
-    reg->LOAD = cfg_ptr->max_ms * 32768 / 1000;
+    reg->LOAD = (uint32_t)(((uint64_t)cfg_ptr->max_ms * 32768ULL) / 1000ULL);
     reg->CTRL = cfg_ptr->mode & __AIC8800_WDT_MODE_ALL_BITS;
 
     if (cfg_ptr->isr.handler_fn != NULL) {
@@ -111,7 +111,7 @@ fsm_rt_t vsf_hw_wdt_disable(vsf_hw_wdt_t *wdt_ptr)
     VSF_HAL_ASSERT(wdt_ptr->wdt_const != NULL);
     VSF_HAL_ASSERT(wdt_ptr->wdt_const->reg != NULL);
 
-    wdt_ptr->wdt_const->reg->CTRL &= ~0x01UL << 1;
+    wdt_ptr->wdt_const->reg->CTRL &= ~(0x01UL << 1);
 
     return fsm_rt_cpl;
 }

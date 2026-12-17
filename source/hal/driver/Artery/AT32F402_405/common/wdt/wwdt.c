@@ -107,26 +107,27 @@ static uint32_t __vsf_hw_wwdt_calc_timeout(uint32_t timeout_ms, uint32_t min_tim
         pclk1_freq = 108000000;  // Default PCLK1 frequency
     }
 
-    uint32_t timeout_ticks = (timeout_ms * pclk1_freq) / 1000;
-    uint32_t window_ticks = (min_timeout_ms * pclk1_freq) / 1000;
+    uint64_t timeout_ticks = ((uint64_t)timeout_ms * pclk1_freq) / 1000ULL;
+    uint64_t window_ticks = ((uint64_t)min_timeout_ms * pclk1_freq) / 1000ULL;
 
     uint8_t div_idx;
     uint8_t cnt_val, win_val;
 
     // Try different dividers
     for (div_idx = 0; div_idx <= WWDT_DIV_32768; div_idx++) {
-        uint32_t div_value = 4096 << div_idx;
+        uint64_t div_value = 4096ULL << div_idx;
         // timeout_count = (counter - 0x40), so counter = timeout_count + 0x40
-        uint32_t timeout_count = (timeout_ticks + div_value - 1) / div_value;
+        uint64_t timeout_count = (timeout_ticks + div_value - 1ULL) / div_value;
         // window_count = (counter - window), so window = counter - window_count
-        uint32_t window_count = (window_ticks + div_value - 1) / div_value;
+        uint64_t window_count = (window_ticks + div_value - 1ULL) / div_value;
 
         // Calculate counter and window values
         // counter must be >= timeout_count + 0x40, and <= 0x7F
-        cnt_val = timeout_count + WWDT_COUNTER_MIN;
-        if (cnt_val > WWDT_COUNTER_MAX) {
+        uint64_t cnt_val_u64 = timeout_count + WWDT_COUNTER_MIN;
+        if (cnt_val_u64 > WWDT_COUNTER_MAX) {
             continue;  // This divider is too small, try next
         }
+        cnt_val = (uint8_t)cnt_val_u64;
 
         // window = counter - window_count, must be >= 0x40 and < counter
         if (cnt_val <= window_count) {

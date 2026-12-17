@@ -56,7 +56,9 @@ static void __vsf_test_hal_integ_wdt_reset_run(vsf_test_ctx_t *runner, uint16_t 
     VSF_TEST_ASSERT_ERR_NONE(vsf_wdt_init(wdt, &cfg));
     while (fsm_rt_cpl != vsf_wdt_enable(wdt)) {}
     vsf_wdt_feed(wdt);
-    while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {}
+    if (vsf_wdt_capability(wdt).support_disable) {
+        while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {}
+    }
     vsf_wdt_fini(wdt);
 }
 

@@ -450,7 +450,7 @@ typedef struct vsf_exti_capability_t {
      * @brief 对应 irq 的中断通道掩码。
      * 有些 EXTI 对应多个中断，后续的 irq_channel_mask 的实际长度必须是 irq_num
      */
-    vsf_exti_channel_mask_t irq_channel_mask[0];
+    const vsf_exti_channel_mask_t *irq_channel_mask;
 } vsf_exti_capability_t;
 #endif
 

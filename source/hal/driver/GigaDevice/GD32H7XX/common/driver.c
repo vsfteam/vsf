@@ -128,7 +128,7 @@ const vsf_hw_clk_t VSF_HW_CLK_IRC64MDIV = {
     .clkprescaler_region        = VSF_HW_CLKRST_REGION(0x31, 16, 2),// IRC64MDIV in RCU.ADDCTL1
 
     .clk_freq_hz                = IRC64M_VALUE,
-    ..clksrc_type               = VSF_HW_CLK_TYPE_CONST,
+    .clksrc_type                = VSF_HW_CLK_TYPE_CONST,
     .clkprescaler_type          = VSF_HW_CLK_PRESCALER_SFT,
     .clkprescaler_min           = 0,
     .clkprescaler_max           = 3,

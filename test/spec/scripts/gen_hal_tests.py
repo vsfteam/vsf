@@ -1921,7 +1921,9 @@ def _integ_body(scenario: dict) -> str:
             "    VSF_TEST_ASSERT_ERR_NONE(vsf_wdt_init(wdt, &cfg));\n"
             "    while (fsm_rt_cpl != vsf_wdt_enable(wdt)) {}\n"
             "    vsf_wdt_feed(wdt);\n"
-            "    while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {}\n"
+            "    if (vsf_wdt_capability(wdt).support_disable) {\n"
+            "        while (fsm_rt_cpl != vsf_wdt_disable(wdt)) {}\n"
+            "    }\n"
             "    vsf_wdt_fini(wdt);"
         ),
         "rtc_alarm": lookup + (

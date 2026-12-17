@@ -166,6 +166,10 @@ extern "C" {
 #   define VSF_I2S_CFG_INHERIT_HAL_CAPABILITY       ENABLED
 #endif
 
+#ifndef VSF_I2S_CFG_REIMPLEMENT_TYPE_CTRL
+#   define VSF_I2S_CFG_REIMPLEMENT_TYPE_CTRL        DISABLED
+#endif
+
 /**
  * \~english
  * @brief Enable standard optional features support.
