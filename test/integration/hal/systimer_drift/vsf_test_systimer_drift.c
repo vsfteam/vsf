@@ -41,7 +41,7 @@
 #define __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW 0
 #endif
 
-#define __SYSTIMER_DRIFT_CASE_COUNT         5u
+#define __SYSTIMER_DRIFT_CASE_COUNT         6u
 #define __SYSTIMER_DRIFT_TRACE_CAP          64u
 #define __SYSTIMER_DRIFT_MAX_TIMERS         32u
 
@@ -93,9 +93,24 @@ typedef struct __systimer_board_clk_t {
 #if defined(VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER) && (VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER == ENABLED)
 typedef struct __systimer_board_cb_t {
     vsf_callback_timer_t timer;
+    vsf_systimer_tick_t due_tick;
+    vsf_test_rt_clock_ops_t *clk;
+    vsf_test_rt_liveness_t *liveness;
+    uint64_t early_tol_us;
+    volatile uint64_t deadline_us;
     volatile uint32_t fired_count;
+    volatile uint32_t early_deliveries;
+    volatile uint32_t late_deliveries;
     volatile bool armed;
+    volatile bool timed_out;
 } __systimer_board_cb_t;
+
+/* Static lifetime ensures delayed callbacks can never access a freed stack
+ * frame after timeout or assertion longjmp.
+ */
+static __systimer_board_cb_t __board_stress_cb;
+static __systimer_board_cb_t __board_canary_cb;
+static __systimer_board_cb_t __board_probe_cb;
 #endif
 #endif
 
@@ -364,7 +379,9 @@ static void __emit_common_drift_metrics(vsf_test_ctx_t *ctx, const vsf_test_rt_d
 static uint64_t __board_ref_time_us(void *ctx)
 {
     __systimer_board_clk_t *b = (__systimer_board_clk_t *)ctx;
-    uint64_t cyc = vsf_test_perf_cycles(b->perf);
+    vsf_protect_t orig = vsf_protect_int();
+        uint64_t cyc = vsf_test_perf_cycles(b->perf);
+    vsf_unprotect_int(orig);
     return vsf_test_perf_cycles_to_us(cyc, b->cpu_hz);
 }
 
@@ -378,9 +395,24 @@ static uint64_t __board_dut_time_us(void *ctx)
     return b->dut_accum_us;
 }
 
+static bool __systimer_tick_is_backward(vsf_systimer_tick_t cur, vsf_systimer_tick_t prev)
+{
+    vsf_systimer_tick_t delta = cur - prev;
+    vsf_systimer_tick_t half_range = ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0) >> 1;
+    return delta > half_range;
+}
+
 static bool __board_init_clock(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs,
                                __systimer_board_clk_t *bclk, vsf_test_rt_clock_ops_t *ops)
 {
+#if defined(__FREERTOS__) && (VSF_ARCH_RTOS_CFG_CUSTOM_SYSTIMER != ENABLED)
+    /* Generic FreeRTOS backend does not implement vsf_systimer_tick_to_us(). */
+    VSF_UNUSED_PARAM(obs);
+    VSF_UNUSED_PARAM(bclk);
+    VSF_UNUSED_PARAM(ops);
+    VSF_TEST_SKIP_CTX(ctx, "freertos_no_us_conv");
+    return false;
+#else
     long cpu_mhz = vsf_test_param_get_int_ctx(ctx, "cpu_mhz", 0L);
     cpu_mhz = __systimer_clamp_long(cpu_mhz, 0L, 4000L);
     uint32_t req_hz = (uint32_t)cpu_mhz * 1000000u;
@@ -402,14 +434,129 @@ static bool __board_init_clock(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs,
     ops->dut_time_us = __board_dut_time_us;
     ops->ctx = bclk;
     return true;
+#endif
 }
 
 #if defined(VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER) && (VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER == ENABLED)
 static void __board_cb_on_timer(vsf_callback_timer_t *timer)
 {
-    __systimer_board_cb_t *cb = (__systimer_board_cb_t *)timer;
-    cb->fired_count++;
-    cb->armed = false;
+    __systimer_board_cb_t *cb = vsf_container_of(timer, __systimer_board_cb_t, timer);
+    vsf_protect_t orig = vsf_protect_sched();
+        if (cb->armed) {
+            if (cb->timed_out) {
+                cb->armed = false;
+                cb->timed_out = false;
+                cb->deadline_us = 0ULL;
+            } else {
+                uint64_t deadline_us = cb->deadline_us;
+                uint64_t now_us = (cb->clk != NULL) ? cb->clk->ref_time_us(cb->clk->ctx) : 0ULL;
+                cb->armed = false;
+                cb->deadline_us = 0ULL;
+                cb->fired_count++;
+                if (cb->liveness != NULL) {
+                    vsf_test_rt_liveness_complete(cb->liveness, now_us);
+                }
+                if ((cb->clk != NULL) && (deadline_us > 0ULL)) {
+                    if (!vsf_systimer_is_due(cb->due_tick)
+                        || ((now_us + cb->early_tol_us) < deadline_us)) {
+                        cb->early_deliveries++;
+                    }
+                    if (now_us > (deadline_us + 5000ULL)) {
+                        cb->late_deliveries++;
+                    }
+                }
+            }
+        }
+    vsf_unprotect_sched(orig);
+}
+
+/* Safely cancel if still strictly future (!is_due), or detach stack pointers
+ * and mark timed_out so a due node already in callback_timq_done is never
+ * passed to vsf_callback_timer_remove() and never touches freed stack state.
+ */
+static void __board_cb_detach_safe(__systimer_board_cb_t *cb)
+{
+    vsf_protect_t orig = vsf_protect_sched();
+        if (cb->armed) {
+            if (!vsf_systimer_is_due(cb->due_tick)) {
+                (void)vsf_callback_timer_remove(&cb->timer);
+                cb->armed = false;
+                cb->timed_out = false;
+                cb->deadline_us = 0ULL;
+            } else {
+                cb->timed_out = true;
+            }
+        }
+        cb->clk = NULL;
+        cb->liveness = NULL;
+    vsf_unprotect_sched(orig);
+}
+
+static void __board_cb_cancel_and_classify(
+    vsf_test_ctx_t *ctx,
+    __systimer_board_cb_t *cb,
+    vsf_test_rt_clock_ops_t *clk,
+    vsf_test_rt_liveness_t *liveness,
+    uint32_t *canceled_count,
+    uint32_t *expired_undelivered_count,
+    uint32_t *overdue_canceled_count,
+    uint32_t *delivery_timeouts)
+{
+    /* Atomically check pending state under scheduler lock before cancelling.
+     * VSF moves due callback timers from callback_timq to callback_timq_done
+     * before executing on_timer(), while timer->due is still non-zero; calling
+     * vsf_callback_timer_remove() on a due timer can unlink from the wrong
+     * queue. Only remove while !vsf_systimer_is_due(due_tick); if already due,
+     * wait briefly for normal callback delivery instead of touching the queue.
+     */
+    uint64_t cancel_us = 0ULL;
+    bool removed_early = false;
+    bool already_due = false;
+    uint64_t deadline_us = 0ULL;
+    vsf_protect_t orig = vsf_protect_sched();
+        if (cb->armed && !cb->timed_out) {
+            deadline_us = cb->deadline_us;
+            if (!vsf_systimer_is_due(cb->due_tick)) {
+                cancel_us = clk->ref_time_us(clk->ctx);
+                (void)vsf_callback_timer_remove(&cb->timer);
+                cb->armed = false;
+                cb->deadline_us = 0ULL;
+                removed_early = true;
+            } else {
+                already_due = true;
+            }
+        }
+    vsf_unprotect_sched(orig);
+
+    if (removed_early) {
+        vsf_test_rt_liveness_cancel(liveness, cancel_us);
+        if ((deadline_us > 0ULL) && (cancel_us > (deadline_us + 5000ULL))) {
+            (*overdue_canceled_count)++;
+        } else if ((deadline_us > 0ULL) && (cancel_us >= deadline_us)) {
+            (*expired_undelivered_count)++;
+        } else {
+            (*canceled_count)++;
+        }
+    } else if (already_due) {
+        uint64_t wait_t0 = clk->ref_time_us(clk->ctx);
+        while (cb->armed && ((clk->ref_time_us(clk->ctx) - wait_t0) < 5000ULL)) {
+            vsf_test_delay_ms_ctx(ctx->engine, 1u);
+        }
+        bool timed_out_now = false;
+        vsf_protect_t orig_to = vsf_protect_sched();
+            if (cb->armed && !cb->timed_out) {
+                cb->timed_out = true;
+                cb->clk = NULL;
+                cb->liveness = NULL;
+                timed_out_now = true;
+            }
+        vsf_unprotect_sched(orig_to);
+        if (timed_out_now) {
+            cancel_us = clk->ref_time_us(clk->ctx);
+            vsf_test_rt_liveness_cancel(liveness, cancel_us);
+            (*delivery_timeouts)++;
+        }
+    }
 }
 #endif
 
@@ -467,10 +614,44 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
                                         100L, 60000L);
     uint64_t target_us = (uint64_t)win_ms * 1000ULL;
 
-    __systimer_board_cb_t cb;
-    memset(&cb, 0, sizeof(cb));
-    cb.timer.on_timer = __board_cb_on_timer;
-    vsf_callback_timer_init(&cb.timer);
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_NONE
+    uint64_t early_tol_us = (uint64_t)vsf_systimer_tick_to_us(1u);
+    if (early_tol_us < 100ULL) {
+        early_tol_us = 100ULL;
+    }
+#elif (VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE)               \
+   || (defined(VSF_KERNEL_CFG_TIMER_MODE) && (VSF_KERNEL_CFG_TIMER_MODE == VSF_KERNEL_CFG_TIMER_MODE_TICK))
+    uint32_t st_freq = vsf_systimer_get_freq();
+    uint64_t early_tol_us = (st_freq > 0u) ? ((1000000ULL + (uint64_t)st_freq - 1ULL) / (uint64_t)st_freq) : 1000ULL;
+    if (early_tol_us < 100ULL) {
+        early_tol_us = 100ULL;
+    }
+#else
+    uint64_t early_tol_us = 0ULL;
+#endif
+
+    VSF_TEST_ASSERT_CTX(ctx, !__board_stress_cb.armed && !__board_canary_cb.armed && !__board_probe_cb.armed);
+    if (__board_stress_cb.armed || __board_canary_cb.armed || __board_probe_cb.armed) {
+        return;
+    }
+
+    __systimer_board_cb_t *cb = &__board_stress_cb;
+    memset(cb, 0, sizeof(*cb));
+    cb->timer.on_timer = __board_cb_on_timer;
+    cb->clk = &clk;
+    cb->liveness = &obs->liveness;
+    cb->early_tol_us = early_tol_us;
+    vsf_callback_timer_init(&cb->timer);
+
+    /* Uncancelable in-window canary timer to verify live delivery during stress */
+    __systimer_board_cb_t *canary = &__board_canary_cb;
+    memset(canary, 0, sizeof(*canary));
+    canary->timer.on_timer = __board_cb_on_timer;
+    canary->clk = &clk;
+    canary->early_tol_us = early_tol_us;
+    vsf_callback_timer_init(&canary->timer);
+    uint32_t canary_armed_count = 0u;
+    uint32_t next_canary_rearm = 500u;
 
     uint64_t ref_start = clk.ref_time_us(clk.ctx);
     uint64_t dut_start = clk.dut_time_us(clk.ctx);
@@ -479,40 +660,119 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
 
     uint32_t rng = 0x13572468u;
     uint32_t rearms = 0u;
+    uint32_t add_fail = 0u;
+    uint32_t canceled_count = 0u;
+    uint32_t expired_undelivered_count = 0u;
+    uint32_t overdue_canceled_count = 0u;
+    uint32_t delivery_timeouts = 0u;
     uint32_t ops_per_ms = (__SYSTIMER_DRIFT_REARM_TARGET + (uint32_t)win_ms - 1u) / (uint32_t)win_ms;
     if (ops_per_ms == 0u) {
         ops_per_ms = 1u;
     }
 
     uint64_t ref_now = ref_start;
-    while (rearms < __SYSTIMER_DRIFT_REARM_TARGET) {
-        for (uint32_t k = 0u; (k < ops_per_ms) && (rearms < __SYSTIMER_DRIFT_REARM_TARGET); k++) {
+    while ((rearms + add_fail) < __SYSTIMER_DRIFT_REARM_TARGET) {
+        for (uint32_t k = 0u; (k < ops_per_ms) && ((rearms + add_fail) < __SYSTIMER_DRIFT_REARM_TARGET); k++) {
             uint32_t delay_us = 1000u;
             if (tickless_mode) {
                 uint32_t r = __systimer_prng_next(&rng);
                 delay_us = ((r & 1u) != 0u) ? (50u + (r % 250u)) : (300u + (r % 2700u));
             }
-            if (vsf_callback_timer_remove(&cb.timer) == VSF_ERR_NONE) {
-                vsf_test_rt_liveness_cancel(&obs->liveness, clk.ref_time_us(clk.ctx));
+            __board_cb_cancel_and_classify(ctx, cb, &clk, &obs->liveness,
+                                           &canceled_count, &expired_undelivered_count,
+                                           &overdue_canceled_count, &delivery_timeouts);
+            if (cb->armed) {
+                add_fail++;
+                continue;
             }
-            cb.armed = true;
-            if (vsf_callback_timer_add_us(&cb.timer, delay_us) == VSF_ERR_NONE) {
-                vsf_test_rt_liveness_accept(&obs->liveness);
+            vsf_protect_t orig = vsf_protect_sched();
+                vsf_systimer_tick_t delay_ticks = vsf_systimer_us_to_tick(delay_us);
+                uint64_t quantized_delay_us = (uint64_t)vsf_systimer_tick_to_us(delay_ticks);
+                vsf_protect_t orig_int = vsf_protect_int();
+                    vsf_systimer_tick_t now_tick = vsf_systimer_get_tick();
+                    uint64_t now_ref_us = clk.ref_time_us(clk.ctx);
+                vsf_unprotect_int(orig_int);
+                cb->clk = &clk;
+                cb->liveness = &obs->liveness;
+                cb->timed_out = false;
+                cb->due_tick = now_tick + delay_ticks;
+                cb->deadline_us = now_ref_us + quantized_delay_us;
+                cb->armed = true;
+                vsf_err_t add_err = vsf_callback_timer_add_due(&cb->timer, cb->due_tick);
+                if (add_err == VSF_ERR_NONE) {
+                    vsf_test_rt_liveness_accept(&obs->liveness);
+                } else {
+                    cb->armed = false;
+                    cb->deadline_us = 0ULL;
+                }
+            vsf_unprotect_sched(orig);
+            if (add_err == VSF_ERR_NONE) {
+                rearms++;
+            } else {
+                add_fail++;
             }
-            rearms++;
-            if ((rearms % 128u) == 0u) {
+            if (((rearms + add_fail) % 128u) == 0u) {
                 vsf_test_rt_trace_push(&obs->trace, clk.ref_time_us(clk.ctx), rearms,
                                        __SYSTIMER_DRIFT_EVT_CHECKPOINT, __SYSTIMER_DRIFT_CTX_MAIN, 0u);
             }
+            if ((rearms >= next_canary_rearm) && !canary->armed && (canary_armed_count < 5u)) {
+                vsf_protect_t orig_c = vsf_protect_sched();
+                    vsf_systimer_tick_t canary_ticks = vsf_systimer_us_to_tick(2000u);
+                    vsf_protect_t orig_int = vsf_protect_int();
+                        vsf_systimer_tick_t now_tick = vsf_systimer_get_tick();
+                        uint64_t now_ref_us = clk.ref_time_us(clk.ctx);
+                    vsf_unprotect_int(orig_int);
+                    canary->clk = &clk;
+                    canary->timed_out = false;
+                    canary->due_tick = now_tick + canary_ticks;
+                    canary->deadline_us = now_ref_us + (uint64_t)vsf_systimer_tick_to_us(canary_ticks);
+                    canary->armed = true;
+                    if (VSF_ERR_NONE == vsf_callback_timer_add_due(&canary->timer, canary->due_tick)) {
+                        canary_armed_count++;
+                        next_canary_rearm += 500u;
+                    } else {
+                        canary->armed = false;
+                        canary->deadline_us = 0ULL;
+                    }
+                vsf_unprotect_sched(orig_c);
+            }
         }
+        uint64_t batch_wait_t0 = clk.ref_time_us(clk.ctx);
         vsf_test_delay_ms_ctx(ctx->engine, 1u);
+        if (!tickless_mode && (cb->fired_count == 0u) && cb->armed) {
+            /* When the test port uses an uncalibrated busy-wait delay_ms,
+             * wait against the independent reference clock so at least one
+             * 1000 us stress timer has a real opportunity to expire and fire.
+             */
+            while (cb->armed && ((clk.ref_time_us(clk.ctx) - batch_wait_t0) < 2500ULL)) {
+                vsf_test_delay_ms_ctx(ctx->engine, 1u);
+            }
+        }
         ref_now = clk.ref_time_us(clk.ctx);
         vsf_test_rt_liveness_poll(&obs->liveness, ref_now);
     }
 
-    if (vsf_callback_timer_remove(&cb.timer) == VSF_ERR_NONE) {
-        vsf_test_rt_liveness_cancel(&obs->liveness, clk.ref_time_us(clk.ctx));
+    /* Tear down any remaining stress timer with the exact same pending/overdue
+     * classification rule used inside the loop, and freeze stress-window
+     * counters and drift timestamps BEFORE running the standalone liveness probe.
+     */
+    __board_cb_cancel_and_classify(ctx, cb, &clk, &obs->liveness,
+                                   &canceled_count, &expired_undelivered_count,
+                                   &overdue_canceled_count, &delivery_timeouts);
+    __board_cb_detach_safe(cb);
+    {
+        uint64_t canary_wait_t0 = clk.ref_time_us(clk.ctx);
+        while ((canary->fired_count < canary_armed_count) &&
+               ((clk.ref_time_us(clk.ctx) - canary_wait_t0) < 20000ULL)) {
+            vsf_test_delay_ms_ctx(ctx->engine, 1u);
+        }
+        __board_cb_detach_safe(canary);
     }
+    uint32_t stress_fired_count = cb->fired_count;
+    uint32_t stress_early_deliveries = cb->early_deliveries;
+    uint32_t stress_late_deliveries = cb->late_deliveries;
+    uint32_t missed_deadlines_gt_5ms = overdue_canceled_count + delivery_timeouts + stress_late_deliveries;
+    uint32_t due_expected_count = stress_fired_count + expired_undelivered_count + overdue_canceled_count + delivery_timeouts;
 
     ref_now = clk.ref_time_us(clk.ctx);
     while ((ref_now - ref_start) < target_us) {
@@ -524,13 +784,87 @@ static void __run_board_case_1_or_2(vsf_test_ctx_t *ctx, __systimer_drift_obs_t 
     vsf_test_rt_trace_push(&obs->trace, ref_now, rearms, __SYSTIMER_DRIFT_EVT_END, __SYSTIMER_DRIFT_CTX_MAIN, 0u);
     vsf_test_rt_drift_result_t drift = vsf_test_rt_calc_drift(ref_start, ref_now, dut_start, dut_now);
 
+    /* Standalone post-stress liveness probe (outside drift measurement window,
+     * separate timer instance & counter).
+     */
+    __systimer_board_cb_t *probe = &__board_probe_cb;
+    memset(probe, 0, sizeof(*probe));
+    probe->timer.on_timer = __board_cb_on_timer;
+    probe->clk = &clk;
+    probe->early_tol_us = early_tol_us;
+    vsf_callback_timer_init(&probe->timer);
+    uint32_t liveness_probe_fired = 0u;
+    uint32_t liveness_probe_early = 0u;
+    uint32_t liveness_probe_late = 0u;
+    {
+        vsf_protect_t orig = vsf_protect_sched();
+            vsf_systimer_tick_t probe_ticks = vsf_systimer_us_to_tick(2000u);
+            vsf_protect_t orig_int = vsf_protect_int();
+                vsf_systimer_tick_t now_tick = vsf_systimer_get_tick();
+                uint64_t now_ref_us = clk.ref_time_us(clk.ctx);
+            vsf_unprotect_int(orig_int);
+            probe->due_tick = now_tick + probe_ticks;
+            probe->deadline_us = now_ref_us + (uint64_t)vsf_systimer_tick_to_us(probe_ticks);
+            probe->armed = true;
+            vsf_err_t probe_err = vsf_callback_timer_add_due(&probe->timer, probe->due_tick);
+            if (probe_err != VSF_ERR_NONE) {
+                probe->armed = false;
+                probe->deadline_us = 0ULL;
+            }
+        vsf_unprotect_sched(orig);
+        if (probe_err == VSF_ERR_NONE) {
+            uint64_t wait_t0 = clk.ref_time_us(clk.ctx);
+            while ((0u == probe->fired_count) && ((clk.ref_time_us(clk.ctx) - wait_t0) < 20000ULL)) {
+                vsf_test_delay_ms_ctx(ctx->engine, 1u);
+            }
+            __board_cb_detach_safe(probe);
+            liveness_probe_fired = probe->fired_count;
+            liveness_probe_early = probe->early_deliveries;
+            liveness_probe_late = probe->late_deliveries;
+        } else {
+            __board_cb_detach_safe(probe);
+        }
+    }
+
     __emit_common_drift_metrics(ctx, &drift, &obs->trace);
     __systimer_emit_u64(ctx, "rearms", (uint64_t)rearms);
+    __systimer_emit_u64(ctx, "add_failures", (uint64_t)add_fail);
+    __systimer_emit_u64(ctx, "canceled_count", (uint64_t)canceled_count);
+    __systimer_emit_u64(ctx, "expired_undelivered_count", (uint64_t)expired_undelivered_count);
+    __systimer_emit_u64(ctx, "delivery_timeouts", (uint64_t)delivery_timeouts);
+    __systimer_emit_u64(ctx, "due_expected_count", (uint64_t)due_expected_count);
+    __systimer_emit_u64(ctx, "stress_fired_count", (uint64_t)stress_fired_count);
+    __systimer_emit_u64(ctx, "canary_armed_count", (uint64_t)canary_armed_count);
+    __systimer_emit_u64(ctx, "canary_fired_count", (uint64_t)canary->fired_count);
+    __systimer_emit_u64(ctx, "canary_early_deliveries", (uint64_t)canary->early_deliveries);
+    __systimer_emit_u64(ctx, "canary_late_deliveries", (uint64_t)canary->late_deliveries);
+    /* Early deliveries: any callback fired before its due tick (asserted == 0) */
+    __systimer_emit_u64(ctx, "stress_early_deliveries", (uint64_t)stress_early_deliveries);
+    /* Observational subset of stress_fired_count (>5 ms past deadline) */
+    __systimer_emit_u64(ctx, "stress_late_deliveries", (uint64_t)stress_late_deliveries);
+    __systimer_emit_u64(ctx, "liveness_probe_fired", (uint64_t)liveness_probe_fired);
+    __systimer_emit_u64(ctx, "liveness_probe_early", (uint64_t)liveness_probe_early);
+    __systimer_emit_u64(ctx, "liveness_probe_late", (uint64_t)liveness_probe_late);
+    __systimer_emit_u64(ctx, "liveness_inflight", (uint64_t)obs->liveness.inflight);
+    __systimer_emit_u64(ctx, "missed_deadlines_gt_5ms", (uint64_t)missed_deadlines_gt_5ms);
     VSF_TEST_ASSERT_CTX(ctx, drift.valid);
     VSF_TEST_ASSERT_CTX(ctx, rearms == __SYSTIMER_DRIFT_REARM_TARGET);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == add_fail);
+    VSF_TEST_ASSERT_CTX(ctx, rearms == (canceled_count + expired_undelivered_count + overdue_canceled_count + delivery_timeouts + stress_fired_count));
+    VSF_TEST_ASSERT_CTX(ctx, 0u == delivery_timeouts);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == obs->liveness.inflight);
+    VSF_TEST_ASSERT_CTX(ctx, stress_fired_count > 0u);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == stress_early_deliveries);
+    VSF_TEST_ASSERT_CTX(ctx, canary_armed_count > 0u);
+    VSF_TEST_ASSERT_CTX(ctx, canary->fired_count == canary_armed_count);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == canary->early_deliveries);
+    VSF_TEST_ASSERT_CTX(ctx, canary->late_deliveries == 0u);
+    VSF_TEST_ASSERT_CTX(ctx, liveness_probe_fired == 1u);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == liveness_probe_early);
+    VSF_TEST_ASSERT_CTX(ctx, liveness_probe_late == 0u);
+    VSF_TEST_ASSERT_CTX(ctx, 0u == missed_deadlines_gt_5ms);
     VSF_TEST_ASSERT_CTX(ctx, vsf_test_rt_trace_valid(&obs->trace));
     if (tickless_mode) {
-        __systimer_emit_u64(ctx, "missed_deadlines", 0ULL);
         VSF_TEST_ASSERT_RANGE_CTX(ctx, drift.drift_ppm, -1000, 1000);
     } else {
         VSF_TEST_ASSERT_RANGE_CTX(ctx, drift.drift_ppm, -500, 500);
@@ -930,6 +1264,227 @@ static void __run_sim_case_4_neg_control(vsf_test_ctx_t *ctx, __systimer_drift_o
     VSF_TEST_ASSERT_CTX(ctx, vsf_test_rt_trace_valid(&obs->trace));
 }
 
+#if __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW
+static void __run_board_case_5_irq_latency_and_monotonic(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
+{
+    __systimer_board_clk_t bclk;
+    vsf_test_rt_clock_ops_t clk;
+    if (!__board_init_clock(ctx, obs, &bclk, &clk)) {
+        return;
+    }
+    uint32_t cpu_hz = bclk.cpu_hz;
+
+    const uint32_t get_iters = 1000u;
+    uint64_t get_sum_cyc = 0ULL;
+    uint64_t get_max_cyc = 0ULL;
+    uint32_t backward_steps = 0u;
+    uint64_t max_step_us = 0ULL;
+
+    vsf_systimer_tick_t prev = vsf_systimer_get_tick();
+    for (uint32_t i = 0u; i < get_iters; i++) {
+        uint64_t c0 = vsf_test_perf_cycles(&obs->perf);
+        vsf_systimer_tick_t cur = vsf_systimer_get_tick();
+        uint64_t c1 = vsf_test_perf_cycles(&obs->perf);
+        uint64_t dt_cyc = vsf_test_perf_elapsed_cycles(c0, c1);
+        get_sum_cyc += dt_cyc;
+        if (dt_cyc > get_max_cyc) {
+            get_max_cyc = dt_cyc;
+        }
+        if (__systimer_tick_is_backward(cur, prev)) {
+            backward_steps++;
+        } else {
+            vsf_systimer_tick_t delta = cur - prev;
+            uint64_t step_us = (uint64_t)vsf_systimer_tick_to_us(delta);
+            if (step_us > max_step_us) {
+                max_step_us = step_us;
+            }
+        }
+        prev = cur;
+    }
+
+    uint64_t get_avg_cyc = get_sum_cyc / get_iters;
+    uint64_t get_avg_ns = (cpu_hz > 0u) ? ((get_avg_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+    uint64_t get_max_ns = (cpu_hz > 0u) ? ((get_max_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+
+    uint64_t set_avg_cyc = 0ULL;
+    uint64_t set_max_cyc = 0ULL;
+    uint64_t set_avg_ns = 0ULL;
+    uint64_t set_max_ns = 0ULL;
+
+#if defined(VSF_SYSTIMER_CFG_IMPL_MODE) && \
+    (VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER) && \
+    defined(VSF_KERNEL_CFG_TIMER_MODE) && \
+    (VSF_KERNEL_CFG_TIMER_MODE == VSF_KERNEL_CFG_TIMER_MODE_TICKLESS)
+    /* Direct vsf_systimer_set() microbenchmark and rearm dead-time calibration
+     * temporarily override the hardware timer deadline with `horizon`, which
+     * can delay unrelated concurrent kernel timers. Gate it behind an explicit
+     * opt-in parameter (`direct_rearm=1`) for exclusive-systimer calibration
+     * runs so default Case 5 stays non-intrusive.
+     */
+    long direct_rearm = vsf_test_param_get_int_ctx(ctx, "direct_rearm", 0L);
+    if (direct_rearm != 0L) {
+        const uint32_t set_iters = 200u;
+        uint64_t set_sum_cyc = 0ULL;
+        vsf_systimer_tick_t horizon = vsf_systimer_ms_to_tick(50u);
+        vsf_systimer_tick_t jump_limit = vsf_systimer_ms_to_tick(5u);
+        uint32_t post_set_jumps = 0u;
+        uint32_t set_failures = 0u;
+        for (uint32_t i = 0u; i < set_iters; i++) {
+            vsf_systimer_tick_t now = vsf_systimer_get_tick();
+            if (__systimer_tick_is_backward(now, prev)) {
+                backward_steps++;
+            }
+            prev = now;
+            uint64_t c0 = vsf_test_perf_cycles(&obs->perf);
+            if (!vsf_systimer_set(now + horizon)) {
+                set_failures++;
+            }
+            uint64_t c1 = vsf_test_perf_cycles(&obs->perf);
+            /* RC3 check: immediate read right after CVR=0 must neither rewind nor jump */
+            vsf_systimer_tick_t after_set = vsf_systimer_get_tick();
+            if (__systimer_tick_is_backward(after_set, now)) {
+                backward_steps++;
+            } else if ((after_set - now) > jump_limit) {
+                post_set_jumps++;
+            }
+            prev = after_set;
+            uint64_t dt_cyc = vsf_test_perf_elapsed_cycles(c0, c1);
+            set_sum_cyc += dt_cyc;
+            if (dt_cyc > set_max_cyc) {
+                set_max_cyc = dt_cyc;
+            }
+        }
+        set_avg_cyc = set_sum_cyc / set_iters;
+        set_avg_ns = (cpu_hz > 0u) ? ((set_avg_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+        set_max_ns = (cpu_hz > 0u) ? ((set_max_cyc * 1000000000ULL) / cpu_hz) : 0ULL;
+        __systimer_emit_u64(ctx, "post_set_jumps", (uint64_t)post_set_jumps);
+        __systimer_emit_u64(ctx, "set_failures", (uint64_t)set_failures);
+
+        /* Rearm dead-time mean-estimate calibration tool:
+         * Measure (delta_ref_ticks - delta_systimer_ticks) across cal_iters
+         * consecutive vsf_systimer_set() calls. Any failed set() invalidates
+         * the batch and suppresses the mean estimate output.
+         */
+        uint32_t cal_set_failures = 0u;
+        uint64_t cal_overshoot = 0ULL;
+        {
+            const uint32_t cal_iters = 512u;
+            uint32_t st_freq = vsf_systimer_get_freq();
+#ifdef VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION
+            int64_t cur_comp = (int64_t)VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION;
+#else
+            int64_t cur_comp = 0;
+#endif
+            vsf_protect_t cal_orig0 = vsf_protect_int();
+            uint64_t cal_ref0 = vsf_test_perf_cycles(&obs->perf);
+            vsf_systimer_tick_t cal_dut0 = vsf_systimer_get_tick();
+            vsf_unprotect_int(cal_orig0);
+            for (uint32_t i = 0u; i < cal_iters; i++) {
+                if (!vsf_systimer_set(cal_dut0 + horizon + ((vsf_systimer_tick_t)i << 8))) {
+                    cal_set_failures++;
+                }
+            }
+            vsf_protect_t cal_orig1 = vsf_protect_int();
+            uint64_t cal_ref1 = vsf_test_perf_cycles(&obs->perf);
+            vsf_systimer_tick_t cal_dut1 = vsf_systimer_get_tick();
+            vsf_unprotect_int(cal_orig1);
+            __systimer_emit_u64(ctx, "cal_set_failures", (uint64_t)cal_set_failures);
+            __systimer_emit_u64(ctx, "rearm_comp_current", (uint64_t)cur_comp);
+            bool cal_backward = __systimer_tick_is_backward(cal_dut1, cal_dut0);
+            if (cal_backward) {
+                backward_steps++;
+            }
+            if ((0u == cal_set_failures) && !cal_backward) {
+                uint64_t cal_ref_cyc = vsf_test_perf_elapsed_cycles(cal_ref0, cal_ref1);
+                uint64_t cal_dut_ticks = (uint64_t)(cal_dut1 - cal_dut0);
+                uint64_t cal_ref_ticks = (cpu_hz > 0u)
+                    ? ((cal_ref_cyc * (uint64_t)st_freq) / (uint64_t)cpu_hz)
+                    : cal_ref_cyc;
+                cal_overshoot = (cal_dut_ticks > cal_ref_ticks)
+                    ? (cal_dut_ticks - cal_ref_ticks) : 0ULL;
+                int64_t cal_lost_ticks = (int64_t)cal_ref_ticks - (int64_t)cal_dut_ticks;
+                int64_t cal_lost_per_rearm = (cal_lost_ticks >= 0)
+                    ? ((cal_lost_ticks + (int64_t)(cal_iters / 2u)) / (int64_t)cal_iters)
+                    : ((cal_lost_ticks - (int64_t)(cal_iters / 2u)) / (int64_t)cal_iters);
+                int64_t cal_comp_mean = cur_comp + cal_lost_per_rearm;
+                if (cal_comp_mean < 0) {
+                    cal_comp_mean = 0;
+                }
+                __systimer_emit_u64(ctx, "overshoot", cal_overshoot);
+                __systimer_emit_i64(ctx, "rearm_dead_ticks_residual", cal_lost_per_rearm);
+                __systimer_emit_u64(ctx, "rearm_comp_mean_estimate", (uint64_t)cal_comp_mean);
+            }
+        }
+        /* Request kernel timer queue rescheduling BEFORE assertions (which may
+         * longjmp under VSF_TEST_CFG_LONGJMP) so pre-existing timers are never
+         * left delayed by horizon.
+         */
+        {
+            extern void vsf_systimer_evthandler(vsf_systimer_tick_t tick);
+            vsf_systimer_evthandler(vsf_systimer_get_tick());
+        }
+        VSF_TEST_ASSERT_CTX(ctx, post_set_jumps == 0u);
+        VSF_TEST_ASSERT_CTX(ctx, set_failures == 0u);
+        VSF_TEST_ASSERT_CTX(ctx, 0u == cal_set_failures);
+        VSF_TEST_ASSERT_CTX(ctx, 0ULL == cal_overshoot);
+    }
+#endif
+
+    __systimer_emit_u64(ctx, "get_cycles_avg", get_avg_cyc);
+    __systimer_emit_u64(ctx, "get_cycles_max", get_max_cyc);
+    __systimer_emit_u64(ctx, "get_ns_avg", get_avg_ns);
+    __systimer_emit_u64(ctx, "get_ns_max", get_max_ns);
+    __systimer_emit_u64(ctx, "set_cycles_avg", set_avg_cyc);
+    __systimer_emit_u64(ctx, "set_cycles_max", set_max_cyc);
+    __systimer_emit_u64(ctx, "set_ns_avg", set_avg_ns);
+    __systimer_emit_u64(ctx, "set_ns_max", set_max_ns);
+    __systimer_emit_u64(ctx, "backward_steps", (uint64_t)backward_steps);
+    __systimer_emit_u64(ctx, "max_step_us", max_step_us);
+
+    VSF_TEST_ASSERT_CTX(ctx, backward_steps == 0u);
+    VSF_TEST_ASSERT_CTX(ctx, max_step_us < 50000ULL);
+}
+#else
+static void __run_sim_case_5_monotonicity(vsf_test_ctx_t *ctx, __systimer_drift_obs_t *obs)
+{
+    __systimer_sim_t sim;
+    __sim_init(&sim, 0u, 1000ULL);
+    __systimer_sim_t sim_bad;
+    __sim_init(&sim_bad, 0u, 1000ULL);
+
+    uint32_t backward_steps = 0u;
+    uint32_t state_changes = 0u;
+    uint64_t prev_us = __sim_dut_time_us(&sim);
+    for (uint32_t i = 0u; i < 2000u; i++) {
+        uint64_t step_ns = 250333ULL + (uint64_t)((i * 73u) % 997u);
+        uint64_t before_ticks = sim.dut_ticks64;
+        uint64_t before_rem = sim.residual_ns;
+        sim.ref_ns += step_ns;
+        sim_bad.ref_ns += step_ns;
+        __sim_tickless_reprogram(&sim, true, 0ULL);
+        __sim_tickless_reprogram(&sim_bad, false, 0ULL);
+        if ((sim.dut_ticks64 != before_ticks) || (sim.residual_ns != before_rem)) {
+            state_changes++;
+        }
+        uint64_t cur_us = __sim_dut_time_us(&sim);
+        if (cur_us < prev_us) {
+            backward_steps++;
+        }
+        prev_us = cur_us;
+    }
+
+    uint64_t good_us = __sim_dut_time_us(&sim);
+    uint64_t bad_us = __sim_dut_time_us(&sim_bad);
+    __systimer_emit_u64(ctx, "backward_steps", (uint64_t)backward_steps);
+    __systimer_emit_u64(ctx, "state_changes", (uint64_t)state_changes);
+    __systimer_emit_u64(ctx, "sim_steps", 2000ULL);
+    VSF_TEST_ASSERT_CTX(ctx, backward_steps == 0u);
+    VSF_TEST_ASSERT_CTX(ctx, state_changes == 2000u);
+    VSF_TEST_ASSERT_CTX(ctx, good_us > bad_us);
+    VSF_UNUSED_PARAM(obs);
+}
+#endif
+
 static void __vsf_test_systimer_drift_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst, const char *kv)
 {
     VSF_UNUSED_PARAM(inst);
@@ -972,6 +1527,13 @@ static void __vsf_test_systimer_drift_run(vsf_test_ctx_t *ctx, uint16_t case_idx
         break;
     case 4u:
         __run_sim_case_4_neg_control(ctx, &obs);
+        break;
+    case 5u:
+#if __VSF_TEST_SYSTIMER_DRIFT_BOARD_HW
+        __run_board_case_5_irq_latency_and_monotonic(ctx, &obs);
+#else
+        __run_sim_case_5_monotonicity(ctx, &obs);
+#endif
         break;
     default:
         VSF_TEST_SKIP_CTX(ctx, "invalid_case");

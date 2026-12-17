@@ -3036,6 +3036,174 @@ entries:
     expect: pass
     source: "HAL arch spec cortex_m_systimer (IMPL_NONE)"
 
+  - id: hal_cm_systimer_mmio_stop_rearm
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_mmio_stop_rearm
+    init: init
+    step: step
+    invariants: [invMmioAll]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (MMIO stop/rearm)"
+
+  - id: hal_cm_systimer_mmio_mut_nostop_p1
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_mmio_mut_nostop_p1
+    init: init
+    step: step
+    invariants: [invMmioAll]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (no-stop rearm bug)"
+
+  - id: hal_cm_systimer_mmio_mut_rvr_offby1
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_mmio_mut_rvr_offby1
+    init: init
+    step: step
+    invariants: [invMmioAll]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (RVR off-by-1 bug)"
+
+  - id: hal_cm_systimer_mmio_mut_cvr_zero
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_mmio_mut_cvr_zero
+    init: init
+    step: step
+    invariants: [invMmioAll]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (CVR=0 underflow bug)"
+
+  - id: hal_cm_systimer_multiprio_safe
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_multiprio_safe
+    init: init
+    step: step
+    invariants: [invMultiPrioAll]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: pass
+    source: "HAL arch spec cortex_m_systimer (multiprio COUNTFLAG latch)"
+
+  - id: hal_cm_systimer_multiprio_bug_systickact
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_multiprio_bug_systickact
+    init: init
+    step: step
+    invariants: [invMultiPrioPreemptWitness]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (multiprio SYSTICKACT preemption bug)"
+
+  - id: hal_cm_systimer_multiprio_bug_tickint0
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systimer.qnt
+    main: cm_systimer_multiprio_bug_tickint0
+    init: init
+    step: step
+    invariants: [invMultiPrioTickInt0Witness]
+    backend: sim
+    max_samples: 5000
+    max_steps: 40
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systimer (multiprio TICKINT=0 wrap bug)"
+
+  - id: hal_cm_systick_nvic_fixed
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systick_nvic.qnt
+    main: vsf_stateless_mmio_fixed
+    init: init
+    step: step
+    invariants: [inv_all]
+    backend: sim
+    max_samples: 10000
+    max_steps: 50
+    seed: 311
+    expect: pass
+    source: "HAL arch spec cortex_m_systick_nvic (stateless MMIO fixed)"
+
+  - id: hal_cm_systick_nvic_bounded_latency
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systick_nvic.qnt
+    main: vsf_stateless_mmio_bounded_latency
+    init: init
+    step: step
+    invariants: [inv_zero_loss]
+    backend: sim
+    max_samples: 10000
+    max_steps: 50
+    seed: 311
+    expect: pass
+    source: "HAL arch spec cortex_m_systick_nvic (bounded latency zero-loss)"
+
+  - id: hal_cm_systick_nvic_bug_p0_01
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systick_nvic.qnt
+    main: bug_p0_01_pendst_fallback
+    init: init
+    step: step
+    invariants: [inv_no_double_count]
+    backend: sim
+    max_samples: 5000
+    max_steps: 50
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systick_nvic (P0-01 PENDST fallback bug)"
+
+  - id: hal_cm_systick_nvic_bug_p0_02
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systick_nvic.qnt
+    main: bug_p0_02_inconsistent_get
+    init: init
+    step: step
+    invariants: [inv_linearizable_get]
+    backend: sim
+    max_samples: 5000
+    max_steps: 50
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systick_nvic (P0-02 inconsistent get bug)"
+
+  - id: hal_cm_systick_nvic_bug_m04
+    repo: vsf
+    file: test/spec/quint/hal/arch/cortex_m_systick_nvic.qnt
+    main: bug_m04_nonstop_rearm
+    init: init
+    step: step
+    invariants: [inv_no_swallowed_new_irq]
+    backend: sim
+    max_samples: 5000
+    max_steps: 50
+    seed: 311
+    expect: violation
+    source: "HAL arch spec cortex_m_systick_nvic (M04 non-stop rearm bug)"
+
   - id: hal_mcu_boot_reset_contract
     repo: vsf
     file: test/spec/quint/hal/arch/mcu_boot_reset.qnt
