@@ -570,16 +570,16 @@ HAL_StatusTypeDef __HAL_UART_TransmitReceive(USART_HandleTypeDef *huart,
     vsf_usart_t *usart = (vsf_usart_t *)huart->Instance;
     VSF_STHAL_ASSERT(usart != NULL);
 
-    if ((huart->gState == HAL_USART_STATE_READY) &&
-        (huart->gState == HAL_USART_STATE_READY)) {
+    if ((huart->gState == __HAL_UART_STATE_READY) &&
+        (huart->RxState == __HAL_UART_STATE_READY)) {
         if ((pRxData == NULL) || (Size == 0)) {
             return HAL_ERROR;
         }
 
         if ((huart->Init.WordLength == USART_WORDLENGTH_9B) &&
             (huart->Init.Parity == USART_PARITY_NONE)) {
-            if (((((uint32_t)pTxData) & 1U) != 0U) ||
-                ((((uint32_t)pRxData) & 1U) != 0U)) {
+            if (((((uintptr_t)pTxData) & 1U) != 0U) ||
+                ((((uintptr_t)pRxData) & 1U) != 0U)) {
                 return HAL_ERROR;
             }
         }
@@ -724,8 +724,8 @@ HAL_StatusTypeDef __HAL_UART_TransmitReceive_IT(USART_HandleTypeDef *huart,
                                                 const uint8_t       *pTxData,
                                                 uint8_t *pRxData, uint16_t Size)
 {
-    if ((huart->gState == HAL_USART_STATE_READY) &&
-        (huart->gState == HAL_USART_STATE_READY)) {
+    if ((huart->gState == __HAL_UART_STATE_READY) &&
+        (huart->RxState == __HAL_UART_STATE_READY)) {
         if ((pRxData == NULL) || (Size == 0)) {
             return HAL_ERROR;
         }
@@ -844,8 +844,8 @@ HAL_StatusTypeDef __HAL_UART_TransmitReceive_DMA(USART_HandleTypeDef *huart,
     VSF_STHAL_ASSERT(pRxData != NULL);
     VSF_STHAL_ASSERT(Size != 0);
 
-    if ((huart->gState == HAL_USART_STATE_READY) &&
-        (huart->gState == HAL_USART_STATE_READY)) {
+    if ((huart->gState == __HAL_UART_STATE_READY) &&
+        (huart->RxState == __HAL_UART_STATE_READY)) {
         if ((pRxData == NULL) || (Size == 0)) {
             return HAL_ERROR;
         }

@@ -21,6 +21,7 @@ add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/hal)
+add_subdirectory(unit/hal/sthal)
 add_subdirectory(unit/service/dynarr)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/trace)
@@ -121,6 +122,7 @@ set(VSF_COV_SOURCES_audio
         test_trace_assert
         test_vsf_test
         test_hal_unit_all
+        test_hal_sthal
         test_hal_spec_all
         test_spec_runner_unit
         test_kernel_spec_all
