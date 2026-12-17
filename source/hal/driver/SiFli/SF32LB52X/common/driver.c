@@ -369,10 +369,12 @@ void HAL_Delay(uint32_t Delay)
 
 uint32_t HAL_GetTick(void)
 {
+#if VSF_SYSTIMER_CFG_IMPL_MODE != VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
     if ((SysTick->CTRL & SysTick_CTRL_ENABLE_Msk) == 0) {
         VSF_HAL_ASSERT(false);
         while (1);
     }
+#endif
 
     return vsf_systimer_get_ms();
 }

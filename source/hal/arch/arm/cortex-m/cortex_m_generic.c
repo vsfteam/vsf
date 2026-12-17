@@ -43,6 +43,10 @@ typedef struct __vsf_cm_t {
 #endif
     } pendsv;
     vsf_arch_prio_t  basepri;
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    uint32_t systick_wrap_cnt;
+    vsf_systimer_tick_t systick_cleared_ticks;
+#endif
 #if VSF_ARCH_CFG_CALLSTACK_TRACE == ENABLED
     vsf_arch_text_region_t text_region;
 #endif
@@ -160,8 +164,268 @@ uint32_t vsf_irq_get_priority(int irqn)
  * System Timer Implementation                                                *
  *----------------------------------------------------------------------------*/
 
-#if     VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER       \
-    ||  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
+#if VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+
+static inline uint32_t __vsf_cm_primask_lock(void)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    return primask;
+}
+
+static inline void __vsf_cm_primask_unlock(uint32_t primask)
+{
+    __set_PRIMASK(primask);
+}
+
+/* Latch hardware COUNTFLAG (read-to-clear) into systick_wrap_cnt on every
+ * SYST_CSR access so wraps are never lost across TICKINT=0 or polling windows.
+ * Caller must hold PRIMASK=1 (interrupts disabled).
+ */
+static inline uint32_t __vsf_systick_poll_wrap_cnt(void)
+{
+    if (0u != (SYSTICK_CSR & SYSTICK_CSR_COUNTFLAG_MSK)) {
+        __vsf_cm.systick_wrap_cnt++;
+    }
+    return __vsf_cm.systick_wrap_cnt;
+}
+
+static inline uint32_t __vsf_systick_consume_wrap_cnt(void)
+{
+    uint32_t wraps = __vsf_systick_poll_wrap_cnt();
+    __vsf_cm.systick_wrap_cnt = 0u;
+    return wraps;
+}
+
+vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
+{
+    vsf_systimer_tick_t period = (vsf_systimer_tick_t)SYSTICK_RVR + 1u;
+    uint32_t cvr = SYSTICK_CVR;
+    return ((0u == cvr) || (cvr > period)) ? 0u : (period - cvr);
+}
+
+void vsf_systimer_clear_int_pending_bit(void)
+{
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;             //!< clear pending bit
+}
+
+void vsf_systimer_reset_counter_value(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        uint32_t csr = SYSTICK_CSR;
+        if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK;
+        __DSB();
+        uint32_t csr_stopped = SYSTICK_CSR;
+        uint32_t rvr = SYSTICK_RVR;
+        uint32_t cvr = SYSTICK_CVR;
+        if (0u != (csr_stopped & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        vsf_systimer_tick_t period = (vsf_systimer_tick_t)rvr + 1u;
+        if ((0u != cvr) && (cvr <= period)) {
+            __vsf_cm.systick_cleared_ticks += (period - cvr);
+        }
+        SYSTICK_CVR = 0u;
+        __DSB();
+        if (0u != (csr & ENABLE_SYSTICK)) {
+            SYSTICK_CSR = (csr & ~SYSTICK_CSR_COUNTFLAG_MSK) | ENABLE_SYSTICK;
+        }
+    __vsf_cm_primask_unlock(primask);
+}
+
+/*! \brief disable systimer and return over-flow flag status
+ *! \param none
+ *! \retval true  overflow happened
+ *! \retval false no overflow happened
+ */
+bool vsf_systimer_low_level_disable(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        uint32_t csr = SYSTICK_CSR;
+        if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK;
+        __DSB();
+        bool result = (0u != __vsf_systick_poll_wrap_cnt());
+    __vsf_cm_primask_unlock(primask);
+    return result;
+}
+
+/*! \brief only enable systimer without clearing any flags
+ */
+void vsf_systimer_low_level_enable(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        uint32_t csr = SYSTICK_CSR;
+        if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        SYSTICK_CSR = csr | ENABLE_SYSTICK;
+    __vsf_cm_primask_unlock(primask);
+}
+
+void vsf_systimer_low_level_int_disable(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        uint32_t csr = SYSTICK_CSR;
+        if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        SYSTICK_CSR = csr & ~ENABLE_SYSTICK_INTERRUPT;
+    __vsf_cm_primask_unlock(primask);
+}
+
+void vsf_systimer_low_level_int_enable(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        uint32_t csr = SYSTICK_CSR;
+        if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+            __vsf_cm.systick_wrap_cnt++;
+        }
+        SYSTICK_CSR = csr | ENABLE_SYSTICK_INTERRUPT;
+    __vsf_cm_primask_unlock(primask);
+}
+
+#ifndef VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION
+#   define VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION     0u
+#endif
+
+vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                 vsf_systimer_tick_t *new_reload)
+{
+    vsf_systimer_tick_t req = *new_reload;
+    /* 24-bit saturation encoding: req < 2 clamps to load=1 (period 2);
+     * req >= 0xFFFFFF (including max_tick_per_round from set_idle()) saturates
+     * to load=0xFFFFFF (period 0x1000000); actual period load+1 is written back.
+     */
+    uint32_t load = (req >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((req > 2u) ? (uint32_t)(req - 1u) : 1u);
+    *new_reload = (vsf_systimer_tick_t)load + 1u;
+
+    /* Snapshot static state & wrap counter BEFORE stopping SysTick to keep the
+     * stopped window limited to consecutive PPB register accesses.
+     */
+    uint32_t old_rvr = SYSTICK_RVR;
+    uint32_t prev_csr = SYSTICK_CSR;
+    uint32_t wraps = __vsf_cm.systick_wrap_cnt
+                   + ((0u != (prev_csr & SYSTICK_CSR_COUNTFLAG_MSK)) ? 1u : 0u);
+    vsf_systimer_tick_t cleared = __vsf_cm.systick_cleared_ticks;
+    __vsf_cm.systick_wrap_cnt = 0u;
+    __vsf_cm.systick_cleared_ticks = 0u;
+    /* Prevent -O2 instruction scheduling from sinking SRAM state reads/writes
+     * into the stopped SysTick window.
+     */
+    __COMPILER_BARRIER();
+
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+    /* ARM AN321: ensure SysTick stop completes before sampling CSR/CVR */
+    __DSB();
+    uint32_t csr  = SYSTICK_CSR;
+    uint32_t val  = SYSTICK_CVR;
+    SYSTICK_RVR  = load;
+    SYSTICK_CVR  = 0u;
+    SCB->ICSR    = SCB_ICSR_PENDSTCLR_Msk;
+    /* ARM AN321 §4.5: ensure PENDSTCLR takes effect in NVIC before restart */
+    __DSB();
+    SYSTICK_CSR  = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT | ENABLE_SYSTICK;
+
+    if (0u != (csr & SYSTICK_CSR_COUNTFLAG_MSK)) {
+        wraps++;
+    }
+    /* Time accounting relies SOLELY on systick_wrap_cnt + COUNTFLAG (never on
+     * SCB->ICSR.PENDSTSET), eliminating double-counting when a wrap occurs
+     * between PENDSTCLR and COUNTFLAG consumption in ovf_ack().
+     */
+    vsf_systimer_tick_t period = (vsf_systimer_tick_t)old_rvr + 1u;
+    vsf_systimer_tick_t elapsed = ((0u == val) || (val > period)) ? 0u : (period - val);
+    elapsed += (vsf_systimer_tick_t)wraps * period;
+    elapsed += cleared;
+    if (0u != cur_reload) {
+        elapsed += (vsf_systimer_tick_t)VSF_ARCH_SYSTIMER_CFG_REARM_COMPENSATION;
+    }
+    return elapsed;
+}
+
+uint32_t vsf_systimer_low_level_ovf_ack(void)
+{
+    uint32_t wraps = __vsf_systick_consume_wrap_cnt();
+    /* Only clear PENDSTCLR when this ACK actually observed wraps; if wraps == 0
+     * (already absorbed by a preempting rearm), leave PENDSTSET untouched so a
+     * wrap of the newly armed period cannot be swallowed.
+     */
+    if (wraps > 0u) {
+        SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+    }
+    return wraps;
+}
+
+/* O(1) loop-free consistent (wraps, CVR) snapshot (Seqlock / double-read):
+ * Caller holds interrupts disabled. Sampling wraps before and after reading
+ * CVR guarantees that if w2 == w1, CVR was read within period w1; if w2 != w1,
+ * a rollover occurred inside this call and we linearize to the exact rollover
+ * boundary (elapsed = 0), returning w2 * wrap_period + elapsed + systick_cleared_ticks.
+ */
+vsf_systimer_tick_t vsf_systimer_low_level_get_elapsed(vsf_systimer_tick_t cur_reload)
+{
+    uint32_t w1  = __vsf_systick_poll_wrap_cnt();
+    uint32_t rvr = SYSTICK_RVR;
+    uint32_t cvr = SYSTICK_CVR;
+    uint32_t w2  = __vsf_systick_poll_wrap_cnt();
+    vsf_systimer_tick_t period = (vsf_systimer_tick_t)rvr + 1u;
+    vsf_systimer_tick_t wrap_period = (0u != cur_reload) ? cur_reload : period;
+    vsf_systimer_tick_t elapsed = (w2 != w1) ? 0u
+        : (((0u == cvr) || (cvr > period)) ? 0u : (period - cvr));
+    return (vsf_systimer_tick_t)w2 * wrap_period + elapsed + __vsf_cm.systick_cleared_ticks;
+}
+
+bool vsf_systimer_low_level_check_pending(void)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        bool pending = (0u != __vsf_systick_poll_wrap_cnt());
+    __vsf_cm_primask_unlock(primask);
+    return pending;
+}
+
+void vsf_systimer_set_reload_value(vsf_systimer_tick_t tick_cnt)
+{
+    uint32_t load = (tick_cnt >= SysTick_LOAD_RELOAD_Msk) ? SysTick_LOAD_RELOAD_Msk
+                  : ((tick_cnt > 2u) ? (uint32_t)(tick_cnt - 1u) : 1u);
+    SYSTICK_RVR = load;
+}
+
+VSF_CAL_ROOT VSF_CAL_ISR(SysTick_Handler)
+{
+    vsf_systimer_ovf_evt_handler();
+}
+
+/*! \brief initialise systimer without enable it
+ */
+vsf_err_t vsf_systimer_low_level_init(uintmax_t ticks)
+{
+    uint32_t primask = __vsf_cm_primask_lock();
+        SYSTICK_CSR = SYSTICK_SOURCE_SYSCLK | ENABLE_SYSTICK_INTERRUPT;
+        SYSTICK_RVR = (uint32_t)ticks;
+        SYSTICK_CVR = 0u;
+        SCB->ICSR   = SCB_ICSR_PENDSTCLR_Msk;
+        __vsf_cm.systick_wrap_cnt = 0u;
+        __vsf_cm.systick_cleared_ticks = 0u;
+        __DSB();
+        __ISB();
+    __vsf_cm_primask_unlock(primask);
+
+    return VSF_ERR_NONE;
+}
+
+void vsf_systimer_prio_set(vsf_arch_prio_t priority)
+{
+    NVIC_SetPriority(SysTick_IRQn, priority);
+}
+
+#elif VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
 
 vsf_systimer_tick_t vsf_systimer_get_tick_elapsed(void)
 {
