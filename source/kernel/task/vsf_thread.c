@@ -804,10 +804,8 @@ vsf_prio_t vsf_thread_set_priority(vsf_prio_t priority)
     vsf_thread_t *thread_obj = vsf_thread_get_cur();
     vsf_prio_t orig_prio = __vsf_eda_get_cur_priority(&thread_obj->use_as__vsf_eda_t);
 
+    __vsf_eda_set_base_priority(&thread_obj->use_as__vsf_eda_t, priority);
     if (orig_prio != priority) {
-        __vsf_eda_set_priority(&thread_obj->use_as__vsf_eda_t, priority);
-        thread_obj->priority = priority;
-
         vsf_thread_yield();
     }
     return orig_prio;

@@ -80,17 +80,22 @@ vsf_prio_t __vsf_eda_get_cur_priority(vsf_eda_t *pthis)
     return (vsf_prio_t)(pthis->flag.state.is_new_prio ? pthis->new_priority : pthis->cur_priority);
 }
 
-VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_set_priority")
-vsf_err_t __vsf_eda_set_priority(vsf_eda_t *pthis, vsf_prio_t priority)
+static vsf_err_t __vsf_eda_set_priority_ex(vsf_eda_t *pthis, vsf_prio_t priority, bool set_base)
 {
     VSF_KERNEL_ASSERT(pthis != NULL);
 
     vsf_protect_t orig = vsf_protect_int();
-        if (pthis->cur_priority != priority) {
+        if (set_base) {
+            pthis->priority = priority;
+        }
+        if ((pthis->cur_priority != priority) || pthis->flag.state.is_new_prio) {
             vsf_evtq_t *evtq = __vsf_os_evtq_get((vsf_prio_t)pthis->cur_priority);
             VSF_KERNEL_ASSERT(evtq != NULL);
 
-            if ((evtq->cur.eda != pthis) && !pthis->flag.state.is_new_prio) {
+            if (pthis->cur_priority == priority) {
+                pthis->flag.state.is_new_prio = false;
+                __vsf_os_evtq_set_priority(evtq, priority);
+            } else if ((evtq->cur.eda != pthis) && !pthis->flag.state.is_new_prio) {
                 __vsf_eda_update_priotiry(pthis, priority);
             } else {
                 pthis->flag.state.is_new_prio = true;
@@ -102,6 +107,18 @@ vsf_err_t __vsf_eda_set_priority(vsf_eda_t *pthis, vsf_prio_t priority)
         }
     vsf_unprotect_int(orig);
     return VSF_ERR_NONE;
+}
+
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_set_priority")
+vsf_err_t __vsf_eda_set_priority(vsf_eda_t *pthis, vsf_prio_t priority)
+{
+    return __vsf_eda_set_priority_ex(pthis, priority, false);
+}
+
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_set_base_priority")
+vsf_err_t __vsf_eda_set_base_priority(vsf_eda_t *pthis, vsf_prio_t priority)
+{
+    return __vsf_eda_set_priority_ex(pthis, priority, true);
 }
 
 void vsf_evtq_on_eda_init(vsf_eda_t *pthis)

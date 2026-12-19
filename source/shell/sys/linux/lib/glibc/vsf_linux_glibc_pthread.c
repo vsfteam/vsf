@@ -260,12 +260,47 @@ int pthread_once(pthread_once_t *once_control, void (*init_routine)(void))
 
 int pthread_setschedparam(pthread_t thread, int policy, const struct sched_param *param)
 {
-    return 0;
+#if VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY == ENABLED
+    if ((policy != SCHED_OTHER) || (param == NULL)
+            || (param->sched_priority < VSF_LINUX_CFG_PRIO_LOWEST)
+            || (param->sched_priority > VSF_LINUX_CFG_PRIO_HIGHEST)) {
+        errno = EINVAL;
+        return -1;
+    }
+    vsf_linux_thread_t *linux_thread = vsf_linux_get_thread(-1, thread);
+    if (linux_thread == NULL) {
+        errno = ESRCH;
+        return -1;
+    }
+    return __vsf_eda_set_base_priority(&linux_thread->use_as__vsf_eda_t,
+        (vsf_prio_t)param->sched_priority) == VSF_ERR_NONE ? 0 : -1;
+#else
+    errno = ENOTSUP;
+    return -1;
+#endif
 }
 
 int pthread_getschedparam(pthread_t thread, int *policy, struct sched_param *param)
 {
+#if VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY == ENABLED
+    if (param == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    vsf_linux_thread_t *linux_thread = vsf_linux_get_thread(-1, thread);
+    if (linux_thread == NULL) {
+        errno = ESRCH;
+        return -1;
+    }
+    if (policy != NULL) {
+        *policy = SCHED_OTHER;
+    }
+    param->sched_priority = linux_thread->priority;
+    return 0;
+#else
+    errno = ENOTSUP;
     return -1;
+#endif
 }
 
 void pthread_cleanup_push(void (*routine)(void *), void *arg)

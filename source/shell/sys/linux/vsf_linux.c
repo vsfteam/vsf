@@ -3874,7 +3874,7 @@ int sched_getparam(pid_t pid, struct sched_param *param)
     vsf_dlist_peek_head(vsf_linux_thread_t, thread_node, &process->thread_list, thread);
     if (NULL == thread) { return -1; }
 
-    param->sched_priority = __vsf_eda_get_cur_priority(&thread->use_as__vsf_eda_t);
+    param->sched_priority = thread->priority;
     return 0;
 #else
     errno = ENOTSUP;
@@ -3889,7 +3889,7 @@ int sched_setparam(pid_t pid, const struct sched_param *param)
     if (NULL == process) { return -1; }
 
     __vsf_dlist_foreach_unsafe(vsf_linux_thread_t, thread_node, &process->thread_list) {
-        __vsf_eda_set_priority(&_->use_as__vsf_eda_t, param->sched_priority);
+        __vsf_eda_set_base_priority(&_->use_as__vsf_eda_t, param->sched_priority);
     }
     return 0;
 #else

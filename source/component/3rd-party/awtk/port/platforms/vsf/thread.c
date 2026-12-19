@@ -13,7 +13,7 @@
 #include "tkc/mutex.h"
 
 #if VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY == ENABLED
-extern vsf_err_t __vsf_eda_set_priority(vsf_eda_t *pthis, vsf_prio_t priority);
+extern vsf_err_t __vsf_eda_set_base_priority(vsf_eda_t *pthis, vsf_prio_t priority);
 extern vsf_prio_t __vsf_eda_get_cur_priority(vsf_eda_t *pthis);
 #endif
 
@@ -62,7 +62,7 @@ ret_t tk_thread_set_priority(tk_thread_t* thread, uint32_t priority) {
   thread->thread_priority = priority;
 #if VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY == ENABLED
   if (thread->running) {
-    __vsf_eda_set_priority(&thread->use_as__vsf_eda_t, (vsf_prio_t)priority);
+    __vsf_eda_set_base_priority(&thread->use_as__vsf_eda_t, (vsf_prio_t)priority);
   }
 #endif
 

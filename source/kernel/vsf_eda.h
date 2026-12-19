@@ -2861,22 +2861,43 @@ extern vsf_prio_t __vsf_eda_get_cur_priority(vsf_eda_t *pthis);
 VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_set_priority")
 /**
  * \~english
- * @brief Set the priority of an eda dynamically
+ * @brief Set the effective priority of an eda without changing its base priority
  * @param[in] pthis: a pointer to structure @ref vsf_eda_t
- * @param[in] prio: the new priority
+ * @param[in] prio: the new effective priority
  * @return vsf_err_t: always VSF_ERR_NONE
  *
  * @note Internal use only. Only available when VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY
  * is ENABLED.
  * \~chinese
- * @brief 动态设置 eda 的优先级
+ * @brief 设置 eda 的实际优先级，不修改基础优先级
  * @param[in] pthis: 指向结构体 @ref vsf_eda_t 的指针
- * @param[in] prio: 新的优先级
+ * @param[in] prio: 新的实际优先级
  * @return vsf_err_t: 始终返回 VSF_ERR_NONE
  *
  * @note 仅供内部使用。仅在 VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY 使能时可用。
  */
 extern vsf_err_t __vsf_eda_set_priority(vsf_eda_t *pthis, vsf_prio_t prio);
+
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_set_base_priority")
+/**
+ * \~english
+ * @brief Set both the base and effective priority of an eda dynamically
+ * @param[in] pthis: a pointer to structure @ref vsf_eda_t
+ * @param[in] prio: the new base and effective priority
+ * @return vsf_err_t: always VSF_ERR_NONE
+ *
+ * @note Internal use only. Explicit priority requests use this interface;
+ * mutex priority inheritance uses __vsf_eda_set_priority and keeps the base.
+ * \~chinese
+ * @brief 动态设置 eda 的基础优先级和实际优先级
+ * @param[in] pthis: 指向结构体 @ref vsf_eda_t 的指针
+ * @param[in] prio: 新的基础优先级和实际优先级
+ * @return vsf_err_t: 始终返回 VSF_ERR_NONE
+ *
+ * @note 仅供内部使用。显式优先级请求使用本接口；互斥锁优先级继承使用
+ * __vsf_eda_set_priority 并保留基础优先级。
+ */
+extern vsf_err_t __vsf_eda_set_base_priority(vsf_eda_t *pthis, vsf_prio_t prio);
 #   endif
 
 #endif
