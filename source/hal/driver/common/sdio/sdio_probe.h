@@ -77,14 +77,14 @@ vsf_class(vsf_sdio_probe_t) {
 /**
  \~english
  @brief start sdio probe, SDIO MUST be initialized by calling vsf_sdio_init first.
- @param[in] sdio_ptr: a pointer to structure @ref vsf_sdio_t
- @param[in] vsf_sdio_probe_t: a pointer to struct @ref vsf_sdio_probe_t
+ @param[in] sdio: a pointer to structure @ref vsf_sdio_t
+ @param[in] probe: a pointer to struct @ref vsf_sdio_probe_t
  @return vsf_err_t: on success, returns VSF_ERR_NONE(0); on error, returns err code(< 0)
 
  \~chinese
  @brief 启动 sdio 外设检测, SDIO 必须已经经过 vsf_sdio_init 完成初始化。
- @param[in] sdio_ptr: 结构体 vsf_sdio_t 的指针, 参考 @ref vsf_sdio_t
- @param[in] vsf_sdio_probe_t sdio 实例的指针
+ @param[in] sdio: 结构体 vsf_sdio_t 的指针, 参考 @ref vsf_sdio_t
+ @param[in] probe: sdio_probe 实例的指针
  @return vsf_err_t: 操作完成返回 VSF_ERR_NONE(0); 出错返回错误码 (< 0)。
  */
 extern vsf_err_t vsf_sdio_probe_start(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe);
@@ -94,8 +94,8 @@ extern vsf_err_t vsf_sdio_probe_start(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe)
  @brief called in sdio irqhandler while probing sdio.
  @note if probe->delay_ms is none zero after returned with VSF_ERR_NOT_READY,
         vsf_sdio_probe_irqhandler(irq_mask: 0, status: 0) should be called again after delay_ms delayed.
- @param[in] sdio_ptr: a pointer to structure @ref vsf_sdio_t
- @param[in] vsf_sdio_probe_t: a pointer to struct @ref vsf_sdio_probe_t
+ @param[in] sdio: a pointer to structure @ref vsf_sdio_t
+ @param[in] probe: a pointer to struct @ref vsf_sdio_probe_t
  @param[in] irq_mask: one or more value of enum vsf_sdio_irq_mask_t
  @param[in] status: transact status.
  @param[in] resp: response.
@@ -105,8 +105,8 @@ extern vsf_err_t vsf_sdio_probe_start(vsf_sdio_t *sdio, vsf_sdio_probe_t *probe)
  @brief 检测 sdio 外设的时候，在 sdio 传输完成中断中调用的中断处理函数
  @note 如果调用返回 VSF_ERR_NOT_READY 后， probe->delay_ms 非零,
         需要在 delay_ms 等待完成之后，再次调用 vsf_sdio_probe_irqhandler(irq_mask: 0, status: 0).
- @param[in] sdio_ptr: 结构体 vsf_sdio_t 的指针, 参考 @ref vsf_sdio_t
- @param[in] vsf_sdio_probe_t sdio_probe 实例的指针
+ @param[in] sdio: 结构体 vsf_sdio_t 的指针, 参考 @ref vsf_sdio_t
+ @param[in] probe: sdio_probe 实例的指针
  @param[in] irq_mask: 一个或者多个枚举 vsf_sdio_irq_mask_t 的值的按位或
  @param[in] status: 传输状态
  @param[in] resp: 应答

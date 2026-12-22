@@ -444,9 +444,9 @@ struct vsf_wdt_t  {
  *
  * \~chinese
  * @brief 初始化一个 WDT 实例
- * @param[in] wdt_ptr：指向结构体 @ref vsf_wdt_t 的指针
- * @param[in] cfg_ptr：指向结构体 @ref vsf_wdt_cfg_t 的指针
- * @return vsf_err_t：如果 WDT 初始化成功返回 VSF_ERR_NONE，失败返回负数
+ * @param[in] wdt_ptr: 指向结构体 @ref vsf_wdt_t 的指针
+ * @param[in] cfg_ptr: 指向结构体 @ref vsf_wdt_cfg_t 的指针
+ * @return vsf_err_t: 如果 WDT 初始化成功返回 VSF_ERR_NONE，失败返回负数
  *
  * @note 初始化失败后不需要调用 vsf_wdt_fini() 进行反初始化。
  *       必须在调用除 vsf_wdt_capability() 外的其他 WDT API 之前调用 vsf_wdt_init()。

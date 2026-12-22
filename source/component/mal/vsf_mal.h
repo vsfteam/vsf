@@ -416,7 +416,7 @@ extern vsf_err_t vk_mal_erase(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t
  @param[in] pthis: mal instance
  @param[in] addr: address(starting from 0) to read
  @param[in] size: size in bytes to read
- @param[in] buffer: data buffer for reading
+ @param[in] buff: data buffer for reading
  @return vsf_err_t: VSF_ERR_NONE if subcall is ready to start, or a negative error code
 
  \~chinese
@@ -427,7 +427,7 @@ extern vsf_err_t vk_mal_erase(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t
  @param[in] pthis: mal 实例
  @param[in] addr: 读取的地址，从 0 开始
  @param[in] size: 读取的字节大小
- @param[in] buffer: 数据缓冲
+ @param[in] buff: 数据缓冲
  @return vsf_err_t: 如果子调用就绪，则返回 VSF_ERR_NONE , 否则返回负数。
  */
 extern vsf_err_t vk_mal_read(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t size, uint8_t *buff);
@@ -441,7 +441,7 @@ extern vsf_err_t vk_mal_read(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t 
  @param[in] pthis: mal instance
  @param[in] addr: address(starting from 0) to write
  @param[in] size: size in bytes to write
- @param[in] buffer: data buffer for writing
+ @param[in] buff: data buffer for writing
  @return vsf_err_t: VSF_ERR_NONE if subcall is ready to start, or a negative error code
 
  \~chinese
@@ -452,7 +452,7 @@ extern vsf_err_t vk_mal_read(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t 
  @param[in] pthis: mal 实例
  @param[in] addr: 读取的地址，从 0 开始
  @param[in] size: 读取的字节大小
- @param[in] buffer: 数据缓冲
+ @param[in] buff: 数据缓冲
  @return vsf_err_t: 如果子调用就绪，则返回 VSF_ERR_NONE , 否则返回负数。
  */
 extern vsf_err_t vk_mal_write(vk_mal_t *pthis, uint_fast64_t addr, uint_fast32_t size, uint8_t *buff);
@@ -507,7 +507,7 @@ extern vsf_err_t vk_mal_read_stream(vk_mal_stream_t *pthis, uint_fast64_t addr, 
  @param[in] pthis: mal 实例
  @param[in] addr: 写入的地址，从 0 开始
  @param[in] size: 写入的字节大小
- @param[in] buffer: 数据流
+ @param[in] stream: 数据流
  @return vsf_err_t: 如果写入数据流自调子就读，则返回 VSF_ERR_NONE , 否则返回负数。
  */
 extern vsf_err_t vk_mal_write_stream(vk_mal_stream_t *pthis, uint_fast64_t addr, uint_fast32_t size, vsf_stream_t *stream);

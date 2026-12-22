@@ -133,7 +133,7 @@ extern vsf_err_t unregister_delegate_handler(   delegate_t *event_ptr,
 
 /*! \brief raise target event
  *! \param event_ptr the target event
- *! \param arg_ptr event argument
+ *! \param param_ptr event argument
  *! \return access result
  */
 extern fsm_rt_t invoke_delegate( delegate_t *event_ptr, void *param_ptr);

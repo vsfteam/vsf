@@ -53,7 +53,6 @@ extern void vsf_arch_cpp_startup(void);
 #endif
 
 /*! \note initialize architecture specific service
- *  \param none
  *  \retval true initialization succeeded.
  *  \retval false initialization failed
  */

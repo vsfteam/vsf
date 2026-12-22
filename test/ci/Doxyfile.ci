@@ -1,0 +1,42 @@
+# Minimal Doxyfile for CI documentation validation (no HTML/LaTeX output).
+DOXYFILE_ENCODING      = UTF-8
+PROJECT_NAME           = "VSF CI Documentation Check"
+OUTPUT_DIRECTORY       = build/doxygen-ci
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_AS_ERROR          = NO
+WARN_FORMAT            = "$file:$line: $text"
+
+INPUT                  = source/kernel source/hal source/service source/utilities source/component
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h
+EXCLUDE_PATTERNS       = */3rd-party/* */vendor/* */raw/*
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = "ENABLED=1" \
+                         "DISABLED=0" \
+                         "VSF_USE_KERNEL=1" \
+                         "VSF_KERNEL_CFG_EDA_SUPPORT_TIMER=1" \
+                         "VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL=1" \
+                         "VSF_KERNEL_CFG_EDA_SUPPORT_FSM=1" \
+                         "VSF_KERNEL_CFG_EDA_SUPPORT_PT=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_SYNC=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_MSG_QUEUE=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER=1" \
+                         "VSF_KERNEL_CFG_SUPPORT_THREAD=1" \
+                         "vsf_dcl_class(name)=" \
+                         "dcl_simple_class(name)=" \
+                         "def_simple_class(name)=struct name" \
+                         "VSF_CAL_SECTION(x)=" \
+                         "VSF_CAL_WEAK(x)="
