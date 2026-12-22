@@ -442,7 +442,7 @@ struct vsf_i2s_t  {
  * \~english
  * @brief Initialize an I2S instance
  * @param[in] i2s_ptr: pointer to structure @ref vsf_i2s_t
- * @param[in] cfg_ptr: pointer to configuration structure @ref vsf_i2s_cfg_t
+ * @param[in] i2s_cfg: pointer to configuration structure @ref vsf_i2s_cfg_t
  * @return vsf_err_t: VSF_ERR_NONE if initialization successful, otherwise return error code
  *
  *  @note It is not necessary to call vsf_i2s_fini() to deinitialization.
@@ -450,7 +450,7 @@ struct vsf_i2s_t  {
  * \~chinese
  * @brief 初始化一个 I2S 实例
  * @param[in] i2s_ptr: 指向结构体 @ref vsf_i2s_t 的指针
- * @param[in] cfg_ptr: 指向配置结构体 @ref vsf_i2s_cfg_t 的指针
+ * @param[in] i2s_cfg: 指向配置结构体 @ref vsf_i2s_cfg_t 的指针
  * @return vsf_err_t: 如果初始化成功返回 VSF_ERR_NONE，否则返回错误码
  *
  * @note 失败后不需要调用 vsf_i2s_fini() 反初始化。
@@ -462,13 +462,13 @@ extern vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *i2s_cfg);
  \~english
  @brief Initialize i2s tx channel.
  @param[in] i2s_ptr: a pointer to structure @ref vsf_i2s_t
- @param[in] cfg_ptr: a pointer to structure @ref vsf_i2s_cfg_t
+ @param[in] i2s_cfg: a pointer to structure @ref vsf_i2s_cfg_t
  @return vsf_err_t: VSF_ERR_NONE if i2s initialized successfully, or a negative error code
 
  \~chinese
  @brief 初始化 i2s 发送通道
  @param[in] i2s_ptr: 指向结构体 @ref vsf_i2s_t 的指针
- @param[in] cfg_ptr: 指向结构体 @ref vsf_i2s_cfg_t 的指针
+ @param[in] i2s_cfg: 指向结构体 @ref vsf_i2s_cfg_t 的指针
  @return vsf_err_t: 如果 i2s 初始化完成返回 VSF_ERR_NONE , 否则返回负数。
  */
 extern vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *i2s_cfg);
@@ -518,13 +518,13 @@ extern vsf_err_t vsf_i2s_tx_start(vsf_i2s_t *i2s_ptr);
  \~english
  @brief Initialize i2s rx channel.
  @param[in] i2s_ptr: a pointer to structure @ref vsf_i2s_t
- @param[in] cfg_ptr: a pointer to structure @ref vsf_i2s_cfg_t
+ @param[in] i2s_cfg: a pointer to structure @ref vsf_i2s_cfg_t
  @return vsf_err_t: VSF_ERR_NONE if i2s initialized successfully, or a negative error code
 
  \~chinese
  @brief 初始化 i2s 接收通道
  @param[in] i2s_ptr: 指向结构体 @ref vsf_i2s_t 的指针
- @param[in] cfg_ptr: 指向结构体 @ref vsf_i2s_cfg_t 的指针
+ @param[in] i2s_cfg: 指向结构体 @ref vsf_i2s_cfg_t 的指针
  @return vsf_err_t: 如果 i2s 初始化完成返回 VSF_ERR_NONE , 否则返回负数。
  */
 extern vsf_err_t vsf_i2s_rx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *i2s_cfg);

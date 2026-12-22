@@ -3,11 +3,48 @@ name: vsf doxygen
 on:
   push:
     branches: [ master ]
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/kernel/**/*.h'
+      - 'source/hal/**/*.h'
+      - 'source/service/**/*.h'
+      - 'source/utilities/**/*.h'
+      - 'source/component/**/*.h'
+      - 'test/ci/check_doxygen.py'
+      - 'test/ci/Doxyfile.ci'
+      - 'test/ci/doxygen_stub/**'
+      - '.github/workflows/doxygen.yml'
 
   workflow_dispatch:
 
 jobs:
+  doxygen-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - name: Init PLOOC submodule
+        run: git submodule update --init --depth 1 source/utilities/3rd-party/PLOOC/raw
+
+      - name: Install Clang and Doxygen
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang doxygen
+
+      - name: Run Doxygen checker self-tests
+        run: |
+          python3 test/ci/test_check_doxygen.py
+
+      - name: Run 3-layer Doxygen CI check (Clang -Wdocumentation + AST @return + Doxygen CLI)
+        run: |
+          python3 test/ci/check_doxygen.py --require-doxygen --fail-on errors
+
   doxygen:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     steps:

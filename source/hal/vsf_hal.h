@@ -64,14 +64,12 @@ extern "C" {
 /*============================ PROTOTYPES ====================================*/
 
 /*! \note prepare to initialize level 0/1 hardware abstract layer
- *  \param none
  *  \retval true early init succeeded.
  *  \retval false early init failed
  */
  extern bool vsf_hal_init_early(void);
 
 /*! \note initialize level 0/1 hardware abstract layer
- *  \param none
  *  \retval true initialization succeeded.
  *  \retval false initialization failed
  */
@@ -82,7 +80,6 @@ extern uintptr_t vsf_hal_irq_enter(void);
 extern void vsf_hal_irq_leave(uintptr_t ctx);
 
 /*! \note initialize level 2 hardware abstract layer
- *  \param none
  *  \retval true initialization succeeded.
  *  \retval false initialization failed
  */

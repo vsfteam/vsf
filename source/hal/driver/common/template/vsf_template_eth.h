@@ -811,9 +811,9 @@ struct vsf_eth_t  {
  *
  * \~chinese
  * @brief 初始化一个 ETH 实例
- * @param[in] eth_ptr：指向结构体 @ref vsf_eth_t 的指针
- * @param[in] cfg_ptr：指向结构体 @ref vsf_eth_cfg_t 的指针
- * @return vsf_err_t：如果 ETH 初始化成功返回 VSF_ERR_NONE，失败返回负数
+ * @param[in] eth_ptr: 指向结构体 @ref vsf_eth_t 的指针
+ * @param[in] cfg_ptr: 指向结构体 @ref vsf_eth_cfg_t 的指针
+ * @return vsf_err_t: 如果 ETH 初始化成功返回 VSF_ERR_NONE，失败返回负数
  *
  * @note 初始化失败后不需要调用 vsf_eth_fini() 进行反初始化。
  *       必须在调用除 vsf_eth_capability() 外的其他 ETH API 之前调用 vsf_eth_init()。
@@ -1070,7 +1070,7 @@ extern vsf_err_t vsf_eth_recv_sg_request(vsf_eth_t *eth_ptr, vsf_eth_recv_sg_buf
  * \~english
  * @brief Control ETH instance.
  * @param[in] eth_ptr: a pointer to structure @ref vsf_eth_t
- * @param[in] ctrl_ptr: pointer to the control command, refer to @ref vsf_eth_ctrl_t
+ * @param[in] ctrl: control command, refer to @ref vsf_eth_ctrl_t
  * @param[in] param: control command parameter, the specific type depends on the control command
  *                   For example, VSF_ETH_CTRL_GET_MAC_ADDRESS requires a uint8_t* type parameter
  * @return vsf_err_t: VSF_ERR_NONE if control command was executed successfully, or a negative error code
@@ -1078,7 +1078,7 @@ extern vsf_err_t vsf_eth_recv_sg_request(vsf_eth_t *eth_ptr, vsf_eth_recv_sg_buf
  * \~chinese
  * @brief 控制 ETH 实例
  * @param[in] eth_ptr: 指向结构体 @ref vsf_eth_t 的指针
- * @param[in] ctrl_ptr: 指向控制命令的指针，参考 @ref vsf_eth_ctrl_t
+ * @param[in] ctrl: 控制命令，参考 @ref vsf_eth_ctrl_t
  * @param[in] param: 控制命令的参数，具体类型取决于控制命令
  *                   例如，VSF_ETH_CTRL_SET_MAC_ADDRESS 需要 uint8_t* 类型的参数
  * @return vsf_err_t: 如果控制命令成功执行返回 VSF_ERR_NONE，失败返回负数

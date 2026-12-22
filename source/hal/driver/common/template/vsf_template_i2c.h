@@ -1279,7 +1279,6 @@ extern fsm_rt_t vsf_i2c_master_fifo_transfer(vsf_i2c_t *i2c_ptr,
  * @param[in] transmit_or_receive: true for transmit, false for receive
  * @param[in] count: number of data to transfer
  * @param[in,out] buffer_ptr: I2C transfer buffer
- * @param[in,out] offset_ptr: current offset pointer
  * @return uint_fast16_t: number of bytes transferred from current I2C
  *
  * \~chinese
@@ -1288,7 +1287,6 @@ extern fsm_rt_t vsf_i2c_master_fifo_transfer(vsf_i2c_t *i2c_ptr,
  * @param[in] transmit_or_receive: true 表示发送，false 表示接收
  * @param[in] count: 要传输的数据数量
  * @param[in,out] buffer_ptr: I2C 传输缓冲区
- * @param[in,out] offset_ptr: 当前偏移指针
  * @return uint_fast16_t: 返回从当前 I2C 传输的字节数
  */
 extern uint_fast16_t vsf_i2c_slave_fifo_transfer(vsf_i2c_t *i2c_ptr,

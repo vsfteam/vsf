@@ -623,13 +623,13 @@ extern "C" {
 /**
  * \~english
  * @brief Get the current system tick converted to milliseconds
- * @return uint_fast32_t: current tick in milliseconds
+ * @return vsf_systimer_tick_t: current tick in milliseconds
  *
  * @note Only available when VSF_KERNEL_CFG_EDA_SUPPORT_TIMER is ENABLED.
  * @note Can be called in any context (task or interrupt).
  * \~chinese
  * @brief 获取当前系统 tick 转换成的毫秒数
- * @return uint_fast32_t: 当前 tick 对应的毫秒数
+ * @return vsf_systimer_tick_t: 当前 tick 对应的毫秒数
  *
  * @note 仅在 VSF_KERNEL_CFG_EDA_SUPPORT_TIMER 使能时可用。
  * @note 可以在任意上下文（任务或中断）中调用。
@@ -638,13 +638,13 @@ extern "C" {
 /**
  * \~english
  * @brief Get the current system tick converted to microseconds
- * @return uint_fast32_t: current tick in microseconds
+ * @return vsf_systimer_tick_t: current tick in microseconds
  *
  * @note Only available when VSF_KERNEL_CFG_EDA_SUPPORT_TIMER is ENABLED.
  * @note Can be called in any context (task or interrupt).
  * \~chinese
  * @brief 获取当前系统 tick 转换成的微秒数
- * @return uint_fast32_t: 当前 tick 对应的微秒数
+ * @return vsf_systimer_tick_t: 当前 tick 对应的微秒数
  *
  * @note 仅在 VSF_KERNEL_CFG_EDA_SUPPORT_TIMER 使能时可用。
  * @note 可以在任意上下文（任务或中断）中调用。
@@ -2176,7 +2176,6 @@ typedef struct vsf_eda_queue_op_t {
  * \~chinese
  * @brief vsf_eda_queue_t / vsf_eda_queue_op_t 的别名；osa 表示 os-aware（OS 感知）
  */
-//! \brief define alias for vsf_eda_queue_t. osa means os-aware
 typedef struct vsf_eda_queue_t vsf_osa_queue_t;
 typedef struct vsf_eda_queue_op_t vsf_osa_queue_op_t;
 
