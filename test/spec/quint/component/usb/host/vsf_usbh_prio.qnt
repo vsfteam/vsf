@@ -13,6 +13,7 @@ module vsf_usbh_prio_core {
   const PROTECT_MODE: str
 
   pure val MAX_PROTECT_DEPTH = 4
+  pure val MAX_URBS = 3
 
   var curPrio: int
   var maskPrio: int
@@ -90,6 +91,7 @@ module vsf_usbh_prio_core {
   // [C:vsf_usbh.c:720-761] submit_urb phase 1: enter protect_int & transition FREE -> SUBMITTED
   action edaSubmitUrbEnter = all {
     canEnter(PRIO_EDA_LOW, edaPc, curPrio, maskPrio),
+    urbGen < MAX_URBS,
     devAttached,
     portConnected,
     urbOwner == "FREE",

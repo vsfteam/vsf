@@ -10,6 +10,7 @@ module vsf_callback_timer_prio_core {
   const ALLOW_HW_ISR: bool
 
   pure val TIMERS = 0.to(1)
+  pure val MAX_ADDS = 2
 
   type Tmr = {
     dueSet: bool,
@@ -71,6 +72,7 @@ module vsf_callback_timer_prio_core {
     val tm = tmrs.get(t)
     all {
       canEnter(PRIO_EDA_LOW, lowPc),
+      tm.addCount < MAX_ADDS,
       not(tm.dueSet), not(tm.inTimq), not(tm.inDone), not(tm.addReq),
       curPrio' = PRIO_EDA_LOW,
       maskPrio' = enterCallbackProtect(maskPrio),
@@ -129,6 +131,7 @@ module vsf_callback_timer_prio_core {
     all {
       ALLOW_HW_ISR,
       canPreempt(PRIO_HW_ISR, curPrio, maskPrio),
+      tm.addCount < MAX_ADDS,
       not(tm.dueSet), not(tm.inDone), not(tm.addReq),
       tmrs' = tmrs.set(t, { ...tm, dueSet: true, addReq: true, addCount: tm.addCount + 1 }),
       timqCorrupted' = (timqCorrupted or timqUpdating),
