@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "utilities", "entries": [{"id": "vsf_simple_sprintf_base", "main": "vsf_simple_sprintf", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §simple_sprintf", "smoke": true}, {"id": "vsf_simple_sprintf_cur_pct", "main": "vsf_simple_sprintf_cur_pct", "expect": "violation", "invariants": ["invNoFmtOob"], "source": "test/spec/quint/README.md §simple_sprintf", "smoke": true}, {"id": "vsf_simple_sprintf_cur_zero_sign", "main": "vsf_simple_sprintf_cur_zero_sign", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_cur_p_trunc", "main": "vsf_simple_sprintf_cur_p_trunc", "expect": "violation", "invariants": ["invNoBufOob"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_cur_str_wp", "main": "vsf_simple_sprintf_cur_str_wp", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_no_nul_reserve", "main": "vsf_simple_sprintf_m_no_nul_reserve", "expect": "violation", "invariants": ["invNoBufOob"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_trunc_ret", "main": "vsf_simple_sprintf_m_trunc_ret", "expect": "violation", "invariants": ["invRetExact"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_skip_nul", "main": "vsf_simple_sprintf_m_skip_nul", "expect": "violation", "invariants": ["invNulTerminated"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_null_deref", "main": "vsf_simple_sprintf_m_null_deref", "expect": "violation", "invariants": ["invNoNullDeref"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_int_wrong_digit", "main": "vsf_simple_sprintf_m_int_wrong_digit", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}, {"id": "vsf_simple_sprintf_m_subfmt_wrong_char", "main": "vsf_simple_sprintf_m_subfmt_wrong_char", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}]}
+// @quint-json {"repo": "vsf", "suite": "utilities", "entries": [{"id": "vsf_simple_sprintf_base", "main": "vsf_simple_sprintf", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §simple_sprintf", "smoke": true}, {"id": "vsf_simple_sprintf_cur_pct", "main": "vsf_simple_sprintf_cur_pct", "expect": "violation", "invariants": ["invNoFmtOob"], "source": "test/spec/quint/README.md §simple_sprintf", "smoke": true}, {"id": "vsf_simple_sprintf_cur_zero_sign", "main": "vsf_simple_sprintf_cur_zero_sign", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_cur_p_trunc", "main": "vsf_simple_sprintf_cur_p_trunc", "expect": "violation", "invariants": ["invNoBufOob"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_cur_str_wp", "main": "vsf_simple_sprintf_cur_str_wp", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_no_nul_reserve", "main": "vsf_simple_sprintf_m_no_nul_reserve", "expect": "violation", "invariants": ["invNoBufOob"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_trunc_ret", "main": "vsf_simple_sprintf_m_trunc_ret", "expect": "violation", "invariants": ["invRetExact"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_skip_nul", "main": "vsf_simple_sprintf_m_skip_nul", "expect": "violation", "invariants": ["invNulTerminated"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_null_deref", "main": "vsf_simple_sprintf_m_null_deref", "expect": "violation", "invariants": ["invNoNullDeref"], "source": "test/spec/quint/README.md §simple_sprintf"}, {"id": "vsf_simple_sprintf_m_int_wrong_digit", "main": "vsf_simple_sprintf_m_int_wrong_digit", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}, {"id": "vsf_simple_sprintf_m_subfmt_wrong_char", "main": "vsf_simple_sprintf_m_subfmt_wrong_char", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}, {"id": "vsf_simple_sprintf_m_space_flag_ignore", "main": "vsf_simple_sprintf_m_space_flag_ignore", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}, {"id": "vsf_simple_sprintf_m_char_drop_width", "main": "vsf_simple_sprintf_m_char_drop_width", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}, {"id": "vsf_simple_sprintf_m_neg_star_width_drop", "main": "vsf_simple_sprintf_m_neg_star_width_drop", "expect": "violation", "invariants": ["invRefinement"], "source": "VSF spec vsf_simple_sprintf"}]}
 module vsf_simple_sprintf_ref {
   pure val CH_NUL = 0
   pure val CH_SPACE = 32
@@ -33,6 +33,7 @@ module vsf_simple_sprintf_ref {
     zeroPad: bool,
     alignLeft: bool,
     plusFlag: bool,
+    spaceFlag: bool,
     altFlag: bool,
     strArg: List[int],
   }
@@ -48,7 +49,52 @@ module vsf_simple_sprintf_ref {
     zeroPad: false,
     alignLeft: false,
     plusFlag: false,
+    spaceFlag: false,
     altFlag: false,
+    strArg: [],
+  }
+
+  pure def mkOpChar(width: int, alignLeft: bool): FmtOp = {
+    kind: OP_CHAR,
+    v: 0,
+    isSigned: false,
+    radix: 10,
+    upper: false,
+    width: width,
+    prec: -1,
+    zeroPad: false,
+    alignLeft: alignLeft,
+    plusFlag: false,
+    spaceFlag: false,
+    altFlag: false,
+    strArg: [],
+  }
+
+  pure def mkOpIntEx(
+    v: int,
+    isSigned: bool,
+    radix: int,
+    upper: bool,
+    width: int,
+    prec: int,
+    zeroPad: bool,
+    alignLeft: bool,
+    plusFlag: bool,
+    spaceFlag: bool,
+    altFlag: bool
+  ): FmtOp = {
+    kind: OP_INT,
+    v: v,
+    isSigned: isSigned,
+    radix: radix,
+    upper: upper,
+    width: width,
+    prec: prec,
+    zeroPad: zeroPad,
+    alignLeft: alignLeft,
+    plusFlag: plusFlag,
+    spaceFlag: spaceFlag,
+    altFlag: altFlag,
     strArg: [],
   }
 
@@ -63,20 +109,8 @@ module vsf_simple_sprintf_ref {
     alignLeft: bool,
     plusFlag: bool,
     altFlag: bool
-  ): FmtOp = {
-    kind: OP_INT,
-    v: v,
-    isSigned: isSigned,
-    radix: radix,
-    upper: upper,
-    width: width,
-    prec: prec,
-    zeroPad: zeroPad,
-    alignLeft: alignLeft,
-    plusFlag: plusFlag,
-    altFlag: altFlag,
-    strArg: [],
-  }
+  ): FmtOp =
+    mkOpIntEx(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, false, altFlag)
 
   pure def mkOpStr(s: List[int], width: int, prec: int, alignLeft: bool): FmtOp = {
     kind: OP_STR,
@@ -89,6 +123,7 @@ module vsf_simple_sprintf_ref {
     zeroPad: false,
     alignLeft: alignLeft,
     plusFlag: false,
+    spaceFlag: false,
     altFlag: false,
     strArg: s,
   }
@@ -144,8 +179,11 @@ module vsf_simple_sprintf_ref {
     zeroPad: bool,
     alignLeft: bool,
     plusFlag: bool,
+    spaceFlag: bool,
     altFlag: bool
   ): List[int] = {
+    val effAlignLeft = alignLeft or width < 0
+    val effWidth = if (width < 0) -width else width
     val isNeg = isSigned and v < 0
     val absV = if (isNeg) -v else v
     val rawDigits =
@@ -154,6 +192,7 @@ module vsf_simple_sprintf_ref {
     val sign =
       if (isNeg) [CH_MINUS]
       else if (isSigned and plusFlag) [CH_PLUS]
+      else if (isSigned and spaceFlag) [CH_SPACE]
       else []
     val prefix =
       if (not(altFlag)) []
@@ -165,15 +204,21 @@ module vsf_simple_sprintf_ref {
       else 0
     val digitsWithPrec = listConcat(repeatChar(CH_0, precZeros), rawDigits)
     val contentLen = sign.length() + prefix.length() + digitsWithPrec.length()
-    val padLen = if (width > contentLen) width - contentLen else 0
-    val useZero = zeroPad and not(alignLeft) and (prec < 0)
-    if (alignLeft) {
+    val padLen = if (effWidth > contentLen) effWidth - contentLen else 0
+    val useZero = zeroPad and not(effAlignLeft) and (prec < 0)
+    if (effAlignLeft) {
       listConcat(listConcat(listConcat(sign, prefix), digitsWithPrec), repeatChar(CH_SPACE, padLen))
     } else if (useZero) {
       listConcat(listConcat(listConcat(sign, prefix), repeatChar(CH_0, padLen)), digitsWithPrec)
     } else {
       listConcat(listConcat(listConcat(repeatChar(CH_SPACE, padLen), sign), prefix), digitsWithPrec)
     }
+  }
+
+  pure def refFormatChar(width: int, alignLeft: bool): List[int] = {
+    val padLen = if (width > 1) width - 1 else 0
+    if (alignLeft) listConcat([CH_X_LO], repeatChar(CH_SPACE, padLen))
+    else listConcat(repeatChar(CH_SPACE, padLen), [CH_X_LO])
   }
 
   pure def refFormatStr(
@@ -197,11 +242,11 @@ module vsf_simple_sprintf_ref {
   pure def refRenderOp(op: FmtOp): List[int] =
     if (op.kind == OP_LIT) [CH_A_LO]
     else if (op.kind == OP_PCT) [CH_PCT]
-    else if (op.kind == OP_CHAR) [CH_X_LO]
+    else if (op.kind == OP_CHAR) refFormatChar(op.width, op.alignLeft)
     else if (op.kind == OP_INT)
       refFormatInt(
         op.v, op.isSigned, op.radix, op.upper,
-        op.width, op.prec, op.zeroPad, op.alignLeft, op.plusFlag, op.altFlag
+        op.width, op.prec, op.zeroPad, op.alignLeft, op.plusFlag, op.spaceFlag, op.altFlag
       )
     else if (op.kind == OP_STR)
       refFormatStr(op.strArg, op.width, op.prec, op.alignLeft)
@@ -324,8 +369,11 @@ module vsf_simple_sprintf_core {
     zeroPad: bool,
     alignLeft: bool,
     plusFlag: bool,
+    spaceFlag: bool,
     altFlag: bool
   ): List[int] = {
+    val effAlignLeft = if (MUT == "m_neg_star_width_drop") alignLeft else (alignLeft or width < 0)
+    val effWidth = if (width < 0) -width else width
     val neg = isSigned and v < 0
     val mag = if (neg) -v else v
     val baseDigits =
@@ -337,6 +385,7 @@ module vsf_simple_sprintf_core {
     val signBytes =
       if (neg) [CH_MINUS]
       else if (isSigned and plusFlag) [CH_PLUS]
+      else if (isSigned and spaceFlag and MUT != "m_space_flag_ignore") [CH_SPACE]
       else []
     val altBytes =
       if (not(altFlag)) []
@@ -346,16 +395,22 @@ module vsf_simple_sprintf_core {
     val pZeros = if (prec > digits.length()) prec - digits.length() else 0
     val numPart = listConcat(repeatChar(CH_0, pZeros), digits)
     val totalLen = signBytes.length() + altBytes.length() + numPart.length()
-    val padCount = if (width > totalLen) width - totalLen else 0
-    val zeroFill = zeroPad and not(alignLeft) and (prec < 0)
+    val padCount = if (effWidth > totalLen) effWidth - totalLen else 0
+    val zeroFill = zeroPad and not(effAlignLeft) and (prec < 0)
     val leadBytes = listConcat(signBytes, altBytes)
-    if (alignLeft) {
+    if (effAlignLeft) {
       listConcat(listConcat(leadBytes, numPart), repeatChar(CH_SPACE, padCount))
     } else if (zeroFill) {
       listConcat(listConcat(leadBytes, repeatChar(CH_0, padCount)), numPart)
     } else {
       listConcat(listConcat(repeatChar(CH_SPACE, padCount), leadBytes), numPart)
     }
+  }
+
+  pure def implFormatChar(width: int, alignLeft: bool): List[int] = {
+    val pad = if (MUT == "m_char_drop_width" or width <= 1) 0 else width - 1
+    if (alignLeft) listConcat([CH_X_LO], repeatChar(CH_SPACE, pad))
+    else listConcat(repeatChar(CH_SPACE, pad), [CH_X_LO])
   }
 
   pure def implFormatStr(
@@ -483,15 +538,47 @@ module vsf_simple_sprintf_core {
     },
   }
 
-  action stepChar = all {
+  action stepCharEx(width: int, alignLeft: bool): bool = all {
     not(st.done),
     st.items < MAX_ITEMS,
     st' = {
-      ...emitOne(st, CH_X_LO),
-      ops: st.ops.append(mkOpSimple(OP_CHAR)),
+      ...emitList(st, implFormatChar(width, alignLeft)),
+      ops: st.ops.append(mkOpChar(width, alignLeft)),
       items: st.items + 1,
       lastWasPct: false,
     },
+  }
+
+  action stepChar = stepCharEx(0, false)
+
+  action stepIntEx(
+    v: int,
+    isSigned: bool,
+    radix: int,
+    upper: bool,
+    width: int,
+    prec: int,
+    zeroPad: bool,
+    alignLeft: bool,
+    plusFlag: bool,
+    spaceFlag: bool,
+    altFlag: bool
+  ): bool = {
+    val implOut =
+      if (MUT == "cur_zero_sign") curFormatInt(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, altFlag)
+      else implFormatInt(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, spaceFlag, altFlag)
+    all {
+      not(st.done),
+      st.items < MAX_ITEMS,
+      st' = {
+        ...emitList(st, implOut),
+        ops: st.ops.append(mkOpIntEx(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, spaceFlag, altFlag)),
+        items: st.items + 1,
+        lastWasPct: false,
+        seenNegZeroPad: st.seenNegZeroPad or (isSigned and v < 0 and zeroPad and width > 0),
+        seenAltHex: st.seenAltHex or (altFlag and radix == 16),
+      },
+    }
   }
 
   action stepInt(
@@ -505,23 +592,8 @@ module vsf_simple_sprintf_core {
     alignLeft: bool,
     plusFlag: bool,
     altFlag: bool
-  ): bool = {
-    val implOut =
-      if (MUT == "cur_zero_sign") curFormatInt(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, altFlag)
-      else implFormatInt(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, altFlag)
-    all {
-      not(st.done),
-      st.items < MAX_ITEMS,
-      st' = {
-        ...emitList(st, implOut),
-        ops: st.ops.append(mkOpInt(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, altFlag)),
-        items: st.items + 1,
-        lastWasPct: false,
-        seenNegZeroPad: st.seenNegZeroPad or (isSigned and v < 0 and zeroPad and width > 0),
-        seenAltHex: st.seenAltHex or (altFlag and radix == 16),
-      },
-    }
-  }
+  ): bool =
+    stepIntEx(v, isSigned, radix, upper, width, prec, zeroPad, alignLeft, plusFlag, false, altFlag)
 
   action stepStr(s: List[int], width: int, prec: int, alignLeft: bool): bool = {
     val implOut =
@@ -597,10 +669,11 @@ module vsf_simple_sprintf_core {
   action step = any {
     stepLiteral,
     stepPercent,
-    stepChar,
+    stepCharEx(2, true),
     stepInt(0, true, 10, false, 0, -1, false, false, false, false),
     stepInt(-5, true, 10, false, 4, -1, true, false, false, false),
     stepInt(5, true, 10, false, 4, -1, false, true, true, false),
+    stepIntEx(5, true, 10, false, -3, -1, false, false, false, true, false),
     stepInt(5, true, 10, false, 4, 2, true, false, false, false),
     stepInt(15, false, 16, true, 0, -1, false, false, false, true),
     stepInt(0, false, 16, false, 0, -1, false, false, false, true),
@@ -692,4 +765,16 @@ module vsf_simple_sprintf_m_int_wrong_digit {
 
 module vsf_simple_sprintf_m_subfmt_wrong_char {
   import vsf_simple_sprintf_core(MAX_ITEMS = 2, MUT = "m_subfmt_wrong_char").*
+}
+
+module vsf_simple_sprintf_m_space_flag_ignore {
+  import vsf_simple_sprintf_core(MAX_ITEMS = 2, MUT = "m_space_flag_ignore").*
+}
+
+module vsf_simple_sprintf_m_char_drop_width {
+  import vsf_simple_sprintf_core(MAX_ITEMS = 2, MUT = "m_char_drop_width").*
+}
+
+module vsf_simple_sprintf_m_neg_star_width_drop {
+  import vsf_simple_sprintf_core(MAX_ITEMS = 2, MUT = "m_neg_star_width_drop").*
 }
