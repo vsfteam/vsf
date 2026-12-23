@@ -5,7 +5,8 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
-
+  schedule:
+    - cron: '0 21 * * 0'
   workflow_dispatch:
 
 jobs:
@@ -13,56 +14,60 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vars: [
-          # Supported compilers can be found here: https://github.com/actions/runner-images
-          # Compilers not listed are not necessarily unsupported.
+        # Supported compilers can be found here: https://github.com/actions/runner-images
+        # Compilers not listed are not necessarily unsupported.
+        # NOTE: the ubuntu-22.04 image is deprecated since 2026-09-17 and will be
+        # unsupported after 2027-04-17, plan to migrate these jobs to ubuntu-26.04.
+        # PR/push run 4 representative jobs (oldest + latest for GCC and Clang);
+        # workflow_dispatch and weekly schedule run the full 19-job compiler matrix.
+        vars: >-
+          ${{ fromJSON(
+          (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && '[
+          {"os":"ubuntu-22.04","src":"linux","cpp":"g++-10","c":"gcc-10"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"g++-11","c":"gcc-11"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"g++-12","c":"gcc-12"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-11","c":"clang-11"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-12","c":"clang-12"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-13","c":"clang-13"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-14","c":"clang-14"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-15","c":"clang-15"},
+          {"os":"ubuntu-24.04","src":"linux","cpp":"g++-13","c":"gcc-13"},
+          {"os":"ubuntu-24.04","src":"linux","cpp":"g++-14","c":"gcc-14"},
+          {"os":"ubuntu-24.04","src":"linux","cpp":"clang++-16","c":"clang-16"},
+          {"os":"ubuntu-24.04","src":"linux","cpp":"clang++-17","c":"clang-17"},
+          {"os":"ubuntu-24.04","src":"linux","cpp":"clang++-18","c":"clang-18"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"g++-13","c":"gcc-13"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"g++-14","c":"gcc-14"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"g++-15","c":"gcc-15"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"clang++-20","c":"clang-20"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"clang++-21","c":"clang-21"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"clang++-22","c":"clang-22"}
+          ]' || '[
+          {"os":"ubuntu-22.04","src":"linux","cpp":"g++-10","c":"gcc-10"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"g++-15","c":"gcc-15"},
+          {"os":"ubuntu-22.04","src":"linux","cpp":"clang++-11","c":"clang-11"},
+          {"os":"ubuntu-26.04","src":"linux","cpp":"clang++-22","c":"clang-22"}
+          ]'
+          ) }}
 
-          # Ubuntu 22.04
-          # NOTE: the ubuntu-22.04 image is deprecated since 2026-09-17 and will be
-          # unsupported after 2027-04-17, plan to migrate these jobs to ubuntu-26.04.
-          {os: ubuntu-22.04, src: linux, cpp: g++-10, c: gcc-10},
-          {os: ubuntu-22.04, src: linux, cpp: g++-11, c: gcc-11},
-          {os: ubuntu-22.04, src: linux, cpp: g++-12, c: gcc-12},
-          {os: ubuntu-22.04, src: linux, cpp: clang++-11, c: clang-11},
-          {os: ubuntu-22.04, src: linux, cpp: clang++-12, c: clang-12},
-          {os: ubuntu-22.04, src: linux, cpp: clang++-13, c: clang-13},
-          {os: ubuntu-22.04, src: linux, cpp: clang++-14, c: clang-14},
-          {os: ubuntu-22.04, src: linux, cpp: clang++-15, c: clang-15},
+        # MacOS for arm64
+        # The job was not started because recent account payments have failed or your spending limit needs to be increased
+        #{os: macos-13-xlarge, src: macos, cpp: clang, c: clang++},
+        # MacOS for amd64
+        # Needs more fixes
+        #{os: macos-13, src: macos, cpp: g++, c: gcc},
+        #{os: macos-13, src: macos, cpp: clang++, c: clang},
+        #{os: macos-14, src: macos, cpp: g++, c: gcc},
+        #{os: macos-14, src: macos, cpp: clang++, c: clang},
+        #{os: macos-15, src: macos, cpp: g++, c: gcc},
+        #{os: macos-15, src: macos, cpp: clang++, c: clang},
 
-          # Ubuntu 24.04
-          {os: ubuntu-24.04, src: linux, cpp: g++-13, c: gcc-13},
-          {os: ubuntu-24.04, src: linux, cpp: g++-14, c: gcc-14},
-          {os: ubuntu-24.04, src: linux, cpp: clang++-16, c: clang-16},
-          {os: ubuntu-24.04, src: linux, cpp: clang++-17, c: clang-17},
-          {os: ubuntu-24.04, src: linux, cpp: clang++-18, c: clang-18},
-
-          # Ubuntu 26.04 (ubuntu-latest since 2026-11)
-          {os: ubuntu-26.04, src: linux, cpp: g++-13, c: gcc-13},
-          {os: ubuntu-26.04, src: linux, cpp: g++-14, c: gcc-14},
-          {os: ubuntu-26.04, src: linux, cpp: g++-15, c: gcc-15},
-          {os: ubuntu-26.04, src: linux, cpp: clang++-20, c: clang-20},
-          {os: ubuntu-26.04, src: linux, cpp: clang++-21, c: clang-21},
-          {os: ubuntu-26.04, src: linux, cpp: clang++-22, c: clang-22},
-
-          # MacOS for arm64
-          # The job was not started because recent account payments have failed or your spending limit needs to be increased
-          #{os: macos-13-xlarge, src: macos, cpp: clang, c: clang++},
-          # MacOS for amd64
-          # Needs more fixes
-          #{os: macos-13, src: macos, cpp: g++, c: gcc},
-          #{os: macos-13, src: macos, cpp: clang++, c: clang},
-          #{os: macos-14, src: macos, cpp: g++, c: gcc},
-          #{os: macos-14, src: macos, cpp: clang++, c: clang},
-          #{os: macos-15, src: macos, cpp: g++, c: gcc},
-          #{os: macos-15, src: macos, cpp: clang++, c: clang},
-
-          # Windows
-          # If we want to use windows compilation, then we need to create a new cmake project
-          #{os: windows-2019, src: linux, cpp: g++, c: gcc},
-          #{os: windows-2019, src: linux, cpp: clang, c: clang},
-          #{os: windows-2022, src: linux, cpp: g++, c: gcc},
-          #{os: windows-2022, src: linux, cpp: clang++, c: clang},
-        ]
+        # Windows
+        # If we want to use windows compilation, then we need to create a new cmake project
+        #{os: windows-2019, src: linux, cpp: g++, c: gcc},
+        #{os: windows-2019, src: linux, cpp: clang, c: clang},
+        #{os: windows-2022, src: linux, cpp: g++, c: gcc},
+        #{os: windows-2022, src: linux, cpp: clang++, c: clang},
     runs-on: ${{matrix.vars.os}}
 
     steps:
