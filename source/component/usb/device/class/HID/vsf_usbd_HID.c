@@ -100,7 +100,7 @@ void vk_usbd_hid_out_report_processed(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *
     if (!hid->report_from_control) {
         vk_usbd_trans_t *trans = &hid->transact_out;
         trans->size = hid->rx_buffer.size;
-        vk_usbd_ep_recv(hid->dev, trans);
+        hid->out_rearm_pending = (VSF_ERR_NONE != vk_usbd_ep_recv(hid->dev, trans));
     }
 }
 
@@ -113,13 +113,14 @@ static void __vk_usbd_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
     switch (evt) {
     case VSF_EVT_INIT:
+        hid->out_rearm_pending = false;
         if (hid->ep_out != 0) {
             trans = &hid->transact_out;
             trans->eda = eda;
             trans->notify_eda = true;
             trans->ep = hid->ep_out;
             trans->use_as__vsf_mem_t = hid->rx_buffer;
-            vk_usbd_ep_recv(dev, trans);
+            hid->out_rearm_pending = (VSF_ERR_NONE != vk_usbd_ep_recv(dev, trans));
         }
 
         hid->busy = false;
@@ -161,6 +162,13 @@ static void __vk_usbd_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         break;
     case VSF_EVT_TIMER:
         vsf_teda_set_timer_ms(4);
+        if (hid->out_rearm_pending && (hid->ep_out != 0)) {
+            trans = &hid->transact_out;
+            trans->size = hid->rx_buffer.size;
+            if (VSF_ERR_NONE == vk_usbd_ep_recv(dev, trans)) {
+                hid->out_rearm_pending = false;
+            }
+        }
         for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
             report = &hid->reports[i];
             if ((report->type == USB_HID_REPORT_INPUT) && (report->idle != 0)) {
@@ -188,19 +196,18 @@ static void __vk_usbd_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 &&  (   report->changed
                     || (    (report->idle != 0)
                         &&  (report->idle_cnt >= report->idle)))) {
-                hid->cur_in_id = report->id;
-
                 trans->ep = hid->ep_in;
                 trans->use_as__vsf_mem_t = report->mem;
                 trans->zlp = false;
                 trans->eda = eda;
                 trans->notify_eda = true;
-                vk_usbd_ep_send(dev, trans);
-
-                report->changed = false;
-                report->idle_cnt = 0;
-                hid->cur_report++;
-                hid->busy = true;
+                if (VSF_ERR_NONE == vk_usbd_ep_send(dev, trans)) {
+                    hid->cur_in_id = report->id;
+                    report->changed = false;
+                    report->idle_cnt = 0;
+                    hid->cur_report++;
+                    hid->busy = true;
+                }
                 break;
             }
         }
