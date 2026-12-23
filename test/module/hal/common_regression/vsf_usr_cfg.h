@@ -26,7 +26,9 @@ extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
 #define VSF_HAL_USE_DMA                                 DISABLED
 #define VSF_HAL_USE_ETH                                 ENABLED
 #define VSF_HAL_USE_WDT                                 ENABLED
+#ifndef VSF_HAL_USE_RTC
 #define VSF_HAL_USE_RTC                                 DISABLED
+#endif
 #define VSF_HAL_USE_USBD                                DISABLED
 #define VSF_HAL_USE_USBH                                DISABLED
 #define VSF_HAL_USE_FLASH                               ENABLED
