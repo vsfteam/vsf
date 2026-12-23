@@ -111,11 +111,26 @@ vsf_err_t vsf_usart_stream_init(vsf_usart_stream_t *usart_stream, vsf_usart_cfg_
 
     usart_stream->tx.size = 0;
 
-    cfg->isr.handler_fn = vsf_usart_stream_isrhandler;
-    cfg->isr.target_ptr = usart_stream;
-    vsf_usart_init(usart_stream->usart, cfg);
-    vsf_usart_irq_enable(usart_stream->usart, VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX_CPL | VSF_USART_IRQ_MASK_ERR);
-    vsf_usart_enable(usart_stream->usart);
+    vsf_usart_cfg_t local_cfg = *cfg;
+    local_cfg.isr.handler_fn = vsf_usart_stream_isrhandler;
+    local_cfg.isr.target_ptr = usart_stream;
+    vsf_err_t err = vsf_usart_init(usart_stream->usart, &local_cfg);
+    if (err != VSF_ERR_NONE) {
+        return err;
+    }
+
+    vsf_usart_irq_mask_t irq_mask = VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX_CPL | VSF_USART_IRQ_MASK_ERR;
+    vsf_usart_irq_enable(usart_stream->usart, irq_mask);
+
+    fsm_rt_t rt;
+    do {
+        rt = vsf_usart_enable(usart_stream->usart);
+    } while (fsm_rt_on_going == rt);
+    if (rt != fsm_rt_cpl) {
+        vsf_usart_irq_disable(usart_stream->usart, irq_mask);
+        vsf_usart_fini(usart_stream->usart);
+        return VSF_ERR_FAIL;
+    }
 
     if (usart_stream->stream_rx != NULL) {
         VSF_STREAM_CONNECT_TX(usart_stream->stream_rx);

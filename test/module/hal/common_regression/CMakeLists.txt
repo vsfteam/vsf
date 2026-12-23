@@ -251,6 +251,22 @@ add_test(NAME i2c_util_nack COMMAND test_i2c_util nack)
 add_test(NAME i2c_util_regaddr_fail COMMAND test_i2c_util regaddr_fail)
 add_test(NAME i2c_util_data_fail COMMAND test_i2c_util data_fail)
 
+add_hal_reg_target(test_usart_stream
+    test_usart_stream.c
+    "${VSF_ROOT}/source/hal/utilities/stream/usart/vsf_usart_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/vsf_simple_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/mem_stream/vsf_mem_stream.c"
+    ${COMMON_SOURCES}
+)
+target_compile_definitions(test_usart_stream PRIVATE
+    VSF_USE_KERNEL=DISABLED
+    VSF_USE_SIMPLE_STREAM=ENABLED
+    VSF_USE_HEAP=DISABLED
+    VSF_USE_POOL=DISABLED
+)
+add_test(NAME usart_stream_poll_cfg COMMAND test_usart_stream poll_cfg)
+add_test(NAME usart_stream_rollback COMMAND test_usart_stream rollback)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
