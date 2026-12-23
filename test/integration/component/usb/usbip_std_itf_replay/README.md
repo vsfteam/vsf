@@ -46,3 +46,24 @@ python3 test/spec/scripts/usbd_ch9_cdc_uac_uvc_itf_replay.py --build-dir build_s
 | `BUG-UAC-UNKNOWN-GET-ASSERT-CRASH` | `vsf_usbd_UAC.c:245-246` | Unsupported UAC1 `GET` request (e.g. `GET_MEM` `0xA1, 0x85` or `0x8F`) | STALL EP0 | `VSF_USB_ASSERT(value != NULL)` aborts process |
 | `BUG-UVC-UNKNOWN-GET-ACKS-0B` | `vsf_usbd_UVC.c:222-232` | Unknown UVC `GET` request (`uvc seed=2 step=10`: `0xA1, 0x8F, wValue=0x0100, wIndex=1`) | STALL EP0 | `switch` lacks `default:` -> returns `VSF_ERR_NONE` (0-byte ACK) |
 | `BUG-UVC-SIZE4-PTR-CRASH` | `vsf_usbd_UVC.c:235,243` | 4-byte UVC control (`uvc seed=1 step=4`: `0xA1, 0x81, wValue=0x0400, wIndex=0x0200, wLength=4`) | Read scalar 4-byte `cur` | `size < 4` is false for `size == 4`; uses `value->buffer` (`0x12345678`) -> ASan `SEGV` |
+
+## USB-IF Specification Clause & Table Traceability
+
+Every rule, request validation, and invariant in the 4 Quint models is annotated directly with its authoritative USB-IF clause and table:
+
+- **USB 2.0 Ch9 (`usb_if_ch9.qnt`)**: USB 2.0 Spec §9.1.1 (Device States), §9.2.7 (Request Error), §9.3.1 / §9.3.5 (`bmRequestType` / `wLength` truncation), §9.4.1–§9.4.10 (`CLEAR_FEATURE`, `GET_CONFIGURATION`, `GET_DESCRIPTOR`, `GET_INTERFACE`, `GET_STATUS`, `SET_CONFIGURATION`, `SET_DESCRIPTOR`, `SET_FEATURE`, `SET_INTERFACE`), Tables 9-4..9-6, 9-8, 9-10, 9-15, 9-16, Figure 9-6.
+- **CDC-ACM (`usb_if_cdc_acm.qnt`)**: USB CDC 1.2 §3.6.2 (Bulk data class) & CDC PSTN 1.2 §5.2, §6.3.10–§6.3.13 Tables 16–19 (CDC 1.1 §6.2.12–§6.2.15): `SET_LINE_CODING` (`0x20`), `GET_LINE_CODING` (`0x21`), `SET_CONTROL_LINE_STATE` (`0x22`), `SEND_BREAK` (`0x23`), plus USB 2.0 §9.3.1 direction checks and §9.4.7 `SET_CONFIGURATION(0)` reset.
+- **UAC 1.0 (`usb_if_uac.qnt`)**: USB Audio 1.0 §4.3.2.5 (Feature Unit `bUnitID=2`), §4.5.1–§4.5.2 (`AS` Alt 0/1), §4.6 / §5.3 (Isochronous PCM), §5.2.1 Table 5-1, §5.2.2.4.3.1 Table 5-17 (`CS_MUTE`), §5.2.2.4.3.2 Table 5-18 (`CS_VOLUME`), Appendices A.9 & A.10.2.
+- **UVC 1.1 (`usb_if_uvc.qnt`)**: USB Video 1.1 §4.2.1 Table 4-1, §4.2.2.3.4 Table A-13 (`PU_GAIN_CONTROL`), §4.3.1.1 Table 4-47 (`VS_PROBE_CONTROL` / `VS_COMMIT_CONTROL`, 26B UVC 1.0 layout used by `usbip_std_dev_uvc.c` vs 34B UVC 1.1), Appendices A.7 & A.8.
+
+## Golden Reference Oracle Cross-Validation (`nas` Linux 6.18.67 + QEMU)
+
+To validate the Quint models themselves independently of VSF, the live Quint ITF traces (5 traces × 25 steps per suite) were replayed inside an unprivileged QEMU x86_64 VM running Gentoo Linux kernel `6.18.67-gentoo-dist-bin` (`dummy_hcd.ko`, `usbip-vudc.ko`, `libcomposite.ko`, `usb_f_acm.ko`) and QEMU `usb-audio` (`46f4:0002`), where host `nas` (`6.12.74-gentoo-dist`) lacked `dummy_hcd`/`libcomposite`/`sudo`:
+
+| Suite | Independent Oracle | Steps Replayed | Exact Matches | Documented Oracle Quirks / Scope Notes |
+|---|---|---:|---:|---|
+| **USB 2.0 Ch9** | Linux `6.18.67` `usbip-vudc` + `libcomposite` + `usb_f_acm` | 125 | 122 | 3 diffs (`s5.10`, `s5.24`, `s5.25`) from descriptor layout: `usb_f_acm` only exposes `alt=0` on interface 1, whereas `usbip_std_dev_ch9.c` defines `alt=0,1`. All Ch9 protocol rules matched 100%. |
+| **CDC-ACM** | Linux `6.18.67` `usbip-vudc` + `usb_f_acm` + `/dev/ttyGS0` loopback | 125 | 119 | 6 diffs from known Linux `f_acm.c` quirks: (1) `SEND_BREAK` (`0x23`) unimplemented -> `-EOPNOTSUPP` STALL (5 steps); (2) `SET_CONTROL_LINE_STATE` `wValue=0x0004` reserved bit D2 ignored/ACKed by `f_acm.c` whereas PSTN 1.2 Table 18 marks D15..D2 reserved=0 (1 step). Direct `dummy_hcd` `usbdevfs` probe also showed `f_acm.c` truncates `GET_LINE_CODING(wLength=4)` per USB 2.0 §9.3.5 while VSF enforces exact `wLength==7` per PSTN 1.2 Table 17. |
+| **UAC 1.0** | QEMU `usb-audio` (`46f4:0002`) over UHCI + Linux `usbdevfs` | 118 (ctrl/`SET_INTERFACE`) | 117 | 7 `iso_out` steps skipped under `usbdevfs` control oracle; 1 diff (`s5.3`) because QEMU `hw/usb/dev-audio.c` preserves `mute=1` across `SET_CONFIGURATION(0)`. QEMU `usb-audio` maps Volume on `CN=1..2` (`min=-32767`, `max=2048`, `res=136`, 8-bit internal quantization) vs `CN=0` (`-6400..0`, `res=256`) in `usbip_std_dev_uac.c`. |
+| **UVC 1.1** | Spec + Linux 6.18.67 UAPI `linux/usb/video.h` (live gadget N/A on `nas`) | — | — | `nas` kernels (`6.12.74` / `6.18.67`) disable `CONFIG_USB_CONFIGFS_F_UVC` and `CONFIG_USB_CONFIGFS_F_UAC1`, and QEMU lacks a built-in `usb-video` device. Cross-validated against UVC 1.1 §4.2.1/§4.3.1.1/Appendices A.7–A.8 and `include/uapi/linux/usb/video.h`. |
+

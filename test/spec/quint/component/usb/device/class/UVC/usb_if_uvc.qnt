@@ -4,6 +4,8 @@
 module usb_if_uvc_core {
   const MODE: str
 
+  // UVC 1.1 Appendix A.7 (VS_PROBE_CONTROL=0x01, VS_COMMIT_CONTROL=0x02) & §4.3.1.1 Table 4-47
+  // (26B for UVC 1.0 / 34B for UVC 1.1; usbip_std_dev_uvc.c models the 26-byte Probe/Commit layout).
   pure val VS_IFS = 1
   pure val VS_PROBE_CS = 1
   pure val VS_COMMIT_CS = 2
@@ -74,6 +76,8 @@ module usb_if_uvc_core {
     }
   }
 
+  // USB 2.0 §9.4.7 SET_CONFIGURATION & UVC 1.1 §4.3.1.1:
+  // Deconfiguring (wValue=0) resets VS alternate setting to 0 and clears probe/commit state.
   action reqSetConfiguration = {
     nondet cfg = oneOf(Set(0, 1))
     all {
@@ -95,7 +99,7 @@ module usb_if_uvc_core {
     }
   }
 
-  // UVC 1.1 §4.3.1.1 VS_PROBE_CONTROL SET_CUR (26 bytes)
+  // UVC 1.1 §4.2.1 Table 4-1, Appendix A.8, & §4.3.1.1 Table 4-47 VS_PROBE_CONTROL SET_CUR (0x21, 0x01)
   action reqSetProbeCur = {
     nondet frame = oneOf(Set(1, 2))
     nondet ivl = oneOf(Set(333333, 666666))
@@ -125,7 +129,8 @@ module usb_if_uvc_core {
     }
   }
 
-  // UVC 1.1 §4.3.1.1 VS_PROBE_CONTROL GET_{CUR,MIN,MAX,DEF,LEN}
+  // UVC 1.1 §4.2.1 Table 4-1, Appendix A.8, & §4.3.1.1 Table 4-47 VS_PROBE_CONTROL
+  // GET_CUR (0x81), GET_MIN (0x82), GET_MAX (0x83), GET_LEN (0x85, 2B), GET_DEF (0x87)
   action reqGetProbe = {
     nondet req = oneOf(Set(0x81, 0x82, 0x83, 0x85, 0x87))
     val expLen = if (req == 0x85) 2 else VS_PROBE_SIZE
@@ -161,7 +166,7 @@ module usb_if_uvc_core {
     }
   }
 
-  // UVC 1.1 §4.3.1.1 VS_COMMIT_CONTROL SET_CUR (26 bytes)
+  // UVC 1.1 §4.3.1.1 Table 4-47 VS_COMMIT_CONTROL SET_CUR (0x21, 0x01) after Probe negotiation
   action reqSetCommitCur = {
     all {
       uvc.configured,
@@ -190,7 +195,7 @@ module usb_if_uvc_core {
     }
   }
 
-  // UVC 1.1 §4.3.1.1 VS_COMMIT_CONTROL GET_CUR (26 bytes)
+  // UVC 1.1 §4.3.1.1 Table 4-47 VS_COMMIT_CONTROL GET_CUR (0xA1, 0x81, 26 bytes) after Commit
   action reqGetCommitCur = {
     all {
       uvc.configured,
@@ -215,7 +220,9 @@ module usb_if_uvc_core {
     }
   }
 
-  // Unsupported UVC GET requests (GET_RES 0x84, GET_INFO 0x86, unknown 0x88/0x8F) MUST STALL
+  // UVC 1.1 Appendix A.8, §4.2.1, §4.3.1.1 & USB 2.0 §9.2.7:
+  // Undefined request codes (0x88/0x8F) MUST STALL EP0; GET_RES (0x84) and GET_INFO (0x86)
+  // are unimplemented on this test VS_PROBE_CONTROL instance (vsf_usbd_UVC.c:229-231) and STALL.
   action reqUnsupportedGet = {
     nondet req = oneOf(Set(0x84, 0x86, 0x88, 0x8F))
     val badAck = (req == 0x88 or req == 0x8F) and MODE == "mut_unknown_get_ack"
@@ -239,7 +246,9 @@ module usb_if_uvc_core {
     }
   }
 
-  // VC 4-byte control GET_CUR (entity=2, PU_GAIN_CONTROL/EXPOSURE_TIME_ABSOLUTE size=4)
+  // UVC 1.1 §4.2.1 & §4.2.2.3.4 Table A-13 (entity=2 VC_PROCESSING_UNIT, CS=4 PU_GAIN_CONTROL;
+  // configured as 4B scalar in usbip_std_dev_uvc.c to model 4B VC controls such as §4.2.2.1.4):
+  // GET_CUR (0xA1, 0x81, wLength=4) must read 4-byte scalar without buffer pointer dereference.
   action reqVcSize4Get = {
     val badPtr = MODE == "mut_size4_ptr_crash"
     all {
@@ -262,7 +271,8 @@ module usb_if_uvc_core {
     }
   }
 
-  // VS interface SET_INTERFACE Alt 0 (stop) / Alt 1 (start after commit) / Alt 2 (invalid -> STALL)
+  // UVC 1.1 §4.3.1.1 & USB 2.0 §9.4.10 SET_INTERFACE on VS Interface 1:
+  // Alt 0 (stop) ACKs; Alt 1 (start) requires prior VS_COMMIT_CONTROL; invalid Alt 2 MUST STALL.
   action reqSetInterface = {
     nondet alt = oneOf(Set(0, 1, 2))
     val valid = (alt == 0) or (alt == 1 and uvc.commitDone)
@@ -296,6 +306,7 @@ module usb_if_uvc_core {
     reqSetInterface,
   }
 
+  // UVC 1.1 §4.3.1.1 state domain invariant
   val invTypeOK = and {
     uvc.vsAlt.in(Set(0, 1)),
     uvc.probeFrame.in(Set(1, 2)),
@@ -305,8 +316,11 @@ module usb_if_uvc_core {
     uvc.lastOp.expectStatus.in(Set("ACK", "STALL", "CRASH")),
   }
 
+  // UVC 1.1 §4.3.1.1 Probe -> Commit sequencing invariant
   val invCommitAfterProbe = uvc.commitDone implies uvc.probeDone
+  // UVC 1.1 Appendix A.8 / USB 2.0 §9.2.7 unknown GET request STALL invariant
   val invUnknownGetStalls = not(uvc.unknownGetAckFault)
+  // UVC 1.1 §4.2.1 4-byte VC control scalar access safety invariant
   val invSize4Safe = not(uvc.vcSize4PtrFault)
 
   val invAll = and {

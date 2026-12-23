@@ -4,6 +4,8 @@
 module usb_if_uac_core {
   const MODE: str
 
+  // UAC 1.0 §4.3.2.5 (Feature Unit bUnitID=2), Appendix A.10.2 (CS_MUTE=1, CS_VOLUME=2),
+  // and §4.6 (48kHz stereo 16-bit PCM = 192B/ms isochronous packet).
   pure val ENTITY_FU = 2
   pure val CS_MUTE = 1
   pure val CS_VOLUME = 2
@@ -64,6 +66,8 @@ module usb_if_uac_core {
     }
   }
 
+  // USB 2.0 §9.4.7 SET_CONFIGURATION & UAC 1.0 §4.5:
+  // Deconfiguring (wValue=0) resets AudioStreaming interface alternate setting to 0 (zero-bandwidth).
   action reqSetConfiguration = {
     nondet cfg = oneOf(Set(0, 1))
     all {
@@ -83,7 +87,8 @@ module usb_if_uac_core {
     }
   }
 
-  // UAC 1.0 §5.2.2.4.3.1 Feature Unit Mute Control SET_CUR / GET_CUR
+  // UAC 1.0 §5.2.1 Table 5-1, Appendix A.9, & §5.2.2.4.3.1 Table 5-17 (Feature Unit Mute Control):
+  // SET_CUR (bm=0x21, bRequest=0x01, wValue=CS_MUTE<<8|CN=0, wIndex=ENTITY_FU<<8|IFS=0, wLength=1).
   action reqSetCurMute = {
     nondet m = oneOf(Set(0, 1))
     all {
@@ -107,6 +112,8 @@ module usb_if_uac_core {
     }
   }
 
+  // UAC 1.0 §5.2.1 Table 5-1, Appendix A.9, & §5.2.2.4.3.1 Table 5-17 (Feature Unit Mute Control):
+  // GET_CUR (bm=0xA1, bRequest=0x81, wValue=CS_MUTE<<8|CN=0, wIndex=ENTITY_FU<<8|IFS=0, wLength=1).
   action reqGetCurMute = {
     all {
       uac.configured,
@@ -128,7 +135,8 @@ module usb_if_uac_core {
     }
   }
 
-  // UAC 1.0 §5.2.2.4.3.2 Feature Unit Volume Control SET_CUR / GET_CUR / GET_MIN/MAX/RES
+  // UAC 1.0 §5.2.1 Table 5-1, Appendix A.9, & §5.2.2.4.3.2 Table 5-18 (Feature Unit Volume Control):
+  // SET_CUR (bm=0x21, bRequest=0x01, wValue=CS_VOLUME<<8|CN=0, wIndex=ENTITY_FU<<8|IFS=0, wLength=2, 1/256 dB).
   action reqSetCurVol = {
     nondet v = oneOf(Set(-1024, -512, -256, 0))
     all {
@@ -152,6 +160,8 @@ module usb_if_uac_core {
     }
   }
 
+  // UAC 1.0 §5.2.2.4.3.2 Table 5-18 & Appendix A.9:
+  // GET_CUR (0x81), GET_MIN (0x82), GET_MAX (0x83), GET_RES (0x84) on 2-byte signed Volume Control.
   action reqGetVolAttr = {
     nondet req = oneOf(Set(0x81, 0x82, 0x83, 0x84))
     val expected =
@@ -179,7 +189,8 @@ module usb_if_uac_core {
     }
   }
 
-  // Unsupported UAC 1.0 GET request (e.g. GET_MEM 0x85 or unknown 0x8F) MUST STALL, never assert-crash
+  // UAC 1.0 §5.2.2.4.3.2 Table 5-18, Appendix A.9 & USB 2.0 §9.2.7:
+  // Unsupported FU Volume requests (GET_MEM=0x85, SET_MIN=0x02, unknown=0x8F) MUST STALL EP0, never crash.
   action reqUnsupportedCtrl = {
     nondet badReq = oneOf(Set(0x85, 0x8F, 0x02))
     val crashOrAck = MODE == "mut_unknown_get_crash"
@@ -203,7 +214,8 @@ module usb_if_uac_core {
     }
   }
 
-  // AudioStreaming interface 1 SET_INTERFACE Alt 0 (stop) / Alt 1 (start) / Alt 2 (invalid -> STALL)
+  // UAC 1.0 §4.5.1–§4.5.2 & USB 2.0 §9.4.10 SET_INTERFACE on AudioStreaming Interface 1:
+  // Alt 0 (zero-bandwidth stop) and Alt 1 (active ISO) ACK; nonexistent Alt 2 MUST STALL.
   action reqSetInterface = {
     nondet alt = oneOf(Set(0, 1, 2))
     val validAlt = alt == 0 or alt == 1
@@ -230,7 +242,7 @@ module usb_if_uac_core {
     }
   }
 
-  // Isochronous OUT audio stream packet on EP1 OUT when AS Alt 1 is active
+  // UAC 1.0 §4.6 / §5.3 & USB 2.0 §5.6: Isochronous OUT PCM stream on EP1 OUT when AS Alt 1 active
   action isoStreamOut = {
     nondet tag = oneOf(Set(1, 2, 3, 4))
     all {
@@ -263,6 +275,7 @@ module usb_if_uac_core {
     isoStreamOut,
   }
 
+  // UAC 1.0 §5.2.2.4.3 / §4.5 state domain invariant
   val invTypeOK = and {
     uac.mute.in(Set(0, 1)),
     uac.volume.in(Set(-1024, -512, -256, 0)),
@@ -270,7 +283,9 @@ module usb_if_uac_core {
     uac.lastOp.expectStatus.in(Set("ACK", "STALL", "CRASH")),
   }
 
+  // UAC 1.0 §5.2.2.4.3.2 / USB 2.0 §9.2.7 unsupported request STALL safety invariant
   val invNoUnknownGetCrash = not(uac.unknownGetFault)
+  // UAC 1.0 §4.5 / USB 2.0 §9.4.10 AudioStreaming valid alternate setting invariant
   val invValidAltOnly = not(uac.streamAltFault)
 
   val invAll = and {
