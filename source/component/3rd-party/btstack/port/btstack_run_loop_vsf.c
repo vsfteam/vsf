@@ -157,9 +157,12 @@ static void __btstack_run_loop_vsf_set_timer(btstack_timer_source_t *ts, uint32_
 
 static void __btstaci_run_loop_vsf_update_timer(btstack_timer_source_t *ts)
 {
+    vsf_protect_t orig = vsf_protect_sched();
     if (NULL == ts) {
         ts = (btstack_timer_source_t *)btstack_linked_list_get_first_item(&__btstack_vsf.timers);
         if (NULL == ts) {
+            __vsf_teda_cancel_timer(&__btstack_vsf.task);
+            vsf_unprotect_sched(orig);
             return;
         }
     }
@@ -170,19 +173,27 @@ static void __btstaci_run_loop_vsf_update_timer(btstack_timer_source_t *ts)
         __vsf_teda_cancel_timer(&__btstack_vsf.task);
         if (ts->timeout > now) {
             uint32_t duration = ts->timeout - now;
-            vsf_teda_set_timer_ex(&__btstack_vsf.task, vsf_systimer_ms_to_tick(duration));
+            vsf_systimer_tick_t tick = vsf_systimer_ms_to_tick(duration);
+            if (tick > 0) {
+                vsf_teda_set_timer_ex(&__btstack_vsf.task, tick);
+            } else {
+                vsf_eda_post_evt(&__btstack_vsf.task.use_as__vsf_eda_t, VSF_EVT_TIMER);
+            }
         } else {
             vsf_eda_post_evt(&__btstack_vsf.task.use_as__vsf_eda_t, VSF_EVT_TIMER);
         }
     }
+    vsf_unprotect_sched(orig);
 }
 
 static void __btstack_run_loop_vsf_add_timer(btstack_timer_source_t *ts)
 {
+    vsf_protect_t orig = vsf_protect_sched();
     btstack_linked_item_t *it;
     for (it = (btstack_linked_item_t *)&__btstack_vsf.timers; it->next; it = it->next) {
         if ((btstack_timer_source_t *)it->next == ts) {
 //            vsf_trace_error("btstack_run_loop_timer_add error: timer to add already in list!");
+            vsf_unprotect_sched(orig);
             return;
         }
         if (ts->timeout < ((btstack_timer_source_t *)it->next)->timeout) {
@@ -193,15 +204,18 @@ static void __btstack_run_loop_vsf_add_timer(btstack_timer_source_t *ts)
     it->next = (btstack_linked_item_t *)ts;
 
     __btstaci_run_loop_vsf_update_timer(ts);
+    vsf_unprotect_sched(orig);
 }
 
 static bool __btstack_run_loop_vsf_remove_timer(btstack_timer_source_t *ts)
 {
+    vsf_protect_t orig = vsf_protect_sched();
     bool is_first = ts == (btstack_timer_source_t *)btstack_linked_list_get_first_item(&__btstack_vsf.timers);
     bool ret = btstack_linked_list_remove(&__btstack_vsf.timers, (btstack_linked_item_t *)ts);
     if (is_first) {
         __btstaci_run_loop_vsf_update_timer(NULL);
     }
+    vsf_unprotect_sched(orig);
     return ret;
 }
 
@@ -225,12 +239,16 @@ static void __btstack_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             uintptr_t orig;
 #endif
 
-            while (__btstack_vsf.timers) {
-                btstack_timer_source_t *ts = (btstack_timer_source_t *)__btstack_vsf.timers;
-                if (ts->timeout > now) {
+            while (true) {
+                btstack_timer_source_t *ts;
+                vsf_protect_t orig_sched = vsf_protect_sched();
+                ts = (btstack_timer_source_t *)__btstack_vsf.timers;
+                if ((NULL == ts) || (ts->timeout > now)) {
+                    vsf_unprotect_sched(orig_sched);
                     break;
                 }
                 __btstack_run_loop_vsf_remove_timer(ts);
+                vsf_unprotect_sched(orig_sched);
 
 #if VSF_BTSTACK_CFG_THREAD_REG == ENABLED
                 orig = vsf_arch_set_thread_reg(__btstack_vsf.thread_reg);
