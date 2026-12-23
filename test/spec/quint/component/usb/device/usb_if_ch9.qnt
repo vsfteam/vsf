@@ -43,6 +43,8 @@ module usb_if_ch9_core {
     expectVal: 0,
   }
 
+  // USB 2.0 §9.5 / Table 9-5 (Descriptor Types) & Table 9-8/9-10/9-15/9-16:
+  // Device (18B), Config (59B in usbip_std_dev_ch9), String0 LANGID (4B), String1 (8B).
   pure def descFullLen(kind: str): int =
     if (kind == "dev") 18
     else if (kind == "cfg") 59
@@ -74,7 +76,9 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.3 GET_DESCRIPTOR with arbitrary wLength truncation
+  // USB 2.0 §9.4.3 GET_DESCRIPTOR (Table 9-4, Table 9-5):
+  // Valid in Default/Address/Configured; truncates to min(wLength, fullLen) (§9.3.5);
+  // nonexistent descriptor index (0x0205) MUST STALL EP0 (§9.2.7 Request Error).
   action reqGetDescriptor = {
     nondet kind = oneOf(Set("dev", "cfg", "str0", "str1", "invalid"))
     nondet wLen = oneOf(Set(1, 8, 9, 18, 32, 64))
@@ -105,9 +109,11 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.7 SET_CONFIGURATION: 0 deconfigures, 1 configures, >1 STALLs
+  // USB 2.0 §9.4.7 SET_CONFIGURATION (Table 9-4) & §9.1.1.5:
+  // wValue=0 -> Address state (deconfigure); wValue=1 -> Configured; >1 -> STALL (§9.2.7).
+  // Valid configuration change resets interface alt settings to 0 and clears EP halts.
   action reqSetConfiguration = {
-    nondet cfg = oneOf(if (s.configured) Set(0, 1, 2) else Set(1, 1, 0, 2))
+    nondet cfg = oneOf(Set(0, 1, 2))
     val isValid = cfg == 0 or cfg == 1
     val nextCfg = if (not(isValid)) s.cfgVal else cfg
     val nextConfigured = if (not(isValid)) s.configured else (cfg == 1)
@@ -135,7 +141,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.2 GET_CONFIGURATION: 0 in Address state, bConfigurationValue when Configured
+  // USB 2.0 §9.4.2 GET_CONFIGURATION (Table 9-4):
+  // Returns 1 byte: 0 in Address state, bConfigurationValue (1) in Configured state.
   action reqGetConfiguration = {
     val retVal =
       if (not(s.configured) and MODE == "mut_get_cfg_unconfigured") 1
@@ -158,7 +165,9 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.10 SET_INTERFACE: requires Configured, valid interface (0..1) and alt (0..1)
+  // USB 2.0 §9.4.10 SET_INTERFACE (Table 9-4):
+  // Valid only in Configured state with valid interface (0..1) and alt (0..1);
+  // otherwise MUST STALL (§9.2.7). Clears endpoint halt/data-toggle on selected interface.
   action reqSetInterface = {
     nondet ifs = oneOf(Set(0, 1, 5))
     nondet alt = oneOf(Set(0, 1, 2))
@@ -187,7 +196,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.4 GET_INTERFACE: requires Configured and valid interface (0..1)
+  // USB 2.0 §9.4.4 GET_INTERFACE (Table 9-4):
+  // Valid only in Configured state with valid interface (0..1); invalid wIndex MUST STALL.
   action reqGetInterface = {
     nondet ifs = oneOf(Set(0, 1, 5))
     val isValid = s.configured and (ifs == 0 or ifs == 1)
@@ -210,7 +220,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.9 SET_FEATURE(ENDPOINT_HALT = 0)
+  // USB 2.0 §9.4.9 SET_FEATURE (Table 9-4, Table 9-6 ENDPOINT_HALT=0):
+  // Non-zero endpoints require Configured state and valid endpoint; unmapped EP STALLs.
   action reqSetFeatureHalt = {
     nondet ep = oneOf(Set(0x81, 0x02, 0x89))
     val mapped = s.configured and (ep == 0x81 or ep == 0x02)
@@ -237,7 +248,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.1 CLEAR_FEATURE(ENDPOINT_HALT = 0)
+  // USB 2.0 §9.4.1 CLEAR_FEATURE (Table 9-4, Table 9-6 ENDPOINT_HALT=0):
+  // EP0 (0x00) valid in Address/Configured; non-zero EPs require Configured; unmapped STALLs.
   action reqClearFeatureHalt = {
     nondet ep = oneOf(Set(0x00, 0x81, 0x02, 0x89))
     val mapped = (ep == 0x00) or (s.configured and (ep == 0x81 or ep == 0x02))
@@ -261,7 +273,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // USB 2.0 §9.4.5 GET_STATUS(ENDPOINT): bmRequestType=0x82, wLength=2
+  // USB 2.0 §9.4.5 GET_STATUS(ENDPOINT) (Table 9-4, Figure 9-6):
+  // Requires bmRequestType=0x82 (IN); wrong direction (0x02, §9.3.1) or unmapped EP STALLs.
   action reqGetStatusEp = {
     nondet ep = oneOf(Set(0x00, 0x81, 0x02, 0x89))
     nondet badDir = oneOf(Bool)
@@ -289,7 +302,8 @@ module usb_if_ch9_core {
     }
   }
 
-  // Invalid standard requests must STALL EP0
+  // USB 2.0 §9.4.8 SET_DESCRIPTOR (optional, 0x07), §9.3.1 (Reserved recipient 0x03),
+  // and §9.2.7 Request Error (unknown bRequest 0x7F): unsupported/invalid requests MUST STALL EP0.
   action reqInvalidStd = {
     nondet kind = oneOf(Set("set_desc", "unknown_dev", "unknown_ifs", "bad_recip"))
     val bm =
@@ -328,6 +342,7 @@ module usb_if_ch9_core {
     reqInvalidStd,
   }
 
+  // USB 2.0 §9.1.1 / §9.4.7 / §9.4.10 state domain invariant
   val invTypeOK = and {
     s.cfgVal.in(Set(0, 1)),
     s.alt0.in(Set(0, 1)),
@@ -335,6 +350,7 @@ module usb_if_ch9_core {
     s.lastReq.expectStatus.in(Set("ACK", "STALL")),
   }
 
+  // USB 2.0 §9.1.1.4–5 / §9.4.7 Address (unconfigured) state invariant
   val invUnconfiguredClean =
     not(s.configured) implies (
       s.cfgVal == 0
@@ -344,6 +360,7 @@ module usb_if_ch9_core {
         and not(s.ep2OutHalted)
     )
 
+  // USB 2.0 §9.4.2 GET_CONFIGURATION consistency invariant
   val invGetCfgMatchesState =
     (s.lastReq.op == "get_cfg") implies (
       s.lastReq.expectStatus == "ACK"
@@ -351,7 +368,9 @@ module usb_if_ch9_core {
         and s.lastReq.expectVal == s.cfgVal
     )
 
+  // USB 2.0 §9.3.5 / §9.4.3 descriptor wLength truncation invariant
   val invDescTruncate = not(s.truncFault)
+  // USB 2.0 §9.4.9 ENDPOINT_HALT support invariant
   val invEpHaltCompliance = not(s.haltFault)
 
   val invAll = and {

@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
 USBIP_VERSION = 0x0111
@@ -176,6 +177,7 @@ class UsbipClient:
             raise RuntimeError(
                 f"VID:PID mismatch {info['vid']:04x}:{info['pid']:04x} != {expected_vid:04x}:{expected_pid:04x}"
             )
+        time.sleep(0.05)
         self.connect(port)
         self.import_dev(info["busid"])
 

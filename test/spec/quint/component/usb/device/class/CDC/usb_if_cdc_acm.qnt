@@ -77,6 +77,8 @@ module usb_if_cdc_acm_core {
     }
   }
 
+  // USB 2.0 §9.4.7 SET_CONFIGURATION & CDC PSTN 1.2 §6.3.12:
+  // Deconfiguring (wValue=0) returns to Address state, clearing DTR/RTS and bulk queues.
   action reqSetConfiguration = {
     nondet cfg = oneOf(Set(0, 1))
     all {
@@ -99,7 +101,9 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // CDC PSTN §6.2.12 SET_LINE_CODING (0x21, 0x20, wValue=0, wIndex=0, wLength=7)
+  // CDC PSTN 1.2 §6.3.10 Table 16 (CDC 1.1 §6.2.12) SET_LINE_CODING & Table 17 (7B):
+  // bmRequestType=0x21 (Host-to-Device), bRequest=0x20, wValue=0, wIndex=0, wLength=7.
+  // Requires Configured state (USB 2.0 §9.4); wrong direction (§9.3.1) or wLength!=7 STALLs.
   action reqSetLineCoding = {
     nondet baud = oneOf(Set(9600, 115200))
     nondet stop = oneOf(Set(0, 1))
@@ -138,7 +142,9 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // CDC PSTN §6.2.13 GET_LINE_CODING (0xA1, 0x21, wValue=0, wIndex=0, wLength=7)
+  // CDC PSTN 1.2 §6.3.11 Table 17 (CDC 1.1 §6.2.13) GET_LINE_CODING (7B):
+  // bmRequestType=0xA1 (Device-to-Host), bRequest=0x21, wValue=0, wIndex=0, wLength=7.
+  // Wrong direction (0x21) STALLs; strict wLength==7 enforced (note: Linux f_acm truncates per USB 2.0 §9.3.5).
   action reqGetLineCoding = {
     nondet badDir = oneOf(Bool)
     nondet badLen = oneOf(Bool)
@@ -169,7 +175,9 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // CDC PSTN §6.2.14 SET_CONTROL_LINE_STATE (0x21, 0x22, wValue=DTR|RTS, wIndex=0, wLength=0)
+  // CDC PSTN 1.2 §6.3.12 Table 18 (CDC 1.1 §6.2.14) SET_CONTROL_LINE_STATE:
+  // bmRequestType=0x21, bRequest=0x22, wValue=D0(DTR)|D1(RTS) (D15..D2 reserved=0), wIndex=0, wLength=0.
+  // Wrong direction (0xA1) or non-zero reserved bits (wValue>3) MUST STALL per Table 18.
   action reqSetControlLineState = {
     nondet valBits = oneOf(Set(0, 1, 2, 3, 4))
     nondet badDir = oneOf(Bool)
@@ -195,7 +203,9 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // CDC PSTN §6.2.15 SEND_BREAK (0x21, 0x23, wValue=duration, wIndex=0, wLength=0)
+  // CDC PSTN 1.2 §6.3.13 Table 19 (CDC 1.1 §6.2.15) SEND_BREAK:
+  // bmRequestType=0x21, bRequest=0x23, wValue=wTime (0=stop, 0xFFFF=continuous, ms), wIndex=0, wLength=0.
+  // No-data request per Table 19; wLength!=0 MUST STALL.
   action reqSendBreak = {
     nondet dur = oneOf(Set(0, 100, 0xFFFF))
     nondet badLen = oneOf(Bool)
@@ -219,7 +229,7 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // Bulk OUT transfer to EP2 OUT when configured & DTR asserted
+  // CDC 1.2 §3.6.2 / PSTN 1.2 §5.2 & §6.3.12: Bulk OUT on EP2 when Configured and DTR asserted
   action bulkOut = {
     nondet blen = oneOf(Set(16, 64))
     nondet btag = oneOf(Set(1, 2))
@@ -243,7 +253,7 @@ module usb_if_cdc_acm_core {
     }
   }
 
-  // Bulk IN loopback read from EP2 IN verifying FIFO order & payload length
+  // CDC 1.2 §3.6.2: Bulk IN lossless FIFO loopback read from EP2 IN verifying FIFO order & length
   action bulkIn = {
     val headTag = if (cdc.rxQueueTags.length() > 0) cdc.rxQueueTags[0] else 0
     val headLen = if (cdc.rxQueueLens.length() > 0) cdc.rxQueueLens[0] else 0
@@ -278,6 +288,7 @@ module usb_if_cdc_acm_core {
     bulkIn,
   }
 
+  // CDC PSTN 1.2 §6.3.10–§6.3.11 Table 17 & CDC 1.2 §3.6.2 state domain invariant
   val invTypeOK = and {
     cdc.bitrate.in(Set(9600, 115200)),
     cdc.stopBits.in(Set(0, 1)),
@@ -287,7 +298,9 @@ module usb_if_cdc_acm_core {
     cdc.rxQueueLens.length() == cdc.rxQueueTags.length(),
   }
 
+  // USB 2.0 §9.3.1 / CDC PSTN 1.2 §6.3.10–§6.3.12 bmRequestType direction check invariant
   val invDirChecked = not(cdc.dirFault)
+  // CDC 1.2 §3.6.2 lossless data-class FIFO loopback invariant
   val invLoopbackExact = not(cdc.loopbackFault)
 
   val invAll = and {
