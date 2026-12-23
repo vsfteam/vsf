@@ -189,6 +189,12 @@ void vsf_elfloader_cleanup(vsf_elfloader_t *elfloader)
 #endif
 
     elfloader->target = NULL;
+    elfloader->initarr = NULL;
+    elfloader->finiarr = NULL;
+    elfloader->initarr_sz = 0;
+    elfloader->finiarr_sz = 0;
+    elfloader->initarr_done = false;
+    elfloader->finiarr_done = false;
     vsf_elfloader_arch_fini_plt(elfloader);
     if (elfloader->ram_base != NULL) {
         vsf_loader_free(elfloader, elfloader->is_xip ? VSF_LOADER_MEM_RW : VSF_LOADER_MEM_RWX, elfloader->ram_base);
@@ -544,6 +550,12 @@ int vsf_elfloader_load(vsf_elfloader_t *elfloader, vsf_loader_target_t *target)
     linfo.has_dynamic = false;
     linfo.has_single_init_fini = false;
     elfloader->target = target;
+    elfloader->initarr = NULL;
+    elfloader->finiarr = NULL;
+    elfloader->initarr_sz = 0;
+    elfloader->finiarr_sz = 0;
+    elfloader->initarr_done = false;
+    elfloader->finiarr_done = false;
 
 second_round_for_ram_base:
     if (vsf_elfloader_foreach_program_header(elfloader, NULL, &linfo, __vsf_elfloader_load_cb) < 0) {
@@ -653,10 +665,15 @@ second_round_for_ram_base:
     base = elfloader->is_xip ? (uintptr_t)target->object : (uintptr_t)elfloader->ram_base;
     if (elfloader->alloc_vplt != NULL) {
         Elf_Shdr header;
+        uint32_t dynstr_offset = 0, dynsym_offset = 0;
         uint32_t dynstr_size = vsf_elfloader_get_section(elfloader, target, ".dynstr", &header);
-        uint32_t dynstr_offset = header.sh_offset;
+        if (dynstr_size > 0) {
+            dynstr_offset = header.sh_offset;
+        }
         uint32_t dynsym_size = vsf_elfloader_get_section(elfloader, target, ".dynsym", &header);
-        uint32_t dynsym_offset = header.sh_offset;
+        if (dynsym_size > 0) {
+            dynsym_offset = header.sh_offset;
+        }
 
         if ((dynsym_size > 0) && (dynstr_size > 0)) {
             char symbol_name[VSF_ELFLOADER_CFG_MAX_SYM_LEN];
@@ -670,7 +687,7 @@ second_round_for_ram_base:
                     goto cleanup_and_fail;
                 }
                 if (!vsf_loader_read(target, dynstr_offset + sym.st_name, symbol_name, sizeof(symbol_name))) {
-                    return -1;
+                    goto cleanup_and_fail;
                 }
                 // a symbol name at least as long as the buffer has no room
                 // for the NUL terminator: the strlen below would read past
