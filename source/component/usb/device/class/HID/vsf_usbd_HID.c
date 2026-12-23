@@ -29,6 +29,7 @@
 #include "../../vsf_usbd.h"
 #include "./vsf_usbd_HID.h"
 
+
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
@@ -81,6 +82,39 @@ static void __vk_usbd_hid_on_report(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *re
     }
 }
 
+static void __vk_usbd_hid_send_in_report(vk_usbd_hid_t *hid)
+{
+    if (hid->busy) {
+        return;
+    }
+
+    uint_fast8_t n = hid->num_of_report;
+    uint_fast8_t idx = (hid->cur_report < n) ? hid->cur_report : 0;
+    vk_usbd_trans_t *trans = &hid->transact_in;
+
+    for (uint_fast8_t i = 0; i < n; i++, idx = (idx + 1 < n) ? (idx + 1) : 0) {
+        vk_usbd_hid_report_t *report = &hid->reports[idx];
+        if (    (report->type == USB_HID_REPORT_INPUT)
+            &&  (   report->changed
+                ||  (   (report->idle != 0)
+                    &&  (report->idle_cnt >= report->idle)))) {
+            hid->cur_in_id = report->id;
+
+            trans->ep = hid->ep_in;
+            trans->use_as__vsf_mem_t = report->mem;
+            trans->zlp = false;
+            trans->eda = &hid->teda.use_as__vsf_eda_t;
+            trans->notify_eda = true;
+            hid->busy = true;
+            hid->cur_report = (idx + 1 < n) ? (idx + 1) : 0;
+            report->changed = false;
+            report->idle_cnt = 0;
+            vk_usbd_ep_send(hid->dev, trans);
+            return;
+        }
+    }
+}
+
 bool vk_usbd_hid_in_report_can_update(vk_usbd_hid_report_t *report)
 {
     return !report->changed;
@@ -90,7 +124,7 @@ void vk_usbd_hid_in_report_changed(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *rep
 {
     VSF_USB_ASSERT(!report->changed);
     report->changed = true;
-    if (!hid->busy) {
+    if ((hid->dev != NULL) && !hid->busy) {
         vsf_eda_post_evt(&hid->teda.use_as__vsf_eda_t, VSF_USBD_HID_EVT_INREPORT);
     }
 }
@@ -101,6 +135,58 @@ void vk_usbd_hid_out_report_processed(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *
         vk_usbd_trans_t *trans = &hid->transact_out;
         trans->size = hid->rx_buffer.size;
         vk_usbd_ep_recv(hid->dev, trans);
+    }
+}
+
+VSF_CAL_WEAK(vk_usbd_hid_on_out_report_dropped)
+void vk_usbd_hid_on_out_report_dropped(vk_usbd_hid_t *hid, uint8_t *buffer,
+        uint_fast16_t size)
+{
+    vsf_trace_warning("hid: unexpected OUT report dropped, id=%d size=%d" VSF_TRACE_CFG_LINEEND,
+            (size > 0) && hid->has_report_id ? buffer[0] : -1, (int)size);
+}
+
+/* 控制端点上 GET_REPORT/SET_REPORT 指名了一个报文表里【没有】的 (type, id) 时被调。
+ * 这类请求此前只是 return VSF_ERR_FAIL(即 stall), 主机侧看得到失败, 设备侧却一行不打
+ * —— "主机到底要什么" 无从得知。本钩子只做可见化, 不改变 stall 这个结果。 */
+VSF_CAL_WEAK(vk_usbd_hid_on_feature_report_unsupported)
+void vk_usbd_hid_on_feature_report_unsupported(vk_usbd_hid_t *hid, bool is_set,
+        uint_fast8_t type, uint_fast8_t id, uint_fast16_t wlength)
+{
+    VSF_UNUSED_PARAM(hid);
+    vsf_trace_warning("hid: unsupported %s report, type=%d id=0x%02X wLength=%d"
+            VSF_TRACE_CFG_LINEEND, is_set ? "SET" : "GET",
+            (int)type, (unsigned)id, (int)wlength);
+}
+
+static void __vk_usbd_hid_timer_update(vk_usbd_hid_t *hid)
+{
+    bool idle_active = false;
+
+    if (hid->dev == NULL) {
+        // class down (pre-init or post-fini): SET_IDLE must not arm the shared timer
+        return;
+    }
+
+    for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
+        vk_usbd_hid_report_t *report = &hid->reports[i];
+        if ((USB_HID_REPORT_INPUT == report->type) && (0 != report->idle)) {
+            idle_active = true;
+            break;
+        }
+    }
+
+    if (idle_active) {
+        // a running timer keeps its cadence; arm only the idle->non-zero transition
+        if (!hid->timer_armed) {
+            hid->timer_armed = true;
+            vsf_teda_set_timer_ex(&hid->teda, vsf_systimer_ms_to_tick(4));
+        }
+    } else {
+        if (hid->timer_armed) {
+            hid->timer_armed = false;
+            __vsf_teda_cancel_timer(&hid->teda);
+        }
     }
 }
 
@@ -125,46 +211,66 @@ static void __vk_usbd_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         hid->busy = false;
         for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
             report = &hid->reports[i];
+            report->changed = false;
             report->idle_cnt = 0;
             if ((USB_HID_REPORT_OUTPUT == report->type) && (NULL == report->mem.buffer)) {
                 report->mem.buffer = hid->rx_buffer.buffer;
             }
         }
 
-        vsf_teda_set_timer_ms(4);
+        __vk_usbd_hid_timer_update(hid);
         break;
     case VSF_EVT_MESSAGE:
+        // a transfer completion after fini means the transfer outlived its interface: caller bug
+        VSF_USB_ASSERT(dev != NULL);
         trans = vsf_eda_get_cur_msg();
         hid->report_from_control = false;
         if (trans == &hid->transact_in) {
             report = __vk_usbd_hid_find_report(hid, USB_HID_REPORT_INPUT, hid->cur_in_id);
             hid->busy = false;
             __vk_usbd_hid_on_report(hid, report);
-            goto process_in_report;
+            __vk_usbd_hid_send_in_report(hid);
+            break;
         } else /* if (trans == &hid->transact_out) */ {
             uint_fast16_t size = hid->rx_buffer.size - trans->size;
+            bool consumed = false;
             if (size > 0) {
                 uint_fast8_t report_id = 0;
                 if (hid->has_report_id) {
                     report_id = hid->rx_buffer.buffer[0];
                 }
                 report = __vk_usbd_hid_find_report(hid, USB_HID_REPORT_OUTPUT, report_id);
-                if (report != NULL) {
-                    VSF_USB_ASSERT(report->mem.size == size);
+                if ((report != NULL) && (report->mem.size == size)) {
                     if (report->mem.buffer != hid->rx_buffer.buffer) {
                         memcpy(report->mem.buffer, hid->rx_buffer.buffer, size);
                     }
                     __vk_usbd_hid_on_report(hid, report);
+                    consumed = true;
                 }
+            }
+            if (!consumed) {
+                // unknown report id, size mismatch or ZLP: nothing for the
+                //  application to process (vk_usbd_hid_out_report_processed
+                //  will never be called for it) -- drop and re-arm here,
+                //  never leave the interrupt OUT endpoint without a transfer
+                vk_usbd_hid_on_out_report_dropped(hid, hid->rx_buffer.buffer, size);
+                trans->size = hid->rx_buffer.size;
+                vk_usbd_ep_recv(dev, trans);
             }
         }
         break;
     case VSF_EVT_TIMER:
-        vsf_teda_set_timer_ms(4);
+        // is_timed is cleared by the kernel on real expiry; non-zero means a newer shot is live
+        if (!hid->timer_armed || hid->teda.use_as__vsf_eda_t.flag.state.is_timed) {
+            break;
+        }
+        vsf_teda_set_timer_ex(&hid->teda, vsf_systimer_ms_to_tick(4));
         for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
             report = &hid->reports[i];
             if ((report->type == USB_HID_REPORT_INPUT) && (report->idle != 0)) {
-                report->idle_cnt++;
+                if (report->idle_cnt < 0xFF) {
+                    report->idle_cnt++;
+                }
             }
         }
         if (hid->busy) {
@@ -172,38 +278,7 @@ static void __vk_usbd_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         }
         // fall through
     case VSF_USBD_HID_EVT_INREPORT:
-    process_in_report:
-        if (hid->busy) {
-            break;
-        }
-
-        if (hid->cur_report >= hid->num_of_report) {
-            hid->cur_report = 0;
-        }
-
-        trans = &hid->transact_in;
-        for (; hid->cur_report < hid->num_of_report; hid->cur_report++) {
-            report = &hid->reports[hid->cur_report];
-            if (    (report->type == USB_HID_REPORT_INPUT)
-                &&  (   report->changed
-                    || (    (report->idle != 0)
-                        &&  (report->idle_cnt >= report->idle)))) {
-                hid->cur_in_id = report->id;
-
-                trans->ep = hid->ep_in;
-                trans->use_as__vsf_mem_t = report->mem;
-                trans->zlp = false;
-                trans->eda = eda;
-                trans->notify_eda = true;
-                vk_usbd_ep_send(dev, trans);
-
-                report->changed = false;
-                report->idle_cnt = 0;
-                hid->cur_report++;
-                hid->busy = true;
-                break;
-            }
-        }
+        __vk_usbd_hid_send_in_report(hid);
         break;
     }
 }
@@ -217,6 +292,7 @@ static vsf_err_t __vk_usbd_hid_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
     }
     hid->ifs = ifs;
     hid->dev = dev;
+    hid->timer_armed = false;
 
     hid->teda.fn.evthandler = __vk_usbd_hid_evthandler;
 #if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
@@ -228,6 +304,17 @@ static vsf_err_t __vk_usbd_hid_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
 static vsf_err_t __vk_usbd_hid_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
 {
     vk_usbd_hid_t *hid = ifs->class_param;
+
+    hid->dev = NULL;
+    hid->ifs = NULL;
+    hid->busy = false;
+    hid->cur_report = 0;
+    hid->timer_armed = false;
+    for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
+        hid->reports[i].idle = 0;
+        hid->reports[i].changed = false;
+        hid->reports[i].idle_cnt = 0;
+    }
     return vsf_eda_fini(&hid->teda.use_as__vsf_eda_t);
 }
 
@@ -258,6 +345,7 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
     switch (request->bRequest) {
     case USB_HID_REQ_GET_REPORT:
         if ((NULL == report) || (type != report->type) || (NULL == report->mem.buffer)) {
+            vk_usbd_hid_on_feature_report_unsupported(hid, false, type, id, request->wLength);
             return VSF_ERR_FAIL;
         }
 
@@ -265,7 +353,13 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         size = report->mem.size;
         break;
     case USB_HID_REQ_GET_IDLE:
-        if ((NULL == report) || (request->wLength != 1)) {
+        // HID 1.11 7.2.3: the wValue high byte is reserved and must be zero
+        if ((0 != type) || (request->wLength != 1)) {
+            return VSF_ERR_FAIL;
+        }
+
+        report = __vk_usbd_hid_find_report(hid, USB_HID_REPORT_INPUT, id);
+        if (NULL == report) {
             return VSF_ERR_FAIL;
         }
 
@@ -282,14 +376,24 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         break;
     case USB_HID_REQ_SET_REPORT:
         if ((NULL == report) || (type != report->type)) {
+            vk_usbd_hid_on_feature_report_unsupported(hid, true, type, id, request->wLength);
             return VSF_ERR_FAIL;
         }
 
         size = report->mem.size;
         buffer = report->mem.buffer;
+        if (    (USB_HID_REPORT_OUTPUT == type) && (hid->ctrl_out_buffer.buffer != NULL)
+            &&  (hid->ctrl_out_buffer.size >= size)) {
+            buffer = hid->ctrl_out_buffer.buffer;
+        }
         break;
     case USB_HID_REQ_SET_IDLE:
         if (request->wLength != 0) {
+            return VSF_ERR_FAIL;
+        }
+
+        // id 0 addresses all INPUT reports; a named id must exist in the INPUT report table
+        if ((0 != id) && (NULL == __vk_usbd_hid_find_report(hid, USB_HID_REPORT_INPUT, id))) {
             return VSF_ERR_FAIL;
         }
 
@@ -297,8 +401,10 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
             if (    (hid->reports[i].type == USB_HID_REPORT_INPUT)
                 &&  ((0 == id) || (hid->reports[i].id == id))) {
                 hid->reports[i].idle = request->wValue >> 8;
+                hid->reports[i].idle_cnt = 0;
             }
         }
+        __vk_usbd_hid_timer_update(hid);
         break;
     case USB_HID_REQ_SET_PROTOCOL:
         if (    (request->wLength != 1)
@@ -330,6 +436,15 @@ static vsf_err_t __vk_usbd_hid_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
 
         if ((NULL == report) || (type != report->type)) {
             return VSF_ERR_FAIL;
+        }
+        if (    (USB_HID_REQ_SET_REPORT == request->bRequest) && (USB_HID_REPORT_OUTPUT == type)
+            &&  (hid->ctrl_out_buffer.buffer != NULL) && (hid->ctrl_out_buffer.size >= report->mem.size)) {
+            // data stage not fully received (aborted by a new SETUP, or short): drop it, so neither
+            //  stale nor partial staging content reaches the report buffer
+            if (ctrl_handler->trans.use_as__vsf_mem_t.size != 0) {
+                return VSF_ERR_NONE;
+            }
+            memcpy(report->mem.buffer, hid->ctrl_out_buffer.buffer, vsf_min(request->wLength, report->mem.size));
         }
         hid->report_from_control = true;
         __vk_usbd_hid_on_report(hid, report);

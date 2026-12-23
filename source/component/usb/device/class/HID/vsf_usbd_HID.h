@@ -173,6 +173,10 @@ vsf_class(vk_usbd_hid_t) {
         uint8_t desc_num        : 6;
 
         vsf_mem_t rx_buffer;
+        // optional: control SET_REPORT(Output) data stage lands here and is copied into the
+        //  report buffer only at the status stage, so an interrupt OUT completing in between
+        //  cannot overwrite it; NULL keeps receiving directly into the report buffer
+        vsf_mem_t ctrl_out_buffer;
         vk_usbd_hid_report_t *reports;
         vk_usbd_desc_t *desc;
 
@@ -190,6 +194,7 @@ vsf_class(vk_usbd_hid_t) {
 
         uint8_t busy : 1;
         uint8_t report_from_control : 1;
+        uint8_t timer_armed : 1;
 
         vk_usbd_trans_t transact_in;
         vk_usbd_trans_t transact_out;
@@ -209,6 +214,18 @@ extern const vk_usbd_class_op_t vk_usbd_hid;
 extern bool vk_usbd_hid_in_report_can_update(vk_usbd_hid_report_t *report);
 extern void vk_usbd_hid_in_report_changed(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *report);
 extern void vk_usbd_hid_out_report_processed(vk_usbd_hid_t *hid, vk_usbd_hid_report_t *report);
+// weak: called when an interrupt-OUT report is dropped (unknown report id, size
+//  mismatch or ZLP). Default implementation logs one warning line; application
+//  may override to dump the raw buffer for diagnosis. buffer/size are only
+//  valid during the call (the endpoint is re-armed right after).
+extern void vk_usbd_hid_on_out_report_dropped(vk_usbd_hid_t *hid, uint8_t *buffer,
+        uint_fast16_t size);
+
+//  Called when GET_REPORT/SET_REPORT names a (type, id) that is not in the
+//  report table. The request is still stalled (VSF_ERR_FAIL) — this hook only
+//  makes "what did the host ask for" visible; applications may override it.
+extern void vk_usbd_hid_on_feature_report_unsupported(vk_usbd_hid_t *hid, bool is_set,
+        uint_fast8_t type, uint_fast8_t id, uint_fast16_t wlength);
 
 #ifdef __cplusplus
 }
