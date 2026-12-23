@@ -15,7 +15,8 @@ Declarative formal verification harnesses for VSF HAL common drivers, utilities,
 2. **Shared PLOOC C Preprocessor (`test/spec/scripts/vsf_cpp_plooc.py`)**
    - Shared across both CBMC (`test/spec/cbmc/run_all.py`) and Frama-C (`-cpp-command`).
    - Runs `gcc -E -C` (preserving `/*@ ... */` comments from `source/hal/`) and lowers Microsoft-extension PLOOC inheritance (`union { T use_as__T; T; };`) to standard C11 anonymous blocks.
-3. **Thin Verification Harnesses (`test/spec/acsl/hal/`)**
+3. **Thin Verification Harnesses (`test/spec/acsl/hal/` — 1:1 mirror of `source/hal/`)**
+   - `test/spec/acsl/hal/` strictly mirrors the `source/hal/` directory tree (`driver/common/{rtc,spi,usart,i2c,adc,dac,i2s,dma,timer,pwm,template}/` and `utilities/remap/{adc,dac,i2s,dma,pwm}/`).
    - `*_wp.c` files act as thin proof harnesses: setting up test stubs, ghost declarations, `#include`ing the real `source/hal/...` implementation, and holding harness-specific mock-oracle forwarding clauses (without duplicating contracts already inline in `source/hal/`).
    - **Indirect call resolution (`-acsl-import`)**: `*_calls.acsl` files use Frama-C's `acsl-import` (`at indirect_call 1: calls ...;`) to bind operation-table and callback function pointers without splicing harness symbols into `source/`.
    - **Shared configuration (`test/spec/acsl/cfg/vsf_usr_cfg.h`)**: Enables all covered HAL modules and provides `VSF_ACSL_COUNT_ASSERTS` for template default assertion counting.
@@ -40,14 +41,13 @@ python3 path/to/vsf/test/spec/acsl/run_wp.py \
 | :--- | :--- | :--- |
 | **`arch/`** | Shared by `fifo2req_spi`, `bus_usart`, `bus_i2c_request` | `vsf_disable_interrupt` / `vsf_set_interrupt` critical-section priority-lattice frame & state transitions |
 | **`driver/common/rtc/`** | `system_rtc`, `eva_rtc` | `_vsf_rtc_is_valid`, `vsf_rtc_tm_is_valid`, `vsf_rtc_tm_is_epoch_time` range contracts + boundary mutants (`weekday_6`, `epoch_1900`) + Eva value analysis |
-| **`driver/common/spi/`** | `fifo2req_spi`, `bus_inline_spi`, `bus_dispatch_spi` | `cancel_transfer` / `get_transferred_count` + `omit_rx_reset` mutant; inline data-width helpers; 17-API op-table dispatch + `spi_swap_request_buffers` mutant |
-| **`driver/common/usart/`** | `bus_usart`, `bus_inline_usart`, `bus_dispatch_usart` | `fifo2req_usart` `request_rx`/`cancel`/`get_count` + `omit_rx_irq_disable` mutant; inline width & break helpers; 21-API op-table dispatch |
+| **`driver/common/template/`** | `bus_inline_spi`, `bus_inline_usart` | Inline SPI data-width & USART width/break helpers (`vsf_template_spi.h`, `vsf_template_usart.h`) |
+| **`driver/common/spi/`** | `fifo2req_spi`, `bus_dispatch_spi` | `cancel_transfer` / `get_transferred_count` + `omit_rx_reset` mutant; 17-API op-table dispatch + `spi_swap_request_buffers` mutant |
+| **`driver/common/usart/`** | `bus_usart`, `bus_dispatch_usart` | `fifo2req_usart` `request_rx`/`cancel`/`get_count` + `omit_rx_irq_disable` mutant; 21-API op-table dispatch |
 | **`driver/common/i2c/`** | `bus_i2c_request`, `bus_dispatch_i2c` | Per-byte `i2c_request` IRQ progression & master request; 17-API op-table dispatch |
 | **`driver/common/pwm/`** | `analog_pwm_conv`, `analog_pwm_timer` | `vsf_pwm_set_{ns,us,ms}` scaling + `wrong_scale` mutant; `timer_to_pwm` `vsf_hw_pwm_set` + `wrong_mask` mutant |
 | **`driver/common/{adc,dac,i2s,dma,timer,pwm}/`** | `analog_dispatch_*` (6), `analog_defaults_*` (6) | Op-table dispatch (including `adc_wrong_count` mutant) and template default capabilities/assertions (including `default_timer_wrong_bitlen` mutant) |
 | **`utilities/remap/{adc,dac,i2s,dma,pwm}/`** | `analog_remap_*` (5) | Remapped forwarding to target instances + `remap_dma_wrong_address` mutant |
-
-> Note: `test/spec/acsl/hal/spi/fifo2req_spi/` is preserved untouched from upstream; `fifo2req_spi_wp.c` provides the manifest-driven equivalent without requiring `.git` history.
 
 ### Not Covered Yet
 
