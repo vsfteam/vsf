@@ -50,6 +50,8 @@ static uint32_t __hub_cbmc_eda_fini_cnt = 0u;
 static uint32_t __hub_cbmc_disconnect_dev_cnt = 0u;
 static vk_usbh_dev_t *__hub_cbmc_last_disconnected_dev = NULL;
 static vk_usbh_dev_t __hub_cbmc_child_dev;
+static vsf_sync_t *__hub_cbmc_tracked_crit = NULL;
+static int32_t __hub_cbmc_ep0_crit_depth = 0;
 
 static bool __hub_cbmc_hit_probe_reject = false;
 static bool __hub_cbmc_hit_desc_oob_reject = false;
@@ -59,6 +61,7 @@ static bool __hub_cbmc_hit_child_connect_new_dev = false;
 static bool __hub_cbmc_hit_child_disconnect_empty = false;
 static bool __hub_cbmc_hit_child_disconnect_present = false;
 static bool __hub_cbmc_hit_reset_dev_mask = false;
+static bool __hub_cbmc_hit_reset_exhaust = false;
 
 void *__vsf_cbmc_usbh_malloc(uint_fast32_t size)
 {
@@ -150,14 +153,19 @@ vsf_eda_t *vsf_eda_get_cur(void)
 
 vsf_err_t vsf_eda_sync_decrease(vsf_sync_t *this_ptr, vsf_timeout_tick_t timeout)
 {
-    (void)this_ptr;
     (void)timeout;
+    if ((__hub_cbmc_tracked_crit != NULL) && (this_ptr == __hub_cbmc_tracked_crit)) {
+        __hub_cbmc_ep0_crit_depth++;
+    }
     return VSF_ERR_NONE;
 }
 
 vsf_err_t vsf_eda_sync_increase(vsf_sync_t *this_ptr)
 {
-    (void)this_ptr;
+    if ((__hub_cbmc_tracked_crit != NULL) && (this_ptr == __hub_cbmc_tracked_crit)) {
+        __CPROVER_assert(__hub_cbmc_ep0_crit_depth > 0, "ep0 crit not double-released");
+        __hub_cbmc_ep0_crit_depth--;
+    }
     return VSF_ERR_NONE;
 }
 
@@ -261,6 +269,7 @@ static void __hub_cbmc_scenario_enum(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
     vsf_eda_evthandler_t evth = eda->fn.evthandler;
 
     evth(eda, VSF_EVT_INIT);
+    __CPROVER_assert(__hub_cbmc_ep0_crit_depth == 1, "INIT acquires ep0 crit");
     __CPROVER_assert(__hub_cbmc_last_req.bRequest == USB_REQ_GET_DESCRIPTOR, "INIT fetches hub desc header");
     __CPROVER_assert(__hub_cbmc_last_req.wLength == 4u, "initial hub desc fetch is 4 bytes");
 
@@ -275,6 +284,7 @@ static void __hub_cbmc_scenario_enum(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
     evth(eda, VSF_EVT_MESSAGE);
     if (desc_len > sizeof(struct usb_hub_desc_t)) {
         __CPROVER_assert(__hub_cbmc_remove_ifs_cnt == 1u, "oversized hub desc rejected via remove_interface");
+        __CPROVER_assert(__hub_cbmc_ep0_crit_depth == 0, "enum failure releases ep0 crit");
         __hub_cbmc_hit_desc_oob_reject = true;
     } else {
         __CPROVER_assert(__hub_cbmc_last_req.bRequest == USB_REQ_GET_DESCRIPTOR, "fetches full hub desc");
@@ -291,6 +301,7 @@ static void __hub_cbmc_scenario_enum(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
         __hub_cbmc_hit_enum_power_on = true;
     }
     vk_usbh_hub_drv.disconnect(usbh, dev, hub);
+    __CPROVER_assert(__hub_cbmc_ep0_crit_depth == 0, "disconnect releases ep0 crit without double-release");
     __CPROVER_assert(!__hub_cbmc_in_use, "disconnect frees hub slot");
 }
 
@@ -415,10 +426,78 @@ static void __hub_cbmc_scenario_reset_api(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
     vk_usbh_hub_drv.disconnect(usbh, dev, hub);
 }
 
+static void __hub_cbmc_step_reset_fail(vsf_eda_t *eda, vsf_eda_evthandler_t evth,
+                                       struct usb_port_status_t *portsts, bool trigger_retry)
+{
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_TIMER);
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_TIMER);
+    portsts->wPortStatus = USB_PORT_STAT_CONNECTION | USB_PORT_STAT_POWER;
+    portsts->wPortChange = 0u;
+    if (!trigger_retry) {
+        __hub_cbmc_last_req.bRequest = 0u;
+    }
+    evth(eda, VSF_EVT_MESSAGE);
+    if (trigger_retry) {
+        __CPROVER_assert(__hub_cbmc_last_timer_ms == 200u, "reset retry waits 200ms");
+        evth(eda, VSF_EVT_TIMER);
+        __CPROVER_assert(__hub_cbmc_last_req.bRequest == USB_REQ_SET_FEATURE
+                         && __hub_cbmc_last_req.wValue == USB_PORT_FEAT_RESET,
+                         "retry re-issues port reset");
+    }
+}
+
+static void __hub_cbmc_scenario_reset_exhaustion(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
+                                                 vk_usbh_ifs_t *ifs, vk_usbh_hcd_urb_t *ep0_hcd_urb,
+                                                 vk_usbh_ifs_parser_t *parser_ifs)
+{
+    void *hub = vk_usbh_hub_drv.probe(usbh, dev, parser_ifs);
+    __CPROVER_assert(hub != NULL, "hub probed");
+    ifs->param = hub;
+    vsf_eda_t *eda = (vsf_eda_t *)hub;
+    vsf_eda_evthandler_t evth = eda->fn.evthandler;
+
+    evth(eda, VSF_EVT_INIT);
+    struct usb_hub_desc_t *desc_hub = (struct usb_hub_desc_t *)ep0_hcd_urb->buffer;
+    desc_hub->bDescLength = 9u;
+    desc_hub->bNbrPorts = 1u;
+    desc_hub->bPwrOn2PwrGood = 5u;
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_TIMER);
+
+    struct usb_port_status_t *portsts = (struct usb_port_status_t *)ep0_hcd_urb->buffer;
+    portsts->wPortStatus = USB_PORT_STAT_CONNECTION | USB_PORT_STAT_POWER;
+    portsts->wPortChange = USB_PORT_STAT_C_CONNECTION;
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_MESSAGE);
+    evth(eda, VSF_EVT_TIMER);
+
+    vk_usbh_dev_t child = { .dev_parent = dev, .index = 0u };
+    __CPROVER_assert(vk_usbh_hub_reset_dev(&child) == VSF_ERR_NONE, "mark child resetting");
+    __CPROVER_assert(vk_usbh_hub_is_dev_resetting(&child), "child reset_mask bit set before exhaustion");
+
+    __hub_cbmc_step_reset_fail(eda, evth, portsts, true);
+    __hub_cbmc_step_reset_fail(eda, evth, portsts, true);
+    __hub_cbmc_step_reset_fail(eda, evth, portsts, true);
+    __hub_cbmc_step_reset_fail(eda, evth, portsts, false);
+
+    __CPROVER_assert(!vk_usbh_hub_is_dev_resetting(&child), "retry > 3 clears port reset_mask bit");
+    __CPROVER_assert(__hub_cbmc_last_req.bRequest == USB_REQ_GET_STATUS,
+                     "retry > 3 advances port scan instead of looping reset");
+    __hub_cbmc_hit_reset_exhaust = true;
+
+    vk_usbh_hub_drv.disconnect(usbh, dev, hub);
+    __CPROVER_assert(__hub_cbmc_ep0_crit_depth == 0, "disconnect cleans ep0 crit");
+    __CPROVER_assert(!__hub_cbmc_in_use, "disconnect frees hub slot");
+}
+
 int main(void)
 {
     uint8_t scenario = __hub_cbmc_nondet_u8();
-    __CPROVER_assume(scenario <= 3u);
+    __CPROVER_assume(scenario <= 4u);
 
     vk_usbh_t usbh = { 0 };
     vk_usbh_hcd_urb_t ep0_hcd_urb = { .status = URB_OK };
@@ -428,6 +507,7 @@ int main(void)
         .ifs = &ifs,
         .ep0 = { .urb = { .urb_hcd = &ep0_hcd_urb } },
     };
+    __hub_cbmc_tracked_crit = &dev.ep0.crit;
 
     struct usb_interface_desc_t desc_ifs = {
         .bLength = USB_DT_INTERFACE_SIZE,
@@ -461,8 +541,10 @@ int main(void)
         __hub_cbmc_scenario_enum(&usbh, &dev, &ifs, &ep0_hcd_urb, &parser_ifs);
     } else if (scenario == 2u) {
         __hub_cbmc_scenario_scan(&usbh, &dev, &ifs, &ep0_hcd_urb, &parser_ifs);
-    } else {
+    } else if (scenario == 3u) {
         __hub_cbmc_scenario_reset_api(&usbh, &dev, &ifs, &parser_ifs);
+    } else {
+        __hub_cbmc_scenario_reset_exhaustion(&usbh, &dev, &ifs, &ep0_hcd_urb, &parser_ifs);
     }
 
 #ifdef VSF_CBMC_COVER
@@ -474,6 +556,7 @@ int main(void)
     __CPROVER_cover(__hub_cbmc_hit_child_disconnect_empty);
     __CPROVER_cover(__hub_cbmc_hit_child_disconnect_present);
     __CPROVER_cover(__hub_cbmc_hit_reset_dev_mask);
+    __CPROVER_cover(__hub_cbmc_hit_reset_exhaust);
 #endif
     return 0;
 }
