@@ -151,7 +151,7 @@ int_fast32_t vsf_stream_writer_write(   vsf_stream_writer_t *obj_ptr,
 bool vsf_stream_writer_write_byte(  vsf_stream_writer_t *obj_ptr, 
                                     uint_fast8_t chByte)
 {
-    return vsf_stream_writer_write(obj_ptr, (uint8_t *)&chByte, 1);
+    return vsf_stream_writer_write(obj_ptr, (uint8_t *)&chByte, 1) == 1;
 }
 
 fsm_rt_t vsf_stream_writer_flush (vsf_stream_writer_t *obj_ptr)
