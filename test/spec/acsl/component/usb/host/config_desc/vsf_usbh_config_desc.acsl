@@ -1,0 +1,42 @@
+function vsf_usbh_on_dev_parsed:
+  contract:
+    assigns \nothing;
+
+function __vk_usbh_find_intrface_driver:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
+
+function __vk_usbh_parse_config:
+  contract:
+    requires \valid_read(usbh);
+    requires \valid(usbh->dev_new);
+    requires \valid(parser);
+    requires \valid_read(parser->desc_config);
+    requires \separated(usbh, usbh->dev_new, parser, parser->desc_config,
+                        (char *)__acsl_cfg_buf_a + (0 .. 255),
+                        (char *)__acsl_cfg_buf_b + (0 .. 255));
+    requires parser->desc_config->bDescriptorType != USB_DT_CONFIG
+          || parser->desc_config->bLength < sizeof(struct usb_config_desc_t)
+          || parser->desc_config->wTotalLength < parser->desc_config->bLength
+          || (parser->desc_config->wTotalLength == parser->desc_config->bLength && parser->desc_config->bNumInterfaces == 0);
+    assigns vsf_acsl_cfg_alloc_cnt, __acsl_cfg_turn,
+            parser->num_of_ifs, usbh->dev_new->num_of_ifs,
+            usbh->dev_new->ifs, parser->parser_ifs,
+            *((vk_usbh_ifs_parser_t *)__acsl_cfg_buf_a),
+            *((vk_usbh_ifs_parser_t *)__acsl_cfg_buf_b);
+    ensures wrong_desc_type_rejected:
+        \old(parser->desc_config->bDescriptorType) != USB_DT_CONFIG ==>
+        (\result == VSF_ERR_FAIL && vsf_acsl_cfg_alloc_cnt == \old(vsf_acsl_cfg_alloc_cnt));
+    ensures invalid_header_len_rejected:
+        (\old(parser->desc_config->bLength) < sizeof(struct usb_config_desc_t) ||
+         \old(parser->desc_config->wTotalLength) < \old(parser->desc_config->bLength)) ==>
+        (\result == VSF_ERR_FAIL && vsf_acsl_cfg_alloc_cnt == \old(vsf_acsl_cfg_alloc_cnt));
+  at loop 1:
+    loop invariant size == 0;
+    loop assigns size;
+    loop variant size;
+  at loop 2:
+    loop invariant ifs_no == 0;
+    loop assigns ifs_no, size, parser_ifs;
+    loop variant 0 - ifs_no;

@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbh_enum_base", "main": "vsf_usbh_enum", "expect": "pass", "invariants": ["invAll"]}, {"id": "vsf_usbh_enum_inductive", "main": "vsf_usbh_enum", "expect": "pass", "init": "initInductive", "invariants": ["invAll"]}, {"id": "vsf_usbh_enum_liveness", "main": "vsf_usbh_enum", "expect": "pass", "temporal": "propEnumTerminates"}, {"id": "vsf_usbh_enum_m_addr_exhaust_oob", "main": "vsf_usbh_enum_m_addr_exhaust_oob", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_mid_disconnect_addr_leak", "main": "vsf_usbh_enum_m_mid_disconnect_addr_leak", "expect": "violation", "invariants": ["invAddrBitmapBijection"]}, {"id": "vsf_usbh_enum_m_unbounded_retry", "main": "vsf_usbh_enum_m_unbounded_retry", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_set_cfg_fail_no_rollback", "main": "vsf_usbh_enum_m_set_cfg_fail_no_rollback", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_malformed_desc_accept", "main": "vsf_usbh_enum_m_malformed_desc_accept", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_fixed_max_ifs_probe", "main": "vsf_usbh_enum_m_fixed_max_ifs_probe", "expect": "violation", "invariants": ["invIfsMatchAccounting"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_m_set_cfg_miss_one_disconnect", "main": "vsf_usbh_enum_m_set_cfg_miss_one_disconnect", "expect": "violation", "invariants": ["invInterfaceLedger"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_multi_cfg_fallback", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessMultiCfgFallback)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_set_cfg_submit_reject", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessSetCfgSubmitReject)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_rebound_after_retry", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessReboundAfterRetry)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_mid_enum_disconnect", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessMidEnumDisconnect)"], "source": "VSF spec vsf_usbh_enum"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbh_enum_base", "main": "vsf_usbh_enum", "expect": "pass", "invariants": ["invAll"]}, {"id": "vsf_usbh_enum_inductive", "main": "vsf_usbh_enum", "expect": "pass", "init": "initInductive", "invariants": ["invAll"]}, {"id": "vsf_usbh_enum_liveness", "main": "vsf_usbh_enum", "expect": "pass", "temporal": "propEnumTerminates"}, {"id": "vsf_usbh_enum_m_addr_exhaust_oob", "main": "vsf_usbh_enum_m_addr_exhaust_oob", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_mid_disconnect_addr_leak", "main": "vsf_usbh_enum_m_mid_disconnect_addr_leak", "expect": "violation", "invariants": ["invAddrBitmapBijection"]}, {"id": "vsf_usbh_enum_m_unbounded_retry", "main": "vsf_usbh_enum_m_unbounded_retry", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_set_cfg_fail_no_rollback", "main": "vsf_usbh_enum_m_set_cfg_fail_no_rollback", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_malformed_desc_accept", "main": "vsf_usbh_enum_m_malformed_desc_accept", "expect": "violation", "invariants": ["invResourceAccounting"]}, {"id": "vsf_usbh_enum_m_fixed_max_ifs_probe", "main": "vsf_usbh_enum_m_fixed_max_ifs_probe", "expect": "violation", "invariants": ["invIfsMatchAccounting"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_m_set_cfg_miss_one_disconnect", "main": "vsf_usbh_enum_m_set_cfg_miss_one_disconnect", "expect": "violation", "invariants": ["invInterfaceLedger"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_multi_cfg_fallback", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessMultiCfgFallback)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_set_cfg_submit_reject", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessSetCfgSubmitReject)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_rebound_after_retry", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessReboundAfterRetry)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_w_mid_enum_disconnect", "main": "vsf_usbh_enum", "expect": "violation", "invariants": ["not(witnessMidEnumDisconnect)"], "source": "VSF spec vsf_usbh_enum"}, {"id": "vsf_usbh_enum_m_wrong_cfg_desc_type", "main": "vsf_usbh_enum_m_wrong_cfg_desc_type", "expect": "violation", "invariants": ["invResourceAccounting"], "source": "source/component/usb/host/vsf_usbh.c"}]}
 module vsf_usbh_enum_core {
   const MODE: str
 
@@ -381,14 +381,22 @@ module vsf_usbh_enum_core {
   action cfgSizeComplete = {
     nondet ok = oneOf(Bool)
     nondet validLen = oneOf(Bool)
+    nondet validType = oneOf(Bool)
     all {
       state.enumDev != 0,
       not(state.disconnectPending),
       state.probeState == "wait_cfg_size",
       if (not(ok)) {
         triggerRetry("cfg_size_err")
-      } else if (not(validLen)) {
-        if (MODE == "malformed_desc_accept") {
+      } else if (not(validLen) or not(validType)) {
+        if ((MODE == "wrong_cfg_desc_type") and not(validType)) {
+          state' = {
+            ...state,
+            probeState: "wait_full_cfg",
+            malformedDescError: true,
+            lastEvent: "cfg_size_wrong_desc_type_accepted",
+          }
+        } else if (MODE == "malformed_desc_accept") {
           state' = {
             ...state,
             probeState: "wait_full_cfg",
@@ -411,6 +419,7 @@ module vsf_usbh_enum_core {
   action fullCfgComplete = {
     nondet ok = oneOf(Bool)
     nondet malformed = oneOf(Bool)
+    nondet validType = oneOf(Bool)
     nondet numIfs = oneOf(Set(1, 2))
     all {
       state.enumDev != 0,
@@ -418,8 +427,20 @@ module vsf_usbh_enum_core {
       state.probeState == "wait_full_cfg",
       if (not(ok)) {
         triggerRetry("full_cfg_err")
-      } else if (malformed) {
-        if (MODE == "malformed_desc_accept") {
+      } else if (malformed or not(validType)) {
+        if ((MODE == "wrong_cfg_desc_type") and not(validType)) {
+          state' = {
+            ...state,
+            probeState: "matching",
+            cfgNumIfs: 1,
+            ifsProbed: 0,
+            ifsProbedSet: Set(),
+            ifsMatched: 0,
+            ifsMatchedSet: Set(),
+            malformedDescError: true,
+            lastEvent: "full_cfg_wrong_desc_type_accepted",
+          }
+        } else if (MODE == "malformed_desc_accept") {
           state' = {
             ...state,
             probeState: "matching",
@@ -979,6 +1000,10 @@ module vsf_usbh_enum_m_set_cfg_fail_no_rollback {
 
 module vsf_usbh_enum_m_malformed_desc_accept {
   import vsf_usbh_enum_core(MODE = "malformed_desc_accept").*
+}
+
+module vsf_usbh_enum_m_wrong_cfg_desc_type {
+  import vsf_usbh_enum_core(MODE = "wrong_cfg_desc_type").*
 }
 
 module vsf_usbh_enum_m_fixed_max_ifs_probe {
