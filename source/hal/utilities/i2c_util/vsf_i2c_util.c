@@ -36,19 +36,25 @@ vsf_err_t vsf_i2c_regacc_irqhandler(vsf_i2c_regacc_t *i2c_regacc, vsf_i2c_irq_ma
         // nack/abort: mark idle so the client(eg. an address prober) can
         // start the next transfer instead of tripping the !is_busy assert
         i2c_regacc->is_busy = false;
+        i2c_regacc->is_regaddr = false;
         return VSF_ERR_FAIL;
     }
 
     if (i2c_regacc->is_regaddr) {
         i2c_regacc->is_regaddr = false;
+        vsf_err_t err;
         if (i2c_regacc->is_read) {
-            vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
+            err = vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
                 VSF_I2C_CMD_RESTART | VSF_I2C_CMD_READ | VSF_I2C_CMD_STOP,
                 i2c_regacc->datalen, i2c_regacc->data);
         } else {
-            vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
+            err = vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
                 VSF_I2C_CMD_WRITE | VSF_I2C_CMD_STOP,
                 i2c_regacc->datalen, i2c_regacc->data);
+        }
+        if (err != VSF_ERR_NONE) {
+            i2c_regacc->is_busy = false;
+            return err;
         }
         return VSF_ERR_NOT_READY;
     }
@@ -84,9 +90,14 @@ vsf_err_t vsf_i2c_regacc(vsf_i2c_regacc_t *i2c_regacc, uint_fast16_t reg,
         regaddr_len = 1;
         i2c_regacc->reg_buf[1] = (uint8_t)reg;
     }
-    vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
+    vsf_err_t err = vsf_i2c_master_request(i2c_regacc->i2c_ptr, i2c_regacc->i2c_addr,
             VSF_I2C_CMD_START | VSF_I2C_CMD_WRITE,
             regaddr_len, &i2c_regacc->reg_buf[2 - regaddr_len]);
+    if (err != VSF_ERR_NONE) {
+        i2c_regacc->is_busy = false;
+        i2c_regacc->is_regaddr = false;
+        return err;
+    }
     return VSF_ERR_NONE;
 }
 

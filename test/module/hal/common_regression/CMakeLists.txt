@@ -263,6 +263,15 @@ add_test(NAME timer_gpio_pwm_multi COMMAND test_timer_gpio_pwm multi)
 add_test(NAME timer_gpio_pwm_sim_single COMMAND test_timer_gpio_pwm sim_single)
 add_test(NAME timer_gpio_pwm_sim_multi COMMAND test_timer_gpio_pwm sim_multi)
 
+add_hal_reg_target(test_i2c_util
+    test_i2c_util.c
+    "${VSF_ROOT}/source/hal/utilities/i2c_util/vsf_i2c_util.c"
+    ${COMMON_SOURCES}
+)
+add_test(NAME i2c_util_nack COMMAND test_i2c_util nack)
+add_test(NAME i2c_util_regaddr_fail COMMAND test_i2c_util regaddr_fail)
+add_test(NAME i2c_util_data_fail COMMAND test_i2c_util data_fail)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
