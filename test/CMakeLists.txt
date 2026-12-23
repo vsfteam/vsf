@@ -63,6 +63,10 @@ if((WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "${VSF_ROOT}/source/
     add_subdirectory(integration/component/usb/usbip_class_e2e)
 endif()
 
+if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
+    add_subdirectory(spec/diff/usb)
+endif()
+
 set(VSF_HAL_CORE_SOURCES
     source/hal/driver/common/i2c/mrequest_i2c.c
     source/hal/driver/common/i2c/multiplex_i2c.c
