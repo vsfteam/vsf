@@ -120,14 +120,21 @@ static uint_fast32_t __vsf_mem_stream_get_avail_length(vsf_stream_t *stream)
 static uint_fast32_t __vsf_mem_stream_get_wbuf(vsf_stream_t *stream, uint8_t **ptr)
 {
     vsf_mem_stream_t *mem_stream = (vsf_mem_stream_t *)stream;
-    uint_fast32_t avail_len = __vsf_mem_stream_get_avail_length(stream);
-    uint_fast32_t wlen = mem_stream->use_as__vsf_mem_t.size - mem_stream->wpos;
-    uint8_t *p = (avail_len > 0) ?
-            mem_stream->use_as__vsf_mem_t.buffer + mem_stream->wpos : NULL;
+    uint_fast32_t avail_len, wlen;
+    uint8_t *p;
+
+    vsf_protect_t orig = __vsf_mem_stream_protect();
+        avail_len = (mem_stream->wpos & mem_stream->align) ? 0 :
+            mem_stream->use_as__vsf_mem_t.size - mem_stream->data_size;
+        wlen = mem_stream->use_as__vsf_mem_t.size - mem_stream->wpos;
+        p = (avail_len > 0) ? mem_stream->use_as__vsf_mem_t.buffer + mem_stream->wpos : NULL;
+        if (ptr != NULL) {
+            mem_stream->is_writing = true;
+        }
+    __vsf_mem_stream_unprotect(orig);
 
     if (ptr != NULL) {
         *ptr = p;
-        mem_stream->is_writing = true;
     }
     return vsf_min(wlen, avail_len);
 }
