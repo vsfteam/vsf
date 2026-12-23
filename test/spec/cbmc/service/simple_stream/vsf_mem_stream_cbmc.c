@@ -137,8 +137,11 @@ static void __vsf_cbmc_mem_read(vsf_mem_stream_t *ms, vsf_cbmc_mem_shadow_t *sh,
                      "mem_stream data_length matches shadow after read");
     __CPROVER_assert(vsf_mem_stream_op.get_avail_length(&ms->use_as__vsf_stream_t) == VSF_CBMC_MEM_SIZE - sh->len,
                      "mem_stream avail_length matches shadow after read");
-    if (sh->len == 0u) {
+    if ((sh->len == 0u) && !ms->is_writing) {
         __CPROVER_assert(ms->rpos == 0u && ms->wpos == 0u, "empty mem_stream resets rpos and wpos to 0");
+    } else if (sh->len == 0u) {
+        __CPROVER_assert(ms->rpos == (prev_rpos + r) % VSF_CBMC_MEM_SIZE,
+                         "empty mem_stream preserves rpos and wpos while is_writing is true");
     }
 }
 
@@ -162,11 +165,9 @@ static void __vsf_cbmc_verify_mem_stream(void)
     uint8_t w1 = __vsf_cbmc_nondet_u8();
     uint8_t r1 = __vsf_cbmc_nondet_u8();
     uint8_t w2 = __vsf_cbmc_nondet_u8();
-    uint8_t r2 = __vsf_cbmc_nondet_u8();
     __CPROVER_assume(w1 >= 1u && w1 <= VSF_CBMC_MEM_SIZE);
     __CPROVER_assume(r1 >= 1u && r1 <= VSF_CBMC_MEM_SIZE);
     __CPROVER_assume(w2 >= 1u && w2 <= VSF_CBMC_MEM_SIZE);
-    __CPROVER_assume(r2 >= 1u && r2 <= VSF_CBMC_MEM_SIZE);
 
     __vsf_cbmc_mem_write(&ms, &sh, w1, 0x10u);
     __vsf_cbmc_mem_read(&ms, &sh, r1);
@@ -191,9 +192,22 @@ static void __vsf_cbmc_verify_mem_stream(void)
     }
     __CPROVER_assert(rlen <= sh.len, "mem_stream get_rbuf <= data_len");
 
-    /* Clear is_writing before read so empty drain exercises rpos=wpos=0 reset. */
-    ms.is_writing = false;
-    __vsf_cbmc_mem_read(&ms, &sh, r2);
+    /* Drain while is_writing is active: rpos/wpos must NOT reset to 0 mid-write. */
+    __vsf_cbmc_mem_read(&ms, &sh, VSF_CBMC_MEM_SIZE);
+
+    /* Commit the zero-copy wbuf (or cancel with 0 if full), clearing is_writing. */
+    if (wlen > 0u) {
+        *wptr = 0x7Au;
+        uint_fast32_t cw = vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, wptr, 1u);
+        __CPROVER_assert(cw == 1u, "zero-copy wbuf commit succeeds after concurrent drain");
+        sh.ring[sh.w] = 0x7Au;
+        sh.w = (sh.w + 1u) % VSF_CBMC_MEM_SIZE;
+        sh.len += 1u;
+    } else {
+        __CPROVER_assert(vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, NULL, 0u) == 0u,
+                         "zero-length write clears is_writing");
+    }
+    __CPROVER_assert(!ms.is_writing, "write clears is_writing");
     __vsf_cbmc_mem_read(&ms, &sh, VSF_CBMC_MEM_SIZE);
 
     vsf_mem_stream_op.fini(&ms.use_as__vsf_stream_t);
