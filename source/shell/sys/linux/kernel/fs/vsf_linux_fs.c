@@ -1910,8 +1910,8 @@ __open_again_do:
         if (flags & O_CLOEXEC) {
             sfd->fd_flags |= FD_CLOEXEC;
         }
-        if (flags & (1 << __FD_OPENBYLINK)) {
-            sfd->fd_flags |= 1 << __FD_OPENBYLINK;
+        if (flags & (1u << __FD_OPENBYLINK)) {
+            sfd->fd_flags |= 1u << __FD_OPENBYLINK;
         }
         if ((flags & O_TRUNC) && (flags & (O_RDWR | O_WRONLY))) {
             ftruncate(fd, 0);
@@ -1943,7 +1943,7 @@ __open_again_do:
             }
             close(fd);
 
-            flags |= 1 << __FD_OPENBYLINK;
+            flags |= 1u << __FD_OPENBYLINK;
             vfs_file = NULL;
             goto __open_again;
         }
@@ -3524,6 +3524,7 @@ int __vsf_linux_rx_pipe_init(vsf_linux_pipe_priv_t *priv_rx, vsf_queue_stream_t 
         if (NULL == queue_stream) {
             return -1;
         }
+        memset(queue_stream, 0, sizeof(*queue_stream));
         priv_rx->stream_rx_allocated = true;
     }
 

@@ -423,7 +423,7 @@ err_t netconn_recv_tcp_pbuf_flags(struct netconn *conn, struct pbuf **new_buf, u
 VSF_CAL_WEAK(netconn_prepare_delete)
 err_t netconn_prepare_delete(struct netconn *conn)
 {
-    return netconn_delete(conn);
+    return ERR_OK;
 }
 
 VSF_CAL_WEAK(lwip_inet_pton)
@@ -873,9 +873,10 @@ static int __vsf_linux_socket_inet_setsockopt(vsf_linux_socket_priv_t *socket_pr
                 vsf_dlist_add_to_head(vsf_linux_socket_group_t, node, &priv->group_list, group);
             } else {
                 __vsf_dlist_foreach_unsafe(vsf_linux_socket_group_t, node, &priv->group_list) {
-                    if (    ip4_addr_cmp(&group->ip4.if_addr, &if_addr)
-                        &&  ip4_addr_cmp(&group->ip4.multi_addr, &multi_addr)) {
+                    if (    ip4_addr_cmp(&_->ip4.if_addr, &if_addr)
+                        &&  ip4_addr_cmp(&_->ip4.multi_addr, &multi_addr)) {
                         group = _;
+                        break;
                     }
                 }
                 if (group != NULL) {
@@ -1228,14 +1229,18 @@ static int __vsf_linux_socket_inet_accept(vsf_linux_socket_priv_t *socket_priv, 
         return SOCKET_ERROR;
     }
 
-    int newsock = socket(socket_priv->domain, socket_priv->type, socket_priv->protocol);
+    vsf_linux_fd_t *sfd = NULL;
+    int newsock = vsf_linux_fd_create(&sfd, &vsf_linux_socket_inet_op.fdop);
     if (newsock < 0) {
         netconn_delete(newconn);
         return INVALID_SOCKET;
     }
 
-    vsf_linux_fd_t *sfd = vsf_linux_fd_get(newsock);
     priv = (vsf_linux_socket_inet_priv_t *)sfd->priv;
+    priv->sockop = &vsf_linux_socket_inet_op;
+    priv->domain = socket_priv->domain;
+    priv->type = socket_priv->type;
+    priv->protocol = socket_priv->protocol;
     priv->conn = newconn;
 
     if ((addr != NULL) && (addrlen != NULL)) {
@@ -1243,6 +1248,9 @@ static int __vsf_linux_socket_inet_accept(vsf_linux_socket_priv_t *socket_priv, 
         uint16_t port = 0;
         err = netconn_peer(newconn, &naddr, &port);
         if (ERR_OK != err) {
+            netconn_delete(newconn);
+            vsf_linux_free_res(sfd->priv);
+            sfd->priv = NULL;
             vsf_linux_fd_delete(newsock);
             return SOCKET_ERROR;
         }
@@ -1504,6 +1512,7 @@ static ssize_t __vsf_linux_socket_inet_recv(vsf_linux_socket_inet_priv_t *priv, 
 
     u16_t curlen = LWIP_MIN(pbuf->tot_len, size);
     pbuf_copy_partial(pbuf, buffer, curlen, pos);
+    buffer = (uint8_t *)buffer + curlen;
     len += curlen;
     size -= curlen;
     pos += curlen;
@@ -1872,6 +1881,15 @@ static int __vsf_linux_socket_inet_close(vsf_linux_fd_t *sfd)
             vsf_dlist_remove(vsf_linux_socket_group_t, node, &priv->group_list, _);
             vsf_heap_free(_);
         }
+    }
+
+    if (priv->last.netbuf != NULL) {
+        netbuf_delete(priv->last.netbuf);
+        priv->last.netbuf = NULL;
+        priv->last.pbuf = NULL;
+    } else if (priv->last.pbuf != NULL) {
+        pbuf_free_header(priv->last.pbuf, priv->last.pbuf->tot_len);
+        priv->last.pbuf = NULL;
     }
 
     int socket_slot;
@@ -2567,15 +2585,17 @@ int getaddrinfo(const char *name, const char *service, const struct addrinfo *hi
                         struct addrinfo **pai)
 {
     int result = lwip_getaddrinfo(name, service, hints, pai);
-    // convert lwip sockaddr to linux sockaddr,
-    //  for lwip: first byte in sockaddr is sa_len, next byte is sa_family
-    //  for linux: first 2-byte in sockaddr is sa_family
-    struct addrinfo *tmp = *pai;
-    while (tmp != NULL) {
-        if (tmp->ai_addr != NULL) {
-            tmp->ai_addr->sa_family = ((uint8_t *)&tmp->ai_addr->sa_family)[1];
+    if ((0 == result) && (pai != NULL)) {
+        // convert lwip sockaddr to linux sockaddr,
+        //  for lwip: first byte in sockaddr is sa_len, next byte is sa_family
+        //  for linux: first 2-byte in sockaddr is sa_family
+        struct addrinfo *tmp = *pai;
+        while (tmp != NULL) {
+            if (tmp->ai_addr != NULL) {
+                tmp->ai_addr->sa_family = ((uint8_t *)&tmp->ai_addr->sa_family)[1];
+            }
+            tmp = tmp->ai_next;
         }
-        tmp = tmp->ai_next;
     }
     return result;
 }

@@ -1,0 +1,128 @@
+function memcpy:
+  contract:
+    assigns \nothing;
+    ensures \result == dest;
+
+function __vsf_dlist_remove_imp:
+  contract:
+    assigns \nothing;
+
+function __wrap_socket:
+  contract:
+    assigns \nothing;
+    ensures \result == 3;
+
+function vsf_linux_fd_get:
+  contract:
+    assigns \nothing;
+    ensures fd == 3 ==> \result == wp_fd0;
+    ensures fd == 4 ==> \result == wp_fd1;
+    ensures fd != 3 && fd != 4 ==> \result == \null;
+
+function __wrap_close:
+  contract:
+    requires wp_close_cnt < 1000;
+    assigns wp_close_cnt;
+    ensures wp_close_cnt == \old(wp_close_cnt) + 1;
+    ensures \result == 0;
+
+function vsf_linux_resources_process:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function vsf_linux_get_cur_process:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function vsf_linux_process_heap_malloc:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_malloc_ret;
+    ensures \result == \null || (\valid((struct msghdr *)\result) && \valid((struct msghdr *)\result + 1) && ((struct msghdr *)\result + 1) != \null);
+
+function __vsf_linux_stream_write:
+  contract:
+    assigns \nothing;
+    ensures \result == (ssize_t)count;
+
+function __vsf_linux_rx_stream_fini:
+  contract:
+    assigns \nothing;
+
+function __vsf_linux_tx_stream_fini:
+  contract:
+    assigns \nothing;
+
+function vsf_linux_fd_set_events:
+  contract:
+    assigns \nothing;
+
+function __vsf_linux_socket_unix_socketpair:
+  contract:
+    assigns \nothing;
+    ensures \result == -1;
+
+function __wrap_socketpair:
+  at indirect_call 1: calls __vsf_linux_socket_unix_socketpair;
+  contract:
+    requires \valid(socket_vector + (0 .. 1));
+    requires \valid_read(wp_fd0) && \valid_read(wp_fd1);
+    requires wp_fd0->op == &vsf_linux_socket_unix_op.fdop;
+    requires \valid_read((const vsf_linux_socket_op_t *)wp_fd0->op);
+    requires ((const vsf_linux_socket_op_t *)wp_fd0->op)->fn_socketpair == &__vsf_linux_socket_unix_socketpair;
+    requires wp_close_cnt == 0;
+    requires \separated(socket_vector + (0 .. 1), wp_fd0, wp_fd1, &wp_close_cnt);
+    assigns socket_vector[0 .. 1], wp_close_cnt;
+    ensures \result == -1;
+    ensures wp_close_cnt == 2;
+
+function __vsf_linux_socket_unix_write:
+  contract:
+    requires \valid_read(sfd);
+    requires \valid((vsf_linux_socket_unix_priv_t *)sfd->priv);
+    requires ((vsf_linux_socket_unix_priv_t *)sfd->priv)->target == \null;
+    requires \valid_read(((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx);
+    requires ((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx->msg_control != \null;
+    requires ((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx->msg_controllen > 0;
+    requires ((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx->msg_controllen <= 32;
+    requires \valid_read((char *)((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx->msg_control + (0 .. 31));
+    requires count == 4;
+    requires \valid(wp_tx_msg_ptr + (0 .. 1));
+    requires \separated(sfd, (vsf_linux_socket_unix_priv_t *)sfd->priv,
+                        ((vsf_linux_socket_unix_priv_t *)sfd->priv)->msg_tx,
+                        wp_tx_msg_ptr + (0 .. 1));
+    behavior oom:
+      assumes wp_malloc_ret == \null;
+      assigns \nothing;
+      ensures \result == -1;
+    behavior ok:
+      assumes wp_malloc_ret == (void *)wp_tx_msg_ptr;
+      assigns *wp_tx_msg_ptr,
+              ((vsf_linux_socket_unix_priv_t *)sfd->priv)->target,
+              ((vsf_linux_socket_unix_priv_t *)sfd->priv)->sender_process;
+      ensures \result == 4;
+      ensures ((vsf_linux_socket_unix_priv_t *)sfd->priv)->target == (void *)wp_tx_msg_ptr;
+    disjoint behaviors;
+
+function __vsf_linux_socket_unix_fini:
+  contract:
+    requires \valid((vsf_linux_socket_unix_priv_t *)socket_priv);
+    requires !((vsf_linux_socket_unix_priv_t *)socket_priv)->is_listening;
+    requires \valid(((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener);
+    requires \separated((vsf_linux_socket_unix_priv_t *)socket_priv,
+                        ((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener);
+    requires ((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener->listener.backlog < 1000;
+    requires ((vsf_linux_socket_unix_priv_t *)socket_priv)->pipe_remote == \null;
+    requires how == 3;
+    assigns ((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener->listener.backlog,
+            ((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener,
+            ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_rx,
+            ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_rx_allocated,
+            ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_tx,
+            ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_tx_allocated;
+    ensures \result == 0;
+    ensures ((vsf_linux_socket_unix_priv_t *)socket_priv)->rw.listener == \null;
+    ensures ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_rx == \null;
+    ensures ((vsf_linux_socket_unix_priv_t *)socket_priv)->stream_tx == \null;
