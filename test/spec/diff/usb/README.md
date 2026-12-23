@@ -1,0 +1,40 @@
+# VSF USB Host Reverse USB/IP Oracle & Quint ITF Replay
+
+End-to-end differential harness driving **unmodified** VSF USB Host (`vsf_usbh.c`, `vsf_usbh_HUB.c`, `vsf_usbh_msc.c`, `vsf_usbh_HID.c`, `vsf_scsi.c`, and real VSF Kernel) over real **USB/IP v1.1.1 TCP wire packets** from **Quint ITF** traces (`test/spec/quint/component/usb/host/`).
+
+## Architecture
+
+- **Client HCD (`usbh_usbip_hcd.{h,c}`, `usbh_usbip_wire.{h,c}`)**: Test-scoped `vk_usbh_hcd_drv_t` (`vk_usbh_usbip_hcd_drv`) implementing Root Hub (`rh_control`), `CMD_SUBMIT`/`RET_SUBMIT`, `CMD_UNLINK`/`RET_UNLINK`, multi-device routing (Root Hub child `0x00010001` + External Hub child `0x00010002`), and a `vsf_arch_irq_thread_t` RX worker. Upstream `libusb_hcd`/`winusb_hcd` forbid `VSF_USBH_CFG_ENABLE_ROOT_HUB` + `VSF_USBH_USE_HUB`, and `ohci` casts pointers to `uint32_t` (incompatible with 64-bit ASan).
+- **VSF USBH Replay Binary (`usbh_usbip_replay.c`, `config/vsf_usr_cfg.h`)**: Links the real VSF Kernel + USBH + HUB/MSC/HID + SCSI stack (`VSF_USE_HEAP = DISABLED` so `calloc`/`free` run directly under ASan/LSan) and executes real BOT SCSI (`INQUIRY`, `READ_CAPACITY(10)`, `WRITE(10)`, `READ(10)` + byte verification) and HID interrupt reports.
+- **Reverse USB/IP Oracle Server (`test/spec/scripts/usbh_usbip_oracle.py`)**: Runs `quint run --out-itf` (with deterministic fallback when `quint` is absent via `--no-quint`), extracts trace parameters/events, and serves USB/IP devices in nominal (`--self-test`) or adversarial fault-injection (`--audit`) modes.
+
+## Usage
+
+```bash
+# Build via CMake test suite (Linux Clang + VSF official sanitizers)
+cmake -S test -B build_san -G Ninja -DCMAKE_C_COMPILER=clang -DVSF_HAL_TEST_SANITIZERS=ON
+cmake --build build_san --target vsf_usbh_usbip_replay -j
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  ctest --test-dir build_san -R usbh_usbip --output-on-failure -V
+
+# Run all 16 adversarial fault-injection cases against upstream USBH
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  python3 test/spec/scripts/usbh_usbip_oracle.py --audit --no-quint \
+  --bin build_san/spec/diff/usb/vsf_usbh_usbip_replay
+```
+
+## Real `upstream/master` USBH Bugs Uncovered (ASan/UBSan/LSan + Wire Evidence)
+
+1. **Infinite loop on sub-descriptor `bLength == 0`** (`source/component/usb/host/vsf_usbh.c:1071,1128`, `enum_malformed_cfg_blen0`): `__vk_usbh_parse_config` checks `size >= desc_header->bLength` and loops forever without rejecting `bLength == 0` (`SUBPROCESS_HANG_TIMEOUT` on Linux & Windows).
+2. **Heap-Use-After-Free / OOB read on non-zero first `bInterfaceNumber`** (`source/component/usb/host/vsf_usbh.c:1090,1103`, `enum_malformed_cfg_bad_ifnum`): `bInterfaceNumber != ifs_no` enters `alloc_alt` with `num_of_alt == 0`, sets `parser_alt = parser_ifs->parser_alt - 1`, and dereferences `parser_alt->desc_ifs` at line `1103:90` (ASan `READ of size 8` heap-use-after-free on Linux; `0xC0000005` on Windows). Quint witness (`vsf_usbh_enum_m_malformed_desc_accept`, `invAll`, 9 steps): `init -> ... -> full_dev_desc_ok -> cfg_size_malformed_accepted`.
+3. **Malformed non-`USB_DT_CONFIG` descriptor accepted** (`source/component/usb/host/vsf_usbh.c:1039`, `enum_malformed_cfg_bad_type`): Returns `VSF_ERR_NONE` when `bDescriptorType != USB_DT_CONFIG`, proceeding to send `SET_CONFIGURATION(1)` (`set_cfg=1`).
+4. **EP0 `SET_CONFIGURATION` STALL unbounded retry + parser leak** (`source/component/usb/host/vsf_usbh.c:1201-1207,1257-1265`, `enum_set_cfg_stall`): `// TODO: add retry cnt?` retries `SET_CONFIGURATION` indefinitely (13 retries / 14 `match_ifs` in 2.5s on Linux; 17 / 18 on Windows) without calling `__vk_usbh_reset_parser`/disconnect on already-probed interfaces, triggering LSan `Direct leak of 288 byte(s) in 12 object(s)` allocated at `vsf_usbh.c:1054:26`. Quint counterexample (`vsf_usbh_enum_m_set_cfg_fail_no_rollback`, `initInductive`, `invAll`, 2 steps): `inductive -> set_cfg_fail_leak`.
+5. **Pre-`SET_ADDRESS` disconnect leaks `device_bitmap` address** (`source/component/usb/host/vsf_usbh.c:586,1195`, `enum_mid_disconnect`): `dev->devnum = 0` is cleared before `GET_DESCRIPTOR(DEVICE)`; disconnecting during `SET_ADDRESS` skips `vsf_bitmap_clear(&usbh->device_bitmap, dev->devnum)`. Quint counterexample (`vsf_usbh_enum_m_mid_disconnect_addr_leak`, `invAll`, 8 steps): `init -> ... -> new_dev_ok -> disconnect_mid_enum -> disconnect_enum_reclaimed`.
+6. **MSC BOT never validates CSW signature, tag, or length** (`source/component/usb/host/class/MSC/vsf_usbh_msc.c:268`, `msc_bad_csw` & `msc_short_csw`): Forged `dCSWSignature=0xDEADBEEF` and 4-byte truncated CSW during `WRITE(10)` both return `passed=1 scsi_ok=1`. Quint counterexample (`vsf_usbh_msc_mut_csw_unchecked`, `invAll`, 11 steps): `init -> ... -> bot_cmd_to_reply -> bot_reply_bad_csw_accepted`.
+7. **MSC duplicate-direction Bulk endpoints crash on NULL HCD URB** (`source/component/usb/host/class/MSC/vsf_usbh_msc.c:391`, `msc_dup_ep_dir`): Two Bulk-IN endpoints leave `urb_out` unallocated and crash with `ASSERT FAIL vsf_usbh.c:245: urb_hcd != ((void*)0)` (`rc=-6` SIGABRT on Linux; `rc=3` on Windows). Quint counterexample (`vsf_usbh_msc_mut_probe_dup_ep_dir`, `invAll`, 2 steps): `init -> probe_accept_dup_dir`.
+8. **HID `wDescriptorLength == 0` passes stale `ep0` descriptor buffer** (`source/component/usb/host/class/HID/vsf_usbh_HID.c:106-122`, `hid_stale_desc_zero`): Zero `desc_len` skips `get_class_descriptor` and falls through to `VSF_EVT_MESSAGE`, calling `vsf_usbh_hid_on_desc` with the prior buffer. Quint counterexample (`vsf_usbh_hid_mut_stale_desc_zero`, `invAll`, 5 steps): `none -> probe_reject -> probe_reject -> probe_ok -> probe_stale_desc`.
+9. **HUB `C_OVERCURRENT` clears wrong bitmask -> control storm** (`source/component/usb/host/class/HUB/vsf_usbh_HUB.c:302-306`, `hub_overcurrent`): Clears `~USB_PORT_FEAT_C_OVER_CURRENT` (`~19`) instead of `~USB_PORT_STAT_C_OVERCURRENT` (`~0x0008`), causing `5766` `CLEAR_PORT_FEATURE(C_PORT_OVER_CURRENT)` requests in 2.5s on Linux (`42729` on Windows).
+10. **HUB `__vk_usbh_hub_getdev` NULL pointer dereference** (`source/component/usb/host/class/HUB/vsf_usbh_HUB.c:133-139`, `hub_empty_c_conn`): `do { if (dev->index == index) ... } while (dev != NULL)` dereferences `head == NULL` on spurious `C_CONNECTION` (UBSan `member access within null pointer of type 'vk_usbh_dev_t'` at `vsf_usbh_HUB.c:135:18`; `0xC0000005` on Windows). Quint counterexample (`vsf_usbh_hub_mut_getdev_null_deref`, `invAll`, 36 steps): `init -> ... -> enum_done_scan_start -> scan_c_conn -> conn_removed_clear_enable`.
+11. **HUB shadowed `dev` Heap-Use-After-Free on disconnect with `PORT_ENABLE` set** (`source/component/usb/host/class/HUB/vsf_usbh_HUB.c:335-345`, `hub_shadow_dev_clear_enable`): Local `vk_usbh_dev_t *dev` shadows the hub `dev`, frees the child via `vk_usbh_disconnect_device(hub->usbh, dev)`, then passes the freed child `dev` to `__vk_usbh_hub_clear_port_feature(..., USB_PORT_FEAT_ENABLE)` (ASan `heap-use-after-free` `READ of size 8` at `vsf_usbh.c:792:39`; `0xC0000005` on Windows).
+12. **HUB descriptor `bDescLength` validated after `vk_usbh_urb_set_buffer` & reset retry stalls past 3 attempts** (`source/component/usb/host/class/HUB/vsf_usbh_HUB.c:235-238,277-282`, `hub_desc_len_overflow`, `hub_reset_retry_stall`): `bDescLength == 255` arms URB buffer before size check; `++hub->retry > 3` falls through leaving hub scanning stuck (`rst=13` on Linux, `19` on Windows). Quint witness (`vsf_usbh_hub_mut_desc_len_overflow`, `invAll`, 4 steps): `init -> probe_ok -> enum_desc_len_submit -> enum_desc_len_overflow`.
+13. **Clang strict `-fsanitize=undefined` PEDA function pointer mismatch** (`source/kernel/vsf_eda.c:269:13`, `source/component/usb/host/class/MSC/vsf_usbh_msc.c:142`): Calling `vsf_peda_func___vk_usbh_msc_scsi_init` via `frame->fn.param_evthandler` (`void (*)(unsigned long, short)`) triggers Clang `-fsanitize=function` unless `-fno-sanitize=function` is enabled (which `test/cmake/vsf_test_helpers.cmake` configures under `VSF_HAL_TEST_SANITIZERS=ON`).
