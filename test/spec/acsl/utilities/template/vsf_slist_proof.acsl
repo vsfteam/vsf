@@ -1,0 +1,85 @@
+axiomatic VsfSListSpec {
+  logic vsf_slist_t *vsf_slist_next{L}(vsf_slist_t *list)
+    reads list->head;
+  logic integer vsf_slist_len{L}(vsf_slist_t *list)
+    reads list->head;
+  logic void *vsf_slist_nth{L}(vsf_slist_t *list, integer idx)
+    reads list->head;
+
+  predicate vsf_slist_acyclic{L}(vsf_slist_t *l) =
+    l != \null && \valid_read(l) && vsf_slist_len{L}(l) >= 0 &&
+    (l->head == \null ==> vsf_slist_len{L}(l) == 0) &&
+    (l->head != \null ==>
+       vsf_slist_len{L}(l) == 1 + vsf_slist_len{L}(vsf_slist_next{L}(l)) &&
+       vsf_slist_next{L}(l) != \null && \valid_read(vsf_slist_next{L}(l)));
+
+  axiom vsf_slist_len_nil{L}:
+    \forall vsf_slist_t *l;
+      l != \null && \valid_read(l) && l->head == \null ==>
+      vsf_slist_len{L}(l) == 0;
+
+  axiom vsf_slist_len_cons{L}:
+    \forall vsf_slist_t *l;
+      l != \null && \valid_read(l) && l->head != \null &&
+      vsf_slist_acyclic{L}(vsf_slist_next{L}(l)) ==>
+      vsf_slist_len{L}(l) == 1 + vsf_slist_len{L}(vsf_slist_next{L}(l));
+
+  axiom vsf_slist_acyclic_step{L}:
+    \forall vsf_slist_t *l;
+      vsf_slist_acyclic{L}(l) && l->head != \null ==>
+      vsf_slist_acyclic{L}(vsf_slist_next{L}(l));
+
+  axiom vsf_slist_nth_zero{L}:
+    \forall vsf_slist_t *l;
+      l != \null && \valid_read(l) && l->head != \null ==>
+      vsf_slist_nth{L}(l, 0) == l->head;
+
+  axiom vsf_slist_nth_succ{L}:
+    \forall vsf_slist_t *l, integer k;
+      l != \null && \valid_read(l) && l->head != \null && k > 0 ==>
+      vsf_slist_nth{L}(l, k) == vsf_slist_nth{L}(vsf_slist_next{L}(l), k - 1);
+}
+
+function __vsf_slist_get_length_imp:
+  contract:
+    requires list_offset == 0;
+    requires vsf_slist_acyclic(this_ptr);
+    requires vsf_slist_len(this_ptr) <= 65535;
+    requires \forall vsf_slist_t *n; \valid_read(n) && n->head != \null ==>
+             vsf_slist_next(n) == (vsf_slist_t *)n->head;
+    assigns \nothing;
+    ensures length_exact: \result == vsf_slist_len(this_ptr);
+  at loop 1:
+    loop invariant vsf_slist_acyclic(this_ptr);
+    loop invariant vsf_slist_len(this_ptr) >= 0;
+    loop invariant length + vsf_slist_len(this_ptr) == vsf_slist_len(\at(this_ptr, Pre));
+    loop assigns length, this_ptr;
+    loop variant vsf_slist_len(this_ptr);
+
+function __vsf_slist_get_item_by_index_imp:
+  contract:
+    requires list_offset == 0;
+    requires vsf_slist_acyclic(this_ptr);
+    requires vsf_slist_len(this_ptr) <= 65535;
+    requires \forall vsf_slist_t *n; \valid_read(n) && n->head != \null ==>
+             vsf_slist_next(n) == (vsf_slist_t *)n->head;
+    assigns \nothing;
+    behavior in_bounds:
+      assumes index < vsf_slist_len(this_ptr);
+      ensures exact_item: \result == vsf_slist_nth(this_ptr, (integer)index);
+      ensures non_null: \result != \null;
+    behavior out_of_bounds:
+      assumes index >= vsf_slist_len(this_ptr);
+      ensures oob_null: \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant vsf_slist_acyclic(this_ptr);
+    loop invariant vsf_slist_len(this_ptr) >= 0;
+    loop invariant item == \null;
+    loop invariant (integer)index < vsf_slist_len(this_ptr) ==>
+        vsf_slist_nth(this_ptr, (integer)index) == vsf_slist_nth(\at(this_ptr, Pre), (integer)\at(index, Pre));
+    loop invariant (integer)index >= vsf_slist_len(this_ptr) <==>
+        (integer)\at(index, Pre) >= vsf_slist_len(\at(this_ptr, Pre));
+    loop assigns item, index, this_ptr;
+    loop variant vsf_slist_len(this_ptr);
