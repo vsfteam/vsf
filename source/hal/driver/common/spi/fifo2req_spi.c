@@ -73,7 +73,16 @@ static void __vsf_fifo2req_spi_isr_handler(void * target_ptr, vsf_spi_t *spi_ptr
         if (irq_mask & VSF_SPI_IRQ_MASK_RX) {
             irq_mask &= ~VSF_SPI_IRQ_MASK_RX;
             if (fifo2req_spi_ptr->in.cnt > 0) {
-                if (fifo2req_spi_ptr->in.offset < fifo2req_spi_ptr->in.cnt) {
+                if (fifo2req_spi_ptr->rx_discard_cnt > 0) {
+                    uint_fast32_t discard_off = 0;
+                    vsf_spi_fifo_transfer(fifo2req_spi_ptr->spi,
+                                          NULL, NULL,
+                                          NULL, &discard_off,
+                                          fifo2req_spi_ptr->rx_discard_cnt);
+                    fifo2req_spi_ptr->rx_discard_cnt -= discard_off;
+                }
+                if ((fifo2req_spi_ptr->rx_discard_cnt == 0) &&
+                    (fifo2req_spi_ptr->in.offset < fifo2req_spi_ptr->in.cnt)) {
                     vsf_spi_fifo_transfer(fifo2req_spi_ptr->spi,
                                           NULL, NULL,
                                           fifo2req_spi_ptr->in.buffer_ptr, &fifo2req_spi_ptr->in.offset,
@@ -143,6 +152,7 @@ vsf_err_t vsf_fifo2req_spi_init(vsf_fifo2req_spi_t *fifo2req_spi_ptr, vsf_spi_cf
         fifo2req_spi_ptr->irq_mask = 0;
         fifo2req_spi_ptr->tx_transferred_count = 0;
         fifo2req_spi_ptr->rx_transferred_count = 0;
+        fifo2req_spi_ptr->rx_discard_cnt = 0;
     } else {
         fifo2req_spi_ptr->isr = orig_isr;
     }
@@ -160,6 +170,7 @@ void vsf_fifo2req_spi_fini(vsf_fifo2req_spi_t *fifo2req_spi_ptr)
         fifo2req_spi_ptr->irq_mask = 0;
         fifo2req_spi_ptr->tx_transferred_count = 0;
         fifo2req_spi_ptr->rx_transferred_count = 0;
+        fifo2req_spi_ptr->rx_discard_cnt = 0;
     vsf_fifo2req_spi_unprotect(state);
 
     vsf_spi_fini(fifo2req_spi_ptr->spi);
@@ -314,6 +325,15 @@ vsf_err_t vsf_fifo2req_spi_request_transfer(vsf_fifo2req_spi_t *fifo2req_spi_ptr
         fifo2req_spi_ptr->tx_transferred_count = 0;
         fifo2req_spi_ptr->rx_transferred_count = 0;
 
+        if (fifo2req_spi_ptr->rx_discard_cnt > 0) {
+            uint_fast32_t discard_off = 0;
+            vsf_spi_fifo_transfer(fifo2req_spi_ptr->spi,
+                                  NULL, NULL,
+                                  NULL, &discard_off,
+                                  fifo2req_spi_ptr->rx_discard_cnt);
+            fifo2req_spi_ptr->rx_discard_cnt -= discard_off;
+        }
+
         vsf_spi_fifo_transfer(fifo2req_spi_ptr->spi,
                               fifo2req_spi_ptr->out.buffer_ptr, &fifo2req_spi_ptr->out.offset,
                               NULL, NULL,
@@ -344,11 +364,16 @@ vsf_err_t vsf_fifo2req_spi_cancel_transfer(vsf_fifo2req_spi_t *fifo2req_spi_ptr)
 
     vsf_protect_t state = vsf_fifo2req_spi_protect();
         vsf_spi_irq_disable(fifo2req_spi_ptr->spi, VSF_SPI_IRQ_MASK_RX | VSF_SPI_IRQ_MASK_TX);
+        bool was_active = (fifo2req_spi_ptr->in.cnt > 0);
         if (fifo2req_spi_ptr->out.cnt > 0) {
             fifo2req_spi_ptr->tx_transferred_count = fifo2req_spi_ptr->out.offset;
         }
         if (fifo2req_spi_ptr->in.cnt > 0) {
             fifo2req_spi_ptr->rx_transferred_count = fifo2req_spi_ptr->in.offset;
+        }
+        if (was_active && (fifo2req_spi_ptr->tx_transferred_count > fifo2req_spi_ptr->rx_transferred_count)) {
+            fifo2req_spi_ptr->rx_discard_cnt +=
+                fifo2req_spi_ptr->tx_transferred_count - fifo2req_spi_ptr->rx_transferred_count;
         }
         memset(&fifo2req_spi_ptr->in, 0, sizeof(fifo2req_spi_ptr->in));
         memset(&fifo2req_spi_ptr->out, 0, sizeof(fifo2req_spi_ptr->out));
