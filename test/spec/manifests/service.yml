@@ -977,3 +977,83 @@ entries:
     backend: tlc
     expect: violation
     source: "VSF spec simple_stream"
+
+  # =========================================================================
+  # Unified monotonic priority-lattice service concurrency models
+  # =========================================================================
+  - id: vsf_pool_heap_prio
+    repo: vsf
+    file: test/spec/quint/service/pool/vsf_pool_heap_prio.qnt
+    main: vsf_pool_heap_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/service/pool/vsf_pool.c (priority lattice)"
+
+  - id: vsf_pool_heap_prio_sched_no_isr
+    repo: vsf
+    file: test/spec/quint/service/pool/vsf_pool_heap_prio.qnt
+    main: vsf_pool_heap_prio_sched_no_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/service/pool/vsf_pool.c (priority lattice)"
+
+  - id: vsf_pool_heap_prio_mut_sched_vs_isr_free
+    repo: vsf
+    file: test/spec/quint/service/pool/vsf_pool_heap_prio.qnt
+    main: vsf_pool_heap_mut_sched_vs_isr_free
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/service/pool/vsf_pool.c (priority lattice)"
+
+  - id: vsf_stream_prio
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/service/simple_stream/vsf_simple_stream.c (priority lattice)"
+
+  - id: vsf_stream_prio_sched_no_isr
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_sched_no_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/service/simple_stream/vsf_simple_stream.c (priority lattice)"
+
+  - id: vsf_stream_prio_mut_sched_reset
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_mut_sched_reset
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/service/simple_stream/vsf_simple_stream.c (priority lattice)"
+
+  - id: vsf_stream_prio_mut_sched_multi_prod
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_mut_sched_multi_prod
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/service/simple_stream/vsf_simple_stream.c (priority lattice)"

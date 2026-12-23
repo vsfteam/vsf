@@ -9,3 +9,10 @@ vsf_dynarr_base
 vsf_dynarr_m1_early_publish_len
 vsf_stream_fifo_safety
 vsf_stream_m_no_clear
+
+# Unified monotonic priority-lattice service concurrency models
+vsf_pool_heap_prio
+vsf_pool_heap_prio_mut_sched_vs_isr_free
+vsf_stream_prio_sched_no_isr
+vsf_stream_prio_mut_sched_reset
+vsf_stream_prio_mut_sched_multi_prod

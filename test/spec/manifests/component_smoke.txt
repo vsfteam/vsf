@@ -25,3 +25,11 @@ vsf_winsound_mut_close_without_unprepare
 # WinUSB HCD URB lifecycle & FIFO ordering
 vsf_winusb_hcd_safety
 vsf_winusb_hcd_mut_no_fifo_order
+
+# Unified monotonic priority-lattice USB concurrency models
+vsf_usbd_prio
+vsf_usbd_prio_mut_sched_vs_ep_isr
+vsf_dwcotg_prio
+vsf_dwcotg_prio_mut_unprotected_rmw
+vsf_usbh_prio
+vsf_usbh_prio_mut_free_inflight_urb

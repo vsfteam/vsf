@@ -13,3 +13,11 @@ vsf_linux_stdlib_base
 vsf_linux_stdlib_mut_realloc_oom_free
 vsf_linux_core_devs_contract
 vsf_linux_core_devs_mut_drv_dereg_uaf
+
+# Unified monotonic priority-lattice vsf_linux concurrency models
+vsf_linux_fd_prio
+vsf_linux_fd_prio_mut_close_uaf
+vsf_linux_pthread_prio
+vsf_linux_pthread_prio_mut_non_atomic_wait
+vsf_linux_proc_sig_prio
+vsf_linux_proc_sig_prio_mut_unprotected_sig

@@ -3925,3 +3925,50 @@ entries:
     backend: tlc
     expect: violation
     source: "source/hal/driver/common/spi/fifo2req_spi.c"
+
+  # =========================================================================
+  # Unified monotonic priority-lattice HAL concurrency models
+  # =========================================================================
+  - id: hal_mreq_i2c_conc_prio_int
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_conc.qnt
+    main: mrequest_i2c_conc_prio_int
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "source/hal/driver/common/i2c/mrequest_i2c.c (priority lattice)"
+
+  - id: hal_mreq_i2c_conc_prio_sched
+    repo: vsf
+    file: test/spec/quint/hal/i2c/mrequest_i2c_conc.qnt
+    main: mrequest_i2c_conc_prio_sched
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "source/hal/driver/common/i2c/mrequest_i2c.c (priority lattice)"
+
+  - id: hal_f2r_spi_conc_prio_int
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_conc.qnt
+    main: fifo2req_spi_conc_prio_int
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: pass
+    source: "source/hal/driver/common/spi/fifo2req_spi.c (priority lattice)"
+
+  - id: hal_f2r_spi_conc_prio_sched
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_conc.qnt
+    main: fifo2req_spi_conc_prio_sched
+    init: init
+    step: step
+    invariants: [invAllConc]
+    backend: tlc
+    expect: violation
+    source: "source/hal/driver/common/spi/fifo2req_spi.c (priority lattice)"

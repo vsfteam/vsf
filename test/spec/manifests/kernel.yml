@@ -996,3 +996,193 @@ entries:
     backend: tlc
     expect: violation
     source: "kernel/shell/simple"
+
+  # =========================================================================
+  # Unified monotonic priority-lattice kernel concurrency models
+  # =========================================================================
+  - id: vsf_prio_lattice_check
+    repo: vsf
+    file: test/spec/quint/common/vsf_prio_lattice.qnt
+    main: vsf_prio_lattice_check
+    init: init
+    step: step
+    invariants: [invSelfCheck]
+    backend: tlc
+    expect: pass
+    source: "test/spec/quint/common/vsf_prio_lattice.qnt"
+
+  - id: vsf_callback_timer_prio_int
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_callback_timer_prio.qnt
+    main: vsf_callback_timer_prio_int
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_eda.c (callback_timer priority lattice)"
+
+  - id: vsf_callback_timer_prio_sched_no_isr
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_callback_timer_prio.qnt
+    main: vsf_callback_timer_prio_sched_no_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_eda.c (callback_timer priority lattice)"
+
+  - id: vsf_callback_timer_prio_m_sched_hw_isr
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_callback_timer_prio.qnt
+    main: vsf_callback_timer_prio_m_sched_hw_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_eda.c (callback_timer priority lattice)"
+
+  - id: vsf_eda_bmpevt_prio_sched_no_isr
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_bmpevt_prio.qnt
+    main: vsf_eda_bmpevt_prio_sched_no_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_eda.c (bmpevt priority lattice)"
+
+  - id: vsf_eda_bmpevt_prio_int_hw_isr
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_bmpevt_prio.qnt
+    main: vsf_eda_bmpevt_prio_int_hw_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_eda.c (bmpevt priority lattice)"
+
+  - id: vsf_eda_bmpevt_prio_m_sched_hw_isr
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_bmpevt_prio.qnt
+    main: vsf_eda_bmpevt_prio_m_sched_hw_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_eda.c (bmpevt priority lattice)"
+
+  - id: vsf_task_fsm_pt_prio
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_task_fsm_pt_prio.qnt
+    main: vsf_task_fsm_pt_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_pt.h (priority lattice)"
+
+  - id: vsf_task_fsm_pt_prio_mut_mask_leak
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_task_fsm_pt_prio.qnt
+    main: vsf_task_fsm_pt_mut_mask_leak
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_pt.h (priority lattice)"
+
+  - id: vsf_thread_prio
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_thread_prio.qnt
+    main: vsf_thread_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_thread.c (priority lattice)"
+
+  - id: vsf_thread_prio_mut_sched_lost_wakeup
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_thread_prio.qnt
+    main: vsf_thread_prio_mut_sched_lost_wakeup
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_thread.c (priority lattice)"
+
+  - id: vsf_thread_prio_mut_yield_with_mask
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_thread_prio.qnt
+    main: vsf_thread_prio_mut_yield_with_mask
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_thread.c (priority lattice)"
+
+  - id: vsf_thread_prio_mut_pi_no_restore
+    repo: vsf
+    file: test/spec/quint/kernel/task/vsf_thread_prio.qnt
+    main: vsf_thread_prio_mut_pi_no_restore
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_thread.c (priority lattice)"
+
+  - id: vsf_eda_queue_prio
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_queue_prio.qnt
+    main: vsf_eda_queue_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_eda.c (eda_queue priority lattice)"
+
+  - id: vsf_eda_queue_prio_mut_sched_only
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_eda_queue_prio.qnt
+    main: vsf_eda_queue_mut_sched_only
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_eda.c (eda_queue priority lattice)"
+
+  - id: vsf_evtq_array_prio
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_evtq_array_prio.qnt
+    main: vsf_evtq_array_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/kernel/task/vsf_evtq_array.c (priority lattice)"
+
+  - id: vsf_evtq_array_prio_mut_sched_only
+    repo: vsf
+    file: test/spec/quint/kernel/vsf_evtq_array_prio.qnt
+    main: vsf_evtq_array_mut_sched_only
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/kernel/task/vsf_evtq_array.c (priority lattice)"

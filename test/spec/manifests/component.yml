@@ -3670,3 +3670,72 @@ source: "vsf_menusys"
     backend: tlc
     expect: violation
     source: "source/component/usb/driver/hcd/winusb_hcd/vsf_winusb_hcd.c"
+
+  # =========================================================================
+  # Unified monotonic priority-lattice USB concurrency models
+  # =========================================================================
+  - id: vsf_usbd_prio
+    repo: vsf
+    file: test/spec/quint/component/usb/device/vsf_usbd_prio.qnt
+    main: vsf_usbd_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/component/usb/device/vsf_usbd.c (priority lattice)"
+
+  - id: vsf_usbd_prio_mut_sched_vs_ep_isr
+    repo: vsf
+    file: test/spec/quint/component/usb/device/vsf_usbd_prio.qnt
+    main: vsf_usbd_prio_mut_sched_vs_ep_isr
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/device/vsf_usbd.c (priority lattice)"
+
+  - id: vsf_dwcotg_prio
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/otg/dwcotg/vsf_dwcotg_prio.qnt
+    main: vsf_dwcotg_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/component/usb/driver/otg/dwcotg/ (priority lattice)"
+
+  - id: vsf_dwcotg_prio_mut_unprotected_rmw
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/otg/dwcotg/vsf_dwcotg_prio.qnt
+    main: vsf_dwcotg_prio_mut_unprotected_rmw
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/driver/otg/dwcotg/ (priority lattice)"
+
+  - id: vsf_usbh_prio
+    repo: vsf
+    file: test/spec/quint/component/usb/host/vsf_usbh_prio.qnt
+    main: vsf_usbh_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/component/usb/host/vsf_usbh.c (priority lattice)"
+
+  - id: vsf_usbh_prio_mut_free_inflight_urb
+    repo: vsf
+    file: test/spec/quint/component/usb/host/vsf_usbh_prio.qnt
+    main: vsf_usbh_prio_mut_free_inflight_urb
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/component/usb/host/vsf_usbh.c (priority lattice)"
