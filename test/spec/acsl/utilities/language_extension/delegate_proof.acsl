@@ -1,0 +1,173 @@
+inductive delegate_list_acyclic{L}(__delegate_handler_t *node) {
+  case nil{L}:
+    delegate_list_acyclic{L}(\null);
+  case cons{L}:
+    \forall __delegate_handler_t *n;
+      n != \null && \valid(n) &&
+      delegate_list_acyclic{L}((__delegate_handler_t *)n->next_ptr) ==>
+      delegate_list_acyclic{L}(n);
+}
+
+axiomatic VsfDelegateList {
+  logic integer delegate_list_len{L}(__delegate_handler_t *node)
+    reads node->next_ptr;
+  axiom delegate_list_len_nil{L}:
+    delegate_list_len{L}(\null) == 0;
+  axiom delegate_list_len_cons{L}:
+    \forall __delegate_handler_t *n;
+      n != \null && \valid(n) &&
+      delegate_list_acyclic{L}((__delegate_handler_t *)n->next_ptr) ==>
+      delegate_list_len{L}(n) == 1 + delegate_list_len{L}((__delegate_handler_t *)n->next_ptr);
+  axiom delegate_list_len_nonneg{L}:
+    \forall __delegate_handler_t *n;
+      delegate_list_acyclic{L}(n) ==> delegate_list_len{L}(n) >= 0;
+  axiom delegate_list_acyclic_inv{L}:
+    \forall __delegate_handler_t *n;
+      n != \null && delegate_list_acyclic{L}(n) ==>
+      \valid(n) && delegate_list_acyclic{L}((__delegate_handler_t *)n->next_ptr);
+}
+
+function delegate_init:
+  contract:
+    behavior null_ptr:
+      assumes event_ptr == \null;
+      assigns \nothing;
+      ensures \result == \null;
+    behavior valid_ptr:
+      assumes event_ptr != \null;
+      requires \valid((__delegate_t *)event_ptr);
+      assigns *((__delegate_t *)event_ptr);
+      ensures \result == event_ptr;
+      ensures ((__delegate_t *)event_ptr)->event_ptr == \null;
+      ensures ((__delegate_t *)event_ptr)->blocked_list_ptr == \null;
+      ensures ((__delegate_t *)event_ptr)->handler_pptr == &(((__delegate_t *)event_ptr)->event_ptr);
+    complete behaviors;
+    disjoint behaviors;
+
+function delegate_handler_init:
+  contract:
+    behavior invalid_input:
+      assumes handler_ptr == \null || routine_fn == \null;
+      assigns \nothing;
+      ensures \result == \null;
+    behavior valid_input:
+      assumes handler_ptr != \null && routine_fn != \null;
+      requires \valid((__delegate_handler_t *)handler_ptr);
+      assigns *((__delegate_handler_t *)handler_ptr);
+      ensures \result == handler_ptr;
+      ensures ((__delegate_handler_t *)handler_ptr)->handler_fn == routine_fn;
+      ensures ((__delegate_handler_t *)handler_ptr)->arg_ptr == arg_ptr;
+      ensures ((__delegate_handler_t *)handler_ptr)->next_ptr == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function search_list:
+  contract:
+    requires \valid(handler_pptr);
+    requires delegate_list_acyclic(*handler_pptr);
+    assigns \nothing;
+    ensures *handler_pptr == \null ==> \result == \null;
+    ensures \result == \null || (\valid(\result) && *\result == hnd_ptr);
+  at loop 1:
+    loop invariant \valid(handler_pptr);
+    loop invariant delegate_list_acyclic(*handler_pptr);
+    loop assigns handler_pptr;
+    loop variant delegate_list_len(*handler_pptr);
+
+function register_delegate_handler:
+  contract:
+    behavior invalid_ptr:
+      assumes event_ptr == \null || handler_ptr == \null;
+      assigns \nothing;
+      ensures \result == VSF_ERR_INVALID_PTR;
+    behavior valid_ptrs:
+      assumes event_ptr != \null && handler_ptr != \null;
+      requires \valid((__delegate_t *)event_ptr) && \valid((__delegate_handler_t *)handler_ptr);
+      requires \separated((__delegate_t *)event_ptr, (__delegate_handler_t *)handler_ptr);
+      requires ((__delegate_handler_t *)handler_ptr)->next_ptr == \null ||
+               ((__delegate_t *)event_ptr)->blocked_list_ptr == \null;
+      ensures ((__delegate_handler_t *)handler_ptr)->handler_fn == \null ==>
+              \result == VSF_ERR_INVALID_PTR;
+      ensures ((__delegate_handler_t *)handler_ptr)->handler_fn != \null &&
+              \old(((__delegate_handler_t *)handler_ptr)->next_ptr) != \null ==>
+              \result == VSF_ERR_REQ_ALREADY_REGISTERED;
+      ensures ((__delegate_handler_t *)handler_ptr)->handler_fn != \null &&
+              \old(((__delegate_handler_t *)handler_ptr)->next_ptr) == \null ==>
+              (\result == VSF_ERR_NONE &&
+               ((__delegate_handler_t *)handler_ptr)->next_ptr == \old(((__delegate_t *)event_ptr)->event_ptr) &&
+               ((__delegate_t *)event_ptr)->event_ptr == handler_ptr);
+      assigns ((__delegate_t *)event_ptr)->event_ptr, ((__delegate_handler_t *)handler_ptr)->next_ptr;
+    complete behaviors;
+    disjoint behaviors;
+
+function __move_to_block_list:
+  contract:
+    requires \valid(this_ptr) && \valid(handler_ptr) && \separated(this_ptr, handler_ptr);
+    requires \valid(this_ptr->handler_pptr);
+    requires this_ptr->handler_pptr == &this_ptr->event_ptr ||
+             \separated(this_ptr, this_ptr->handler_pptr);
+    requires \separated(this_ptr->handler_pptr, handler_ptr);
+    assigns *(this_ptr->handler_pptr), handler_ptr->next_ptr, this_ptr->blocked_list_ptr;
+    ensures *(this_ptr->handler_pptr) == \old(handler_ptr->next_ptr);
+    ensures handler_ptr->next_ptr == \old(this_ptr->blocked_list_ptr);
+    ensures this_ptr->blocked_list_ptr == (delegate_handler_t *)handler_ptr;
+    ensures \result == (this_ptr->event_ptr == \null ? fsm_rt_cpl : fsm_rt_on_going);
+
+function invoke_delegate:
+  contract:
+    behavior null_ptr:
+      assumes event_ptr == \null;
+      assigns \nothing;
+      ensures \result == (fsm_rt_t)VSF_ERR_INVALID_PTR;
+    behavior empty:
+      assumes event_ptr != \null &&
+              ((__delegate_t *)event_ptr)->event_ptr == \null &&
+              ((__delegate_t *)event_ptr)->blocked_list_ptr == \null;
+      requires \valid((__delegate_t *)event_ptr);
+      assigns \nothing;
+      ensures \result == fsm_rt_cpl;
+    behavior promote:
+      assumes event_ptr != \null &&
+              ((__delegate_t *)event_ptr)->event_ptr == \null &&
+              ((__delegate_t *)event_ptr)->blocked_list_ptr != \null;
+      requires \valid((__delegate_t *)event_ptr);
+      requires \valid((__delegate_handler_t *)(((__delegate_t *)event_ptr)->blocked_list_ptr));
+      requires \separated((__delegate_t *)event_ptr,
+                          (__delegate_handler_t *)(((__delegate_t *)event_ptr)->blocked_list_ptr));
+      assigns ((__delegate_t *)event_ptr)->event_ptr,
+              ((__delegate_t *)event_ptr)->blocked_list_ptr,
+              ((__delegate_t *)event_ptr)->handler_pptr,
+              ((__delegate_handler_t *)(((__delegate_t *)event_ptr)->blocked_list_ptr))->next_ptr;
+      ensures \result == fsm_rt_cpl || \result == fsm_rt_on_going;
+    behavior ready_end:
+      assumes event_ptr != \null &&
+              ((__delegate_t *)event_ptr)->event_ptr != \null &&
+              *(((__delegate_t *)event_ptr)->handler_pptr) == \null;
+      requires \valid((__delegate_t *)event_ptr);
+      requires \valid(((__delegate_t *)event_ptr)->handler_pptr);
+      requires ((__delegate_t *)event_ptr)->handler_pptr == &(((__delegate_t *)event_ptr)->event_ptr) ||
+               \separated((__delegate_t *)event_ptr, ((__delegate_t *)event_ptr)->handler_pptr);
+      assigns ((__delegate_t *)event_ptr)->handler_pptr;
+      ensures ((__delegate_t *)event_ptr)->handler_pptr == &(((__delegate_t *)event_ptr)->event_ptr);
+      ensures \result == fsm_rt_on_going;
+    behavior ready_step:
+      assumes event_ptr != \null &&
+              ((__delegate_t *)event_ptr)->event_ptr != \null &&
+              *(((__delegate_t *)event_ptr)->handler_pptr) != \null;
+      requires \valid((__delegate_t *)event_ptr);
+      requires \valid(((__delegate_t *)event_ptr)->handler_pptr);
+      requires ((__delegate_t *)event_ptr)->handler_pptr == &(((__delegate_t *)event_ptr)->event_ptr) ||
+               \separated((__delegate_t *)event_ptr, ((__delegate_t *)event_ptr)->handler_pptr);
+      requires \valid((__delegate_handler_t *)(*(((__delegate_t *)event_ptr)->handler_pptr)));
+      requires \separated((__delegate_t *)event_ptr,
+                          (__delegate_handler_t *)(*(((__delegate_t *)event_ptr)->handler_pptr)));
+      requires \separated(((__delegate_t *)event_ptr)->handler_pptr,
+                          (__delegate_handler_t *)(*(((__delegate_t *)event_ptr)->handler_pptr)));
+      assigns ((__delegate_t *)event_ptr)->event_ptr,
+              ((__delegate_t *)event_ptr)->blocked_list_ptr,
+              ((__delegate_t *)event_ptr)->handler_pptr,
+              *(((__delegate_t *)event_ptr)->handler_pptr),
+              ((__delegate_handler_t *)(*(((__delegate_t *)event_ptr)->handler_pptr)))->next_ptr;
+      ensures \result == fsm_rt_cpl || \result == fsm_rt_on_going;
+    complete behaviors;
+    disjoint behaviors;

@@ -937,6 +937,252 @@
       ],
       "provers": "qed,alt-ergo,z3",
       "timeout": 8
+    },
+    {
+      "name": "utilities_bitmap",
+      "description": "Bitmap range_assign, ffz, ffs WP/RTE + off-by-one mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/template/vsf_bitmap_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/template"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/utilities/template/vsf_bitmap_proof.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "__vsf_bitmap_range_assign",
+        "__vsf_bitmap_ffz",
+        "__vsf_bitmap_ffs"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "range_off_by_one",
+          "file": "source/utilities/template/vsf_bitmap.c",
+          "old": "int_fast32_t bits = end_bit + 1 - begin_bit, maxbits_per_round = __optimal_bit_sz;",
+          "new": "int_fast32_t bits = end_bit - begin_bit, maxbits_per_round = __optimal_bit_sz;"
+        },
+        {
+          "name": "ffz_off_by_one",
+          "file": "source/utilities/template/vsf_bitmap.c",
+          "old": "            index += temp;\n            return index >= bit_size ? -1 : index;\n        }\n        index += __optimal_bit_sz;\n    }\n    return -1;\n}\n\nint_fast32_t __vsf_bitmap_ffs(",
+          "new": "            index += temp;\n            return index > bit_size ? -1 : index;\n        }\n        index += __optimal_bit_sz;\n    }\n    return -1;\n}\n\nint_fast32_t __vsf_bitmap_ffs("
+        }
+      ]
+    },
+    {
+      "name": "utilities_dlist",
+      "description": "Doubly-linked list invariants and pointer link mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/template/vsf_dlist_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/template"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/utilities/template/vsf_dlist_proof.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "__vsf_dlist_get_length_imp",
+        "__vsf_dlist_is_in_imp",
+        "__vsf_dlist_add_to_head_imp",
+        "__vsf_dlist_add_to_tail_imp",
+        "__vsf_dlist_remove_head_imp",
+        "__vsf_dlist_remove_tail_imp",
+        "__vsf_dlist_insert_after_imp",
+        "__vsf_dlist_insert_before_imp",
+        "__vsf_dlist_remove_imp"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "dlist_omit_head_prev_link",
+          "file": "source/utilities/template/vsf_list.c",
+          "old": "    this_ptr->head = node;\n    if (node_nxt != NULL) {\n        node_nxt->prev = node;\n    } else {\n        this_ptr->tail = node;\n    }",
+          "new": "    this_ptr->head = node;\n    if (node_nxt == NULL) {\n        this_ptr->tail = node;\n    }"
+        },
+        {
+          "name": "dlist_omit_remove_tail_clear",
+          "file": "source/utilities/template/vsf_list.c",
+          "old": "        if (node_nxt != NULL) {\n            node_nxt->prev = NULL;\n        } else {\n            this_ptr->tail = NULL;\n        }",
+          "new": "        if (node_nxt != NULL) {\n            node_nxt->prev = NULL;\n        }"
+        }
+      ]
+    },
+    {
+      "name": "utilities_queue",
+      "description": "Ring buffer index arithmetic, wrap-around, and peek WP/RTE + wrap mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/template/vsf_queue_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/template"
+      ],
+      "wp_args": [
+        "-ulevel",
+        "1",
+        "-instantiate",
+        "-instantiate-fct",
+        "__vsf_rng_buf_init_ex",
+        "-acsl-import-keep-unused-symbols",
+        "-acsl-import",
+        "test/spec/acsl/utilities/template/vsf_queue_proof.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "__vsf_rng_buf_init_ex",
+        "__vsf_rng_buf_send_one",
+        "__vsf_rng_buf_get_one",
+        "__vsf_rng_buf_item_count",
+        "__vsf_rng_buf_send_multiple",
+        "__vsf_rng_buf_get_multiple",
+        "__vsf_rng_buf_peek_one",
+        "__vsf_rng_buf_reset_peek",
+        "__vsf_rng_buf_get_all_peeked",
+        "__vsf_rng_buf_item_count_peekable",
+        "__vsf_rng_buf_peek_multiple"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "rng_buf_wrong_tail_wrap",
+          "file": "source/utilities/template/vsf_queue.c",
+          "old": "        if (vsf_this.tail >= vsf_this.buffer_item_cnt) {\n            vsf_this.tail = 0;\n        }\n    } while(0);",
+          "new": "        if (vsf_this.tail > vsf_this.buffer_item_cnt) {\n            vsf_this.tail = 0;\n        }\n    } while(0);"
+        },
+        {
+          "name": "rng_buf_peek_omit_length_sub",
+          "file": "source/utilities/template/vsf_queue.c",
+          "old": "    vsf_this.head = vsf_this.peek;\n    vsf_this.length -= vsf_this.peek_cnt;",
+          "new": "    vsf_this.head = vsf_this.peek;"
+        }
+      ]
+    },
+    {
+      "name": "utilities_delegate",
+      "description": "Event delegate init, registration, block-list, and dispatch WP/RTE + mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/language_extension/delegate_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/language_extension"
+      ],
+      "wp_args": [
+        "-ulevel",
+        "1",
+        "-acsl-import",
+        "test/spec/acsl/utilities/language_extension/delegate_calls.acsl,test/spec/acsl/utilities/language_extension/delegate_proof.acsl",
+        "-wp-rte",
+        "-rte-no-pointer-call",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "delegate_init",
+        "delegate_handler_init",
+        "search_list",
+        "register_delegate_handler",
+        "__move_to_block_list",
+        "invoke_delegate"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 12,
+      "mutants": [
+        {
+          "name": "delegate_handler_init_null_deref",
+          "file": "source/utilities/language_extension/delegate.c",
+          "old": "    if (NULL == handler_ptr || NULL == routine_fn) {\n        return NULL;\n    }",
+          "new": "    if (NULL == routine_fn) {\n        return NULL;\n    }"
+        },
+        {
+          "name": "delegate_move_omit_block_link",
+          "file": "source/utilities/language_extension/delegate.c",
+          "old": "    hnd_ptr->next_ptr = vsf_this.blocked_list_ptr;\n    vsf_this.blocked_list_ptr = (delegate_handler_t *)hnd_ptr;",
+          "new": "    vsf_this.blocked_list_ptr = (delegate_handler_t *)hnd_ptr;"
+        }
+      ]
+    },
+    {
+      "name": "utilities_simple_sscanf",
+      "description": "simple_sscanf __skip_space and __is_in_seq WP/RTE + off-by-one mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/language_extension/simple_sscanf_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/language_extension"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/utilities/language_extension/simple_sscanf_proof.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "__skip_space",
+        "__is_in_seq"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "is_in_seq_off_by_one",
+          "file": "source/utilities/language_extension/simple_sscanf.c",
+          "old": "    for (int i = 0; i < seq_len; i++) {",
+          "new": "    for (int i = 0; i < seq_len - 1; i++) {"
+        }
+      ]
+    },
+    {
+      "name": "utilities_compiler",
+      "description": "Core compiler vsf_sign and __paritysi2 WP/RTE + mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/utilities/compiler/compiler_wp.c"
+      ],
+      "cpp_args": [
+        "-Isource/utilities/compiler"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/utilities/compiler/compiler_proof.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "vsf_sign",
+        "__paritysi2"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "parity_wrong_mask",
+          "file": "source/utilities/compiler/vsf_compiler.c",
+          "old": "    return (0x6996 >> (x & 0xF)) & 1;",
+          "new": "    return (0x6996 >> (x & 0xF)) & 3;"
+        }
+      ]
     }
   ]
 }
