@@ -509,6 +509,8 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(vsf_test_ctx_t *runner
     VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.tx_started);
     VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.tx_cfg.buffer == dma_pingpong);
     VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.buffer_size, 32u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.data_sample_rate, 48000u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.hw_sample_rate, 48000u);
     VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.mode & VSF_I2S_MODE_MASTER, VSF_I2S_MODE_MASTER);
     VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&pstream.use_as__vsf_stream_t), 0);
 
@@ -550,6 +552,63 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(vsf_test_ctx_t *runner
     VSF_TEST_ASSERT_CTX(runner, idev.stream[0].stream == NULL);
 
     VSF_TEST_EXPECT_ASSERT_CTX(runner, saved_isr(saved_target, &hw_i2s, VSF_I2S_IRQ_MASK_TX_TGL_BUFFER));
+}
+
+static void __test_i2s_sample_rate_100hz_to_hz(vsf_test_ctx_t *runner)
+{
+    __peda_env_reset();
+
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_SAMPLE_RATE_TO_HZ(480), 48000u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_HZ_TO_SAMPLE_RATE(48000u), 480u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_SAMPLE_RATE_TO_HZ(441), 44100u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_HZ_TO_SAMPLE_RATE(44100u), 441u);
+
+    vsf_i2s_t hw_i2s = { .id = 2 };
+    uint8_t dma_pingpong[32] = { 0 };
+    vk_audio_i2s_dev_t idev = {
+        .drv = &vk_audio_i2s_drv,
+        .i2s = &hw_i2s,
+        .i2s_mode = VSF_I2S_MODE_MASTER | VSF_I2S_STANDARD_PHILIPS,
+        .playback_buffer = dma_pingpong,
+        .playback_buffer_size = sizeof(dma_pingpong),
+    };
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&idev.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_EQ_CTX(runner, idev.stream_num, 2u);
+
+    uint8_t pbuf[64], cbuf[64];
+    vsf_mem_stream_t pstream = { .op = &vsf_mem_stream_op, .buffer = pbuf, .size = sizeof(pbuf) };
+    vsf_mem_stream_t cstream = { .op = &vsf_mem_stream_op, .buffer = cbuf, .size = sizeof(cbuf) };
+    vsf_stream_init(&pstream.use_as__vsf_stream_t);
+    vsf_stream_init(&cstream.use_as__vsf_stream_t);
+    vsf_stream_connect_tx(&pstream.use_as__vsf_stream_t);
+    vsf_stream_connect_rx(&cstream.use_as__vsf_stream_t);
+
+    vk_audio_format_t pfmt = {
+        .datatype.value = VSF_AUDIO_DATA_TYPE_LES16,
+        .channel_num = 2,
+        .sample_rate = 480,
+    };
+    idev.playback.hw_sample_rate = 960;
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&idev.use_as__vk_audio_dev_t, 0, &pstream.use_as__vsf_stream_t, &pfmt));
+    uint8_t zeros[32] = { 0 };
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&pstream.use_as__vsf_stream_t, zeros, sizeof(zeros)),
+                           (int_fast32_t)sizeof(zeros));
+    VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.tx_started);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.data_sample_rate, 48000u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.hw_sample_rate, 96000u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&idev.use_as__vk_audio_dev_t, 0));
+
+    vk_audio_format_t cfmt = {
+        .datatype.value = VSF_AUDIO_DATA_TYPE_LES16,
+        .channel_num = 2,
+        .sample_rate = 441,
+    };
+    idev.capture.hw_sample_rate = 0;
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&idev.use_as__vk_audio_dev_t, 1, &cstream.use_as__vsf_stream_t, &cfmt));
+    VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.rx_started);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.rx_cfg.data_sample_rate, 44100u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.rx_cfg.hw_sample_rate, 44100u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&idev.use_as__vk_audio_dev_t, 1));
 }
 
 static void __write_le16(uint8_t *p, uint16_t v)
@@ -669,6 +728,9 @@ static void __vsf_test_audio_unit_run(vsf_test_ctx_t *runner, uint16_t case_idx,
         __test_i2s_pingpong_underrun_silence_and_stop(runner);
         break;
     case 5u:
+        __test_i2s_sample_rate_100hz_to_hz(runner);
+        break;
+    case 6u:
         __test_wav_pcm_8bit_unsigned_and_16bit_signed(runner);
         break;
     default:
@@ -682,7 +744,7 @@ const vsf_test_suite_t vsf_test_audio_unit = {
     .tags       = "unit,av,audio",
     .cap_req    = NULL,
     .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = 6u,
+    .case_count = 7u,
     .run_fn     = __vsf_test_audio_unit_run,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_audio_unit);

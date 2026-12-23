@@ -53,6 +53,10 @@ extern "C" {
 #   error VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL is needed to use audio
 #endif
 
+#define VSF_AUDIO_SAMPLE_RATE_UNIT_HZ               100u
+#define VSF_AUDIO_SAMPLE_RATE_TO_HZ(__RATE)         ((uint32_t)(__RATE) * VSF_AUDIO_SAMPLE_RATE_UNIT_HZ)
+#define VSF_AUDIO_HZ_TO_SAMPLE_RATE(__HZ)           ((uint16_t)((__HZ) / VSF_AUDIO_SAMPLE_RATE_UNIT_HZ))
+
 #define __describe_audio_ticktock_stream_adapter(__name, __stream_tx, __stream_rx, __frame_size)\
             vsf_audio_ticktock_stream_adapter_t __name = {                      \
                 VSF_STREAM_ADAPTER_INIT((__stream_tx), (__stream_rx), (__frame_size), (__frame_size))\
