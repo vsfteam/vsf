@@ -122,6 +122,7 @@ typedef struct {
     uint32_t out_off;
     uint32_t reported_tx;
     uint32_t reported_rx;
+    uint32_t rx_discard_cnt;
     bool has_out_buf;
     bool has_in_buf;
     uint8_t out_buf[MAX_REQ_LEN];
@@ -268,7 +269,9 @@ static void mspi_fifo_transfer(vsf_spi_t *s, void *out_buf, uint_fast32_t *out_o
                 ((uint8_t *)in_buf)[*in_off] = b;
             }
             m->total_popped++;
-            if (ref->req_active && ref->in_off < ref->in_cnt) {
+            if (in_buf == NULL && ref->rx_discard_cnt > 0) {
+                ref->rx_discard_cnt--;
+            } else if (ref->req_active && ref->in_off < ref->in_cnt) {
                 uint8_t tx_b = ref->has_out_buf ? ref->out_buf[ref->in_off] : 0xFFu;
                 uint8_t exp_rx = (uint8_t)(tx_b ^ 0xA5u);
                 if (b != exp_rx) {
@@ -325,12 +328,12 @@ static void ref_begin_spi_xfer(ref_spi_t *ref, uint32_t len, bool has_out, bool 
     ref->cpl_this_req = 0;
 }
 
-static void flush_hw_fifos_on_cancel(spi_harness_t *h)
+static void record_stale_rx_on_cancel(spi_harness_t *h)
 {
-    h->hw.tx_len = 0;
-    h->hw.rx_len = 0;
-    h->hw.total_pushed = h->hw.total_popped;
-    h->hw.total_shifted = h->hw.total_popped;
+    ref_spi_t *ref = &h->ref;
+    if (ref->out_off > ref->in_off) {
+        ref->rx_discard_cnt += (ref->out_off - ref->in_off);
+    }
 }
 
 static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mask)
@@ -401,7 +404,7 @@ static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mas
                 vsf_spi_cancel_transfer(spi_ptr);
                 ref->req_active = false;
                 ref->out_cnt = ref->out_off;
-                flush_hw_fifos_on_cancel(h);
+                record_stale_rx_on_cancel(h);
                 ref->cb_depth--;
             } else if (act == SCB_TX_CANCEL_RESUBMIT) {
                 ref->pending_cb_action = SCB_NONE;
@@ -409,7 +412,7 @@ static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mas
                 ref->cb_cancel_hits++;
                 vsf_spi_cancel_transfer(spi_ptr);
                 ref->req_active = false;
-                flush_hw_fifos_on_cancel(h);
+                record_stale_rx_on_cancel(h);
                 uint32_t n = h->hw.fifo_cap + 2u;
                 if (n > MAX_REQ_LEN) n = MAX_REQ_LEN;
                 ref_begin_spi_xfer(ref, n, true, true, true);
@@ -517,9 +520,9 @@ static bool check_spi_invariants(spi_harness_t *h, char *err, size_t err_sz)
             snprintf(err, err_sz, "invStructural: hw TX IRQ disabled while out_off<out_cnt");
             return false;
         }
-        if (ref->out_off != ref->in_off + hw->tx_len + hw->rx_len) {
-            snprintf(err, err_sz, "invStructural: out_off=%u != in_off=%u + tx=%u + rx=%u",
-                     ref->out_off, ref->in_off, hw->tx_len, hw->rx_len);
+        if (ref->out_off + ref->rx_discard_cnt != ref->in_off + hw->tx_len + hw->rx_len) {
+            snprintf(err, err_sz, "invStructural: out_off=%u + discard=%u != in_off=%u + tx=%u + rx=%u",
+                     ref->out_off, ref->rx_discard_cnt, ref->in_off, hw->tx_len, hw->rx_len);
             return false;
         }
         if (f2r->in.cnt != ref->in_cnt || f2r->in.offset != ref->in_off) {
@@ -586,6 +589,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
             ref->in_cnt = ref->in_off = 0;
             ref->out_cnt = ref->out_off = 0;
             ref->reported_tx = ref->reported_rx = 0;
+            ref->rx_discard_cnt = 0;
             ref->pending_cb_action = SCB_NONE;
             hw->total_pushed = hw->total_shifted = hw->total_popped = 0;
             ref->fini_init_hits++;
@@ -599,6 +603,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
             ref->in_cnt = ref->in_off = 0;
             ref->out_cnt = ref->out_off = 0;
             ref->reported_tx = ref->reported_rx = 0;
+            ref->rx_discard_cnt = 0;
             ref->pending_cb_action = SCB_NONE;
             hw->total_pushed = hw->total_shifted = hw->total_popped = 0;
         }
@@ -648,7 +653,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
         }
         break;
     case SOP_REQ_XFER:
-        if (ref->hw_enabled && !ref->req_active && hw->tx_len == 0 && hw->rx_len == 0) {
+        if (ref->hw_enabled && !ref->req_active && (hw->tx_len + hw->rx_len == ref->rx_discard_cnt)) {
             uint32_t len = (op->a % MAX_REQ_LEN) + 1u;
             bool has_out = ((op->b & 1u) == 0);
             bool has_in = ((op->b & 2u) == 0);
@@ -672,7 +677,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
             vsf_spi_cancel_transfer(s);
             ref->req_active = false;
             ref->out_cnt = ref->out_off;
-            flush_hw_fifos_on_cancel(h);
+            record_stale_rx_on_cancel(h);
         }
         break;
     case SOP_HW_SHIFT:
