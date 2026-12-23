@@ -1406,19 +1406,27 @@ int16_t vk_usbh_get_extra_descriptor(uint8_t *buf, uint_fast16_t size,
 
 usb_endpoint_desc_t * vk_usbh_get_next_ep_descriptor(usb_endpoint_desc_t *desc_ep, uint_fast16_t size)
 {
-    if (size > desc_ep->bLength) {
-        desc_ep = (struct usb_endpoint_desc_t *)((uintptr_t)desc_ep + desc_ep->bLength);
-        size -= desc_ep->bLength;
+    if ((NULL == desc_ep) || (size < 2) || (desc_ep->bLength < 2) || (size <= desc_ep->bLength)) {
+        return NULL;
+    }
 
-        if (USB_DT_SS_ENDPOINT_COMP == desc_ep->bDescriptorType) {
-            if (size > desc_ep->bLength) {
-                desc_ep = (struct usb_endpoint_desc_t *)((uintptr_t)desc_ep + desc_ep->bLength);
-            } else {
+    size -= desc_ep->bLength;
+    desc_ep = (struct usb_endpoint_desc_t *)((uintptr_t)desc_ep + desc_ep->bLength);
+
+    if ((size < 2) || (desc_ep->bLength < 2) || (size < desc_ep->bLength)) {
+        return NULL;
+    }
+
+    if (USB_DT_SS_ENDPOINT_COMP == desc_ep->bDescriptorType) {
+        if (size > desc_ep->bLength) {
+            size -= desc_ep->bLength;
+            desc_ep = (struct usb_endpoint_desc_t *)((uintptr_t)desc_ep + desc_ep->bLength);
+            if ((size < 2) || (desc_ep->bLength < 2) || (size < desc_ep->bLength)) {
                 desc_ep = NULL;
             }
+        } else {
+            desc_ep = NULL;
         }
-    } else {
-        desc_ep = NULL;
     }
     return desc_ep;
 }
