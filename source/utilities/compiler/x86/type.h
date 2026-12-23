@@ -150,7 +150,9 @@ typedef long long           off64_t;
 #    ifndef alloca
 #       define alloca _alloca
 #    endif
+#    ifndef _alloca
 extern void * _alloca(size_t);
+#    endif
 extern int stricmp(const char *s1, const char *s2);
 extern int strnicmp(const char *s1, const char *s2, size_t n);
 

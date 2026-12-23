@@ -6,8 +6,10 @@
 #include "utilities/compiler/x86/x86_compiler_detect.h"
 
 #ifdef __WIN__
+#   if !defined(__MINGW32__) && !defined(__MINGW64__)
 typedef long long off64_t;
 typedef int clockid_t;
+#   endif
 #   if defined(TEST_MINGW32_GUARD)
 #       ifndef __MINGW32__
 #           define __MINGW32__ 1
