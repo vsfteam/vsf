@@ -95,6 +95,32 @@ int main(void)
     vsf_bitmap_set(&bmp2, begin_bit);
     __CPROVER_assert(__vsf_bitmap_get0(&bmp2, begin_bit) != 0u, "set restores begin_bit");
 
+    bool got_bit = false;
+    __vsf_bitmap_get1(&bmp2, begin_bit, got_bit);
+    __CPROVER_assert(got_bit == true, "__vsf_bitmap_get1 normalizes set bit to 1");
+
+    vsf_bitmap_clear_range(&bmp2, begin_bit, end_bit);
+    __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) == 0u, "clear_range clears every bit in [begin, end]");
+
+    vsf_bitmap_set_range(&bmp2, 0, VSF_CBMC_BMP_BITS - 1);
+    vsf_bitmap_clear_range(&bmp2, begin_bit, end_bit);
+    if (probe >= begin_bit && probe <= end_bit) {
+        __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) == 0u, "clear_range clears bits inside [begin, end]");
+    } else {
+        __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) != 0u, "clear_range preserves bits outside [begin, end]");
+    }
+
+    vsf_bitmap_set_range(&bmp2, 0, VSF_CBMC_BMP_BITS - 1);
+    vsf_bitmap_reset(&bmp2, 65u);
+    if (probe < 65u) {
+        __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) == 0u, "reset(65) clears bits [0, 65)");
+    } else {
+        __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) != 0u, "reset(65) preserves trailing bits [65, 70)");
+    }
+
+    vsf_bitmap_reset(&bmp2, VSF_CBMC_BMP_BITS);
+    __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) == 0u, "reset(bit_size) clears entire bitmap");
+
 #ifdef VSF_CBMC_COVER
     __CPROVER_cover(ffs == -1);
     __CPROVER_cover(ffs >= 64);
