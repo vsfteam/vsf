@@ -25,6 +25,7 @@ add_subdirectory(unit/hal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
 add_subdirectory(unit/service/json)
+add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/trace)
 if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
@@ -104,12 +105,14 @@ set(VSF_COV_SOURCES_crypto
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
     \"$<TARGET_FILE:test_json>\"
+    \"$<TARGET_FILE:test_mem_stream_unit>\"
     \"$<TARGET_FILE:test_pool>\"
     \"$<TARGET_FILE:test_trace_assert>\"
 )
 set(VSF_COV_SOURCES_service
     \"source/service/dynarr/vsf_dynarr.c\"
     \"source/service/json/vsf_json.c\"
+    \"source/service/simple_stream/mem_stream/vsf_mem_stream.c\"
     \"source/service/pool/vsf_pool.c\"
     \"source/service/trace/vsf_trace.c\"
 )
@@ -141,6 +144,7 @@ set(VSF_COV_SOURCES_usb
         test_dynarr
         test_evtq_list_no_timer
         test_json
+        test_mem_stream_unit
         test_pool
         test_trace_assert
         test_vsf_test
