@@ -43,6 +43,7 @@ vsf_err_t __vk_usbd_uac_ac_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
 vsf_err_t __vk_usbd_uac_ac_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 
 static vsf_err_t __vk_usbd_uac_as_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
+static vsf_err_t __vk_usbd_uac_as_class_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 vsf_err_t __vk_usbd_uac_as_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 vsf_err_t __vk_usbd_uac_as_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 
@@ -58,9 +59,15 @@ const vk_usbd_class_op_t vk_usbd_uac_stream_class = {
     .request_prepare =      __vk_usbd_uac_as_request_prepare,
     .request_process =      __vk_usbd_uac_as_request_process,
     .init =                 __vk_usbd_uac_as_class_init,
+    .fini =                 __vk_usbd_uac_as_class_fini,
 };
 
 /*============================ LOCAL VARIABLES ===============================*/
+
+static uint8_t __vk_usbd_uac_as_discard_buf[VSF_USBD_UAC_CFG_PACKET_SIZE_MAX];
+uint32_t vk_usbd_uac_stat_iso_out_discarded = 0;
+uint32_t vk_usbd_uac_stat_iso_in_underrun = 0;
+
 /*============================ IMPLEMENTATION ================================*/
 
 static bool __vk_usbd_uac_is_get(vk_usbd_uac_ac_t *uac_ac, vk_usbd_ctrl_handler_t *ctrl_handler)
@@ -415,6 +422,11 @@ static void __vk_usbd_uac_as_evthandler(vsf_stream_t *stream, void *param, vsf_s
                     vk_usbd_ep_send(uac_as->uac_ac->dev, trans);
                     return;
                 }
+                // starved: no transfer submitted — endpoint sits empty, host
+                // zero-fills until the stream refills. Note vsf_stream_get_rbuf
+                // returns the CONTIGUOUS span: at ring wraparound this can be
+                // < packet_size even with enough total data buffered.
+                vk_usbd_uac_stat_iso_in_underrun++;
             }
         vsf_unprotect_int(orig);
         break;
@@ -424,14 +436,17 @@ static void __vk_usbd_uac_as_evthandler(vsf_stream_t *stream, void *param, vsf_s
         orig = vsf_protect_int();
             if (!uac_as->is_submitted) {
                 size = vsf_stream_get_wbuf(stream, &trans->buffer);
-                if (size >= uac_as->packet_size) {
-                    uac_as->is_submitted = true;
-                    vsf_unprotect_int(orig);
-
-                    trans->size = uac_as->packet_size;
-                    vk_usbd_ep_recv(uac_as->uac_ac->dev, trans);
-                    return;
+                if (size < uac_as->packet_size) {
+                    // stream full: receive into the scratch buffer and discard,
+                    //  never leave an iso OUT endpoint without a transfer
+                    trans->buffer = __vk_usbd_uac_as_discard_buf;
                 }
+                uac_as->is_submitted = true;
+                vsf_unprotect_int(orig);
+
+                trans->size = uac_as->packet_size;
+                vk_usbd_ep_recv(uac_as->uac_ac->dev, trans);
+                return;
             }
         vsf_unprotect_int(orig);
         break;
@@ -454,7 +469,10 @@ static void __vk_usbd_uac_as_on_finish(void *param)
         vsf_unprotect_int(orig);
         __vk_usbd_uac_as_evthandler(stream, uac_as, VSF_STREAM_ON_IN);
     } else {
-        if (!uac_as->trans.size) {
+        if (uac_as->trans.buffer == __vk_usbd_uac_as_discard_buf) {
+            // discarded packet, nothing to commit
+            vk_usbd_uac_stat_iso_out_discarded++;
+        } else if (!uac_as->trans.size) {
             vsf_stream_write(stream, NULL, uac_as->packet_size);
         }
         orig = vsf_protect_int();
@@ -540,6 +558,9 @@ static vsf_err_t __vk_usbd_uac_as_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *
     vk_usbd_uac_as_t *uac_as = ifs->class_param;
     vk_usbd_trans_t *trans = &uac_as->trans;
 
+    // the discard scratch buffer must hold a full packet
+    VSF_USB_ASSERT(uac_as->packet_size <= VSF_USBD_UAC_CFG_PACKET_SIZE_MAX);
+
     trans->ep = uac_as->ep;
     trans->feature = USB_DC_FEATURE_TRANSFER;
     trans->zlp = false;
@@ -551,6 +572,27 @@ static vsf_err_t __vk_usbd_uac_as_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *
     if (uac_as->stream != NULL) {
         vk_usbd_uac_connect_stream(uac_as, uac_as->stream);
     }
+    return VSF_ERR_NONE;
+}
+
+// bus reset / re-configuration: release this class's stream terminal, so that
+//  the next class_init performs a real connect, whose ON_CONNECT arms the first
+//  iso transfer (connecting an already-ready terminal generates no event)
+static vsf_err_t __vk_usbd_uac_as_class_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
+{
+    vk_usbd_uac_as_t *uac_as = ifs->class_param;
+
+    if (vk_usbd_get_alternate_setting(ifs) != 0) {
+        vsf_usbd_uac_stop_stream(uac_as, vk_usbd_get_ifs_no(dev, ifs));
+    }
+    if (uac_as->stream != NULL) {
+        if (USB_DIR_IN == (uac_as->ep & USB_DIR_MASK)) {
+            vsf_stream_disconnect_rx(uac_as->stream);
+        } else {
+            vsf_stream_disconnect_tx(uac_as->stream);
+        }
+    }
+    uac_as->is_submitted = false;
     return VSF_ERR_NONE;
 }
 

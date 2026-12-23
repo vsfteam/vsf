@@ -55,6 +55,10 @@ extern "C" {
 #   define VSF_USBD_UAC_CFG_UAC2_EN                     ENABLED
 #endif
 
+#ifndef VSF_USBD_UAC_CFG_PACKET_SIZE_MAX
+#   define VSF_USBD_UAC_CFG_PACKET_SIZE_MAX             512
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -181,6 +185,8 @@ extern const vk_usbd_class_op_t vk_usbd_uac_stream_class;
 
 extern void vk_usbd_uac_connect_stream(vk_usbd_uac_as_t *uac_as, vsf_stream_t *stream);
 extern void vk_usbd_uac_disconnect_stream(vk_usbd_uac_as_t *uac_as);
+extern uint32_t vk_usbd_uac_stat_iso_out_discarded;
+extern uint32_t vk_usbd_uac_stat_iso_in_underrun;
 
 #ifdef __cplusplus
 }
