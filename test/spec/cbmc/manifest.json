@@ -262,8 +262,8 @@
         {
           "name": "drop_is_writing_guard",
           "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
-          "find": "if ((size < data_len) || mem_stream->is_writing) {",
-          "replace": "if (size < data_len) {"
+          "find": "if ((mem_stream->data_size > 0) || mem_stream->is_writing) {",
+          "replace": "if (mem_stream->data_size > 0) {"
         }
       ]
     },

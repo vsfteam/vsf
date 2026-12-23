@@ -1,7 +1,8 @@
 /* Direct-link CBMC proof for real VSF service/simple_stream/mem_stream/vsf_mem_stream.c,
  * service/simple_stream/block_stream/vsf_block_stream.c, and service/fifo/vsf_fifo.c:
  * verifies mem_stream and block_stream read/write/wrap bounds, alignment behavior,
- * get_wbuf/get_rbuf slice safety, and byte-for-byte FIFO data preservation. */
+ * get_wbuf/get_rbuf slice safety, byte-for-byte FIFO data preservation, and
+ * preemption-window concurrency races in __vsf_mem_stream_read and __vsf_mem_stream_get_wbuf. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -65,7 +66,10 @@ enum {
 static vsf_mem_stream_t *__g_preempt_ms = NULL;
 static bool __g_preempt_mode2 = false;
 static bool __g_preempt_copy = false;
+static bool __g_preempt_copy_write = false;
 static bool __g_preempt_crit = false;
+static bool __g_preempt_unprotect = false;
+static bool __g_preempt_fired = false;
 static uint8_t __g_preempt_rx[VSF_CBMC_MEM_SIZE] = { 0 };
 static uint32_t __g_preempt_rx_len = 0u;
 
@@ -86,24 +90,60 @@ static void __vsf_cbmc_isr_read_cb(void *arg)
     __g_preempt_crit = prev_crit;
 }
 
+static void __vsf_cbmc_isr_write_cb(void *arg)
+{
+    vsf_mem_stream_t *ms = (vsf_mem_stream_t *)arg;
+    __g_preempt_fired = true;
+    __g_preempt_copy_write = false;
+    uint8_t extra = 0x5Au;
+    __CPROVER_assert(vsf_mem_stream_op.write(&ms->use_as__vsf_stream_t, &extra, 1u) == 1u,
+                     "preempting writer commits 1 byte");
+}
+
+static void __vsf_cbmc_isr_drain_cb(void *arg)
+{
+    vsf_mem_stream_t *ms = (vsf_mem_stream_t *)arg;
+    __g_preempt_fired = true;
+    __g_preempt_unprotect = false;
+    vsf_mem_stream_op.read(&ms->use_as__vsf_stream_t, NULL, VSF_CBMC_MEM_SIZE);
+}
+
 static inline void __vsf_cbmc_maybe_isr_preempt(bool enabled)
 {
-    if (enabled && __g_preempt_ms != NULL) {
+    if (enabled && (__g_preempt_ms != NULL)) {
         VSF_CBMC_MAYBE_PREEMPT(VSF_CBMC_PRIO_INT, __vsf_cbmc_isr_read_cb, __g_preempt_ms);
+    }
+}
+
+static inline void __vsf_cbmc_maybe_unprotect_drain(void)
+{
+    if (__g_preempt_unprotect && (__g_preempt_ms != NULL) && !__g_preempt_fired) {
+        VSF_CBMC_MAYBE_PREEMPT(VSF_CBMC_PRIO_INT, __vsf_cbmc_isr_drain_cb, __g_preempt_ms);
     }
 }
 
 vsf_gint_state_t vsf_disable_interrupt(void)
 {
-    vsf_gint_state_t orig = (vsf_gint_state_t)vsf_cbmc_protect_raise(VSF_CBMC_PRIO_INT);
-    __vsf_cbmc_maybe_isr_preempt(__g_preempt_crit);
-    return orig;
+    return (vsf_gint_state_t)vsf_cbmc_protect_raise(VSF_CBMC_PRIO_INT);
 }
 
 vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t state)
 {
     vsf_cbmc_protect_restore((vsf_cbmc_prio_t)state);
     return state;
+}
+
+static inline vsf_gint_state_t __vsf_cbmc_protect_int_hook(void)
+{
+    vsf_gint_state_t orig = (vsf_gint_state_t)vsf_cbmc_protect_raise(VSF_CBMC_PRIO_INT);
+    __vsf_cbmc_maybe_isr_preempt(__g_preempt_crit);
+    return orig;
+}
+
+static inline void __vsf_cbmc_unprotect_int_hook(vsf_gint_state_t state)
+{
+    vsf_cbmc_protect_restore((vsf_cbmc_prio_t)state);
+    __vsf_cbmc_maybe_unprotect_drain();
 }
 
 static inline vsf_cbmc_prio_t __vsf_cbmc_protect_sched_hook(void)
@@ -116,6 +156,7 @@ static inline vsf_cbmc_prio_t __vsf_cbmc_protect_sched_hook(void)
 static inline void __vsf_cbmc_unprotect_sched_hook(vsf_cbmc_prio_t state)
 {
     vsf_cbmc_protect_restore(state);
+    __vsf_cbmc_maybe_unprotect_drain();
 }
 
 static inline vsf_cbmc_prio_t __vsf_cbmc_protect_none_hook(void)
@@ -124,9 +165,18 @@ static inline vsf_cbmc_prio_t __vsf_cbmc_protect_none_hook(void)
     return vsf_cbmc_prio_cur();
 }
 
+static inline void __vsf_cbmc_unprotect_none_hook(vsf_cbmc_prio_t state)
+{
+    (void)state;
+    __vsf_cbmc_maybe_unprotect_drain();
+}
+
 static void *__vsf_cbmc_memcpy_preempt(void *dst, const void *src, size_t n)
 {
     __vsf_cbmc_maybe_isr_preempt(__g_preempt_copy);
+    if (__g_preempt_copy_write && (__g_preempt_ms != NULL) && !__g_preempt_fired) {
+        VSF_CBMC_MAYBE_PREEMPT(VSF_CBMC_PRIO_INT, __vsf_cbmc_isr_write_cb, __g_preempt_ms);
+    }
     uint8_t *d = (uint8_t *)dst;
     const uint8_t *s = (const uint8_t *)src;
     for (size_t i = 0u; i < n; i++) {
@@ -137,12 +187,16 @@ static void *__vsf_cbmc_memcpy_preempt(void *dst, const void *src, size_t n)
 
 #include "service/fifo/vsf_fifo.c"
 
+#undef vsf_protect_interrupt
+#undef vsf_unprotect_interrupt
+#define vsf_protect_interrupt()          __vsf_cbmc_protect_int_hook()
+#define vsf_unprotect_interrupt(__state) __vsf_cbmc_unprotect_int_hook(__state)
 #define vsf_protect_scheduler()          __vsf_cbmc_protect_sched_hook()
 #define vsf_unprotect_scheduler(__state) __vsf_cbmc_unprotect_sched_hook(__state)
 #undef vsf_protect_none
 #undef vsf_unprotect_none
 #define vsf_protect_none()               __vsf_cbmc_protect_none_hook()
-#define vsf_unprotect_none(__state)      ((void)(__state))
+#define vsf_unprotect_none(__state)      __vsf_cbmc_unprotect_none_hook(__state)
 #define memcpy(__dst, __src, __n)                                              \
     (__g_preempt_mode2 ? __vsf_cbmc_memcpy_preempt((__dst), (__src), (__n))    \
                        : memcpy((__dst), (__src), (__n)))
@@ -154,6 +208,10 @@ static void *__vsf_cbmc_memcpy_preempt(void *dst, const void *src, size_t n)
 #define vsf_unprotect_none(__state)      VSF_UNUSED_PARAM(__state)
 #undef vsf_protect_scheduler
 #undef vsf_unprotect_scheduler
+#undef vsf_protect_interrupt
+#undef vsf_unprotect_interrupt
+#define vsf_protect_interrupt()          vsf_disable_interrupt()
+#define vsf_unprotect_interrupt(__state) vsf_set_interrupt(__state)
 
 #include "service/simple_stream/block_stream/vsf_block_stream.c"
 
@@ -407,6 +465,9 @@ static void __vsf_cbmc_verify_mem_stream_preempt(void)
     ms.align = 1u;
     __g_preempt_mode2 = true;
     __g_preempt_ms = &ms;
+    __g_preempt_copy_write = false;
+    __g_preempt_unprotect = false;
+    __g_preempt_fired = false;
     __g_preempt_rx_len = 0u;
 
     vsf_mem_stream_op.init(&ms.use_as__vsf_stream_t);
@@ -461,17 +522,135 @@ static void __vsf_cbmc_verify_mem_stream_preempt(void)
     __g_preempt_mode2 = false;
 }
 
+static void __vsf_cbmc_verify_race_read_vs_write(void)
+{
+    vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
+    uint8_t storage[VSF_CBMC_MEM_SIZE] = { 0 };
+    vsf_mem_stream_t ms = { 0 };
+    ms.use_as__vsf_stream_t.op = &vsf_mem_stream_op;
+    ms.use_as__vsf_mem_t.buffer = storage;
+    ms.use_as__vsf_mem_t.size = VSF_CBMC_MEM_SIZE;
+    ms.align = 1u;
+    vsf_mem_stream_op.init(&ms.use_as__vsf_stream_t);
+
+    __g_preempt_mode2 = true;
+    __g_preempt_ms = &ms;
+    __g_preempt_copy = false;
+    __g_preempt_copy_write = false;
+    __g_preempt_crit = false;
+    __g_preempt_unprotect = false;
+    __g_preempt_fired = false;
+
+    const uint8_t init_len = 2u;
+    uint8_t init_buf[2] = { 0x11u, 0x22u };
+    __CPROVER_assert(vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, init_buf, init_len) == init_len,
+                     "race1 init write");
+
+    __g_preempt_copy_write = true;
+
+    uint8_t out[4] = { 0 };
+    uint_fast32_t r = vsf_mem_stream_op.read(&ms.use_as__vsf_stream_t, out, 4u);
+    __g_preempt_copy_write = false;
+    __g_preempt_ms = NULL;
+    __g_preempt_mode2 = false;
+
+    vsf_cbmc_prio_assert_idle();
+    __CPROVER_assert(r == init_len, "race1 read returns initial data_len");
+    for (uint8_t i = 0u; i < init_len; i++) {
+        __CPROVER_assert(out[i] == init_buf[i], "race1 initial bytes intact");
+    }
+    if (__g_preempt_fired) {
+        __CPROVER_assert(vsf_mem_stream_op.get_data_length(&ms.use_as__vsf_stream_t) == 1u,
+                         "race1 concurrently written byte remains");
+        __CPROVER_assert(ms.rpos == init_len && ms.wpos == (uint32_t)(init_len + 1u),
+                         "race1 rpos and wpos preserved");
+        uint8_t tail = 0u;
+        __CPROVER_assert(vsf_mem_stream_op.read(&ms.use_as__vsf_stream_t, &tail, 1u) == 1u,
+                         "race1 tail byte readable");
+        __CPROVER_assert(tail == 0x5Au, "race1 concurrently written byte value intact");
+        __CPROVER_assert(ms.rpos == 0u && ms.wpos == 0u, "race1 empty after draining tail");
+    } else {
+        __CPROVER_assert(vsf_mem_stream_op.get_data_length(&ms.use_as__vsf_stream_t) == 0u,
+                         "race1 empty when not preempted");
+        __CPROVER_assert(ms.rpos == 0u && ms.wpos == 0u, "race1 empty reset when not preempted");
+    }
+#ifdef VSF_CBMC_COVER
+    __CPROVER_cover(__g_preempt_fired);
+#endif
+}
+
+static void __vsf_cbmc_verify_race_get_wbuf_vs_drain(void)
+{
+    vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
+    uint8_t storage[VSF_CBMC_MEM_SIZE] = { 0 };
+    vsf_mem_stream_t ms = { 0 };
+    ms.use_as__vsf_stream_t.op = &vsf_mem_stream_op;
+    ms.use_as__vsf_mem_t.buffer = storage;
+    ms.use_as__vsf_mem_t.size = VSF_CBMC_MEM_SIZE;
+    ms.align = 1u;
+    vsf_mem_stream_op.init(&ms.use_as__vsf_stream_t);
+
+    __g_preempt_mode2 = true;
+    __g_preempt_ms = &ms;
+    __g_preempt_copy = false;
+    __g_preempt_copy_write = false;
+    __g_preempt_crit = false;
+    __g_preempt_unprotect = false;
+    __g_preempt_fired = false;
+
+    const uint8_t init_len = 2u;
+    uint8_t init_buf[2] = { 0xA1u, 0xA2u };
+    __CPROVER_assert(vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, init_buf, init_len) == init_len,
+                     "race2 init write");
+
+    __g_preempt_unprotect = true;
+
+    uint8_t *wptr = NULL;
+    uint_fast32_t wlen = vsf_mem_stream_op.get_wbuf(&ms.use_as__vsf_stream_t, &wptr);
+    __g_preempt_unprotect = false;
+    __g_preempt_ms = NULL;
+    __g_preempt_mode2 = false;
+
+    vsf_cbmc_prio_assert_idle();
+    __CPROVER_assert(ms.is_writing, "race2 is_writing active");
+    if (__g_preempt_fired) {
+        __CPROVER_assert(ms.data_size == 0u, "race2 stream drained by preempting reader");
+    }
+    __CPROVER_assert(wptr == &storage[ms.wpos], "race2 wptr matches current wpos");
+    __CPROVER_assert(wlen == (uint_fast32_t)(VSF_CBMC_MEM_SIZE - ms.wpos),
+                     "race2 wlen matches contiguous space from wpos");
+
+    *wptr = 0x7Au;
+    __CPROVER_assert(vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, NULL, 1u) == 1u,
+                     "race2 zero-copy commit");
+    uint8_t ch = 0u;
+    __CPROVER_assert(vsf_mem_stream_op.read(&ms.use_as__vsf_stream_t, &ch, 1u) == 1u,
+                     "race2 read committed byte");
+    if (__g_preempt_fired) {
+        __CPROVER_assert(ch == 0x7Au, "race2 committed byte intact after drain");
+    } else {
+        __CPROVER_assert(ch == 0xA1u, "race2 initial byte intact when not drained");
+    }
+#ifdef VSF_CBMC_COVER
+    __CPROVER_cover(__g_preempt_fired);
+#endif
+}
+
 int main(void)
 {
     vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
     uint8_t mode = __vsf_cbmc_nondet_u8();
-    __CPROVER_assume(mode < 3u);
+    __CPROVER_assume(mode < 5u);
     if (mode == 0u) {
         __vsf_cbmc_verify_mem_stream();
     } else if (mode == 1u) {
         __vsf_cbmc_verify_block_stream();
-    } else {
+    } else if (mode == 2u) {
         __vsf_cbmc_verify_mem_stream_preempt();
+    } else if (mode == 3u) {
+        __vsf_cbmc_verify_race_read_vs_write();
+    } else {
+        __vsf_cbmc_verify_race_get_wbuf_vs_drain();
     }
     vsf_cbmc_prio_assert_idle();
     return 0;
