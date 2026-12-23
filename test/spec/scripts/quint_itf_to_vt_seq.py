@@ -9,6 +9,7 @@ JSON traces generated from the authoritative `.qnt` contracts:
   - `test/spec/quint/hal/usart/usart_contract.qnt`     (usart_contract)
   - `test/spec/quint/hal/dma/dma_contract.qnt`         (dma_contract)
   - `test/spec/quint/hal/i2c/i2c_master_contract.qnt`  (i2c_master_contract)
+  - `test/spec/quint/hal/flash/flash_contract.qnt`       (flash_contract)
   - `test/spec/quint/hal/spi/spi_master_slave_link.qnt` (spi_master_slave_link)
   - `test/spec/quint/hal/i2c/i2c_master_slave_link.qnt` (i2c_master_slave_link)
   - `test/spec/quint/hal/usart/usart_duplex_link.qnt`  (usart_duplex_link)
@@ -553,6 +554,318 @@ def translate_i2c_itf(
     return steps
 
 
+def translate_flash_itf(
+    itf_data: Dict[str, Any],
+    *,
+    seed: int = 1,
+    is_mock: bool = True,
+    max_steps: int = 110,
+    irq_mask: int = 7,
+    allow_unaligned: bool = True,
+    sector_size: Optional[int] = None,
+) -> List[SpecStep]:
+    """Translate a Quint `flash_contract.qnt` ITF trace into executable `vt seq` steps."""
+    rng = random.Random(seed)
+    states = [norm_state(s) for s in itf_data.get("states", [])]
+    steps: List[SpecStep] = []
+
+    FLASH_IRQ_ERASE = 1
+    FLASH_IRQ_WRITE = 2
+    FLASH_IRQ_READ = 4
+    FLASH_IRQ_ERR = 0x38
+    VSF_ERR_FAIL = -7
+    VSF_ERR_INVALID_RANGE = -9
+
+    eff_sector_size = sector_size if sector_size is not None else (4096 if is_mock else 2048)
+    sec_erase_offs = (0, 0) if is_mock else (0, eff_sector_size)
+    sec_write_bases = (0, 2048) if is_mock else (0, eff_sector_size)
+    sec_write_caps = (2048, 2048) if is_mock else (eff_sector_size, eff_sector_size)
+    write_lens = (512, 1024) if is_mock else (4, 8, 16, 64, 256)
+    read_lens = (
+        (512,)
+        if is_mock
+        else ((1, 3, 4, 7, 16, 65, 256) if allow_unaligned else (4, 16, 64, 256))
+    )
+
+    inited = False
+    enabled = False
+    cur_irq_bits = 0
+    active_op: Optional[Tuple[str, int, int, int, int]] = None  # (op_type, cur_sec, end_sec, exp_data_len, cpl_mask)
+    erased = [False, False]
+    write_cursor = [0, 0]
+    last_written: Optional[Tuple[int, int]] = None
+    erase_count = 0
+    neg_idx = 0
+
+    def _ensure_irq(mask: int) -> None:
+        nonlocal cur_irq_bits
+        if not is_mock and irq_mask == 0:
+            if cur_irq_bits == 0:
+                steps.append(SpecStep("IRQ_ENABLE", 0, 0))
+                cur_irq_bits = 1
+            return
+        missing = mask & ~cur_irq_bits
+        if missing:
+            steps.append(SpecStep("IRQ_ENABLE", 0, missing))
+            cur_irq_bits |= missing
+
+    def _wait_mask(mask: int) -> int:
+        return mask if (is_mock or irq_mask != 0) else 0
+
+    def _complete_active(is_err: bool = False) -> None:
+        nonlocal active_op, last_written
+        if active_op is None:
+            return
+        op_type, _cur_s, _end_s, exp_data_len, cpl_mask = active_op
+        if is_err and is_mock:
+            _ensure_irq(FLASH_IRQ_ERR)
+            steps.extend([
+                SpecStep("INJECT_ERR_EVENT", 2, 0),
+                SpecStep("WAIT_CB", 500, 0),
+                SpecStep("EXPECT_BUSY", 0, 0),
+            ])
+        else:
+            if is_mock:
+                steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+            steps.append(SpecStep("WAIT_CB", 500, _wait_mask(cpl_mask)))
+            if op_type == "read" and exp_data_len > 0:
+                steps.append(SpecStep("EXPECT_DATA", exp_data_len, 0))
+            steps.append(SpecStep("EXPECT_BUSY", 0, 0))
+        active_op = None
+
+    def _emit_erase_sector(sec_idx: int, wait_done: bool = False) -> bool:
+        nonlocal erase_count, last_written
+        if erase_count >= 8:
+            return False
+        s_idx = 0 if is_mock else (sec_idx & 1)
+        rel_off = sec_erase_offs[s_idx]
+        _ensure_irq(FLASH_IRQ_ERASE)
+        steps.extend([SpecStep("FLASH_ERASE_SECTOR", 0, rel_off), SpecStep("EXPECT_ERR", 0, 0)])
+        if wait_done:
+            if is_mock:
+                steps.append(SpecStep("EXPECT_CPL_EVENT", 1, 0))
+            steps.extend([SpecStep("WAIT_CB", 500, _wait_mask(FLASH_IRQ_ERASE)), SpecStep("EXPECT_BUSY", 0, 0)])
+        erase_count += 1
+        if is_mock:
+            erased[0] = True
+            erased[1] = True
+            write_cursor[0] = 0
+            write_cursor[1] = 0
+        else:
+            erased[s_idx] = True
+            write_cursor[s_idx] = 0
+        last_written = None
+        return True
+
+    def _emit_write_sector(sec_idx: int, cross_sec: bool = False) -> bool:
+        nonlocal last_written
+        s_idx = sec_idx & 1
+        if cross_sec and not is_mock and eff_sector_size >= 64:
+            if not erased[0] and not _emit_erase_sector(0, wait_done=True):
+                return False
+            if not erased[1] and not _emit_erase_sector(1, wait_done=True):
+                return False
+            if write_cursor[0] <= eff_sector_size - 16 and write_cursor[1] == 0:
+                rel_off = eff_sector_size - 16
+                wlen = 32
+                _ensure_irq(FLASH_IRQ_WRITE)
+                steps.extend([
+                    SpecStep("SET_PATTERN", 0, (seed + len(steps)) & 0xFF),
+                    SpecStep("FLASH_WRITE", wlen, rel_off),
+                    SpecStep("EXPECT_ERR", 0, 0),
+                ])
+                write_cursor[0] = eff_sector_size
+                write_cursor[1] = 16
+                last_written = (rel_off, wlen)
+                return True
+
+        if not erased[s_idx]:
+            if not _emit_erase_sector(s_idx, wait_done=True):
+                return False
+
+        rem = sec_write_caps[s_idx] - write_cursor[s_idx]
+        cands = [w for w in write_lens if w <= rem]
+        if not cands:
+            if not _emit_erase_sector(s_idx, wait_done=True):
+                return False
+            rem = sec_write_caps[s_idx] - write_cursor[s_idx]
+            cands = [w for w in write_lens if w <= rem]
+        if not cands:
+            return False
+
+        wlen = rng.choice(cands)
+        rel_off = sec_write_bases[s_idx] + write_cursor[s_idx]
+        _ensure_irq(FLASH_IRQ_WRITE)
+        steps.extend([
+            SpecStep("SET_PATTERN", 0, (seed + len(steps)) & 0xFF),
+            SpecStep("FLASH_WRITE", wlen, rel_off),
+            SpecStep("EXPECT_ERR", 0, 0),
+        ])
+        write_cursor[s_idx] += wlen
+        last_written = (rel_off, wlen)
+        return True
+
+    def _emit_read_sector(sec_idx: int) -> int:
+        s_idx = sec_idx & 1
+        _ensure_irq(FLASH_IRQ_READ)
+        if last_written is not None:
+            r_off, r_len = last_written
+            exp_len = r_len
+        else:
+            r_len = rng.choice(read_lens)
+            u_off = rng.randint(0, 3) if (allow_unaligned and not is_mock) else 0
+            r_off = sec_write_bases[s_idx] + u_off
+            exp_len = 0
+        steps.extend([SpecStep("FLASH_READ", r_len, r_off), SpecStep("EXPECT_ERR", 0, 0)])
+        return exp_len
+
+    def _emit_negative_check() -> None:
+        nonlocal neg_idx
+        kind = neg_idx % (5 if is_mock else 6)
+        neg_idx += 1
+        if kind == 0:
+            steps.extend([SpecStep("FLASH_ERASE_SECTOR", 0, 0x10000), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+        elif kind == 1:
+            steps.extend([SpecStep("FLASH_ERASE_SECTOR", 0, 1), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+        elif kind == 2:
+            steps.extend([SpecStep("FLASH_WRITE", 4, 0x10000), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+        elif kind == 3:
+            steps.extend([SpecStep("FLASH_READ", 4, 0x10000), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+        elif kind == 4 and not is_mock:
+            steps.extend([SpecStep("FLASH_WRITE", 4, 1), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+        else:
+            unerased_off: Optional[int] = None
+            if not erased[0] or write_cursor[0] >= 4:
+                unerased_off = sec_write_bases[0]
+            elif not erased[1] or write_cursor[1] >= 4:
+                unerased_off = sec_write_bases[1]
+            if unerased_off is not None:
+                steps.extend([SpecStep("FLASH_WRITE", 4, unerased_off), SpecStep("EXPECT_ERR", 0, VSF_ERR_FAIL)])
+            else:
+                steps.extend([SpecStep("FLASH_WRITE", 4, 0x10000), SpecStep("EXPECT_ERR", 0, VSF_ERR_INVALID_RANGE)])
+
+    for i in range(1, len(states)):
+        if len(steps) >= max_steps - 16:
+            break
+        prev = states[i - 1]
+        cur = states[i]
+        p_life = str(prev.get("life", "uninit"))
+        c_life = str(cur.get("life", "uninit"))
+        p_os = str(prev.get("opState", "idle"))
+        c_os = str(cur.get("opState", "idle"))
+        p_cur_sec = itf_int(prev.get("opCurSec", 0), 0)
+        c_cur_sec = itf_int(cur.get("opCurSec", 0), 0)
+        c_end_sec = itf_int(cur.get("opEndSec", 1), 1)
+        c_op_type = str(cur.get("opType", "none"))
+
+        # Lifecycle transitions
+        if p_life == "uninit" and c_life == "inited":
+            steps.extend([SpecStep("INIT", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+            inited = True
+            enabled = False
+            cur_irq_bits = 0
+            continue
+        if p_life != "uninit" and c_life == "uninit":
+            if active_op is not None:
+                _complete_active(is_err=False)
+            if enabled:
+                steps.extend([SpecStep("DISABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+                enabled = False
+            steps.append(SpecStep("FINI", 0, 0))
+            inited = False
+            cur_irq_bits = 0
+            continue
+        if p_life != "enabled" and c_life == "enabled":
+            if not inited:
+                steps.extend([SpecStep("INIT", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+                inited = True
+            steps.extend([SpecStep("ENABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+            enabled = True
+            if irq_mask:
+                _ensure_irq(irq_mask)
+            continue
+        if enabled and c_life in ("disabling", "inited"):
+            if active_op is not None:
+                _complete_active(is_err=False)
+            steps.extend([SpecStep("DISABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+            enabled = False
+            continue
+
+        # Explicit IRQ enable/disable transitions while idle (bitmask portable in mock mode or explicit --irq-mask)
+        if is_mock or irq_mask != 0:
+            c_irq_bits = (
+                (FLASH_IRQ_ERASE if bool(cur.get("irqErase", False)) else 0)
+                | (FLASH_IRQ_WRITE if bool(cur.get("irqWrite", False)) else 0)
+                | (FLASH_IRQ_READ if bool(cur.get("irqRead", False)) else 0)
+                | (FLASH_IRQ_ERR if bool(cur.get("irqErr", False)) else 0)
+            )
+            if inited and active_op is None and c_irq_bits != cur_irq_bits:
+                to_en = c_irq_bits & ~cur_irq_bits
+                to_dis = cur_irq_bits & ~c_irq_bits
+                if to_en:
+                    steps.append(SpecStep("IRQ_ENABLE", 0, to_en))
+                if to_dis:
+                    steps.append(SpecStep("IRQ_DISABLE", 0, to_dis))
+                cur_irq_bits = c_irq_bits
+
+        # Operation start: non-active -> active
+        if p_os != "active" and c_os == "active" and enabled and active_op is None:
+            if c_op_type == "erase":
+                if _emit_erase_sector(c_cur_sec):
+                    active_op = ("erase", c_cur_sec, c_end_sec, 0, FLASH_IRQ_ERASE)
+            elif c_op_type == "write":
+                is_multi = (c_end_sec - c_cur_sec) > 1
+                if _emit_write_sector(c_cur_sec, cross_sec=is_multi):
+                    active_op = ("write", c_cur_sec, c_end_sec, 0, FLASH_IRQ_WRITE)
+            elif c_op_type == "read":
+                exp_len = _emit_read_sector(c_cur_sec)
+                active_op = ("read", c_cur_sec, c_end_sec, exp_len, FLASH_IRQ_READ)
+            continue
+
+        # Multi-sector step continuation while active
+        if p_os == "active" and c_os == "active" and active_op is not None and c_cur_sec > p_cur_sec:
+            op_type, _prev_s, end_s, exp_data_len, cpl_mask = active_op
+            if not is_mock and c_cur_sec < end_s:
+                _complete_active(is_err=False)
+                if op_type == "erase":
+                    if _emit_erase_sector(c_cur_sec):
+                        active_op = ("erase", c_cur_sec, end_s, 0, FLASH_IRQ_ERASE)
+                elif op_type == "write":
+                    if _emit_write_sector(c_cur_sec, cross_sec=False):
+                        active_op = ("write", c_cur_sec, end_s, 0, FLASH_IRQ_WRITE)
+                elif op_type == "read":
+                    new_exp = _emit_read_sector(c_cur_sec)
+                    active_op = ("read", c_cur_sec, end_s, new_exp, FLASH_IRQ_READ)
+            continue
+
+        # Operation completion / error
+        if p_os == "active" and c_os != "active" and active_op is not None:
+            _complete_active(is_err=(c_os == "done_err"))
+            continue
+
+        # Negative precondition rejection from hardened Quint spec (OOB / unaligned / write-without-erase)
+        if not bool(prev.get("lastReject", False)) and bool(cur.get("lastReject", False)) and enabled and active_op is None:
+            _emit_negative_check()
+            continue
+
+    if active_op is not None:
+        _complete_active(is_err=False)
+    if enabled:
+        steps.extend([SpecStep("DISABLE", 0, 0), SpecStep("EXPECT_ERR", 0, 0)])
+    if inited:
+        steps.append(SpecStep("FINI", 0, 0))
+    if not steps:
+        steps = [
+            SpecStep("INIT", 0, 0),
+            SpecStep("EXPECT_ERR", 0, 0),
+            SpecStep("ENABLE", 0, 0),
+            SpecStep("EXPECT_ERR", 0, 0),
+            SpecStep("DISABLE", 0, 0),
+            SpecStep("FINI", 0, 0),
+        ]
+    return steps
+
+
 def translate_dual_spi_link_itf(
     itf_data: Dict[str, Any],
     *,
@@ -1057,6 +1370,28 @@ def _canonical_i2c_itf_fixture() -> Dict[str, Any]:
     }
 
 
+def _canonical_flash_itf_fixture() -> Dict[str, Any]:
+    return {
+        "states": [
+            {"life": "uninit", "sec0": "written", "sec1": "written", "opState": "idle", "opType": "none", "opCurSec": 0, "opEndSec": 0, "irqErase": False, "irqWrite": False, "irqRead": False, "irqErr": False, "lastReject": False},
+            {"life": "inited", "sec0": "written", "sec1": "written", "opState": "idle", "opType": "none", "opCurSec": 0, "opEndSec": 0, "irqErase": False, "irqWrite": False, "irqRead": False, "irqErr": False, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "idle", "opType": "none", "opCurSec": 0, "opEndSec": 0, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "idle", "opType": "none", "opCurSec": 0, "opEndSec": 0, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": True},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "active", "opType": "erase", "opCurSec": 0, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "erased", "sec1": "written", "opState": "done_cpl", "opType": "erase", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "erased", "sec1": "written", "opState": "active", "opType": "write", "opCurSec": 0, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "write", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "active", "opType": "read", "opCurSec": 0, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "read", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "read", "opCurSec": 1, "opEndSec": 1, "irqErase": False, "irqWrite": False, "irqRead": False, "irqErr": False, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "read", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "enabled", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "read", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": True},
+            {"life": "inited", "sec0": "written", "sec1": "written", "opState": "done_cpl", "opType": "read", "opCurSec": 1, "opEndSec": 1, "irqErase": True, "irqWrite": True, "irqRead": True, "irqErr": True, "lastReject": False},
+            {"life": "uninit", "sec0": "written", "sec1": "written", "opState": "idle", "opType": "none", "opCurSec": 0, "opEndSec": 0, "irqErase": False, "irqWrite": False, "irqRead": False, "irqErr": False, "lastReject": False},
+        ]
+    }
+
+
 def _canonical_dual_spi_link_itf_fixture() -> Dict[str, Any]:
     return {
         "states": [
@@ -1119,6 +1454,7 @@ def run_self_test(binary_path: Optional[str]) -> int:
         ("usart", "usart0", vsf_root / "test/spec/quint/hal/usart/usart_contract.qnt", "usart_contract", translate_usart_itf, _canonical_usart_itf_fixture),
         ("dma", "dma0", vsf_root / "test/spec/quint/hal/dma/dma_contract.qnt", "dma_contract", translate_dma_itf, _canonical_dma_itf_fixture),
         ("i2c", "i2c0", vsf_root / "test/spec/quint/hal/i2c/i2c_master_contract.qnt", "i2c_master_contract", translate_i2c_itf, _canonical_i2c_itf_fixture),
+        ("flash", "flash0", vsf_root / "test/spec/quint/hal/flash/flash_contract.qnt", "flash_contract", translate_flash_itf, _canonical_flash_itf_fixture),
     ]
 
     total_traces = 0
@@ -1199,7 +1535,7 @@ def main() -> int:
     ap.add_argument("--self-test", action="store_true", help="Replay SPI/USART/DMA/I2C & dual-link ITF traces against --bin")
     ap.add_argument("--bin", default=None, help="Path to test_hal_spec_all binary")
     ap.add_argument("--cmd-bridge", default=None, help="Shell command bridging stdin/stdout to real hardware vt shell")
-    ap.add_argument("--domain", choices=("spi", "usart", "dma", "i2c", "spi_link", "i2c_link", "usart_link"), default="spi")
+    ap.add_argument("--domain", choices=("spi", "usart", "dma", "i2c", "flash", "spi_link", "i2c_link", "usart_link"), default="spi")
     ap.add_argument("--inst", default="spi0")
     ap.add_argument("--itf", default=None, help="Path to existing .itf.json trace file")
     ap.add_argument("--quint-spec", default=None, help="Path to .qnt file to run live with `quint run --out-itf`")
@@ -1222,6 +1558,7 @@ def main() -> int:
         "usart": translate_usart_itf,
         "dma": translate_dma_itf,
         "i2c": translate_i2c_itf,
+        "flash": translate_flash_itf,
     }
     dual_translators = {
         "spi_link": ("spi", translate_dual_spi_link_itf),
@@ -1233,12 +1570,20 @@ def main() -> int:
         "usart": "usart_contract",
         "dma": "dma_contract",
         "i2c": "i2c_master_contract",
+        "flash": "flash_contract",
         "spi_link": "spi_master_slave_link",
         "i2c_link": "i2c_master_slave_link",
         "usart_link": "usart_duplex_link",
     }
-    is_mock = not args.real_hw
-    irq_mask = args.irq_mask if args.irq_mask is not None else (1 if (is_mock and args.domain == "spi") else 0)
+    is_mock = (not args.real_hw) and (args.cmd_bridge is None)
+    if args.irq_mask is not None:
+        irq_mask = args.irq_mask
+    elif args.domain == "flash" and is_mock:
+        irq_mask = 7
+    elif is_mock and args.domain == "spi":
+        irq_mask = 1
+    else:
+        irq_mask = 0
     allow_unaligned = not args.no_unaligned
     cmds: List[str] = []
 
@@ -1260,8 +1605,9 @@ def main() -> int:
         _append_trace(itf_data, 42)
     elif args.quint_spec:
         main_mod = args.main or default_mains[args.domain]
+        quint_max_steps = 40 if args.domain == "flash" else 20
         for i in range(args.seeds):
-            itf_data = generate_live_quint_itf(Path(args.quint_spec), main_mod, seed=100 + i, max_steps=20)
+            itf_data = generate_live_quint_itf(Path(args.quint_spec), main_mod, seed=100 + i, max_steps=quint_max_steps)
             _append_trace(itf_data, 100 + i)
     else:
         print("ERROR: provide --itf, --quint-spec, or --self-test", file=sys.stderr)
@@ -1272,7 +1618,7 @@ def main() -> int:
         return 0
 
     if args.cmd_bridge:
-        ok, out = run_vt_seq_on_cmd(shlex.split(args.cmd_bridge), cmds, timeout_s=60.0)
+        ok, out = run_vt_seq_on_cmd(shlex.split(args.cmd_bridge), cmds, timeout_s=120.0)
     else:
         ok, out = run_vt_seq_on_binary(args.bin, cmds)
     if not ok:
