@@ -2,8 +2,8 @@
 /* Direct-link CBMC proof for PR #373 (real kernel/__eda/vsf_eda_timer.c via kernel/vsf_eda.c,
  * kernel/vsf_evtq_array.c, and utilities/template/vsf_list.c):
  * verifies that vsf_callback_timer_add_due_isr initializes timer_node, vsf_callback_timer_remove
- * skips non-member timq removal without corrupting active timers, and due == 0 never resurrects
- * a cancelled timer inside __vsf_kernel_evthandler (VSF_KERNEL_EVT_CALLBACK_TIMER_ADD). */
+ * skips non-member timq removal without corrupting active timers or stale links, and due == 0
+ * never resurrects a cancelled timer inside __vsf_kernel_evthandler (VSF_KERNEL_EVT_CALLBACK_TIMER_ADD). */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -21,6 +21,9 @@ static vsf_evt_node_t __evtq_nodes[VSF_CBMC_EVTQ_SIZE];
 static vsf_evtq_t __evtq;
 static vsf_systimer_tick_t __mock_tick = 100u;
 
+static vsf_callback_timer_t __timer_a;
+static vsf_callback_timer_t __timer_b;
+static vsf_callback_timer_t __timer_c;
 static uint8_t __cb_a_count = 0u;
 static uint8_t __cb_b_count = 0u;
 static uint8_t __cb_c_count = 0u;
@@ -105,22 +108,17 @@ static void __vsf_cbmc_dispatch_one(void)
     __vsf_set_cur_evtq(old);
 }
 
-static void __on_timer_a(vsf_callback_timer_t *timer)
+static void __on_cbmc_timer(vsf_callback_timer_t *timer)
 {
-    (void)timer;
-    __cb_a_count++;
-}
-
-static void __on_timer_b(vsf_callback_timer_t *timer)
-{
-    (void)timer;
-    __cb_b_count++;
-}
-
-static void __on_timer_c(vsf_callback_timer_t *timer)
-{
-    (void)timer;
-    __cb_c_count++;
+    if (timer == &__timer_a) {
+        __cb_a_count++;
+    } else if (timer == &__timer_b) {
+        __cb_b_count++;
+    } else if (timer == &__timer_c) {
+        __cb_c_count++;
+    } else {
+        __CPROVER_assert(false, "unexpected timer pointer");
+    }
 }
 
 static void __vsf_cbmc_boot_kernel(void)
@@ -138,38 +136,39 @@ static void __vsf_cbmc_boot_kernel(void)
 
 static void __vsf_cbmc_test_isr_add_remove_race(void)
 {
-    __vsf_cbmc_boot_kernel();
     __cb_a_count = 0u;
     __cb_b_count = 0u;
 
-    vsf_callback_timer_t timer_a = { .on_timer = __on_timer_a };
-    vsf_callback_timer_t timer_b = { .on_timer = __on_timer_b };
+    __timer_a.on_timer = __on_cbmc_timer;
+    __timer_b.on_timer = __on_cbmc_timer;
     vsf_dlist_node_t stale_node = { 0 };
 
-    vsf_callback_timer_init(&timer_a);
-    vsf_callback_timer_init(&timer_b);
-    __CPROVER_assert(vsf_callback_timer_add_due(&timer_a, 180u) == VSF_ERR_NONE, "add active timer_a");
+    vsf_callback_timer_init(&__timer_a);
+    vsf_callback_timer_init(&__timer_b);
+    __CPROVER_assert(vsf_callback_timer_add_due(&__timer_a, 180u) == VSF_ERR_NONE, "add active timer_a");
 
     /* Simulate stale dirty links before vsf_callback_timer_add_due_isr initializes timer_node. */
-    timer_b.timer_node.prev = &stale_node;
-    timer_b.timer_node.next = &stale_node;
+    __timer_b.timer_node.prev = &stale_node;
+    __timer_b.timer_node.next = &stale_node;
 
-    __CPROVER_assert(vsf_callback_timer_add_due_isr(&timer_b, 150u) == VSF_ERR_NONE, "isr add timer_b");
-    __CPROVER_assert(timer_b.due == 150u, "timer_b due armed");
-    __CPROVER_assert(timer_b.timer_node.prev == NULL && timer_b.timer_node.next == NULL,
+    __CPROVER_assert(vsf_callback_timer_add_due_isr(&__timer_b, 150u) == VSF_ERR_NONE, "isr add timer_b");
+    __CPROVER_assert(__timer_b.due == 150u, "timer_b due armed");
+    __CPROVER_assert(__timer_b.timer_node.prev == NULL && __timer_b.timer_node.next == NULL,
                      "add_due_isr resets timer_node links");
 
-    /* Remove before VSF_KERNEL_EVT_CALLBACK_TIMER_ADD executes: must not corrupt timer_a. */
-    __CPROVER_assert(vsf_callback_timer_remove(&timer_b) == VSF_ERR_NONE, "remove pending timer_b");
-    __CPROVER_assert(timer_b.due == 0u, "remove clears timer_b.due");
-    __CPROVER_assert(timer_a.due == 180u, "timer_a due preserved");
-    __CPROVER_assert(timer_a.timer_node.prev == NULL && timer_a.timer_node.next == NULL,
+    /* Remove before VSF_KERNEL_EVT_CALLBACK_TIMER_ADD executes: must not corrupt timer_a or stale_node. */
+    __CPROVER_assert(vsf_callback_timer_remove(&__timer_b) == VSF_ERR_NONE, "remove pending timer_b");
+    __CPROVER_assert(__timer_b.due == 0u, "remove clears timer_b.due");
+    __CPROVER_assert(stale_node.prev == NULL && stale_node.next == NULL,
+                     "remove does not mutate stale_node links");
+    __CPROVER_assert(__timer_a.due == 180u, "timer_a due preserved");
+    __CPROVER_assert(__timer_a.timer_node.prev == NULL && __timer_a.timer_node.next == NULL,
                      "timer_a remains sole valid head in callback_timq");
 
     /* Dispatch queued VSF_KERNEL_EVT_CALLBACK_TIMER_ADD with now >= 0: due == 0 must not resurrect timer_b. */
     __mock_tick = 160u;
     __vsf_cbmc_dispatch_one();
-    __CPROVER_assert(timer_b.due == 0u && __cb_b_count == 0u, "cancelled timer_b not resurrected");
+    __CPROVER_assert(__timer_b.due == 0u && __cb_b_count == 0u, "cancelled timer_b not resurrected");
 
     /* Advance tick to 180: timer_a fires, timer_b never fires. */
     __mock_tick = 180u;
@@ -184,24 +183,43 @@ static void __vsf_cbmc_test_isr_add_deliver_and_remove_idle(void)
 {
     __cb_c_count = 0u;
 
-    vsf_callback_timer_t timer_c = { .on_timer = __on_timer_c };
-    vsf_callback_timer_init(&timer_c);
-    __CPROVER_assert(vsf_callback_timer_remove(&timer_c) == VSF_ERR_NONE, "remove idle timer is safe");
+    __timer_c.on_timer = __on_cbmc_timer;
+    vsf_callback_timer_init(&__timer_c);
+    __CPROVER_assert(vsf_callback_timer_remove(&__timer_c) == VSF_ERR_NONE, "remove idle timer is safe");
 
-    __CPROVER_assert(vsf_callback_timer_add_due_isr(&timer_c, 200u) == VSF_ERR_NONE, "isr add timer_c");
+    __CPROVER_assert(vsf_callback_timer_add_due_isr(&__timer_c, 200u) == VSF_ERR_NONE, "isr add timer_c");
     __vsf_cbmc_dispatch_one();
-    __CPROVER_assert(timer_c.due == 200u, "VSF_KERNEL_EVT_CALLBACK_TIMER_ADD arms timer_c");
+    __CPROVER_assert(__timer_c.due == 200u, "VSF_KERNEL_EVT_CALLBACK_TIMER_ADD arms timer_c");
 
     __mock_tick = 200u;
     vsf_systimer_on_tick();
     __vsf_cbmc_dispatch_one();
     __vsf_cbmc_dispatch_one();
-    __CPROVER_assert(__cb_c_count == 1u && timer_c.due == 0u, "timer_c fires and clears due");
+    __CPROVER_assert(__cb_c_count == 1u && __timer_c.due == 0u, "timer_c fires and clears due");
+}
+
+static uint8_t __nondet_u8(void)
+{
+    uint8_t v;
+    __CPROVER_havoc_object(&v);
+    return v;
 }
 
 int main(void)
 {
-    __vsf_cbmc_test_isr_add_remove_race();
-    __vsf_cbmc_test_isr_add_deliver_and_remove_idle();
+    __vsf_cbmc_boot_kernel();
+
+    uint8_t scenario = __nondet_u8();
+    __CPROVER_assume(scenario < 2u);
+    if (scenario == 0u) {
+        __vsf_cbmc_test_isr_add_remove_race();
+    } else {
+        __vsf_cbmc_test_isr_add_deliver_and_remove_idle();
+    }
+
+#ifdef VSF_CBMC_COVER
+    __CPROVER_cover(scenario == 0u);
+    __CPROVER_cover(scenario == 1u);
+#endif
     return 0;
 }
