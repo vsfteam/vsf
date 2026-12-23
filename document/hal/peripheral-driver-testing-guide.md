@@ -88,6 +88,44 @@ flowchart TB
 3. **不抓什么 Bug**
    - 真实外设寄存器写入后的硬件物理反应（除非对寄存器行为建立完整抽象模型）；如果前置 `requires` 写得过强、假定了调用方不满足的条件，实际运行仍会在边界外出错。
 
+#### 写好一个外设驱动后，L2 具体怎么做？（分两种情况）
+
+完成驱动编码后，先按**是否直接读写物理芯片 MMIO 寄存器**分流，再按对应路径落地 L2 形式化验证：
+
+- **情况 A：通用 HAL 驱动 / 适配层（无硬件 MMIO 地址，如 `fifo2req_spi`、`mrequest_i2c`、`usart_stream`）**
+  按 3 步接线即可：
+  1. **编写 CBMC 壳子（`test/spec/cbmc/hal/<periph>/<name>_cbmc.c`）**：参考 `vsf_hal_usart_fifo2req_cbmc.c`，通过 `-DVSF_<PERIPH>_CFG_PREFIX=mock` 把底层 HAL 接口 stub 成内存结构体 + `__CPROVER_nondet_*`（模拟任意返回码、FIFO 吞吐量与中断触发），直链真实上层适配 `.c`（如 `fifo2req_spi.c`、`mrequest_i2c.c`、`usart_stream.c`），用 `__CPROVER_assert` 断言状态机迁移、回调转发、计数累加与取消回滚。
+  2. **登记 `test/spec/cbmc/manifest.json`**：在 `"harnesses"` 数组新增一条配置（指定 `"group": "hal"`、`"sources"`、`"flags"`、`"unwind"`、`"cfg": "hal"` 及必要的 `"lower_plooc": true`）。
+  3. **运行 `run_all.py` 并做撤回修复负例自测**：执行 `python3 test/spec/cbmc/run_all.py --group hal --case <name>` 确认 `PASS`；随后**故意撤回 1 条核心保护或修复逻辑**（如删去取消后清 `tx_active` 或错算偏移），重跑同一条命令，确认必须报错 `FAIL`（`VERIFICATION FAILED`），再恢复代码，杜绝“空真通过”。
+
+- **情况 B：具体芯片寄存器 LV0 驱动（如 `AT32F402_405/common/flash/flash.c`、`RP2040/rtc/rtc.c`）**
+  1. **划清物理与逻辑边界**：真实硬件时序、时钟门控、总线信号完整性与物理中断触发交给 **L3（真板 ITF 重放）** 和 **L4（实板 HIL）**；**地址偏移、页/扇区对齐、越界保护、分频系数、数值换算与驱动内部状态机**不要等到上板再查，直接在宿主 L2 用 **`static <reg_type> fake_reg = {0};`** 替换物理 MMIO 基址指针，就能直接跑 **CBMC** 或 **Frama-C WP/Eva**！
+  2. **最小 `fake_reg` CBMC 壳子模板（≤ 25 行，直接对应 `AT32F402_405` Flash 驱动）**：
+     ```c
+     #include "hal/vsf_hal.h"
+     extern uint32_t __CPROVER_nondet_u32(void);
+     static flash_type fake_reg = {0}; /* 用内存结构体替换物理 MMIO 基址 */
+
+     int main(void) {
+         vsf_hw_flash_t flash = { .reg = &fake_reg, .addr = 0x08000000u, .size = 256u * 1024u };
+         uint32_t off = __CPROVER_nondet_u32(), sz = __CPROVER_nondet_u32();
+         __CPROVER_assume((off & 0x7FFu) == 0u && (sz & 0x7FFu) == 0u);
+         __CPROVER_assume(off <= flash.size && sz <= flash.size - off);
+
+         fake_reg.sts_bit.obf = __CPROVER_nondet_u32() & 1u;
+         vsf_err_t err = vsf_hw_flash_erase_multi_sector(&flash, off, sz);
+         if (fake_reg.sts_bit.obf) {
+             __CPROVER_assert(err == VSF_ERR_BUSY, "busy reg must return VSF_ERR_BUSY");
+         } else {
+             __CPROVER_assert(err == VSF_ERR_NONE, "idle erase succeeds");
+             __CPROVER_assert(fake_reg.addr == flash.addr + off, "reg->addr matches offset");
+         }
+         /* 负例校验：若撤回驱动中 obf 判忙或偏移相加逻辑，CBMC 必须报 VERIFICATION FAILED */
+         return 0;
+     }
+     ```
+  3. **撤回修复负例校验**：登记到 `test/spec/cbmc/manifest.json`（或配合 `test/spec/acsl/manifest.json` 的 `mutants`）跑通后，临时撤回驱动中的一条关键校验（例如注释掉 `if (reg->sts_bit.obf) return VSF_ERR_BUSY;` 或改错 `reg->addr` 偏移），确认 CBMC 立即击杀该变异（`VERIFICATION FAILED`）后再还原代码。
+
 ---
 
 ### L3：Quint 规约 + ITF 轨迹重放（重点全解）
