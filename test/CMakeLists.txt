@@ -20,7 +20,11 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/vsf_test_helpers.cmake")
 add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
+<<<<<<< HEAD
 add_subdirectory(unit/component/usb/device)
+=======
+add_subdirectory(unit/component/usb/host/setcfg)
+>>>>>>> d27d4bdb9 ([test/usb/host/setcfg] add vsf_test unit suite for set_cfg rollback and config parsing)
 add_subdirectory(unit/hal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
@@ -133,9 +137,11 @@ set(VSF_COV_SOURCES_audio
 set(VSF_COV_OBJECTS_usb
     \"$<TARGET_FILE:test_usbd_hid_qa_unit>\"
     \"$<TARGET_FILE:test_usbd_dfu_unit>\"
+    \"$<TARGET_FILE:test_usbh_setcfg>\"
 )
 set(VSF_COV_SOURCES_usb
     \"source/component/usb/device/\"
+    \"source/component/usb/host/\"
 )
 "
     )
@@ -149,6 +155,7 @@ set(VSF_COV_SOURCES_usb
         test_mem_stream_unit
         test_pool
         test_trace_assert
+        test_usbh_setcfg
         test_vsf_test
         test_usbd_hid_qa_unit
         test_usbd_dfu_unit
