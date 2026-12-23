@@ -11,11 +11,16 @@ set output diag
 # -----------------------------------------------------------------------------
 # 规则 1: empty-conditional
 # 意图: 禁止 `if (cond);` 这种空语句条件分支（常见误加分号导致逻辑失效）
+#       排除 assert/__assert* 宏展开（如 glibc <assert.h> 中的 if (e); else __assert_fail(...)）
 # -----------------------------------------------------------------------------
 # rule-msg: empty-conditional: 禁止空条件分支 `if (cond);`（请检查是否误加分号）
 m ifStmt(
     isExpansionInMainFile(),
-    hasThen(nullStmt())
+    hasThen(nullStmt()),
+    unless(hasElse(anyOf(
+      callExpr(callee(functionDecl(matchesName("(__assert|_wassert)")))),
+      hasDescendant(callExpr(callee(functionDecl(matchesName("(__assert|_wassert)")))))
+    )))
   ).bind("empty-conditional")
 
 # -----------------------------------------------------------------------------

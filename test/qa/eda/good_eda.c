@@ -1,4 +1,6 @@
 /* Compliant VSF EDA & native vsf_thread self-test (must produce 0 findings). */
+#include <assert.h>
+#include <stddef.h>
 #include "selftest_stubs.h"
 
 static uint32_t g_count = 0;
@@ -7,6 +9,7 @@ static vsf_eda_t g_static_eda;
 
 void good_app_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
+    assert(eda != NULL);
     (void)eda;
     if (evt == 1) {
         g_count++;
