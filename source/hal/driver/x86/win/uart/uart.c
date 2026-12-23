@@ -70,7 +70,7 @@ typedef struct vsf_hostos_usart_t {
     HANDLE                              handle;
     uint8_t                             port_idx;
     bool                                irq_started;
-    bool                                is_to_exit;
+    volatile bool                       is_to_exit;
     vsf_usart_irq_mask_t                enable_flag;
     vsf_arch_prio_t                     prio;
     uint32_t                            irq_mask;
@@ -84,7 +84,7 @@ typedef struct vsf_hostos_usart_t {
         vsf_arch_irq_request_t          irq_request;
         vsf_mem_stream_t                stream;
         uint8_t                         buffer[VSF_HOSTOS_USART_CFG_FIFO_SIZE];
-        bool                            exited;
+        volatile bool                   exited;
     } rx;
     struct {
         vsf_arch_irq_thread_t           irq_thread;
@@ -94,7 +94,7 @@ typedef struct vsf_hostos_usart_t {
         uint8_t                         buffer[VSF_HOSTOS_USART_CFG_FIFO_SIZE];
         bool                            is_pending;
         bool                            need_tx_irq;
-        bool                            exited;
+        volatile bool                   exited;
     } tx;
 } vsf_hostos_usart_t;
 
@@ -382,6 +382,9 @@ vsf_usart_t *vsf_hostos_usart_locate_device(const vsf_hostos_usart_usb_id_t *usb
 static void __vsf_hostos_usart_evthandler(vsf_stream_t *stream, void *param, vsf_stream_evt_t evt)
 {
     vsf_hostos_usart_t *hostos_usart = param;
+    if (!hostos_usart->irq_started || hostos_usart->is_to_exit) {
+        return;
+    }
     if (VSF_STREAM_ON_IN == evt) {
         __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
     } else if (VSF_STREAM_ON_OUT == evt) {
@@ -403,12 +406,19 @@ static void __vsf_hostos_usart_rx_thread(void *arg)
     uint8_t *buffer;
 
     __vsf_arch_irq_set_background(irq_thread);
+    if (NULL == overlapped.hEvent) {
+        goto fail_and_exit;
+    }
     while (!hostos_usart->is_to_exit) {
         __vsf_arch_irq_start(irq_thread);
+        if (hostos_usart->is_to_exit) {
+            __vsf_arch_irq_end(irq_thread, false);
+            break;
+        }
         size = vsf_stream_get_wbuf(&hostos_usart->rx.stream.use_as__vsf_stream_t, &buffer);
         __vsf_arch_irq_end(irq_thread, false);
         if (0 == size) {
-            __vsf_arch_irq_request_send(&hostos_usart->rx.irq_request);
+            __vsf_arch_irq_request_pend(&hostos_usart->rx.irq_request);
             continue;
         }
 
@@ -419,6 +429,9 @@ static void __vsf_hostos_usart_rx_thread(void *arg)
         overlapped.OffsetHigh = 0;
 
     check_comm_stat:
+        if (hostos_usart->is_to_exit) {
+            goto exit_rx;
+        }
         if (!ClearCommError(hostos_usart->handle, NULL, &comstat)) {
             goto fail_and_exit;
         }
@@ -476,21 +489,27 @@ static void __vsf_hostos_usart_rx_thread(void *arg)
         }
 
         __vsf_arch_irq_start(irq_thread);
-        vsf_stream_write(&hostos_usart->rx.stream.use_as__vsf_stream_t, NULL, actual_size);
-        if ((hostos_usart->irq.isrhandler != NULL) && (hostos_usart->irq_mask & VSF_USART_IRQ_MASK_RX)) {
-            hostos_usart->irq.isrhandler(hostos_usart->irq.param, (vsf_usart_t *)hostos_usart, VSF_USART_IRQ_MASK_RX);
+        if (!hostos_usart->is_to_exit) {
+            vsf_stream_write(&hostos_usart->rx.stream.use_as__vsf_stream_t, NULL, actual_size);
+            if ((hostos_usart->irq.isrhandler != NULL) && (hostos_usart->irq_mask & VSF_USART_IRQ_MASK_RX)) {
+                hostos_usart->irq.isrhandler(hostos_usart->irq.param, (vsf_usart_t *)hostos_usart, VSF_USART_IRQ_MASK_RX);
+            }
         }
         __vsf_arch_irq_end(irq_thread, false);
     }
 
+    goto exit_rx;
+
 fail_and_exit:
-    vsf_trace_error("hostos_usart: failed while receiving data\n");
-    vsf_hostos_usart_scan_devices(NULL, VSF_HOSTOS_USART_COUNT);
+    if (!hostos_usart->is_to_exit) {
+        __vsf_arch_trace(0, "hostos_usart: failed while receiving data (err=%lu)\n", (unsigned long)GetLastError());
+    }
 exit_rx:
-    CloseHandle(overlapped.hEvent);
+    if (overlapped.hEvent != NULL) {
+        CloseHandle(overlapped.hEvent);
+    }
     __vsf_arch_irq_fini(irq_thread);
     hostos_usart->rx.exited = true;
-    hostos_usart->is_to_exit = true;
 }
 
 static void __vsf_hostos_usart_tx_thread(void *arg)
@@ -506,6 +525,9 @@ static void __vsf_hostos_usart_tx_thread(void *arg)
     uint8_t *buffer;
 
     __vsf_arch_irq_set_background(irq_thread);
+    if (NULL == overlapped.hEvent) {
+        goto fail_and_exit;
+    }
     while (1) {
         __vsf_arch_irq_request_pend(&hostos_usart->tx.irq_request);
         if (hostos_usart->is_to_exit) {
@@ -518,6 +540,10 @@ static void __vsf_hostos_usart_tx_thread(void *arg)
 
     get_rbuf:
         __vsf_arch_irq_start(irq_thread);
+        if (hostos_usart->is_to_exit) {
+            __vsf_arch_irq_end(irq_thread, false);
+            goto exit_tx;
+        }
         size = vsf_stream_get_rbuf(&hostos_usart->tx.stream.use_as__vsf_stream_t, &buffer);
         __vsf_arch_irq_end(irq_thread, false);
 
@@ -549,22 +575,29 @@ static void __vsf_hostos_usart_tx_thread(void *arg)
             }
 
             __vsf_arch_irq_start(irq_thread);
-            vsf_stream_read(&hostos_usart->tx.stream.use_as__vsf_stream_t, NULL, actual_size);
+            if (!hostos_usart->is_to_exit) {
+                vsf_stream_read(&hostos_usart->tx.stream.use_as__vsf_stream_t, NULL, actual_size);
+            }
             __vsf_arch_irq_end(irq_thread, false);
+            if (hostos_usart->is_to_exit) {
+                goto exit_tx;
+            }
 
             goto get_rbuf;
         } else {
-            if (hostos_usart->irq_mask & VSF_USART_IRQ_MASK_TX) {
         run_tx_irq:
-                hostos_usart->tx.is_pending = false;
-                __vsf_arch_irq_start(irq_thread);
-                if (hostos_usart->irq.isrhandler != NULL) {
-                    hostos_usart->irq.isrhandler(hostos_usart->irq.param, (vsf_usart_t *)hostos_usart, VSF_USART_IRQ_MASK_TX);
+            __vsf_arch_irq_start(irq_thread);
+            if (!hostos_usart->is_to_exit) {
+                if (hostos_usart->irq_mask & VSF_USART_IRQ_MASK_TX) {
+                    hostos_usart->tx.is_pending = false;
+                    if (hostos_usart->irq.isrhandler != NULL) {
+                        hostos_usart->irq.isrhandler(hostos_usart->irq.param, (vsf_usart_t *)hostos_usart, VSF_USART_IRQ_MASK_TX);
+                    }
+                } else {
+                    hostos_usart->tx.is_pending = true;
                 }
-                __vsf_arch_irq_end(irq_thread, false);
-            } else {
-                hostos_usart->tx.is_pending = true;
             }
+            __vsf_arch_irq_end(irq_thread, false);
 
             if (hostos_usart->tx.irq_request_notifier != NULL) {
                 __vsf_arch_irq_request_send(hostos_usart->tx.irq_request_notifier);
@@ -573,12 +606,71 @@ static void __vsf_hostos_usart_tx_thread(void *arg)
     }
 
 fail_and_exit:
-    vsf_trace_error("hostos_usart: failed while sending data\n");
-    vsf_hostos_usart_scan_devices(NULL, VSF_HOSTOS_USART_COUNT);
+    if (!hostos_usart->is_to_exit) {
+        __vsf_arch_trace(0, "hostos_usart: failed while sending data (err=%lu)\n", (unsigned long)GetLastError());
+    }
 exit_tx:
+    if (overlapped.hEvent != NULL) {
+        CloseHandle(overlapped.hEvent);
+    }
     __vsf_arch_irq_fini(irq_thread);
     hostos_usart->tx.exited = true;
-    hostos_usart->is_to_exit = true;
+}
+
+static bool __vsf_hostos_usart_fill_dcb(DCB *dcb, const vsf_usart_cfg_t *cfg)
+{
+    dcb->fAbortOnError = FALSE;
+    dcb->fBinary = TRUE;
+    dcb->fOutxCtsFlow = FALSE;
+    dcb->fOutxDsrFlow = FALSE;
+    dcb->fDsrSensitivity = FALSE;
+    dcb->fOutX = FALSE;
+    dcb->fInX = FALSE;
+    dcb->fErrorChar = FALSE;
+    dcb->fNull = FALSE;
+    dcb->fDtrControl = DTR_CONTROL_DISABLE;
+    dcb->fRtsControl = RTS_CONTROL_DISABLE;
+    dcb->BaudRate = cfg->baudrate;
+
+    switch (cfg->mode & VSF_USART_BIT_LENGTH_MASK) {
+    case VSF_USART_8_BIT_LENGTH:    dcb->ByteSize = 8;               break;
+    case VSF_USART_9_BIT_LENGTH:    dcb->ByteSize = 9;               break;
+    default:
+        VSF_HAL_ASSERT(0);
+        return false;
+    }
+    switch (cfg->mode & VSF_USART_PARITY_MASK) {
+    case VSF_USART_NO_PARITY:
+        dcb->Parity = NOPARITY;
+        dcb->fParity = FALSE;
+        break;
+    case VSF_USART_EVEN_PARITY:
+        dcb->Parity = EVENPARITY;
+        dcb->fParity = TRUE;
+        break;
+    case VSF_USART_ODD_PARITY:
+        dcb->Parity = ODDPARITY;
+        dcb->fParity = TRUE;
+        break;
+    default:
+        VSF_HAL_ASSERT(false);
+        return false;
+    }
+    switch (cfg->mode & VSF_USART_STOPBIT_MASK) {
+    case VSF_USART_1_STOPBIT:       dcb->StopBits = ONESTOPBIT;      break;
+    case VSF_USART_1_5_STOPBIT:     dcb->StopBits = ONE5STOPBITS;    break;
+    case VSF_USART_2_STOPBIT:       dcb->StopBits = TWOSTOPBITS;     break;
+    default:
+        VSF_HAL_ASSERT(false);
+        return false;
+    }
+    if (cfg->mode & VSF_USART_RTS_HWCONTROL) {
+        dcb->fRtsControl = RTS_CONTROL_HANDSHAKE;
+    }
+    if (cfg->mode & VSF_USART_CTS_HWCONTROL) {
+        dcb->fOutxCtsFlow = TRUE;
+    }
+    return true;
 }
 
 vsf_err_t vsf_hostos_usart_init(vsf_hostos_usart_t *hostos_usart, vsf_usart_cfg_t *cfg)
@@ -608,42 +700,21 @@ vsf_err_t vsf_hostos_usart_init(vsf_hostos_usart_t *hostos_usart, vsf_usart_cfg_
     hostos_usart->irq.isrhandler = cfg->isr.handler_fn;
     hostos_usart->irq_mask = 0;
 
-    DCB dcb;
+    DCB dcb = { .DCBlength = sizeof(DCB) };
     if (!GetCommState(hostos_usart->handle, &dcb)) {
         goto close_and_fail;
     }
-    dcb.fAbortOnError = FALSE;
-    dcb.fBinary = TRUE;
-    dcb.BaudRate = cfg->baudrate;
-
-    switch (cfg->mode & VSF_USART_BIT_LENGTH_MASK) {
-    case VSF_USART_8_BIT_LENGTH:    dcb.ByteSize = 8;               break;
-    case VSF_USART_9_BIT_LENGTH:    dcb.ByteSize = 9;               break;
-    default:
-        VSF_HAL_ASSERT(0);
-        goto close_and_fail;
-    }
-    dcb.fParity = TRUE;
-    switch (cfg->mode & VSF_USART_PARITY_MASK) {
-    case VSF_USART_NO_PARITY:       dcb.Parity = NOPARITY;          break;
-    case VSF_USART_EVEN_PARITY:     dcb.Parity = EVENPARITY;        break;
-    case VSF_USART_ODD_PARITY:      dcb.Parity = ODDPARITY;         break;
-    default:
-        VSF_HAL_ASSERT(false);
-        goto close_and_fail;
-    }
-    switch (cfg->mode & VSF_USART_STOPBIT_MASK) {
-    case VSF_USART_1_STOPBIT:       dcb.StopBits = ONESTOPBIT;      break;
-    case VSF_USART_1_5_STOPBIT:     dcb.StopBits = ONE5STOPBITS;    break;
-    case VSF_USART_2_STOPBIT:       dcb.StopBits = TWOSTOPBITS;     break;
-    default:
-        VSF_HAL_ASSERT(false);
+    if (!__vsf_hostos_usart_fill_dcb(&dcb, cfg)) {
         goto close_and_fail;
     }
     if (!SetCommState(hostos_usart->handle, &dcb)) {
         goto close_and_fail;
     }
 
+    COMMTIMEOUTS timeouts = {
+        .ReadIntervalTimeout = MAXDWORD,
+    };
+    SetCommTimeouts(hostos_usart->handle, &timeouts);
     PurgeComm(hostos_usart->handle, PURGE_TXCLEAR | PURGE_RXCLEAR);
     ClearCommError(hostos_usart->handle, NULL, NULL);
     SetCommMask(hostos_usart->handle, EV_RXCHAR);
@@ -658,10 +729,11 @@ close_and_fail:
 void vsf_hostos_usart_fini(vsf_hostos_usart_t *hostos_usart)
 {
     VSF_HAL_ASSERT(hostos_usart != NULL);
-    VSF_HAL_ASSERT(hostos_usart->handle != INVALID_HANDLE_VALUE);
 
-    CloseHandle(hostos_usart->handle);
-    hostos_usart->handle = INVALID_HANDLE_VALUE;
+    if (hostos_usart->handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(hostos_usart->handle);
+        hostos_usart->handle = INVALID_HANDLE_VALUE;
+    }
 }
 
 vsf_usart_capability_t vsf_hostos_usart_capability(vsf_hostos_usart_t *hostos_usart)
@@ -700,10 +772,13 @@ fsm_rt_t vsf_hostos_usart_enable(vsf_hostos_usart_t *hostos_usart)
         hostos_usart->tx.stream.rx.param = hostos_usart;
         vsf_stream_init(&hostos_usart->rx.stream.use_as__vsf_stream_t);
         vsf_stream_init(&hostos_usart->tx.stream.use_as__vsf_stream_t);
+        vsf_stream_connect_tx(&hostos_usart->rx.stream.use_as__vsf_stream_t);
         vsf_stream_connect_rx(&hostos_usart->tx.stream.use_as__vsf_stream_t);
 
         hostos_usart->irq_started = true;
         hostos_usart->is_to_exit = false;
+        hostos_usart->tx.is_pending = false;
+        hostos_usart->tx.need_tx_irq = false;
         hostos_usart->tx.exited = false;
         hostos_usart->rx.exited = false;
         __vsf_arch_irq_request_init(&hostos_usart->rx.irq_request);
@@ -724,18 +799,31 @@ fsm_rt_t vsf_hostos_usart_disable(vsf_hostos_usart_t *hostos_usart)
         return fsm_rt_err;
     }
 
-    hostos_usart->irq_started = false;
     hostos_usart->is_to_exit = true;
+    hostos_usart->irq_mask = 0;
+    if (hostos_usart->handle != INVALID_HANDLE_VALUE) {
+        CancelIoEx(hostos_usart->handle, NULL);
+    }
+    if (!hostos_usart->tx.exited) {
+        __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
+    }
+    if (!hostos_usart->rx.exited) {
+        __vsf_arch_irq_request_send(&hostos_usart->rx.irq_request);
+    }
+    if (!hostos_usart->tx.exited || !hostos_usart->rx.exited) {
+        SwitchToThread();
+        return fsm_rt_on_going;
+    }
 
-    __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
-    while (!hostos_usart->tx.exited);
-    while (!hostos_usart->rx.exited);
-
-    __vsf_arch_irq_request_fini(&hostos_usart->tx.irq_request);
-    __vsf_arch_irq_request_fini(&hostos_usart->rx.irq_request);
+    hostos_usart->irq_started = false;
+    hostos_usart->tx.is_pending = false;
+    hostos_usart->tx.need_tx_irq = false;
 
     vsf_stream_fini(&hostos_usart->tx.stream.use_as__vsf_stream_t);
     vsf_stream_fini(&hostos_usart->rx.stream.use_as__vsf_stream_t);
+
+    __vsf_arch_irq_request_fini(&hostos_usart->tx.irq_request);
+    __vsf_arch_irq_request_fini(&hostos_usart->rx.irq_request);
 
     return fsm_rt_cpl;
 }
@@ -749,7 +837,11 @@ void vsf_hostos_usart_irq_enable(vsf_hostos_usart_t *hostos_usart, vsf_usart_irq
         return;
     }
 
-    if (hostos_usart->tx.is_pending && (irq_mask & VSF_USART_IRQ_MASK_TX) && !(hostos_usart->irq_mask & VSF_USART_IRQ_MASK_TX)) {
+    if (    hostos_usart->irq_started
+        &&  !hostos_usart->is_to_exit
+        &&  hostos_usart->tx.is_pending
+        &&  (irq_mask & VSF_USART_IRQ_MASK_TX)
+        &&  !(hostos_usart->irq_mask & VSF_USART_IRQ_MASK_TX)) {
         hostos_usart->tx.need_tx_irq = true;
         __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
     }
@@ -769,7 +861,9 @@ void vsf_hostos_usart_irq_disable(vsf_hostos_usart_t *hostos_usart, vsf_usart_ir
     if (hostos_usart->tx.is_pending && (irq_mask & VSF_USART_IRQ_MASK_TX)) {
         hostos_usart->tx.need_tx_irq = false;
         hostos_usart->tx.is_pending = false;
-        __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
+        if (hostos_usart->irq_started && !hostos_usart->is_to_exit) {
+            __vsf_arch_irq_request_send(&hostos_usart->tx.irq_request);
+        }
     }
 
     hostos_usart->irq_mask &= ~irq_mask;
