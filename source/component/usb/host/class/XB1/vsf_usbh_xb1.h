@@ -68,8 +68,9 @@ vsf_class(vk_usbh_xb1_t) {
 #endif
 
     private_member(
-        uint8_t out_idle    : 1;
-        uint8_t home_got    : 1;
+        uint8_t out_idle        : 1;
+        uint8_t home_got        : 1;
+        uint8_t is_disconnected : 1;
         uint8_t home_seq;
         uint8_t shake_id;
         vsf_usb_xb1_gamepad_out_report_t gamepad_out_buf;
