@@ -275,3 +275,258 @@ module fifo2req_spi_conc_current {
 module fifo2req_spi_conc_fixed {
   import fifo2req_spi_conc_core(MODE = "fixed").*
 }
+
+// Unified priority-lattice concurrency module:
+// Replaces ad-hoc canLowRun/canHighRun booleans with canPreempt(p, curPrio, maskPrio),
+// explicitly distinguishing PROTECT_MODE = "sched" (fails under HW ISR!) vs "int" (passes!).
+module fifo2req_spi_conc_prio_core {
+  import vsf_prio_lattice.* from "../../common/vsf_prio_lattice"
+
+  const PROTECT_MODE: str
+
+  var curPrio: int
+  var maskPrio: int
+  var lowPc: str
+  var highPc: str
+  var isrPc: str
+  var lowSavedMask: int
+  var isrSavedPrio: int
+  var isrSavedMask: int
+
+  var txFifo: int
+  var rxFifo: int
+  var hwIrqRx: bool
+  var hwIrqTx: bool
+  var userIrqCpl: bool
+  var userIrqTxCpl: bool
+  var inCnt: int
+  var inOff: int
+  var outCnt: int
+  var outOff: int
+  var reqLogicalActive: bool
+
+  var resurrectedAfterCancel: bool
+  var dupTxCpl: bool
+  var tornState: bool
+  var witIsrPreemptSched: bool
+
+  pure def enterProtect(m: int): int =
+    if (PROTECT_MODE == "int") raiseIntMask(m)
+    else raiseSchedMask(m)
+
+  def canEnter(p: int, pc: str): bool =
+    pc == "idle" and canPreempt(p, curPrio, maskPrio)
+
+  def canCont(p: int, pc: str): bool =
+    pc != "idle" and curPrio == p
+
+  action init = all {
+    curPrio' = PRIO_IDLE, maskPrio' = PRIO_IDLE,
+    lowPc' = "idle", highPc' = "idle", isrPc' = "idle",
+    lowSavedMask' = PRIO_IDLE, isrSavedPrio' = PRIO_IDLE, isrSavedMask' = PRIO_IDLE,
+    txFifo' = 0, rxFifo' = 0, hwIrqRx' = false, hwIrqTx' = false,
+    userIrqCpl' = true, userIrqTxCpl' = true,
+    inCnt' = 0, inOff' = 0, outCnt' = 0, outOff' = 0, reqLogicalActive' = false,
+    resurrectedAfterCancel' = false, dupTxCpl' = false, tornState' = false,
+    witIsrPreemptSched' = false,
+  }
+
+  // EDA_LOW request_transfer phase 1: enter protect, init counts & arm HW IRQs
+  action lowReqP1Init = {
+    nondet cnt = oneOf(Set(1, 2))
+    all {
+      canEnter(PRIO_EDA_LOW, lowPc), not(reqLogicalActive),
+      curPrio' = PRIO_EDA_LOW,
+      maskPrio' = enterProtect(maskPrio),
+      lowSavedMask' = maskPrio,
+      lowPc' = "p2_sync_tx",
+      highPc' = highPc, isrPc' = isrPc,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      hwIrqRx' = true, hwIrqTx' = true,
+      userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+      inCnt' = cnt, inOff' = 0, outCnt' = cnt, outOff' = 0, reqLogicalActive' = true,
+      resurrectedAfterCancel' = resurrectedAfterCancel, dupTxCpl' = dupTxCpl, tornState' = tornState,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // EDA_LOW request_transfer phase 2: synchronous TX fill & exit protect
+  action lowReqP2SyncTx = {
+    val free = 2 - txFifo
+    val rem = if (outCnt > outOff) outCnt - outOff else 0
+    val pushed = if (free <= rem) free else rem
+    val newOff = outOff + pushed
+    val txDone = (newOff >= outCnt)
+    val raced = not(reqLogicalActive) or not(hwIrqTx) or outOff > 0
+    all {
+      canCont(PRIO_EDA_LOW, lowPc), lowPc == "p2_sync_tx",
+      curPrio' = PRIO_IDLE,
+      maskPrio' = lowSavedMask,
+      lowPc' = "idle",
+      lowSavedMask' = lowSavedMask,
+      highPc' = highPc, isrPc' = isrPc,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      txFifo' = txFifo + pushed, rxFifo' = rxFifo,
+      hwIrqRx' = hwIrqRx,
+      hwIrqTx' = if (txDone) false else hwIrqTx,
+      userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+      inCnt' = inCnt, inOff' = inOff,
+      outCnt' = outCnt, outOff' = newOff,
+      reqLogicalActive' = reqLogicalActive,
+      resurrectedAfterCancel' = resurrectedAfterCancel,
+      dupTxCpl' = (dupTxCpl or (raced and txDone and userIrqTxCpl)),
+      tornState' = (tornState or raced),
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // EDA_HIGH (PRIO_EDA_HIGH == PRIO_SCHED_MAX) cancel_transfer: blocked by both PROTECT_SCHED & PROTECT_INT
+  action highCancel = all {
+    canEnter(PRIO_EDA_HIGH, highPc), reqLogicalActive,
+    curPrio' = curPrio, maskPrio' = maskPrio,
+    lowPc' = lowPc, highPc' = "idle", isrPc' = isrPc,
+    lowSavedMask' = lowSavedMask, isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+    txFifo' = 0, rxFifo' = 0,
+    hwIrqRx' = false, hwIrqTx' = false,
+    userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+    inCnt' = 0, inOff' = 0, outCnt' = 0, outOff' = 0,
+    reqLogicalActive' = false,
+    resurrectedAfterCancel' = resurrectedAfterCancel, dupTxCpl' = dupTxCpl, tornState' = tornState,
+    witIsrPreemptSched' = witIsrPreemptSched,
+  }
+
+  // EDA_HIGH irq_enable/disable
+  action highToggleIrq = all {
+    canEnter(PRIO_EDA_HIGH, highPc),
+    curPrio' = curPrio, maskPrio' = maskPrio,
+    lowPc' = lowPc, highPc' = "idle", isrPc' = isrPc,
+    lowSavedMask' = lowSavedMask, isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+    txFifo' = txFifo, rxFifo' = rxFifo, hwIrqRx' = hwIrqRx, hwIrqTx' = hwIrqTx,
+    userIrqCpl' = not(userIrqCpl), userIrqTxCpl' = userIrqTxCpl,
+    inCnt' = inCnt, inOff' = inOff, outCnt' = outCnt, outOff' = outOff,
+    reqLogicalActive' = reqLogicalActive,
+    resurrectedAfterCancel' = resurrectedAfterCancel, dupTxCpl' = dupTxCpl, tornState' = tornState,
+    witIsrPreemptSched' = witIsrPreemptSched,
+  }
+
+  action actHwShift = all {
+    isrPc == "idle", txFifo > 0, rxFifo < 2,
+    curPrio' = curPrio, maskPrio' = maskPrio,
+    lowPc' = lowPc, highPc' = highPc, isrPc' = isrPc,
+    lowSavedMask' = lowSavedMask, isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+    txFifo' = txFifo - 1, rxFifo' = rxFifo + 1,
+    hwIrqRx' = hwIrqRx, hwIrqTx' = hwIrqTx,
+    userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+    inCnt' = inCnt, inOff' = inOff, outCnt' = outCnt, outOff' = outOff,
+    reqLogicalActive' = reqLogicalActive,
+    resurrectedAfterCancel' = resurrectedAfterCancel, dupTxCpl' = dupTxCpl, tornState' = tornState,
+    witIsrPreemptSched' = witIsrPreemptSched,
+  }
+
+  // HW TX ISR (PRIO_HW_ISR = 3 > PRIO_SCHED_MAX = 2):
+  // canPreempt(PRIO_HW_ISR, curPrio, maskPrio) is TRUE under PROTECT_SCHED, FALSE under PROTECT_INT!
+  action isrTx = {
+    val free = 2 - txFifo
+    val rem = if (outCnt > outOff) outCnt - outOff else 0
+    val pushed = if (free <= rem) free else rem
+    val newOff = outOff + pushed
+    val done = (newOff >= outCnt)
+    val isDup = done and (outCnt == 0)
+    all {
+      canEnter(PRIO_HW_ISR, isrPc), hwIrqTx, txFifo < 2,
+      curPrio' = curPrio, maskPrio' = maskPrio,
+      lowPc' = lowPc, highPc' = highPc, isrPc' = "idle",
+      lowSavedMask' = lowSavedMask, isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      txFifo' = txFifo + pushed, rxFifo' = rxFifo,
+      hwIrqRx' = hwIrqRx, hwIrqTx' = if (done) false else hwIrqTx,
+      userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+      inCnt' = inCnt, inOff' = inOff,
+      outCnt' = outCnt, outOff' = newOff,
+      reqLogicalActive' = reqLogicalActive,
+      resurrectedAfterCancel' = (resurrectedAfterCancel or not(reqLogicalActive)),
+      dupTxCpl' = (dupTxCpl or (isDup and userIrqTxCpl)),
+      tornState' = (tornState or (lowPc != "idle")),
+      witIsrPreemptSched' = (witIsrPreemptSched or (lowPc != "idle")),
+    }
+  }
+
+  // HW RX ISR (PRIO_HW_ISR = 3)
+  action isrRxP1 = {
+    val rem = if (inCnt > inOff) inCnt - inOff else 0
+    val taken = if (rxFifo <= rem) rxFifo else rem
+    val newOff = inOff + taken
+    val done = (newOff >= inCnt)
+    val enterCb = done and userIrqCpl
+    all {
+      canEnter(PRIO_HW_ISR, isrPc), hwIrqRx, rxFifo > 0,
+      curPrio' = if (enterCb) PRIO_HW_ISR else curPrio,
+      maskPrio' = maskPrio,
+      lowPc' = lowPc, highPc' = highPc,
+      isrPc' = if (enterCb) "isr_cb" else "idle",
+      lowSavedMask' = lowSavedMask,
+      isrSavedPrio' = if (enterCb) curPrio else isrSavedPrio,
+      isrSavedMask' = if (enterCb) maskPrio else isrSavedMask,
+      txFifo' = txFifo, rxFifo' = rxFifo - taken,
+      hwIrqRx' = if (done) false else hwIrqRx, hwIrqTx' = hwIrqTx,
+      userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+      inCnt' = inCnt, inOff' = newOff,
+      outCnt' = outCnt, outOff' = outOff,
+      reqLogicalActive' = if (done) false else reqLogicalActive,
+      resurrectedAfterCancel' = (resurrectedAfterCancel or not(reqLogicalActive)),
+      dupTxCpl' = dupTxCpl,
+      tornState' = (tornState or (lowPc != "idle")),
+      witIsrPreemptSched' = (witIsrPreemptSched or (lowPc != "idle")),
+    }
+  }
+
+  action isrRxP2Callback = {
+    nondet resub = oneOf(Set(false, true))
+    val canResub = resub and not(reqLogicalActive) and txFifo == 0 and rxFifo == 0
+    all {
+      canCont(PRIO_HW_ISR, isrPc), isrPc == "isr_cb",
+      curPrio' = isrSavedPrio,
+      maskPrio' = isrSavedMask,
+      lowPc' = lowPc, highPc' = highPc, isrPc' = "idle",
+      lowSavedMask' = lowSavedMask, isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      txFifo' = txFifo, rxFifo' = rxFifo,
+      hwIrqRx' = if (canResub) true else hwIrqRx,
+      hwIrqTx' = if (canResub) true else hwIrqTx,
+      userIrqCpl' = userIrqCpl, userIrqTxCpl' = userIrqTxCpl,
+      inCnt' = if (canResub) 1 else inCnt,
+      inOff' = if (canResub) 0 else inOff,
+      outCnt' = if (canResub) 1 else outCnt,
+      outOff' = if (canResub) 0 else outOff,
+      reqLogicalActive' = if (canResub) true else reqLogicalActive,
+      resurrectedAfterCancel' = resurrectedAfterCancel, dupTxCpl' = dupTxCpl, tornState' = tornState,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  action step = any {
+    lowReqP1Init, lowReqP2SyncTx,
+    highCancel, highToggleIrq,
+    actHwShift, isrTx, isrRxP1, isrRxP2Callback,
+  }
+
+  invariant invNoCancelResurrection = not(resurrectedAfterCancel)
+  invariant invNoDupTxCpl = not(dupTxCpl)
+  invariant invNoTornState = not(tornState)
+  invariant invPrioDiscipline =
+    (curPrio == PRIO_IDLE) implies (lowPc == "idle" and highPc == "idle" and isrPc == "idle" and maskPrio == PRIO_IDLE)
+
+  invariant invAllConc =
+    invNoCancelResurrection and invNoDupTxCpl and invNoTornState and invPrioDiscipline
+
+  val witnessIsrPreemptSched = witIsrPreemptSched
+}
+
+// PROTECT_SCHED: fails under HW ISR (PRIO_HW_ISR > PRIO_SCHED_MAX)!
+module fifo2req_spi_conc_prio_sched {
+  import fifo2req_spi_conc_prio_core(PROTECT_MODE = "sched").*
+}
+
+// PROTECT_INT: passes against HW ISR (PRIO_INT_MAX blocks PRIO_HW_ISR)!
+module fifo2req_spi_conc_prio_int {
+  import fifo2req_spi_conc_prio_core(PROTECT_MODE = "int").*
+}
