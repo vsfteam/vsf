@@ -110,6 +110,9 @@ char * vsf_json_enumerate_next(vsf_json_enumerator_t *e)
                     return NULL;
                 }
                 cur++;
+                if (*cur == '\0') {
+                    return NULL;
+                }
                 break;
             case '{':
                 if (!str) {
@@ -124,6 +127,9 @@ char * vsf_json_enumerate_next(vsf_json_enumerator_t *e)
             case ',':
                 if (!str && !brace_level && !square_level) {
                     cur = vsf_json_skip_space(++cur);
+                    if (!cur) {
+                        return NULL;
+                    }
                     goto exit;
                 }
                 break;
@@ -145,6 +151,9 @@ char * vsf_json_enumerate_next(vsf_json_enumerator_t *e)
                 check:
                     if (!brace_level && !square_level) {
                         cur = vsf_json_skip_space(++cur);
+                        if (!cur) {
+                            return NULL;
+                        }
                         if (*cur == ',') {
                             cur = vsf_json_skip_space(++cur);
                             goto exit;
@@ -157,9 +166,10 @@ char * vsf_json_enumerate_next(vsf_json_enumerator_t *e)
             }
             cur++;
         }
+        return NULL;
 
     exit:
-        if ((*cur == '}') || (*cur == ']')) {
+        if (!cur || (*cur == '}') || (*cur == ']')) {
             return NULL;
         }
     }
@@ -232,11 +242,14 @@ char *vsf_json_get(const char *json, const char *key)
                     }
                     cur += idx + 1;
                     cur = vsf_json_skip_space(cur);
-                    if (*cur++ != ':') {
+                    if (!cur || (*cur != ':')) {
                         return NULL;
                     }
 
-                    json = vsf_json_skip_space(cur);
+                    json = vsf_json_skip_space(cur + 1);
+                    if (!json) {
+                        return NULL;
+                    }
                     break;
                 }
             }
@@ -259,8 +272,11 @@ int vsf_json_get_string(const char *json, char *result, int len)
         return -1;
     }
 
-    do {
+    while (1) {
         ch = *json++;
+        if (ch == '\0') {
+            return -1;
+        }
         if (ch == '\\') {
             ch = *json++;
             if (result && (curlen >= len)) {
@@ -291,8 +307,10 @@ int vsf_json_get_string(const char *json, char *result, int len)
                 result[curlen] = ch;
             }
             curlen++;
+        } else {
+            break;
         }
-    } while (ch != '\"');
+    }
 
     if (result && (curlen >= len)) {
         VSF_SERVICE_ASSERT(false);
@@ -440,6 +458,10 @@ int vsf_json_set_integer(vsf_json_constructor_t *c, char *key, int value)
     if (ret < 0) { return ret; }
 
     ret = snprintf(buf, sizeof(buf), "%d", value);
+    if ((ret < 0) || ((size_t)ret >= sizeof(buf))) {
+        c->result = false;
+        return -1;
+    }
     ret = vsf_json_write_str(c, buf, ret);
     return (ret < 0) ? ret : 0;
 }
@@ -453,6 +475,10 @@ int vsf_json_set_double(vsf_json_constructor_t *c, char *key, double value)
     if (ret < 0) { return ret; }
 
     ret = snprintf(buf, sizeof(buf), "%f", value);
+    if ((ret < 0) || ((size_t)ret >= sizeof(buf))) {
+        c->result = false;
+        return -1;
+    }
     ret = vsf_json_write_str(c, buf, ret);
     return (ret < 0) ? ret : 0;
 }
