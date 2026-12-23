@@ -63,7 +63,7 @@ vsf_distbus_msg_t * vsf_distbus_alloc_msg(vsf_distbus_t *distbus, uint_fast32_t 
     if (msg != NULL) {
         msg->pos = 0;
         vsf_slist_init_node(vsf_distbus_msg_t, node, msg);
-        msg->header.datalen = cpu_to_le32(size);
+        msg->header.datalen = size;
         msg->header.flag = 0;
         if (buf != NULL) {
             *buf = (uint8_t *)&msg->header + sizeof(msg->header);
@@ -90,7 +90,7 @@ static uint16_t __vsf_distbus_hash(uint8_t *buffer, uint_fast32_t size)
 static bool __vsf_distbus_send_msg(vsf_distbus_t *distbus, vsf_distbus_msg_t *msg)
 {
     VSF_SERVICE_ASSERT((distbus != NULL) && (msg != NULL));
-    uint_fast32_t size = msg->header.datalen + sizeof(msg->header);
+    uint_fast32_t size = le32_to_cpu(msg->header.datalen) + sizeof(msg->header);
     __vsf_distbus_trace_msg_tx(msg);
     return distbus->op.bus.send(distbus->op.bus.transport, (uint8_t *)&msg->header, size, distbus, __vsf_distbus_on_sent);
 }
@@ -100,10 +100,13 @@ static void __vsf_distbus_on_sent(void *p)
     vsf_distbus_t *distbus = (vsf_distbus_t *)p;
     VSF_SERVICE_ASSERT((distbus != NULL) && (distbus->msg_tx != NULL));
 send_next:
-    vsf_distbus_free_msg(distbus, distbus->msg_tx);
-    vsf_protect_t orig = vsf_protect_int();
-        vsf_slist_remove_head(vsf_distbus_msg_t, node, &distbus->msg_tx_list, distbus->msg_tx);
-    vsf_unprotect_int(orig);
+    {
+        vsf_protect_t orig = vsf_protect_int();
+            vsf_distbus_msg_t *msg_sent = distbus->msg_tx;
+            vsf_slist_remove_head(vsf_distbus_msg_t, node, &distbus->msg_tx_list, distbus->msg_tx);
+        vsf_unprotect_int(orig);
+        vsf_distbus_free_msg(distbus, msg_sent);
+    }
 
     if (distbus->msg_tx != NULL) {
         if (__vsf_distbus_send_msg(distbus, distbus->msg_tx)) {
@@ -121,6 +124,7 @@ void vsf_distbus_send_msg(vsf_distbus_t *distbus, vsf_distbus_service_t *service
     msg->header.hash_header = 0;
     msg->header.hash_header = __vsf_distbus_hash((uint8_t *)&msg->header, sizeof(msg->header));
 
+    msg->header.datalen = cpu_to_le32(msg->header.datalen);
     msg->header.hash_header = cpu_to_le32(msg->header.hash_header);
     msg->header.hash_data = cpu_to_le32(msg->header.hash_data);
     msg->header.addr = cpu_to_le16(msg->header.addr);
@@ -182,12 +186,11 @@ recv_next:
     } else if (sizeof(msg->header) == msg->pos) {
         if (msg->header.hash_data != __vsf_distbus_hash((uint8_t *)&msg->header + msg->pos, msg->header.datalen)) {
         on_hash_error:
+            distbus->msg_rx = NULL;
+            vsf_distbus_free_msg(distbus, msg);
             if (distbus->op.on_error != NULL) {
                 distbus->op.on_error(distbus);
             }
-
-            vsf_distbus_free_msg(distbus, msg);
-            distbus->msg_rx = NULL;
             return;
         }
 
@@ -221,6 +224,11 @@ static void __vsf_distbus_on_inited(void *p)
     vsf_distbus_t *distbus = (vsf_distbus_t *)p;
     if (distbus->on_connected != NULL) {
         distbus->on_connected(distbus);
+    }
+
+    if (distbus->msg_rx != NULL) {
+        vsf_distbus_free_msg(distbus, distbus->msg_rx);
+        distbus->msg_rx = NULL;
     }
 
     vsf_distbus_msg_t *msg = vsf_distbus_alloc_msg(distbus, distbus->mtu, NULL);
