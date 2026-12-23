@@ -1,0 +1,2 @@
+function __rng_on_ready_handler:
+  at indirect_call 1: calls vsf_acsl_rng_user_cb;

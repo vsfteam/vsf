@@ -1,0 +1,244 @@
+function __m_rng_queue_remove:
+  contract:
+    requires \valid(queue_ptr) && \valid(target);
+    requires \separated(queue_ptr, target);
+    requires queue_ptr->head.next == \null ||
+             ((vsf_multiplex_rng_t *)queue_ptr->head.next == target &&
+              (vsf_multiplex_rng_t *)queue_ptr->tail.next == target &&
+              target->slist_node.next == \null);
+    behavior empty:
+      assumes queue_ptr->head.next == \null;
+      assigns \nothing;
+      ensures queue_ptr->head.next == \null;
+    behavior single_match:
+      assumes queue_ptr->head.next != \null;
+      assigns queue_ptr->head.next, queue_ptr->tail.next, target->slist_node.next;
+      ensures queue_ptr->head.next == \null;
+      ensures queue_ptr->tail.next == \null;
+      ensures target->slist_node.next == \null;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant prev == \null;
+    loop invariant cur == (vsf_multiplex_rng_t *)queue_ptr->head.next;
+    loop invariant cur == \null || cur == target;
+    for empty:
+      loop invariant cur == \null;
+      loop assigns cur, prev;
+    for single_match:
+      loop invariant cur == target;
+      loop invariant (vsf_multiplex_rng_t *)queue_ptr->tail.next == target;
+      loop invariant target->slist_node.next == \null;
+      loop assigns prev, cur, queue_ptr->head.next, queue_ptr->tail.next, target->slist_node.next;
+    loop variant (cur == \null ? 0 : 1);
+
+function __m_rng_start_request:
+  contract:
+    requires \valid_read(multiplexer) && \valid_read(multiplexer->rng_ptr);
+    requires vsf_acsl_assert_count < 255;
+    assigns \nothing;
+    ensures \result == vsf_acsl_rng_gen_ret;
+
+function __m_rng_start_or_drain:
+  contract:
+    requires \valid(multiplexer) && \valid_read(multiplexer->rng_ptr);
+    requires \valid_read(cur_m_rng);
+    requires \separated(multiplexer, multiplexer->rng_ptr, cur_m_rng);
+    requires multiplexer->req_m_rng == cur_m_rng;
+    requires multiplexer->is_busy;
+    requires multiplexer->waiting_queue.head.next == \null &&
+             multiplexer->waiting_queue.tail.next == \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_mask_prio, multiplexer->waiting_queue,
+            multiplexer->req_m_rng, multiplexer->is_busy;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures \result == vsf_acsl_rng_gen_ret;
+    ensures vsf_acsl_rng_gen_ret == VSF_ERR_NONE ==>
+            (multiplexer->req_m_rng == cur_m_rng && multiplexer->is_busy);
+    ensures vsf_acsl_rng_gen_ret != VSF_ERR_NONE ==>
+            (multiplexer->req_m_rng == \null && !multiplexer->is_busy);
+  at loop 1:
+    loop invariant multiplexer->waiting_queue.head.next == \null;
+    loop invariant multiplexer->waiting_queue.tail.next == \null;
+    loop invariant multiplexer->req_m_rng == cur_m_rng;
+    loop invariant cur_m_rng == \at(cur_m_rng, Pre);
+    loop invariant multiplexer->is_busy;
+    loop invariant vsf_acsl_mask_prio == \at(vsf_acsl_mask_prio, Pre);
+    loop invariant vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+                   vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    loop invariant err == vsf_acsl_rng_gen_ret;
+    loop assigns err, cur_m_rng, cur_buf, cur_num,
+                 vsf_acsl_mask_prio, multiplexer->waiting_queue,
+                 multiplexer->req_m_rng, multiplexer->is_busy;
+    loop variant (err == VSF_ERR_NONE ? 0 : 1);
+
+function __rng_on_ready_handler:
+  contract:
+    requires \valid((vsf_multiplexer_rng_t *)param);
+    requires \valid_read(((vsf_multiplexer_rng_t *)param)->rng_ptr);
+    requires ((vsf_multiplexer_rng_t *)param)->waiting_queue.head.next == \null &&
+             ((vsf_multiplexer_rng_t *)param)->waiting_queue.tail.next == \null;
+    requires ((vsf_multiplexer_rng_t *)param)->req_m_rng == \null ||
+             (\valid_read(((vsf_multiplexer_rng_t *)param)->req_m_rng) &&
+              \separated((vsf_multiplexer_rng_t *)param,
+                         ((vsf_multiplexer_rng_t *)param)->rng_ptr,
+                         ((vsf_multiplexer_rng_t *)param)->req_m_rng) &&
+              (((vsf_multiplexer_rng_t *)param)->req_m_rng->request.on_ready_cb == \null ||
+               ((vsf_multiplexer_rng_t *)param)->req_m_rng->request.on_ready_cb == &vsf_acsl_rng_user_cb));
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 255;
+    requires vsf_acsl_rng_cb_calls < 255;
+    assigns vsf_acsl_mask_prio, vsf_acsl_rng_cb_calls,
+            ((vsf_multiplexer_rng_t *)param)->waiting_queue,
+            ((vsf_multiplexer_rng_t *)param)->req_m_rng,
+            ((vsf_multiplexer_rng_t *)param)->is_busy;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures ((vsf_multiplexer_rng_t *)param)->req_m_rng == \null;
+    ensures !((vsf_multiplexer_rng_t *)param)->is_busy;
+    ensures \old(((vsf_multiplexer_rng_t *)param)->req_m_rng) == \null ==>
+            vsf_acsl_rng_cb_calls == \old(vsf_acsl_rng_cb_calls);
+
+function vsf_multiplex_rng_init:
+  contract:
+    requires \valid(m_rng_ptr);
+    requires \valid(m_rng_ptr->multiplexer);
+    requires \valid_read(m_rng_ptr->multiplexer->rng_ptr);
+    requires \separated(m_rng_ptr, m_rng_ptr->multiplexer, m_rng_ptr->multiplexer->rng_ptr);
+    requires (m_rng_ptr->multiplexer->init_mask & 0xff) < 0xff;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 255;
+    behavior first_init_ok:
+      assumes m_rng_ptr->multiplexer->init_mask == 0;
+      assumes vsf_acsl_rng_init_ret == VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->id, m_rng_ptr->multiplexer->waiting_queue,
+              m_rng_ptr->multiplexer->req_m_rng, m_rng_ptr->multiplexer->is_busy,
+              m_rng_ptr->multiplexer->init_mask;
+      ensures \result == VSF_ERR_NONE;
+      ensures m_rng_ptr->multiplexer->init_mask == 1;
+      ensures !m_rng_ptr->multiplexer->is_busy;
+      ensures m_rng_ptr->multiplexer->req_m_rng == \null;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior first_init_fail_rollback:
+      assumes m_rng_ptr->multiplexer->init_mask == 0;
+      assumes vsf_acsl_rng_init_ret != VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->id, m_rng_ptr->multiplexer->waiting_queue,
+              m_rng_ptr->multiplexer->req_m_rng, m_rng_ptr->multiplexer->is_busy,
+              m_rng_ptr->multiplexer->init_mask;
+      ensures \result == vsf_acsl_rng_init_ret;
+      ensures m_rng_ptr->multiplexer->init_mask == 0;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior next_init:
+      assumes m_rng_ptr->multiplexer->init_mask != 0;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->id, m_rng_ptr->multiplexer->init_mask;
+      ensures \result == VSF_ERR_NONE;
+      ensures (m_rng_ptr->multiplexer->init_mask & (1u << m_rng_ptr->id)) != 0;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_multiplex_rng_fini:
+  contract:
+    requires \valid(m_rng_ptr);
+    requires \valid(m_rng_ptr->multiplexer);
+    requires \valid_read(m_rng_ptr->multiplexer->rng_ptr);
+    requires \separated(m_rng_ptr, m_rng_ptr->multiplexer, m_rng_ptr->multiplexer->rng_ptr);
+    requires m_rng_ptr->id < 8;
+    requires (m_rng_ptr->multiplexer->init_mask & (1u << m_rng_ptr->id)) != 0;
+    requires m_rng_ptr->multiplexer->waiting_queue.head.next == \null ||
+             ((vsf_multiplex_rng_t *)m_rng_ptr->multiplexer->waiting_queue.head.next == m_rng_ptr &&
+              (vsf_multiplex_rng_t *)m_rng_ptr->multiplexer->waiting_queue.tail.next == m_rng_ptr &&
+              m_rng_ptr->slist_node.next == \null);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_mask_prio, m_rng_ptr->slist_node.next,
+            m_rng_ptr->multiplexer->waiting_queue,
+            m_rng_ptr->multiplexer->req_m_rng,
+            m_rng_ptr->multiplexer->init_mask,
+            m_rng_ptr->multiplexer->is_busy;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures (m_rng_ptr->multiplexer->init_mask & (1u << m_rng_ptr->id)) == 0;
+    ensures \old(m_rng_ptr->multiplexer->req_m_rng) == m_rng_ptr ==>
+            m_rng_ptr->multiplexer->req_m_rng == \null;
+    ensures m_rng_ptr->multiplexer->waiting_queue.head.next == \null;
+    ensures m_rng_ptr->multiplexer->init_mask == 0 ==> !m_rng_ptr->multiplexer->is_busy;
+
+function vsf_multiplex_rng_generate_request:
+  contract:
+    requires \valid(m_rng_ptr);
+    requires \valid(m_rng_ptr->multiplexer);
+    requires \valid_read(m_rng_ptr->multiplexer->rng_ptr);
+    requires \separated(m_rng_ptr, m_rng_ptr->multiplexer, m_rng_ptr->multiplexer->rng_ptr);
+    requires m_rng_ptr->id < 8;
+    requires (m_rng_ptr->multiplexer->init_mask & (1u << m_rng_ptr->id)) != 0;
+    requires m_rng_ptr->multiplexer->waiting_queue.head.next == \null &&
+             m_rng_ptr->multiplexer->waiting_queue.tail.next == \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 254;
+    behavior reentry_active:
+      assumes m_rng_ptr->multiplexer->req_m_rng == m_rng_ptr;
+      assigns vsf_acsl_mask_prio, vsf_acsl_assert_count;
+      ensures \result == VSF_ERR_FAIL;
+      ensures m_rng_ptr->request.buffer == \old(m_rng_ptr->request.buffer);
+      ensures m_rng_ptr->request.num == \old(m_rng_ptr->request.num);
+      ensures m_rng_ptr->request.param == \old(m_rng_ptr->request.param);
+      ensures m_rng_ptr->request.on_ready_cb == \old(m_rng_ptr->request.on_ready_cb);
+      ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior start_idle_ok:
+      assumes m_rng_ptr->multiplexer->req_m_rng != m_rng_ptr;
+      assumes !m_rng_ptr->multiplexer->is_busy;
+      assumes vsf_acsl_rng_gen_ret == VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->request,
+              m_rng_ptr->multiplexer->waiting_queue,
+              m_rng_ptr->multiplexer->req_m_rng,
+              m_rng_ptr->multiplexer->is_busy;
+      ensures \result == VSF_ERR_NONE;
+      ensures m_rng_ptr->multiplexer->req_m_rng == m_rng_ptr;
+      ensures m_rng_ptr->multiplexer->is_busy;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior start_idle_fail_release:
+      assumes m_rng_ptr->multiplexer->req_m_rng != m_rng_ptr;
+      assumes !m_rng_ptr->multiplexer->is_busy;
+      assumes vsf_acsl_rng_gen_ret != VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->request,
+              m_rng_ptr->multiplexer->waiting_queue,
+              m_rng_ptr->multiplexer->req_m_rng,
+              m_rng_ptr->multiplexer->is_busy;
+      ensures \result == vsf_acsl_rng_gen_ret;
+      ensures m_rng_ptr->multiplexer->req_m_rng == \null;
+      ensures !m_rng_ptr->multiplexer->is_busy;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior queued_busy:
+      assumes m_rng_ptr->multiplexer->req_m_rng != m_rng_ptr;
+      assumes m_rng_ptr->multiplexer->is_busy;
+      assigns vsf_acsl_mask_prio, m_rng_ptr->request,
+              m_rng_ptr->slist_node.next,
+              m_rng_ptr->multiplexer->waiting_queue;
+      ensures \result == VSF_ERR_NONE;
+      ensures m_rng_ptr->multiplexer->waiting_queue.head.next == (vsf_slist_node_t *)m_rng_ptr;
+      ensures m_rng_ptr->multiplexer->waiting_queue.tail.next == (vsf_slist_node_t *)m_rng_ptr;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_multiplex_rng_capability:
+  contract:
+    requires \valid_read(m_rng_ptr);
+    requires \valid_read(m_rng_ptr->multiplexer);
+    requires \valid_read(m_rng_ptr->multiplexer->rng_ptr);
+    requires vsf_acsl_assert_count < 255;
+    assigns \nothing;
+
+function vsf_multiplex_rng_ctrl:
+  contract:
+    requires \valid_read(m_rng_ptr);
+    requires \valid_read(m_rng_ptr->multiplexer);
+    requires \valid_read(m_rng_ptr->multiplexer->rng_ptr);
+    requires vsf_acsl_assert_count < 255;
+    assigns \nothing;
