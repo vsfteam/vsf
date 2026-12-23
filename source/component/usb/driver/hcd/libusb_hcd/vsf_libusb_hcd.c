@@ -1075,7 +1075,7 @@ static void __vk_libusb_hcd_urb_thread(void *arg)
 
 #if VSF_LIBUSB_HCD_CFG_REMOVE_ON_ERROR == ENABLED
 #   ifdef LIBUSB_API_VERSION
-            if (urb->status == LIBUSB_ERROR_IO) {
+            if ((urb->status == LIBUSB_ERROR_IO) || (urb->status == LIBUSB_ERROR_NO_DEVICE)) {
 #   else
             /* libusb-win32 0.1 backend: the wrapper above returns raw 0.1
              * negative codes.  -116 (-ETIMEDOUT) just means an idle endpoint
@@ -1155,6 +1155,15 @@ static void __vk_libusb_hcd_init_thread(void *arg)
         }
         __vsf_arch_irq_sleep(100);
     }
+#ifdef LIBUSB_API_VERSION
+    while (__vk_libusb_hcd.is_hotplug_supported) {
+        struct timeval tv = { .tv_sec = 0, .tv_usec = 100000 };
+        int err = libusb_handle_events_timeout_completed(__vk_libusb_hcd.ctx, &tv, NULL);
+        if ((err < 0) && (err != LIBUSB_ERROR_INTERRUPTED)) {
+            __vsf_arch_irq_sleep(100);
+        }
+    }
+#endif
 #if VSF_LIBUSB_HCD_CFG_TRACE_IRQ_EN == ENABLED
     __vsf_arch_irq_start(irq_thread);
         __vk_libusb_hcd_trace_hcd_irq("fini");
