@@ -137,6 +137,21 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
     class_internal(obj_ptr, this_ptr, vsf_pool_t);
     VSF_SERVICE_ASSERT(this_ptr != NULL);
 
+#if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
+    {
+        bool __in_chain = false;
+        __vsf_slist_foreach_unsafe(class(vsf_pool_t),
+                                   statistic.use_as__vsf_slist_node_t,
+                                   &(__pool_statistic_chain.pool_list)) {
+            if (_ == this_ptr) {
+                __in_chain = true;
+                break;
+            }
+        }
+        VSF_SERVICE_ASSERT(!__in_chain);
+    }
+#endif
+
     memset(obj_ptr, 0, sizeof(vsf_pool_t));
 
 #if defined(__VSF_POOL_USE_DEFAULT_ATOM_ACCESS)

@@ -580,6 +580,8 @@ extern const i_pool_t VSF_POOL;
  *! \param item_size memory item size
  *! \param align Item Alignment
  *! \param cfg_ptr configurations
+ *! \note Each pool object must be initialised only once. There is no fini API;
+ *!       before releasing the pool object, ensure statistics are no longer needed.
  *! \return none
  */
 extern void vsf_pool_init(  vsf_pool_t *obj_ptr,
