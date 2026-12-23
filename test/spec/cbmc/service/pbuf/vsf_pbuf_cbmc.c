@@ -141,6 +141,33 @@ int main(void)
     __CPROVER_assert(vsf_pbuf_free(p2) == NULL, "second adapter free returns NULL");
     __CPROVER_assert(vsf_pbuf_get_pool_item_count(&pool) == VSF_CBMC_PBUF_COUNT, "pool count restored to 2");
 
+    /* Short inline pbuf init (buffer_ptr == NULL && block_size < sizeof(vsf_pbuf_t)) returns NULL. */
+    vsf_pbuf_t short_pbuf = { 0 };
+    vsf_pbuf_cfg_t short_cfg = {
+        .buffer_ptr = NULL,
+        .u24_block_size = sizeof(vsf_pbuf_t) - 1u,
+        .adapter_id = (uint_fast8_t)VSF_PBUF_NO_FREE,
+    };
+    __CPROVER_assert(vsf_pbuf_init(&short_pbuf, &short_cfg) == NULL, "short inline pbuf init returns NULL");
+
+    /* Reference counting: symbolic r0 in [0..30] increments up to max 31 and decrements on free. */
+    uint8_t r0 = __nondet_u8();
+    __CPROVER_assume(r0 < 31u);
+    uint8_t ref_mem[VSF_CBMC_PBUF_PAYLOAD] = { 0 };
+    vsf_pbuf_t ref_pb = { 0 };
+    vsf_pbuf_cfg_t ref_cfg = {
+        .buffer_ptr = ref_mem,
+        .u24_block_size = VSF_CBMC_PBUF_PAYLOAD,
+        .u5REFCount = r0,
+        .adapter_id = (uint_fast8_t)VSF_PBUF_NO_FREE,
+    };
+    vsf_pbuf_t *rp = vsf_pbuf_init(&ref_pb, &ref_cfg);
+    __CPROVER_assert(rp != NULL, "init pbuf for refcount check");
+    vsf_pbuf_ref_increase(rp);
+    __CPROVER_assert(vsf_pbuf_capability_get(rp).u5REFCount == (uint32_t)(r0 + 1u), "refcount increments up to 31");
+    __CPROVER_assert(vsf_pbuf_free(rp) == rp, "free while refcount > 0 decrements and returns pbuf");
+    __CPROVER_assert(vsf_pbuf_capability_get(rp).u5REFCount == r0, "refcount decremented back to r0");
+
     /* Direct read/write verification on an external byte buffer (avoids struct-crossing byte_update). */
     uint8_t direct_buf[VSF_CBMC_PBUF_PAYLOAD] = { 0 };
     vsf_pbuf_t direct_pbuf = { 0 };
@@ -179,6 +206,17 @@ int main(void)
         }
     }
 
+    /* Symbolic out-of-range offset (>= u24_block_size) and non-positive length (s32_size <= 0) rejection. */
+    uint8_t bad_off = __nondet_u8();
+    int8_t bad_len = (int8_t)__nondet_u8();
+    __CPROVER_assume(((bad_off >= VSF_CBMC_PBUF_PAYLOAD) && (bad_off <= VSF_CBMC_PBUF_PAYLOAD + 4u) &&
+                      (bad_len >= 1) && (bad_len <= (int8_t)VSF_CBMC_PBUF_PAYLOAD)) ||
+                     ((bad_off <= VSF_CBMC_PBUF_PAYLOAD + 4u) && (bad_len <= 0) && (bad_len >= -4)));
+    __CPROVER_assert(vsf_pbuf_buffer_write(dp, src, (int_fast32_t)bad_len, bad_off) == -1,
+                     "write rejects off >= u24_block_size or s32_size <= 0");
+    __CPROVER_assert(vsf_pbuf_buffer_read(dp, dst, (int_fast32_t)bad_len, bad_off) == -1,
+                     "read rejects off >= u24_block_size or s32_size <= 0");
+
     /* External buffer + indirect RW + readonly/no-read flags. */
     uint8_t mode = __nondet_u8();
     __CPROVER_assume(mode < 3u);
@@ -213,7 +251,11 @@ int main(void)
     }
 
 #ifdef VSF_CBMC_COVER
+    __CPROVER_cover(r0 == 0u);
+    __CPROVER_cover(r0 == 30u);
     __CPROVER_cover(wlen == 0u);
+    __CPROVER_cover(bad_off >= VSF_CBMC_PBUF_PAYLOAD);
+    __CPROVER_cover(bad_len <= 0);
     __CPROVER_cover(wlen > 0u && off + wlen > VSF_CBMC_PBUF_PAYLOAD);
     __CPROVER_cover(wlen > 0u && off + wlen <= VSF_CBMC_PBUF_PAYLOAD);
     __CPROVER_cover(mode == 0u);
