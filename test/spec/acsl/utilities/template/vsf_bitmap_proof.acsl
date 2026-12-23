@@ -1,0 +1,122 @@
+axiomatic VsfBitmapWord {
+  logic integer bmp_and63(int_fast32_t x) =
+    (int_fast32_t)((uintalu_t)63 & (uintalu_t)x);
+  logic uintalu_t bmp_range_mask(integer offset, integer curbits) =
+    (uintalu_t)((uintalu_t)((uintalu_t)(~(uintalu_t)0) >> (64 - curbits)) << offset);
+  axiom bmp_and_63_range:
+    \forall int_fast32_t x;
+      0 <= bmp_and63(x) < 64 &&
+      (0 <= x ==> bmp_and63(x) == x % 64);
+  axiom bmp_range_mask_bit_set:
+    \forall uintalu_t w, integer offset, integer curbits, integer k;
+      0 <= offset < 64 &&
+      1 <= curbits <= 64 - offset &&
+      offset <= k < offset + curbits ==>
+      ((((uintalu_t)1 << k) & (w | bmp_range_mask(offset, curbits))) != 0);
+}
+
+function __vsf_bitmap_range_assign:
+  contract:
+    requires 0 <= begin_bit <= end_bit <= 0x7ffffffe;
+    requires \valid(bitmap_ptr + (begin_bit / (8 * sizeof(uintalu_t)) .. end_bit / (8 * sizeof(uintalu_t))));
+    assigns bitmap_ptr[begin_bit / (8 * sizeof(uintalu_t)) .. end_bit / (8 * sizeof(uintalu_t))];
+    ensures value != 0 ==>
+        (\forall integer b; begin_bit <= b <= end_bit ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+  at 11:
+    assert offset == bmp_and63(begin_bit);
+  at 11:
+    assert 0 <= offset < 64;
+  at 11:
+    assert offset == begin_bit % 64;
+  at loop 1:
+    loop invariant 0 <= bits <= end_bit + 1 - begin_bit;
+    loop invariant 0 <= offset < 8 * sizeof(uintalu_t);
+    loop invariant bits == end_bit + 1 - begin_bit ==>
+        offset == begin_bit % (8 * sizeof(uintalu_t));
+    loop invariant bits < end_bit + 1 - begin_bit ==> offset == 0;
+    loop invariant bits > 0 ==>
+        ptr == bitmap_ptr + ((begin_bit + (end_bit + 1 - begin_bit - bits)) / (8 * sizeof(uintalu_t)));
+    loop invariant bits > 0 ==>
+        (begin_bit + (end_bit + 1 - begin_bit - bits)) % (8 * sizeof(uintalu_t)) == offset;
+    loop invariant value != 0 ==>
+        (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+    loop assigns bits, offset, curbits, cur_mask, ptr,
+                 bitmap_ptr[begin_bit / (8 * sizeof(uintalu_t)) .. end_bit / (8 * sizeof(uintalu_t))];
+    loop variant bits;
+  at 20:
+    assert value != 0 ==> cur_mask == bmp_range_mask(offset, curbits);
+  at 20:
+    assert \forall integer b;
+          begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
+          b / (8 * sizeof(uintalu_t)) < ptr - bitmap_ptr;
+  at 20:
+    assert \forall integer b;
+          begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
+          begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
+          (b / (8 * sizeof(uintalu_t)) == ptr - bitmap_ptr &&
+           offset <= b % (8 * sizeof(uintalu_t)) < offset + curbits);
+  at 21:
+    assert value != 0 ==> (value_mask & cur_mask) == bmp_range_mask(offset, curbits);
+  at 25:
+    assert value != 0 ==>
+          (\forall integer k; offset <= k < offset + curbits ==>
+            ((((uintalu_t)1 << k) & *(ptr - 1)) != 0));
+  at 25:
+    assert \forall integer b;
+          begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
+          begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
+          (&bitmap_ptr[b / (8 * sizeof(uintalu_t))] == ptr - 1);
+  at 25:
+    assert value != 0 ==>
+          (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+  at 25:
+    assert value != 0 ==>
+          (\forall integer b;
+            begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
+            begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+
+function __vsf_bitmap_ffz:
+  contract:
+    requires 0 <= bit_size <= 0x7fffffff - (8 * sizeof(uintalu_t));
+    requires bit_size > 0 ==> \valid_read(bitmap_ptr + (0 .. (bit_size - 1) / (8 * sizeof(uintalu_t))));
+    assigns \nothing;
+    ensures \result == -1 || (0 <= \result < bit_size);
+    ensures \result == -1 <==>
+        (\forall integer b; 0 <= b < bit_size ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+    ensures \result >= 0 ==>
+        ((bitmap_ptr[\result / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (\result % (8 * sizeof(uintalu_t))))) == 0 &&
+         (\forall integer b; 0 <= b < \result ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0));
+  at loop 1:
+    loop invariant 0 <= i <= word_size;
+    loop invariant index == i * (8 * sizeof(uintalu_t));
+    loop invariant \forall integer b; 0 <= b < index && b < bit_size ==>
+        (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0;
+    loop assigns i, index, temp;
+    loop variant word_size - i;
+
+function __vsf_bitmap_ffs:
+  contract:
+    requires 0 <= bit_size <= 0x7fffffff - (8 * sizeof(uintalu_t));
+    requires bit_size > 0 ==> \valid_read(bitmap_ptr + (0 .. (bit_size - 1) / (8 * sizeof(uintalu_t))));
+    assigns \nothing;
+    ensures \result == -1 || (0 <= \result < bit_size);
+    ensures \result == -1 <==>
+        (\forall integer b; 0 <= b < bit_size ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0);
+    ensures \result >= 0 ==>
+        ((bitmap_ptr[\result / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (\result % (8 * sizeof(uintalu_t))))) != 0 &&
+         (\forall integer b; 0 <= b < \result ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0));
+  at loop 1:
+    loop invariant 0 <= i <= word_size;
+    loop invariant index == i * (8 * sizeof(uintalu_t));
+    loop invariant \forall integer b; 0 <= b < index && b < bit_size ==>
+        (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0;
+    loop assigns i, index, temp;
+    loop variant word_size - i;

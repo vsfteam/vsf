@@ -1,0 +1,199 @@
+inductive vsf_dlist_acyclic{L}(vsf_dlist_node_t *node) {
+  case nil{L}:
+    vsf_dlist_acyclic{L}(\null);
+  case cons{L}:
+    \forall vsf_dlist_node_t *n;
+      n != \null && \valid_read(n) && vsf_dlist_acyclic{L}(n->next) ==>
+      vsf_dlist_acyclic{L}(n);
+}
+
+axiomatic VsfDListLen {
+  logic integer vsf_dlist_chain_len{L}(vsf_dlist_node_t *node)
+    reads node->next;
+  axiom vsf_dlist_chain_len_nil{L}:
+    vsf_dlist_chain_len{L}(\null) == 0;
+  axiom vsf_dlist_chain_len_cons{L}:
+    \forall vsf_dlist_node_t *n;
+      n != \null && \valid_read(n) && vsf_dlist_acyclic{L}(n->next) ==>
+      vsf_dlist_chain_len{L}(n) == 1 + vsf_dlist_chain_len{L}(n->next);
+  axiom vsf_dlist_chain_len_nonneg{L}:
+    \forall vsf_dlist_node_t *n;
+      vsf_dlist_acyclic{L}(n) ==> vsf_dlist_chain_len{L}(n) >= 0;
+  axiom vsf_dlist_acyclic_inv{L}:
+    \forall vsf_dlist_node_t *n;
+      n != \null && vsf_dlist_acyclic{L}(n) ==>
+      \valid_read(n) && vsf_dlist_acyclic{L}(n->next);
+}
+
+function __vsf_dlist_get_length_imp:
+  contract:
+    requires \valid_read(this_ptr);
+    requires vsf_dlist_acyclic(this_ptr->head);
+    requires vsf_dlist_chain_len(this_ptr->head) <= 65535;
+    assigns \nothing;
+    ensures \result == vsf_dlist_chain_len(this_ptr->head);
+  at loop 1:
+    loop invariant vsf_dlist_acyclic(node);
+    loop invariant vsf_dlist_chain_len(node) >= 0;
+    loop invariant length + vsf_dlist_chain_len(node) == vsf_dlist_chain_len(this_ptr->head);
+    loop assigns length, node;
+    loop variant vsf_dlist_chain_len(node);
+
+function __vsf_dlist_is_in_imp:
+  contract:
+    requires \valid_read(this_ptr) && \valid_read(node);
+    assigns \nothing;
+    ensures \result <==> (node->next != \null || node->prev != \null || this_ptr->head == node);
+
+function __vsf_dlist_add_to_head_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node) && \separated(this_ptr, node);
+    requires this_ptr->head == \null ||
+             (\valid(this_ptr->head) && \separated(this_ptr->head, this_ptr, node));
+    ensures this_ptr->head == node && node->prev == \null && node->next == \old(this_ptr->head);
+    behavior empty:
+      assumes this_ptr->head == \null;
+      assigns node->next, node->prev, this_ptr->head, this_ptr->tail;
+      ensures this_ptr->tail == node;
+    behavior non_empty:
+      assumes this_ptr->head != \null;
+      assigns node->next, node->prev, this_ptr->head, this_ptr->head->prev;
+      ensures \old(this_ptr->head)->prev == node && this_ptr->tail == \old(this_ptr->tail);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_add_to_tail_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node) && \separated(this_ptr, node);
+    requires this_ptr->tail == \null ||
+             (\valid(this_ptr->tail) && \separated(this_ptr->tail, this_ptr, node));
+    ensures this_ptr->tail == node && node->next == \null && node->prev == \old(this_ptr->tail);
+    behavior empty:
+      assumes this_ptr->tail == \null;
+      assigns node->prev, node->next, this_ptr->tail, this_ptr->head;
+      ensures this_ptr->head == node;
+    behavior non_empty:
+      assumes this_ptr->tail != \null;
+      assigns node->prev, node->next, this_ptr->tail, this_ptr->tail->next;
+      ensures \old(this_ptr->tail)->next == node && this_ptr->head == \old(this_ptr->head);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_remove_head_imp:
+  contract:
+    requires \valid(this_ptr);
+    requires this_ptr->head == \null ||
+             (\valid(this_ptr->head) && \separated(this_ptr->head, this_ptr));
+    requires this_ptr->head != \null && this_ptr->head->next != \null ==>
+             (\valid(this_ptr->head->next) && \separated(this_ptr->head->next, this_ptr->head, this_ptr));
+    behavior empty:
+      assumes this_ptr->head == \null;
+      assigns \nothing;
+      ensures \result == \null && this_ptr->head == \null && this_ptr->tail == \old(this_ptr->tail);
+    behavior single:
+      assumes this_ptr->head != \null && this_ptr->head->next == \null;
+      assigns this_ptr->head->next, this_ptr->head, this_ptr->tail;
+      ensures \result == \old(this_ptr->head) && \result->next == \null &&
+              this_ptr->head == \null && this_ptr->tail == \null;
+    behavior multi:
+      assumes this_ptr->head != \null && this_ptr->head->next != \null;
+      assigns this_ptr->head->next, this_ptr->head, this_ptr->head->next->prev;
+      ensures \result == \old(this_ptr->head) && \result->next == \null &&
+              this_ptr->head == \old(this_ptr->head->next) &&
+              this_ptr->head->prev == \null && this_ptr->tail == \old(this_ptr->tail);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_remove_tail_imp:
+  contract:
+    requires \valid(this_ptr);
+    requires this_ptr->tail == \null ||
+             (\valid(this_ptr->tail) && \separated(this_ptr->tail, this_ptr));
+    requires this_ptr->tail != \null && this_ptr->tail->prev != \null ==>
+             (\valid(this_ptr->tail->prev) && \separated(this_ptr->tail->prev, this_ptr->tail, this_ptr));
+    behavior empty:
+      assumes this_ptr->tail == \null;
+      assigns \nothing;
+      ensures \result == \null && this_ptr->tail == \null && this_ptr->head == \old(this_ptr->head);
+    behavior single:
+      assumes this_ptr->tail != \null && this_ptr->tail->prev == \null;
+      assigns this_ptr->tail->prev, this_ptr->tail, this_ptr->head;
+      ensures \result == \old(this_ptr->tail) && \result->prev == \null &&
+              this_ptr->tail == \null && this_ptr->head == \null;
+    behavior multi:
+      assumes this_ptr->tail != \null && this_ptr->tail->prev != \null;
+      assigns this_ptr->tail->prev, this_ptr->tail, this_ptr->tail->prev->next;
+      ensures \result == \old(this_ptr->tail) && \result->prev == \null &&
+              this_ptr->tail == \old(this_ptr->tail->prev) &&
+              this_ptr->tail->next == \null && this_ptr->head == \old(this_ptr->head);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_insert_after_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node_prv) && \valid(node);
+    requires \separated(this_ptr, node_prv, node);
+    requires node_prv->next == \null ||
+             (\valid(node_prv->next) && \separated(node_prv->next, this_ptr, node_prv, node));
+    ensures node->next == \old(node_prv->next) && node->prev == node_prv && node_prv->next == node;
+    behavior at_tail:
+      assumes node_prv->next == \null;
+      assigns node->next, node->prev, node_prv->next, this_ptr->tail;
+      ensures this_ptr->tail == node && this_ptr->head == \old(this_ptr->head);
+    behavior before_next:
+      assumes node_prv->next != \null;
+      assigns node->next, node->prev, node_prv->next, node_prv->next->prev;
+      ensures \old(node_prv->next)->prev == node && this_ptr->tail == \old(this_ptr->tail);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_insert_before_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node_nxt) && \valid(node);
+    requires \separated(this_ptr, node_nxt, node);
+    requires node_nxt->prev == \null ||
+             (\valid(node_nxt->prev) && \separated(node_nxt->prev, this_ptr, node_nxt, node));
+    ensures node->next == node_nxt && node->prev == \old(node_nxt->prev) && node_nxt->prev == node;
+    behavior at_head:
+      assumes node_nxt->prev == \null;
+      assigns node->next, node->prev, node_nxt->prev, this_ptr->head;
+      ensures this_ptr->head == node && this_ptr->tail == \old(this_ptr->tail);
+    behavior after_prev:
+      assumes node_nxt->prev != \null;
+      assigns node->next, node->prev, node_nxt->prev, node_nxt->prev->next;
+      ensures \old(node_nxt->prev)->next == node && this_ptr->head == \old(this_ptr->head);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_remove_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node) && \separated(this_ptr, node);
+    requires node->prev == \null ||
+             (\valid(node->prev) && \separated(node->prev, this_ptr, node));
+    requires node->next == \null ||
+             (\valid(node->next) && \separated(node->next, this_ptr, node));
+    requires node->prev != \null && node->next != \null ==> \separated(node->prev, node->next);
+    ensures node->next == \null && node->prev == \null;
+    behavior only_node:
+      assumes node->prev == \null && node->next == \null;
+      assigns node->next, node->prev, this_ptr->head, this_ptr->tail;
+      ensures this_ptr->head == \null && this_ptr->tail == \null;
+    behavior at_head:
+      assumes node->prev == \null && node->next != \null;
+      assigns node->next, node->prev, this_ptr->head, node->next->prev;
+      ensures this_ptr->head == \old(node->next) && \old(node->next)->prev == \null &&
+              this_ptr->tail == \old(this_ptr->tail);
+    behavior at_tail:
+      assumes node->prev != \null && node->next == \null;
+      assigns node->next, node->prev, node->prev->next, this_ptr->tail;
+      ensures \old(node->prev)->next == \null && this_ptr->tail == \old(node->prev) &&
+              this_ptr->head == \old(this_ptr->head);
+    behavior middle:
+      assumes node->prev != \null && node->next != \null;
+      assigns node->next, node->prev, node->prev->next, node->next->prev;
+      ensures \old(node->prev)->next == \old(node->next) &&
+              \old(node->next)->prev == \old(node->prev) &&
+              this_ptr->head == \old(this_ptr->head) &&
+              this_ptr->tail == \old(this_ptr->tail);
+    complete behaviors;
+    disjoint behaviors;

@@ -1,0 +1,240 @@
+predicate vsf_rng_buf_core_valid(__vsf_rng_buf_t *q) =
+  \valid(q) &&
+  q->buffer_item_cnt > 0 &&
+  q->head < q->buffer_item_cnt &&
+  q->tail < q->buffer_item_cnt &&
+  q->length <= q->buffer_item_cnt &&
+  q->tail == (q->head + q->length >= q->buffer_item_cnt
+              ? q->head + q->length - q->buffer_item_cnt
+              : q->head + q->length);
+
+predicate vsf_rng_buf_valid(__vsf_rng_buf_t *q) =
+  vsf_rng_buf_core_valid(q) &&
+  q->peek < q->buffer_item_cnt &&
+  q->peek_cnt <= q->length &&
+  q->peek == (q->head + q->peek_cnt >= q->buffer_item_cnt
+              ? q->head + q->peek_cnt - q->buffer_item_cnt
+              : q->head + q->peek_cnt);
+
+function __vsf_rng_buf_init_ex:
+  contract:
+    requires \valid((__vsf_rng_buf_t *)obj_ptr);
+    requires \valid((char *)obj_ptr + (0 .. sizeof(vsf_rng_buf_t) - 1));
+    requires 0 < buffer_item_cnt <= 65535;
+    assigns *((__vsf_rng_buf_t *)obj_ptr);
+    ensures vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == buffer_item_cnt;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->length == (is_init_as_full ? buffer_item_cnt : 0);
+
+function __vsf_rng_buf_send_one:
+  contract:
+    requires vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+    behavior full:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length == ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      assigns ((__vsf_rng_buf_t *)obj_ptr)->tail, ((__vsf_rng_buf_t *)obj_ptr)->length;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length) + 1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->tail ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->tail) + 1 >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->tail) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_rng_buf_get_one:
+  contract:
+    requires vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    behavior empty:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length == 0;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == 0;
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length > 0;
+      assigns ((__vsf_rng_buf_t *)obj_ptr)->head, ((__vsf_rng_buf_t *)obj_ptr)->length,
+              ((__vsf_rng_buf_t *)obj_ptr)->peek, ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length) - 1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == 0;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->head ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->head) + 1 >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->head) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_rng_buf_item_count:
+  contract:
+    requires \valid_read((__vsf_rng_buf_t *)obj_ptr);
+    assigns \nothing;
+    ensures \result == ((__vsf_rng_buf_t *)obj_ptr)->length;
+
+function __vsf_rng_buf_send_multiple:
+  contract:
+    requires vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    requires \valid(item_cnt_ptr) && \separated((__vsf_rng_buf_t *)obj_ptr, item_cnt_ptr);
+    ensures vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+    behavior full:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length == ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures *item_cnt_ptr == \old(*item_cnt_ptr);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      assigns *item_cnt_ptr, ((__vsf_rng_buf_t *)obj_ptr)->tail, ((__vsf_rng_buf_t *)obj_ptr)->length;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures *item_cnt_ptr <= \old(*item_cnt_ptr);
+      ensures *item_cnt_ptr <= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt - \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+      ensures *item_cnt_ptr <= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt - \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length) + *item_cnt_ptr;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->tail ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->tail) + *item_cnt_ptr >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->tail) + *item_cnt_ptr);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_rng_buf_get_multiple:
+  contract:
+    requires vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    requires \valid(item_cnt_ptr) && \separated((__vsf_rng_buf_t *)obj_ptr, item_cnt_ptr);
+    ensures vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    behavior empty:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length == 0;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures *item_cnt_ptr == \old(*item_cnt_ptr);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == 0;
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->length > 0;
+      assigns *item_cnt_ptr, ((__vsf_rng_buf_t *)obj_ptr)->head, ((__vsf_rng_buf_t *)obj_ptr)->length,
+              ((__vsf_rng_buf_t *)obj_ptr)->peek, ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures *item_cnt_ptr <= \old(*item_cnt_ptr);
+      ensures *item_cnt_ptr <= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt - \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+      ensures *item_cnt_ptr <= \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length) - *item_cnt_ptr;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == 0;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->head ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->head) + *item_cnt_ptr >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->head) + *item_cnt_ptr);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_rng_buf_peek_one:
+  contract:
+    requires vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    requires ((__vsf_rng_buf_t *)obj_ptr)->length > 0;
+    ensures vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+    behavior exhausted:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == ((__vsf_rng_buf_t *)obj_ptr)->length;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt);
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt < ((__vsf_rng_buf_t *)obj_ptr)->length;
+      assigns ((__vsf_rng_buf_t *)obj_ptr)->peek, ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt) + 1;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->peek) + 1 >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->peek) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_rng_buf_reset_peek:
+  contract:
+    requires vsf_rng_buf_core_valid((__vsf_rng_buf_t *)obj_ptr);
+    assigns ((__vsf_rng_buf_t *)obj_ptr)->peek, ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+    ensures vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek == ((__vsf_rng_buf_t *)obj_ptr)->head;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+
+function __vsf_rng_buf_get_all_peeked:
+  contract:
+    requires vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    assigns ((__vsf_rng_buf_t *)obj_ptr)->head,
+            ((__vsf_rng_buf_t *)obj_ptr)->length,
+            ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+    ensures vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->length ==
+            \old(((__vsf_rng_buf_t *)obj_ptr)->length) - \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == 0;
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->peek == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+
+function __vsf_rng_buf_item_count_peekable:
+  contract:
+    requires \valid_read((__vsf_rng_buf_t *)obj_ptr);
+    requires ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt <= ((__vsf_rng_buf_t *)obj_ptr)->length;
+    assigns \nothing;
+    ensures \result == ((__vsf_rng_buf_t *)obj_ptr)->length - ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+
+function __vsf_rng_buf_peek_multiple:
+  contract:
+    requires vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    requires ((__vsf_rng_buf_t *)obj_ptr)->length > 0;
+    requires \valid(item_cnt_ptr) && \separated((__vsf_rng_buf_t *)obj_ptr, item_cnt_ptr);
+    ensures vsf_rng_buf_valid((__vsf_rng_buf_t *)obj_ptr);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->head == \old(((__vsf_rng_buf_t *)obj_ptr)->head);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->tail == \old(((__vsf_rng_buf_t *)obj_ptr)->tail);
+    ensures ((__vsf_rng_buf_t *)obj_ptr)->length == \old(((__vsf_rng_buf_t *)obj_ptr)->length);
+    behavior exhausted:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == ((__vsf_rng_buf_t *)obj_ptr)->length;
+      assigns \nothing;
+      ensures \result == -1;
+      ensures *item_cnt_ptr == \old(*item_cnt_ptr);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt);
+    behavior ok:
+      assumes ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt < ((__vsf_rng_buf_t *)obj_ptr)->length;
+      assigns *item_cnt_ptr, ((__vsf_rng_buf_t *)obj_ptr)->peek, ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt;
+      ensures \result == \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+      ensures 0 <= \result < ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt;
+      ensures *item_cnt_ptr <= \old(*item_cnt_ptr);
+      ensures *item_cnt_ptr <= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt - \old(((__vsf_rng_buf_t *)obj_ptr)->peek);
+      ensures *item_cnt_ptr <= ((__vsf_rng_buf_t *)obj_ptr)->length - \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt);
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek_cnt == \old(((__vsf_rng_buf_t *)obj_ptr)->peek_cnt) + *item_cnt_ptr;
+      ensures ((__vsf_rng_buf_t *)obj_ptr)->peek ==
+              (\old(((__vsf_rng_buf_t *)obj_ptr)->peek) + *item_cnt_ptr >= ((__vsf_rng_buf_t *)obj_ptr)->buffer_item_cnt
+               ? 0 : \old(((__vsf_rng_buf_t *)obj_ptr)->peek) + *item_cnt_ptr);
+    complete behaviors;
+    disjoint behaviors;
