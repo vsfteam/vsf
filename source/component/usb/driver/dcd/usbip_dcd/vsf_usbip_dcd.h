@@ -43,6 +43,7 @@ extern "C" {
 #define VSF_USBIP_DCD_CFG_BACKEND_WIN       1
 #define VSF_USBIP_DCD_CFG_BACKEND_VSFSOCK   2
 #define VSF_USBIP_DCD_CFG_BACKEND_LWIP      3
+#define VSF_USBIP_DCD_CFG_BACKEND_POSIX     4
 
 #ifndef VSF_USBIP_DCD_CFG_BACKEND
 // 1. platform related backend
@@ -50,6 +51,8 @@ extern "C" {
 // 3. vsf socket backend
 #   if      defined(__WIN__)
 #       define VSF_USBIP_DCD_CFG_BACKEND    VSF_USBIP_DCD_CFG_BACKEND_WIN
+#   elif    defined(__LINUX__) || defined(__MACOS__)
+#       define VSF_USBIP_DCD_CFG_BACKEND    VSF_USBIP_DCD_CFG_BACKEND_POSIX
 #   elif    VSF_USE_LWIP == ENABLED
 #       define VSF_USBIP_DCD_CFG_BACKEND    VSF_USBIP_DCD_CFG_BACKEND_LWIP
 #   elif    VSF_USE_TCPIP == ENABLED
