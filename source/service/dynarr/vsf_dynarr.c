@@ -52,9 +52,10 @@ static vsf_dynarr_table_t * __vsf_dynarr_get_table(vsf_dynarr_t *dynarr, uint_fa
 
     if (buf_idx < __vsf_dynarr_get_buf_num(dynarr)) {
         __vsf_slist_foreach_unsafe(vsf_dynarr_table_t, table_node, &dynarr->table_list) {
-            if (!table_idx--) {
+            if (0 == table_idx) {
                 return _;
             }
+            table_idx--;
         }
     }
     return NULL;
@@ -77,7 +78,7 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
 
     uint_fast16_t buf_num = (size + item_num_per_buf - 1) >> dynarr->item_num_per_buf_bitlen;
     uint_fast16_t buf_num_orig = (dynarr->length + item_num_per_buf - 1) >> dynarr->item_num_per_buf_bitlen;
-    int_fast16_t buf_num_diff = buf_num - buf_num_orig;
+    int_fast16_t buf_num_diff = (int_fast16_t)buf_num - (int_fast16_t)buf_num_orig;
 
     uint_fast32_t buffer_size = item_num_per_buf * dynarr->item_size;
     uint_fast16_t table_size = sizeof(vsf_dynarr_table_t) + sizeof(uint8_t *) * buf_num_per_table;
@@ -89,22 +90,24 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
         dynarr->length = size;
         return VSF_ERR_NONE;
     } else if (buf_num_diff > 0) {
-        buf_idx = buf_num_orig - 1;
+        buf_idx = (int_fast16_t)buf_num_orig - 1;
     } else /* if (buf_num_diff < 0) */ {
-        buf_idx = buf_num - 1;
+        buf_idx = (int_fast16_t)buf_num - 1;
     }
 
-    dynarr->length = buf_num_orig * item_num_per_buf;
-    table = __vsf_dynarr_get_table(dynarr, buf_idx);
     if (buf_idx < 0) {
-        buf_idx = buf_num_per_table - 1;
+        buf_idx = (int_fast16_t)buf_num_per_table - 1;
         table = vsf_container_of(&dynarr->table_list, vsf_dynarr_table_t, table_node);
     } else {
-        buf_idx &= buf_num_per_table - 1;
+        table = __vsf_dynarr_get_table(dynarr, (uint_fast16_t)buf_idx);
+        buf_idx &= (int_fast16_t)(buf_num_per_table - 1);
     }
 
     if (buf_num_diff > 0) {
         void *buf_new;
+        vsf_dynarr_table_t *orig_table = table;
+        int_fast16_t orig_buf_idx = buf_idx;
+        uint_fast16_t alloc_cnt = 0;
 
         buf_idx++;
         table_tmp = NULL;
@@ -113,8 +116,7 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
                 buf_idx = 0;
                 table_tmp = (vsf_dynarr_table_t *)vsf_heap_malloc(table_size);
                 if (!table_tmp) {
-                    VSF_SERVICE_ASSERT(false);
-                    return VSF_ERR_NOT_ENOUGH_RESOURCES;
+                    goto rollback;
                 }
                 memset(table_tmp, 0, sizeof(*table_tmp));
             }
@@ -124,8 +126,7 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
                 if (table_tmp != NULL) {
                     vsf_heap_free(table_tmp);
                 }
-                VSF_SERVICE_ASSERT(false);
-                return VSF_ERR_NOT_ENOUGH_RESOURCES;
+                goto rollback;
             }
 
             if (table_tmp != NULL) {
@@ -135,8 +136,40 @@ vsf_err_t vsf_dynarr_set_size(vsf_dynarr_t *dynarr, uint_fast32_t size)
             }
 
             table->buffer[buf_idx++] = buf_new;
-            dynarr->length += item_num_per_buf;
+            alloc_cnt++;
             buf_num_diff--;
+        }
+        dynarr->length = size;
+        return VSF_ERR_NONE;
+
+    rollback: {
+            bool first = true;
+            table = orig_table;
+            buf_idx = orig_buf_idx;
+            while (alloc_cnt > 0) {
+                if (++buf_idx >= buf_num_per_table) {
+                    if (first) {
+                        first = false;
+                        vsf_slist_peek_next(vsf_dynarr_table_t, table_node, table, table_tmp);
+                        vsf_slist_init_node(vsf_dynarr_table_t, table_node, table);
+                        table = table_tmp;
+                    }
+                    vsf_slist_peek_next(vsf_dynarr_table_t, table_node, table, table_tmp);
+
+                    for (int i = 0; (alloc_cnt > 0) && (i < buf_num_per_table); i++) {
+                        vsf_heap_free(table->buffer[i]);
+                        alloc_cnt--;
+                    }
+                    vsf_heap_free(table);
+                    table = table_tmp;
+                } else {
+                    vsf_heap_free(table->buffer[buf_idx]);
+                    table->buffer[buf_idx] = NULL;
+                    alloc_cnt--;
+                }
+            }
+            VSF_SERVICE_ASSERT(false);
+            return VSF_ERR_NOT_ENOUGH_RESOURCES;
         }
     } else {
         bool first = true;
