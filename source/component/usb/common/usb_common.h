@@ -340,6 +340,12 @@ typedef enum usb_device_speed_t {
 #endif
 } usb_device_speed_t;
 
+#ifndef USB_ENDPOINT_NUMBER_MASK
+enum usb_endpoint_addr_t {
+    USB_ENDPOINT_NUMBER_MASK    = 0x0f,
+};
+#endif
+
 enum usb_endpoint_sync_t {
     USB_ENDPOINT_SYNCTYPE       = 0x0c,
     USB_ENDPOINT_SYNC_NONE      = (0 << 2),
