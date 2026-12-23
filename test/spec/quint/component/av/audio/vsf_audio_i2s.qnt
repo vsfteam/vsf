@@ -356,3 +356,106 @@ module vsf_audio_i2s_mut_zerocopy_underrun_stale {
     ISR_WRITES_PRODUCER = false
   ).*
 }
+
+// Models 100Hz-to-Hz sample rate conversion for capture/playback I2S HAL config
+// (source/component/av/audio/vsf_audio.h & source/component/av/audio/driver/i2s/vsf_audio_i2s.c)
+module vsf_audio_i2s_rate_core {
+  const CONVERT_TO_HZ: bool
+
+  pure val SAMPLE_RATES = Set(441, 480, 960, 65535)
+  pure val HW_RATES = Set(0, 441, 480, 960, 65535)
+
+  var capStarted: bool
+  var capSampleRate: int
+  var capHwRateCfg: int
+  var rxDataRateHz: int
+  var rxHwRateHz: int
+
+  var pbStarted: bool
+  var pbSampleRate: int
+  var pbHwRateCfg: int
+  var txDataRateHz: int
+  var txHwRateHz: int
+
+  pure def toHz(r: int): int = r * 100
+  pure def fromHz(hz: int): int = hz / 100
+
+  action init = all {
+    capStarted' = false,
+    capSampleRate' = 0,
+    capHwRateCfg' = 0,
+    rxDataRateHz' = 0,
+    rxHwRateHz' = 0,
+    pbStarted' = false,
+    pbSampleRate' = 0,
+    pbHwRateCfg' = 0,
+    txDataRateHz' = 0,
+    txHwRateHz' = 0,
+  }
+
+  action actCaptureStart = {
+    nondet sr = SAMPLE_RATES.oneOf()
+    nondet hwr = HW_RATES.oneOf()
+    val effHw = if (hwr != 0) hwr else sr
+    all {
+      capStarted' = true,
+      capSampleRate' = sr,
+      capHwRateCfg' = hwr,
+      rxDataRateHz' = if (CONVERT_TO_HZ) toHz(sr) else sr,
+      rxHwRateHz' = if (CONVERT_TO_HZ) toHz(effHw) else effHw,
+      pbStarted' = pbStarted,
+      pbSampleRate' = pbSampleRate,
+      pbHwRateCfg' = pbHwRateCfg,
+      txDataRateHz' = txDataRateHz,
+      txHwRateHz' = txHwRateHz,
+    }
+  }
+
+  action actPlaybackStart = {
+    nondet sr = SAMPLE_RATES.oneOf()
+    nondet hwr = HW_RATES.oneOf()
+    val effHw = if (hwr != 0) hwr else sr
+    all {
+      pbStarted' = true,
+      pbSampleRate' = sr,
+      pbHwRateCfg' = hwr,
+      txDataRateHz' = if (CONVERT_TO_HZ) toHz(sr) else sr,
+      txHwRateHz' = if (CONVERT_TO_HZ) toHz(effHw) else effHw,
+      capStarted' = capStarted,
+      capSampleRate' = capSampleRate,
+      capHwRateCfg' = capHwRateCfg,
+      rxDataRateHz' = rxDataRateHz,
+      rxHwRateHz' = rxHwRateHz,
+    }
+  }
+
+  action step = any {
+    actCaptureStart,
+    actPlaybackStart,
+  }
+
+  val invRateHzAndRoundtrip: bool = all {
+    capStarted implies all {
+      rxDataRateHz == capSampleRate * 100,
+      rxHwRateHz == (if (capHwRateCfg != 0) capHwRateCfg else capSampleRate) * 100,
+      fromHz(rxDataRateHz) == capSampleRate,
+      rxDataRateHz <= 6553500,
+      rxHwRateHz <= 6553500,
+    },
+    pbStarted implies all {
+      txDataRateHz == pbSampleRate * 100,
+      txHwRateHz == (if (pbHwRateCfg != 0) pbHwRateCfg else pbSampleRate) * 100,
+      fromHz(txDataRateHz) == pbSampleRate,
+      txDataRateHz <= 6553500,
+      txHwRateHz <= 6553500,
+    },
+  }
+}
+
+module vsf_audio_i2s_rate_fixed {
+  import vsf_audio_i2s_rate_core(CONVERT_TO_HZ = true).*
+}
+
+module vsf_audio_i2s_mut_rate_no_100hz_scale {
+  import vsf_audio_i2s_rate_core(CONVERT_TO_HZ = false).*
+}
