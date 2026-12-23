@@ -33,3 +33,9 @@ hal_cm_systimer_none
 # SPI fifo2req cancel FIFO flush
 fifo2req_spi_cancel_flush_safety
 fifo2req_spi_cancel_retain_mut
+
+# Unified monotonic priority-lattice HAL concurrency models
+hal_mreq_i2c_conc_prio_int
+hal_mreq_i2c_conc_prio_sched
+hal_f2r_spi_conc_prio_int
+hal_f2r_spi_conc_prio_sched

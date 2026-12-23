@@ -210,3 +210,72 @@ entries:
     backend: tlc
     expect: violation
     source: "vsf_linux_core_devs"
+
+  # =========================================================================
+  # Unified monotonic priority-lattice vsf_linux concurrency models
+  # =========================================================================
+  - id: vsf_linux_fd_prio
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/kernel/fs/vsf_linux_fd_prio.qnt
+    main: vsf_linux_fd_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/shell/sys/linux/kernel/fs/vsf_linux_fs.c (priority lattice)"
+
+  - id: vsf_linux_fd_prio_mut_close_uaf
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/kernel/fs/vsf_linux_fd_prio.qnt
+    main: vsf_linux_fd_mut_close_uaf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/shell/sys/linux/kernel/fs/vsf_linux_fs.c (priority lattice)"
+
+  - id: vsf_linux_pthread_prio
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/lib/glibc/vsf_linux_pthread_prio.qnt
+    main: vsf_linux_pthread_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/shell/sys/linux/lib/glibc/vsf_linux_pthread.c (priority lattice)"
+
+  - id: vsf_linux_pthread_prio_mut_non_atomic_wait
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/lib/glibc/vsf_linux_pthread_prio.qnt
+    main: vsf_linux_pthread_mut_non_atomic_wait
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/shell/sys/linux/lib/glibc/vsf_linux_pthread.c (priority lattice)"
+
+  - id: vsf_linux_proc_sig_prio
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/vsf_linux_proc_sig_prio.qnt
+    main: vsf_linux_proc_sig_prio
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/shell/sys/linux/vsf_linux.c (priority lattice)"
+
+  - id: vsf_linux_proc_sig_prio_mut_unprotected_sig
+    repo: vsf
+    file: test/spec/quint/shell/sys/linux/vsf_linux_proc_sig_prio.qnt
+    main: vsf_linux_proc_sig_mut_unprotected_sig
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/shell/sys/linux/vsf_linux.c (priority lattice)"
