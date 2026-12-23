@@ -11,6 +11,23 @@
     ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
 */
 extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
+#elif defined(VSF_ACSL_COMPONENT_USBH)
+
+#include <stddef.h>
+#include <string.h>
+
+#define VSF_DRIVER_HEADER                               "vsf_acsl_usb_driver.h"
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_TRACE_CFG_LINEEND                           "\n"
+#if !defined(VSF_ACSL_USE_KERNEL)
+#   define vsf_trace_info(...)                          ((void)0)
+#   define vsf_trace_warning(...)                       ((void)0)
+#   define vsf_trace_debug(...)                         ((void)0)
+#   define vsf_trace_error(...)                         ((void)0)
 #else
 /*@ requires \false;
     assigns \nothing;
