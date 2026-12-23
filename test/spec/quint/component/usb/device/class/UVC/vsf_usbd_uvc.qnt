@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbd_uvc_mut_unknown_get_ok", "vsf_usbd_uvc_mut_reset_dirty", "vsf_usbd_uvc_mut_vs_init_null_dev", "vsf_usbd_uvc_mut_send_overlap"], "entries": [{"id": "vsf_usbd_uvc_contract", "main": "vsf_usbd_uvc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_size4_ptr", "main": "vsf_usbd_uvc_mut_size4_ptr", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "skip": [], "entries": [{"id": "vsf_usbd_uvc_contract", "main": "vsf_usbd_uvc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_size4_ptr", "main": "vsf_usbd_uvc_mut_size4_ptr", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_unknown_get_ok", "main": "vsf_usbd_uvc_mut_unknown_get_ok", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_reset_dirty", "main": "vsf_usbd_uvc_mut_reset_dirty", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_vs_init_null_dev", "main": "vsf_usbd_uvc_mut_vs_init_null_dev", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_send_overlap", "main": "vsf_usbd_uvc_mut_send_overlap", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_send_fail_wedge", "main": "vsf_usbd_uvc_mut_send_fail_wedge", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}]}
 module vsf_usbd_uvc_core {
   const MODE: str
 
@@ -26,6 +26,7 @@ module vsf_usbd_uvc_core {
     resetDirtyErr: bool,
     nullDevErr: bool,
     txOverlapErr: bool,
+    sendFailWedge: bool,
     lastOp: str,
   }
 
@@ -53,6 +54,7 @@ module vsf_usbd_uvc_core {
       resetDirtyErr: false,
       nullDevErr: false,
       txOverlapErr: false,
+      sendFailWedge: false,
       lastOp: "none",
     }
   }
@@ -185,27 +187,51 @@ module vsf_usbd_uvc_core {
     }
   }
 
-  action sendPacket = all {
-    uvc.active,
-    uvc.streamRunning,
-    if (MODE == "send_overlap") {
-      uvc' = {
-        ...uvc,
-        txInFlight: true,
-        txOverlapErr: uvc.txOverlapErr or uvc.txInFlight,
-        nullDevErr: uvc.nullDevErr or not(uvc.devBound),
-        lastOp: "send_pkt",
-      }
-    } else {
-      all {
-        not(uvc.txInFlight),
+  action sendPacket = {
+    nondet epSendOk = oneOf(Bool)
+    all {
+      uvc.active,
+      uvc.streamRunning,
+      if (MODE == "send_overlap") {
         uvc' = {
           ...uvc,
-          txInFlight: uvc.devBound,
+          txInFlight: true,
+          txOverlapErr: uvc.txOverlapErr or uvc.txInFlight,
           nullDevErr: uvc.nullDevErr or not(uvc.devBound),
           lastOp: "send_pkt",
-        },
-      }
+        }
+      } else {
+        all {
+          not(uvc.txInFlight),
+          if (not(uvc.devBound)) {
+            uvc' = {
+              ...uvc,
+              txInFlight: false,
+              nullDevErr: true,
+              lastOp: "send_pkt_null_dev",
+            }
+          } else if (epSendOk) {
+            uvc' = {
+              ...uvc,
+              txInFlight: true,
+              lastOp: "send_pkt",
+            }
+          } else if (MODE == "send_fail_wedge") {
+            uvc' = {
+              ...uvc,
+              txInFlight: true,
+              sendFailWedge: true,
+              lastOp: "send_pkt_fail_wedge",
+            }
+          } else {
+            uvc' = {
+              ...uvc,
+              txInFlight: false,
+              lastOp: "send_pkt_fail_clear",
+            }
+          },
+        }
+      },
     }
   }
 
@@ -236,6 +262,7 @@ module vsf_usbd_uvc_core {
       and not(uvc.resetDirtyErr)
       and not(uvc.nullDevErr)
       and not(uvc.txOverlapErr)
+      and not(uvc.sendFailWedge)
 
   val invInactiveClean =
     not(uvc.active) implies (
@@ -302,4 +329,8 @@ module vsf_usbd_uvc_mut_vs_init_null_dev {
 
 module vsf_usbd_uvc_mut_send_overlap {
   import vsf_usbd_uvc_core(MODE = "send_overlap").*
+}
+
+module vsf_usbd_uvc_mut_send_fail_wedge {
+  import vsf_usbd_uvc_core(MODE = "send_fail_wedge").*
 }
