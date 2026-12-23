@@ -24,6 +24,9 @@
 
 #if VSF_USE_USB_DEVICE == ENABLED
 
+#include "component/usb/common/usb_common.h"
+#include "component/usb/common/usb_desc.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -42,11 +45,15 @@ extern "C" {
                 )                                                               \
             )
 
-#define MSOS20_REQ_DISCRIPTOR_INDEX                                 7
+#define MSOS20_REQ_DESCRIPTOR_INDEX                                 7
+#define MSOS20_REQ_DISCRIPTOR_INDEX                                 MSOS20_REQ_DESCRIPTOR_INDEX
 #define MSOS20_REQ_SET_ALT_ENUMERATION                              8
+#define USB_MSOS20_REQ_GET_DESCRIPTOR_SET                           MSOS20_REQ_DESCRIPTOR_INDEX
+#define USB_MSOS20_REQ_SET_ALT_ENUMERATION                          MSOS20_REQ_SET_ALT_ENUMERATION
 
 #define USB_DT_MSOS20_SET_HEADER_SIZE                               10
 #define USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION_SIZE              8
+#define USB_DT_MSOS20_SUBSET_HEADER_FUNCTION_SIZE                   8
 #define USB_DT_MSOS20_FEATURE_COMPATIBLE_ID_SIZE                    20
 
 #define MSOS20_REG_PROPERTY_NAME_LEN___DEVICE_INTERFACE_GUIDS___    42
@@ -56,7 +63,14 @@ extern "C" {
             'I',0,'n',0,'t',0,'e',0,'r',0,'f',0,'a',0,'c',0,'e',0,              \
             'G',0,'U',0,'I',0,'D',0,'s',0,0,0,
 
-#define MSOS20_REG_PROPERTY_TYPE_REG_MULTI_SZ                       7
+#define USB_MSOS20_REG_SZ                                           1
+#define USB_MSOS20_REG_EXPAND_SZ                                    2
+#define USB_MSOS20_REG_BINARY                                       3
+#define USB_MSOS20_REG_DWORD_LITTLE_ENDIAN                          4
+#define USB_MSOS20_REG_DWORD_BIG_ENDIAN                             5
+#define USB_MSOS20_REG_LINK                                         6
+#define USB_MSOS20_REG_MULTI_SZ                                     7
+#define MSOS20_REG_PROPERTY_TYPE_REG_MULTI_SZ                       USB_MSOS20_REG_MULTI_SZ
 
 #define USB_DT_MSOS20_SET_HEADER                                    0x00
 #define USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION                   0x01
@@ -68,20 +82,47 @@ extern "C" {
 #define USB_DT_MSOS20_FEATURE_CCGP_DEVICE                           0x07
 #define USB_DT_MSOS20_FEATURE_VENDOR_REVISION                       0x08
 
+#define USB_MSOS20_WINDOWS_VERSION_8_1                              0x00, 0x00, 0x03, 0x06
+#define USB_MSOS20_PLATFORM_UUID                                                \
+            0xDF, 0x60, 0xDD, 0xD8,                                             \
+            0x89, 0x45, 0xC7, 0x4C,                                             \
+            0x9C, 0xD2, 0x65, 0x9D,                                             \
+            0x9E, 0x64, 0x8A, 0x9F
+
+#define USB_MSOS20_WINUSB_COMPAT_DESC_LEN                                       \
+            (   USB_DT_MSOS20_SET_HEADER_SIZE +                                 \
+                USB_DT_MSOS20_FEATURE_COMPATIBLE_ID_SIZE)
+
+#define USB_MSOS20_WINUSB_GUID_DESC_LEN                                         \
+            (   USB_DT_MSOS20_SET_HEADER_SIZE +                                 \
+                USB_DT_MSOS20_FEATURE_COMPATIBLE_ID_SIZE +                      \
+                USB_DESC_MSOS20_FEATURE_REG_PROPERTY_LEN(                       \
+                    MSOS20_REG_PROPERTY_NAME_LEN___DEVICE_INTERFACE_GUIDS___,   \
+                    MSOS20_REG_PROPERTY_DATA_LEN___DEVICE_INTERFACE_GUIDS___    \
+                ))
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 
 #define USB_DESC_MSOS20_SET_HEADER(__TOTAL_LEN)                                 \
             USB_DESC_WORD(USB_DT_MSOS20_SET_HEADER_SIZE),                       \
             USB_DESC_WORD(USB_DT_MSOS20_SET_HEADER),                            \
-            0x00, 0x00, 0x03, 0x06,         /* dwWindowsVersion: Win8.1+ */     \
+            USB_MSOS20_WINDOWS_VERSION_8_1, /* dwWindowsVersion: Win8.1+ */     \
             USB_DESC_WORD(__TOTAL_LEN),
 
-#define USB_DESC_MSOS20_SUBSET_FUNCTION(__FIRST_IFS, __LEN, ...)                \
+#define USB_DESC_MSOS20_SUBSET_CONFIG(__CFG_VAL, __LEN, ...)                    \
             USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION_SIZE),      \
+            USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION),           \
+            (__CFG_VAL),                                                        \
+            0,                                                                  \
+            USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION_SIZE + (__LEN)),\
+            __VA_ARGS__
+
+#define USB_DESC_MSOS20_SUBSET_FUNCTION(__FIRST_IFS, __LEN, ...)                \
+            USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_FUNCTION_SIZE),           \
             USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_FUNCTION),                \
             (__FIRST_IFS),                                                      \
             0,                                                                  \
-            USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_CONFIGURATION_SIZE + (__LEN)),\
+            USB_DESC_WORD(USB_DT_MSOS20_SUBSET_HEADER_FUNCTION_SIZE + (__LEN)), \
             __VA_ARGS__
 
 #define USB_DESC_MSOS20_FEATURE_COMPATIBLE_ID(...)                              \
@@ -89,25 +130,50 @@ extern "C" {
             USB_DESC_WORD(USB_DT_MSOS20_FEATURE_COMPATIBLE_ID),                 \
             __VA_ARGS__
 
+#define USB_DESC_MSOS20_FEATURE_COMPATIBLE_ID_WINUSB                            \
+            USB_DESC_MSOS20_FEATURE_COMPATIBLE_ID(                              \
+                'W', 'I', 'N', 'U', 'S', 'B', 0, 0,                             \
+                0, 0, 0, 0, 0, 0, 0, 0,                                         \
+            )
+
 #define USB_DESC_MSOS20_FEATURE_REG_PROPERTY_LEN(__NAME_LEN, __DATA_LEN)        \
             (10 + (__NAME_LEN) + (__DATA_LEN))
-#define USB_DESC_MSOS20_FEATURE_REG_PROPERTY(__NAME_LEN, __NAME, __DATA_LEN, ...)\
+#define USB_DESC_MSOS20_FEATURE_REG_PROPERTY_EX(__TYPE, __NAME_LEN, __NAME, __DATA_LEN, ...)\
             USB_DESC_WORD(USB_DESC_MSOS20_FEATURE_REG_PROPERTY_LEN((__NAME_LEN), (__DATA_LEN))),\
             USB_DESC_WORD(USB_DT_MSOS20_FEATURE_REG_PROPERTY),                  \
-            USB_DESC_WORD(MSOS20_REG_PROPERTY_TYPE_REG_MULTI_SZ),               \
+            USB_DESC_WORD(__TYPE),                                              \
             USB_DESC_WORD(__NAME_LEN),                                          \
             __NAME                                                              \
             USB_DESC_WORD(__DATA_LEN),                                          \
             __VA_ARGS__
+#define USB_DESC_MSOS20_FEATURE_REG_PROPERTY(__NAME_LEN, __NAME, __DATA_LEN, ...)\
+            USB_DESC_MSOS20_FEATURE_REG_PROPERTY_EX(                            \
+                MSOS20_REG_PROPERTY_TYPE_REG_MULTI_SZ,                          \
+                (__NAME_LEN), __NAME, (__DATA_LEN), __VA_ARGS__)
+
+#define USB_DESC_MSOS20_FEATURE_DEVICE_INTERFACE_GUIDS(...)                     \
+            USB_DESC_MSOS20_FEATURE_REG_PROPERTY_EX(                            \
+                USB_MSOS20_REG_MULTI_SZ,                                        \
+                MSOS20_REG_PROPERTY_NAME_LEN___DEVICE_INTERFACE_GUIDS___,       \
+                MSOS20_REG_PROPERTY_NAME___DEVICE_INTERFACE_GUIDS___,           \
+                MSOS20_REG_PROPERTY_DATA_LEN___DEVICE_INTERFACE_GUIDS___,       \
+                __VA_ARGS__, 0, 0, 0, 0,                                        \
+            )
+
+#define USB_DESC_MSOS20_WINUSB_COMPAT                                           \
+            USB_DESC_MSOS20_SET_HEADER(USB_MSOS20_WINUSB_COMPAT_DESC_LEN)       \
+            USB_DESC_MSOS20_FEATURE_COMPATIBLE_ID_WINUSB
+
+#define USB_DESC_MSOS20_WINUSB_GUID(...)                                        \
+            USB_DESC_MSOS20_SET_HEADER(USB_MSOS20_WINUSB_GUID_DESC_LEN)         \
+            USB_DESC_MSOS20_FEATURE_COMPATIBLE_ID_WINUSB                        \
+            USB_DESC_MSOS20_FEATURE_DEVICE_INTERFACE_GUIDS(__VA_ARGS__)
 
 #define USB_DESC_BOS_CAPABILITY_MSOS20(__len)                                   \
-            USB_DESC_BOS_CAPABILITY_HEADER(4 + (__len), 5,                      \
-                0xDF, 0x60, 0xDD, 0xD8,     /* uuid */                          \
-                0x89, 0x45, 0xC7, 0x4C,                                         \
-                0x9C, 0xD2, 0x65, 0x9D,                                         \
-                0x9E, 0x64, 0x8A, 0x9F,                                         \
+            USB_DESC_BOS_CAPABILITY_HEADER(4 + (__len), USB_BOS_CAP_PLATFORM,   \
+                USB_MSOS20_PLATFORM_UUID,                                       \
             )                                                                   \
-            0x00, 0x00, 0x03, 0x06,         /* dwWindowsVersion: Win8.1+ */
+            USB_MSOS20_WINDOWS_VERSION_8_1, /* dwWindowsVersion: Win8.1+ */
 
 #define __usbd_msos20_desc(__name, __desc_size, ...)                            \
         enum {                                                                  \
@@ -159,9 +225,35 @@ extern "C" {
 #define bos_desc_winusb(__vendor_code, __alt_enum_code, __desc_len)             \
         __bos_desc_winusb((__vendor_code), (__alt_enum_code), (__desc_len))
 
+#define VSF_USBD_MSOS20_DESC(__vendor_code, __desc, __len)                      \
+        {                                                                       \
+            .vendor_code    = (__vendor_code),                                  \
+            .desc           = (__desc),                                         \
+            .desc_len       = (__len),                                          \
+        }
+
 /*============================ TYPES =========================================*/
+
+struct vk_usbd_dev_t;
+
+typedef struct vk_usbd_msos20_desc_t {
+    uint8_t vendor_code;
+    const uint8_t *desc;
+    uint16_t desc_len;
+} vk_usbd_msos20_desc_t;
+
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ PROTOTYPES ====================================*/
+
+extern vsf_err_t vk_usbd_msos20_prepare_request(
+    const vk_usbd_msos20_desc_t *msos20,
+    const struct usb_ctrlrequest_t *request,
+    uint8_t **buffer_out,
+    uint16_t *size_out);
+
+extern vsf_err_t vk_usbd_msos20_vendor_prepare(
+    struct vk_usbd_dev_t *dev,
+    const vk_usbd_msos20_desc_t *msos20);
 
 #ifdef __cplusplus
 }

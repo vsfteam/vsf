@@ -5,3 +5,4 @@ vsf_add_sources(
 )
 
 add_subdirectory(class)
+add_subdirectory(extension)

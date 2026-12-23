@@ -1,0 +1,83 @@
+function vk_usbd_msos20_prepare_request:
+  contract:
+    requires msos20 == \null || \valid_read(msos20);
+    requires request == \null || \valid_read(request);
+    requires buffer_out == \null || \valid(buffer_out);
+    requires size_out == \null || \valid(size_out);
+    requires (msos20 != \null && request != \null && buffer_out != \null && size_out != \null) ==>
+        \separated(msos20, request, buffer_out, size_out);
+    behavior null_input:
+      assumes msos20 == \null || request == \null ||
+              buffer_out == \null || size_out == \null;
+      assigns \nothing;
+      ensures rejected: \result == VSF_ERR_FAIL;
+    behavior invalid_desc_or_header:
+      assumes msos20 != \null && request != \null &&
+              buffer_out != \null && size_out != \null;
+      assumes msos20->desc == \null || msos20->desc_len == 0 ||
+              request->bRequestType != (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE) ||
+              request->bRequest != msos20->vendor_code ||
+              request->wValue != 0 ||
+              request->wIndex != 7;
+      assigns \nothing;
+      ensures rejected: \result == VSF_ERR_FAIL;
+    behavior valid_get_msos20:
+      assumes msos20 != \null && request != \null &&
+              buffer_out != \null && size_out != \null;
+      assumes msos20->desc != \null && msos20->desc_len > 0;
+      assumes request->bRequestType == (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE);
+      assumes request->bRequest == msos20->vendor_code;
+      assumes request->wValue == 0;
+      assumes request->wIndex == 7;
+      assigns *buffer_out, *size_out;
+      ensures accepted: \result == VSF_ERR_NONE;
+      ensures clamped_size: *size_out ==
+          (msos20->desc_len > request->wLength ? request->wLength : msos20->desc_len);
+      ensures size_bounded: *size_out <= msos20->desc_len && *size_out <= request->wLength;
+      ensures buf_out_consistent:
+          (*size_out == 0 ==> *buffer_out == \null) &&
+          (*size_out > 0  ==> *buffer_out == msos20->desc);
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbd_msos20_vendor_prepare:
+  contract:
+    requires dev == \null || \valid(dev);
+    requires msos20 == \null || \valid_read(msos20);
+    requires (dev != \null && msos20 != \null) ==> \separated(dev, msos20);
+    behavior null_dev:
+      assumes dev == \null;
+      assigns \nothing;
+      ensures rejected: \result == VSF_ERR_FAIL;
+    behavior invalid_req:
+      assumes dev != \null;
+      assumes msos20 == \null ||
+              msos20->desc == \null || msos20->desc_len == 0 ||
+              dev->ctrl_handler.request.bRequestType != (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE) ||
+              dev->ctrl_handler.request.bRequest != msos20->vendor_code ||
+              dev->ctrl_handler.request.wValue != 0 ||
+              dev->ctrl_handler.request.wIndex != 7;
+      assigns \nothing;
+      ensures rejected: \result == VSF_ERR_FAIL;
+    behavior valid_req:
+      assumes dev != \null && msos20 != \null;
+      assumes msos20->desc != \null && msos20->desc_len > 0;
+      assumes dev->ctrl_handler.request.bRequestType == (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE);
+      assumes dev->ctrl_handler.request.bRequest == msos20->vendor_code;
+      assumes dev->ctrl_handler.request.wValue == 0;
+      assumes dev->ctrl_handler.request.wIndex == 7;
+      assigns dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+      ensures accepted: \result == VSF_ERR_NONE;
+      ensures trans_size_clamped:
+          dev->ctrl_handler.trans.use_as__vsf_mem_t.size ==
+          (msos20->desc_len > dev->ctrl_handler.request.wLength
+              ? dev->ctrl_handler.request.wLength
+              : msos20->desc_len);
+      ensures trans_buf_consistent:
+          (dev->ctrl_handler.trans.use_as__vsf_mem_t.size == 0
+              ==> dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer == \null) &&
+          (dev->ctrl_handler.trans.use_as__vsf_mem_t.size > 0
+              ==> dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer == msos20->desc);
+    complete behaviors;
+    disjoint behaviors;
