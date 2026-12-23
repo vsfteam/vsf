@@ -295,8 +295,8 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_get)(
     VSF_HAL_ASSERT(rtc_tm != NULL);
 
     ertc_type *reg = rtc_ptr->hw.reg;
-    uint32_t sbs = reg->sbs_bit.sbs;
     uint32_t time_val = reg->time;
+    uint32_t sbs = reg->sbs_bit.sbs;
     uint32_t date_val = reg->date;
     ertc_reg_time_type tm_reg = { .time = time_val };
     ertc_reg_date_type dt_reg = { .date = date_val };

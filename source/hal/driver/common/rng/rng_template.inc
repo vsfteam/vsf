@@ -107,29 +107,29 @@ vsf_err_t vsf_real_rng_ctrl(vsf_real_rng_t *rng_ptr, vsf_rng_ctrl_t ctrl, void *
         vsf_err_t vsf_imp_rng_init(vsf_imp_rng_t *rng_ptr)                                     \
         {                                                                                      \
             VSF_HAL_ASSERT(rng_ptr != NULL);                                                   \
-            return vsf_remap_rng_init(rng_ptr);                                                \
+            return vsf_remap_rng_init((vsf_remap_rng_t *)rng_ptr);                             \
         }                                                                                      \
         void vsf_imp_rng_fini(vsf_imp_rng_t *rng_ptr)                                          \
         {                                                                                      \
             VSF_HAL_ASSERT(rng_ptr != NULL);                                                   \
-            vsf_remap_rng_fini(rng_ptr);                                                       \
+            vsf_remap_rng_fini((vsf_remap_rng_t *)rng_ptr);                                    \
         }                                                                                      \
         vsf_err_t vsf_imp_rng_generate_request(vsf_imp_rng_t *rng_ptr,                         \
                                                uint32_t *buffer, uint32_t num, void *param,    \
                                                vsf_rng_on_ready_callback_t * on_ready_cb)      \
         {                                                                                      \
             VSF_HAL_ASSERT(rng_ptr != NULL);                                                   \
-            return vsf_remap_rng_generate_request(rng_ptr, buffer, num, param, on_ready_cb);   \
+            return vsf_remap_rng_generate_request((vsf_remap_rng_t *)rng_ptr, buffer, num, param, on_ready_cb); \
         }                                                                                      \
         vsf_rng_capability_t vsf_imp_rng_capability(vsf_imp_rng_t *rng_ptr)                    \
         {                                                                                      \
             VSF_HAL_ASSERT(rng_ptr != NULL);                                                   \
-            return vsf_remap_rng_capability(rng_ptr);                                          \
+            return vsf_remap_rng_capability((vsf_remap_rng_t *)rng_ptr);                       \
         }                                                                                      \
         vsf_err_t vsf_imp_rng_ctrl(vsf_imp_rng_t *rng_ptr, vsf_rng_ctrl_t ctrl, void *param)   \
         {                                                                                      \
             VSF_HAL_ASSERT(rng_ptr != NULL);                                                   \
-            return vsf_remap_rng_ctrl(rng_ptr, ctrl, param);                                   \
+            return vsf_remap_rng_ctrl((vsf_remap_rng_t *)rng_ptr, ctrl, param);                \
         }
 #endif
 
@@ -162,6 +162,11 @@ vsf_err_t vsf_real_rng_ctrl(vsf_real_rng_t *rng_ptr, vsf_rng_ctrl_t ctrl, void *
 #undef VSF_RNG_CFG_IMP_DEVICE_PREFIX
 #undef VSF_RNG_CFG_IMP_DEVICE_UPCASE_PREFIX
 #undef VSF_RNG_CFG_IMP_LV0
+#undef VSF_RNG_CFG_IMP_REMAP_PREFIX
+#undef VSF_RNG_CFG_IMP_REMAP_FUNCTIONS
+#undef VSF_HAL_CFG_IMP_REMAP_FUNCTIONS
+#undef VSF_RNG_CFG_IMP_HAS_OP
+#undef VSF_RNG_CFG_IMP_EXTERN_OP
 #undef VSF_RNG_CFG_IMP_RENAME_DEVICE_PREFIX
 
 #undef vsf_imp_rng_t

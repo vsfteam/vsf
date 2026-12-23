@@ -145,6 +145,10 @@ extern "C" {
 #   define VSF_TIMER_CFG_REIMPLEMENT_TYPE_CHANNEL_REQUEST   DISABLED
 #endif
 
+#ifndef VSF_TIMER_CFG_REIMPLEMENT_TYPE_SET_COUNTER_MODE
+#   define VSF_TIMER_CFG_REIMPLEMENT_TYPE_SET_COUNTER_MODE  DISABLED
+#endif
+
 /**
  * \~english
  * @brief In the specific hardware driver, we can enable
@@ -684,7 +688,7 @@ typedef enum vsf_timer_channel_ctrl_t {
 } vsf_timer_channel_ctrl_t;
 #endif
 
-#if VSF_TIMER_CFG_REIMPLEMENT_TYPE_CHANNEL_CFG == DISABLED
+#if VSF_TIMER_CFG_REIMPLEMENT_TYPE_CHANNEL_REQUEST == DISABLED
 typedef struct vsf_timer_channel_request_t {
     uint16_t length;
     union {

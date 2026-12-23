@@ -390,6 +390,7 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 #undef VSF_I2S_CFG_IMP_COUNT_MASK_PREFIX
 #undef VSF_I2S_CFG_IMP_LV0
 #undef VSF_I2S_CFG_IMP_REMAP_FUNCTIONS
+#undef VSF_HAL_CFG_IMP_REMAP_FUNCTIONS
 #undef VSF_I2S_CFG_IMP_REMAP_PREFIX
 #undef VSF_I2S_CFG_IMP_RENAME_DEVICE_PREFIX
 #undef VSF_I2S_CFG_IMP_HAS_OP

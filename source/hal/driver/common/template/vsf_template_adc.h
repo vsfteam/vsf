@@ -202,6 +202,10 @@ extern "C" {
 #   define VSF_ADC_CFG_INHERIT_HAL_CAPABILITY            ENABLED
 #endif
 
+#ifndef VSF_ADC_CFG_REIMPLEMENT_TYPE_CTRL
+#   define VSF_ADC_CFG_REIMPLEMENT_TYPE_CTRL             DISABLED
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 
 /**
