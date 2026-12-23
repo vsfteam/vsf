@@ -1,0 +1,64 @@
+function __vk_usbh_libusb_free:
+  contract:
+    requires vsf_acsl_libusb_free_cnt < 100;
+    assigns vsf_acsl_libusb_free_cnt, vsf_acsl_libusb_freed_ptr;
+    ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt) + 1;
+    ensures vsf_acsl_libusb_freed_ptr == ldev;
+
+function __vk_usbh_libusb_disconnect:
+  contract:
+    requires param == \null || \valid((vk_usbh_libusb_dev_t *)param);
+    requires __vk_usbh_libusb.cb.on_event == \null;
+    requires vsf_acsl_libusb_free_cnt < 100;
+    requires \separated((vk_usbh_libusb_dev_t *)param, &__vk_usbh_libusb, &vsf_acsl_libusb_free_cnt, &vsf_acsl_libusb_freed_ptr);
+    behavior null_param:
+      assumes param == \null;
+      assigns \nothing;
+      ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt);
+    behavior opened_disconnect:
+      assumes param != \null && ((vk_usbh_libusb_dev_t *)param)->is_opened;
+      assigns ((vk_usbh_libusb_dev_t *)param)->dev,
+              ((vk_usbh_libusb_dev_t *)param)->is_to_remove;
+      ensures ((vk_usbh_libusb_dev_t *)param)->dev == \null;
+      ensures ((vk_usbh_libusb_dev_t *)param)->is_to_remove;
+      ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt);
+    behavior unopened_disconnect:
+      assumes param != \null && !((vk_usbh_libusb_dev_t *)param)->is_opened;
+      assigns vsf_acsl_libusb_free_cnt, vsf_acsl_libusb_freed_ptr;
+      ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt) + 1;
+      ensures vsf_acsl_libusb_freed_ptr == param;
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbh_libusb_open:
+  contract:
+    requires \valid(ldev);
+    behavior already_opened:
+      assumes ldev->is_opened;
+      assigns \nothing;
+      ensures \result == VSF_ERR_FAIL;
+    behavior open_ok:
+      assumes !ldev->is_opened;
+      assigns ldev->is_opened;
+      ensures \result == VSF_ERR_NONE;
+      ensures ldev->is_opened;
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbh_libusb_close:
+  contract:
+    requires \valid(ldev);
+    requires vsf_acsl_libusb_free_cnt < 100;
+    requires \separated(ldev, &vsf_acsl_libusb_free_cnt, &vsf_acsl_libusb_freed_ptr);
+    behavior not_removing:
+      assumes !ldev->is_to_remove;
+      assigns ldev->is_opened;
+      ensures !ldev->is_opened;
+      ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt);
+    behavior deferred_remove:
+      assumes ldev->is_to_remove;
+      assigns ldev->is_opened, vsf_acsl_libusb_free_cnt, vsf_acsl_libusb_freed_ptr;
+      ensures vsf_acsl_libusb_free_cnt == \old(vsf_acsl_libusb_free_cnt) + 1;
+      ensures vsf_acsl_libusb_freed_ptr == ldev;
+    complete behaviors;
+    disjoint behaviors;
