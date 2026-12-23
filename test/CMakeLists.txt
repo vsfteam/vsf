@@ -63,6 +63,7 @@ add_subdirectory(integration/component/ui/tgui_system)
 add_subdirectory(fuzz/tgui)
 add_subdirectory(integration/hal)
 add_subdirectory(integration/kernel/irq_eda_deadline)
+add_subdirectory(integration/service/distbus)
 add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
@@ -122,6 +123,7 @@ set(VSF_COV_SOURCES_crypto
 )
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_distbus_unit>\"
+    \"$<TARGET_FILE:test_distbus_integ>\"
     \"$<TARGET_FILE:test_dynarr>\"
     \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_json_unit>\"
@@ -172,6 +174,7 @@ set(VSF_COV_SOURCES_usb
         test_audio
         test_crc
         test_distbus_unit
+        test_distbus_integ
         test_dynarr
         test_evtq_list_no_timer
         test_input_touchscreen
