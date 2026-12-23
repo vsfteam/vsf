@@ -1,4 +1,4 @@
-include_guard(GLOBAL)
+include_guard(DIRECTORY)
 
 if(NOT DEFINED VSF_ROOT)
     get_filename_component(VSF_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOLUTE)
@@ -54,7 +54,7 @@ set(VSF_USBIP_E2E_CORE_SOURCES
 function(vsf_add_usbip_e2e_test target)
     cmake_parse_arguments(ARG
         ""
-        "TEST_NAME;TIMEOUT"
+        "TEST_NAME;TIMEOUT;MAIN"
         "SOURCES;INCLUDE_DIRS;DEFINITIONS;LIBRARIES;LABELS"
         ${ARGN}
     )
@@ -68,6 +68,7 @@ function(vsf_add_usbip_e2e_test target)
 
     vsf_add_host_suite_exe(${target}
         TEST_NAME "${ARG_TEST_NAME}"
+        MAIN "${ARG_MAIN}"
         SOURCES
             ${ARG_SOURCES}
             ${VSF_USBIP_E2E_CORE_SOURCES}
