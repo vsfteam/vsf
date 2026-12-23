@@ -1,10 +1,11 @@
-// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_pbuf_base", "main": "vsf_pbuf", "expect": "pass", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_offset_after_sub", "main": "vsf_pbuf_offset_after_sub", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_only_zero_len", "main": "vsf_pbuf_only_zero_len", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_short_inline_ret_nonnull", "main": "vsf_pbuf_short_inline_ret_nonnull", "expect": "violation", "invariants": ["invInit"], "source": "VSF spec vsf_pbuf"}]}
+// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_pbuf_base", "main": "vsf_pbuf", "expect": "pass", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_offset_after_sub", "main": "vsf_pbuf_offset_after_sub", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_only_zero_len", "main": "vsf_pbuf_only_zero_len", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_short_inline_ret_nonnull", "main": "vsf_pbuf_short_inline_ret_nonnull", "expect": "violation", "invariants": ["invInit"], "source": "VSF spec vsf_pbuf"}, {"id": "vsf_pbuf_ref_cap_32", "main": "vsf_pbuf_ref_cap_32", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}]}
 module vsf_pbuf_core {
   const MODE: str
 
   pure val CAP = 4
   pure val HDR_SIZE = 2
   pure val U_MOD = 64
+  pure val MAX_REF = 1
   pure val OFFSETS = 0.to(CAP + 1)
   pure val REQ_SIZES = Set(-2, -1, 0, 1, 2, CAP, CAP + 1)
   pure val INIT_INLINE_SIZES = Set(HDR_SIZE - 1, HDR_SIZE, HDR_SIZE + 1, HDR_SIZE + CAP)
@@ -25,6 +26,7 @@ module vsf_pbuf_core {
     noRead: bool,
     noWrite: bool,
     bufInline: bool,
+    refCount: int,
     lastOp: str,
     lastOffset: int,
     lastReqSize: int,
@@ -53,6 +55,7 @@ module vsf_pbuf_core {
       noRead: nr,
       noWrite: nw,
       bufInline: false,
+      refCount: 0,
       lastOp: "init",
       lastOffset: 0,
       lastReqSize: 0,
@@ -237,6 +240,39 @@ module vsf_pbuf_core {
     }
   }
 
+  action doRefIncrease: bool = {
+    val limit = if (MODE == "ref_cap_32") MAX_REF + 1 else MAX_REF
+    all {
+      pbuf.refCount < limit,
+      pbuf' = {
+        ...pbuf,
+        refCount: pbuf.refCount + 1,
+        lastOp: "ref_inc",
+        lastOffset: 0,
+        lastReqSize: 0,
+        lastRet: 0,
+        lastCopied: false,
+        lastAdapterCalled: false,
+      }
+    }
+  }
+
+  action doRefDecrease: bool = {
+    all {
+      pbuf.refCount > 0,
+      pbuf' = {
+        ...pbuf,
+        refCount: pbuf.refCount - 1,
+        lastOp: "ref_dec",
+        lastOffset: 0,
+        lastReqSize: 0,
+        lastRet: 0,
+        lastCopied: false,
+        lastAdapterCalled: false,
+      }
+    }
+  }
+
   action step = any {
     nondet bsz = oneOf(INIT_INLINE_SIZES)
     doInit(true, bsz),
@@ -255,9 +291,17 @@ module vsf_pbuf_core {
     doSizeSet(ns),
 
     doSizeReset,
+
+    doRefIncrease,
+
+    doRefDecrease,
   }
 
   val invInit = pbuf.initOk
+
+  val invRef =
+    pbuf.refCount >= 0 and pbuf.refCount <= MAX_REF and
+    (pbuf.lastOp == "ref_inc" implies pbuf.refCount > 0)
 
   val invBounds = all {
     pbuf.size >= 0,
@@ -266,6 +310,7 @@ module vsf_pbuf_core {
     pbuf.adapterOk,
     pbuf.rejectOk,
     invInit,
+    invRef,
   }
 
   invariant invPbuf = invBounds
@@ -293,4 +338,8 @@ module vsf_pbuf_only_zero_len {
 
 module vsf_pbuf_short_inline_ret_nonnull {
   import vsf_pbuf_core(MODE = "short_inline_ret_nonnull").*
+}
+
+module vsf_pbuf_ref_cap_32 {
+  import vsf_pbuf_core(MODE = "ref_cap_32").*
 }

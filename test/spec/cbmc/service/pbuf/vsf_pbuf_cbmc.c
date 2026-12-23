@@ -72,54 +72,39 @@ static const i_pbuf_methods_t __indirect_methods = {
     .Write = __indirect_write,
 };
 
-int main(void)
+static void __verify_pbuf_pool(vsf_pbuf_pool_t *pool, vsf_cbmc_pbuf_slot_t *slots,
+                               const vsf_pbuf_adapter_t *adapters)
 {
-    vsf_pbuf_pool_t pool = { 0 };
-    vsf_cbmc_pbuf_slot_t slots[VSF_CBMC_PBUF_COUNT] = { 0 };
-
-    const vsf_pbuf_adapter_t adapters[2] = {
-        {
-            .target_ptr = &pool,
-            .ID = 0u,
-            .methods_ptr = &VSF_PBUF_ADAPTER_METHODS_STREAM_SRC,
-        },
-        {
-            .target_ptr = NULL,
-            .ID = 1u,
-            .methods_ptr = &__indirect_methods,
-        },
-    };
-    vsf_adapter_register(adapters, 2u);
-    __CPROVER_assert(vsf_pbuf_adapter_get(0u) == &adapters[0], "adapter 0 lookup succeeds");
-    __CPROVER_assert(vsf_pbuf_adapter_get(2u) == NULL, "out-of-range adapter returns NULL");
-
     vsf_pool_cfg_t pcfg = {
         .target_ptr = (uintptr_t)&adapters[0],
         .region_ptr = NULL,
         .pool_name_str = (const uint8_t *)"cbmc_pbuf",
         .item_init_fn = vsf_pbuf_pool_item_init_event_handler,
     };
-    vsf_pbuf_pool_init(&pool, sizeof(vsf_cbmc_pbuf_slot_t), _Alignof(vsf_cbmc_pbuf_slot_t), &pcfg);
-    __CPROVER_assert(vsf_pbuf_pool_get_target(&pool) == (uintptr_t)&adapters[0], "pool target matches adapter 0");
-    __CPROVER_assert(vsf_pbuf_pool_get_region(&pool) == NULL, "pool region matches config");
+    vsf_pbuf_pool_init(pool, sizeof(vsf_cbmc_pbuf_slot_t), _Alignof(vsf_cbmc_pbuf_slot_t), &pcfg);
+    __CPROVER_assert(vsf_pbuf_pool_get_target(pool) == (uintptr_t)&adapters[0], "pool target matches adapter 0");
+    __CPROVER_assert(vsf_pbuf_pool_get_region(pool) == NULL, "pool region matches config");
 
     /* Invalid add_buffer arguments must return false. */
-    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(&pool, NULL, sizeof(slots), sizeof(vsf_cbmc_pbuf_slot_t)),
+    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(pool, NULL, sizeof(vsf_cbmc_pbuf_slot_t) * VSF_CBMC_PBUF_COUNT,
+                                               sizeof(vsf_cbmc_pbuf_slot_t)),
                      "NULL buffer rejected");
-    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(&pool, slots, 0u, sizeof(vsf_cbmc_pbuf_slot_t)), "zero size rejected");
-    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(&pool, slots, sizeof(slots), sizeof(vsf_pbuf_t) - 1u),
+    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(pool, slots, 0u, sizeof(vsf_cbmc_pbuf_slot_t)), "zero size rejected");
+    __CPROVER_assert(!vsf_pbuf_pool_add_buffer(pool, slots, sizeof(vsf_cbmc_pbuf_slot_t) * VSF_CBMC_PBUF_COUNT,
+                                               sizeof(vsf_pbuf_t) - 1u),
                      "undersized item rejected");
 
-    __CPROVER_assert(vsf_pbuf_pool_add_buffer(&pool, slots, sizeof(slots), sizeof(vsf_cbmc_pbuf_slot_t)),
+    __CPROVER_assert(vsf_pbuf_pool_add_buffer(pool, slots, sizeof(vsf_cbmc_pbuf_slot_t) * VSF_CBMC_PBUF_COUNT,
+                                              sizeof(vsf_cbmc_pbuf_slot_t)),
                      "valid add_buffer succeeds");
-    __CPROVER_assert(vsf_pbuf_get_pool_item_count(&pool) == VSF_CBMC_PBUF_COUNT, "pool starts with 2 items");
+    __CPROVER_assert(vsf_pbuf_get_pool_item_count(pool) == VSF_CBMC_PBUF_COUNT, "pool starts with 2 items");
 
-    vsf_pbuf_t *p1 = vsf_pbuf_pool_alloc(&pool);
-    vsf_pbuf_t *p2 = vsf_pbuf_pool_alloc(&pool);
-    vsf_pbuf_t *p3 = vsf_pbuf_pool_alloc(&pool);
+    vsf_pbuf_t *p1 = vsf_pbuf_pool_alloc(pool);
+    vsf_pbuf_t *p2 = vsf_pbuf_pool_alloc(pool);
+    vsf_pbuf_t *p3 = vsf_pbuf_pool_alloc(pool);
     __CPROVER_assert(p1 != NULL && p2 != NULL && p1 != p2, "two distinct pbufs allocated");
     __CPROVER_assert(p3 == NULL, "third alloc fails when pool exhausted");
-    __CPROVER_assert(vsf_pbuf_get_pool_item_count(&pool) == 0u, "pool count is 0 when exhausted");
+    __CPROVER_assert(vsf_pbuf_get_pool_item_count(pool) == 0u, "pool count is 0 when exhausted");
 
     int_fast32_t cap = vsf_pbuf_capacity_get(p1);
     __CPROVER_assert(cap == (int_fast32_t)(sizeof(vsf_cbmc_pbuf_slot_t) - sizeof(vsf_pbuf_t)),
@@ -137,10 +122,13 @@ int main(void)
     /* Free via adapter returns pbufs to pool. */
     __CPROVER_assert(vsf_pbuf_free(NULL) == NULL, "free(NULL) returns NULL");
     __CPROVER_assert(vsf_pbuf_free(p1) == NULL, "adapter free returns NULL");
-    __CPROVER_assert(vsf_pbuf_get_pool_item_count(&pool) == 1u, "pool count restored to 1");
+    __CPROVER_assert(vsf_pbuf_get_pool_item_count(pool) == 1u, "pool count restored to 1");
     __CPROVER_assert(vsf_pbuf_free(p2) == NULL, "second adapter free returns NULL");
-    __CPROVER_assert(vsf_pbuf_get_pool_item_count(&pool) == VSF_CBMC_PBUF_COUNT, "pool count restored to 2");
+    __CPROVER_assert(vsf_pbuf_get_pool_item_count(pool) == VSF_CBMC_PBUF_COUNT, "pool count restored to 2");
+}
 
+static void __verify_pbuf_short_init_and_ref(void)
+{
     /* Short inline pbuf init (buffer_ptr == NULL && block_size < sizeof(vsf_pbuf_t)) returns NULL. */
     vsf_pbuf_t short_pbuf = { 0 };
     vsf_pbuf_cfg_t short_cfg = {
@@ -167,8 +155,14 @@ int main(void)
     __CPROVER_assert(vsf_pbuf_capability_get(rp).u5REFCount == (uint32_t)(r0 + 1u), "refcount increments up to 31");
     __CPROVER_assert(vsf_pbuf_free(rp) == rp, "free while refcount > 0 decrements and returns pbuf");
     __CPROVER_assert(vsf_pbuf_capability_get(rp).u5REFCount == r0, "refcount decremented back to r0");
+#ifdef VSF_CBMC_COVER
+    __CPROVER_cover(r0 == 0u);
+    __CPROVER_cover(r0 == 30u);
+#endif
+}
 
-    /* Direct read/write verification on an external byte buffer (avoids struct-crossing byte_update). */
+static void __verify_pbuf_direct_rw(void)
+{
     uint8_t direct_buf[VSF_CBMC_PBUF_PAYLOAD] = { 0 };
     vsf_pbuf_t direct_pbuf = { 0 };
     vsf_pbuf_cfg_t dcfg = {
@@ -193,7 +187,7 @@ int main(void)
     if (wlen == 0u) {
         __CPROVER_assert(written == -1, "zero-length write returns -1");
     } else {
-        int_fast32_t expect = (int_fast32_t)(cap - (int_fast32_t)off);
+        int_fast32_t expect = (int_fast32_t)(VSF_CBMC_PBUF_PAYLOAD - (int_fast32_t)off);
         if ((int_fast32_t)wlen < expect) {
             expect = (int_fast32_t)wlen;
         }
@@ -216,8 +210,19 @@ int main(void)
                      "write rejects off >= u24_block_size or s32_size <= 0");
     __CPROVER_assert(vsf_pbuf_buffer_read(dp, dst, (int_fast32_t)bad_len, bad_off) == -1,
                      "read rejects off >= u24_block_size or s32_size <= 0");
+#ifdef VSF_CBMC_COVER
+    __CPROVER_cover(wlen == 0u);
+    __CPROVER_cover(bad_off >= VSF_CBMC_PBUF_PAYLOAD);
+    __CPROVER_cover(bad_len <= 0);
+    __CPROVER_cover(wlen > 0u && off + wlen > VSF_CBMC_PBUF_PAYLOAD);
+    __CPROVER_cover(wlen > 0u && off + wlen <= VSF_CBMC_PBUF_PAYLOAD);
+#endif
+}
 
-    /* External buffer + indirect RW + readonly/no-read flags. */
+static void __verify_pbuf_indirect_and_flags(void)
+{
+    uint8_t src[VSF_CBMC_PBUF_PAYLOAD] = { 0x10u, 0x21u, 0x32u, 0x43u };
+    uint8_t dst[VSF_CBMC_PBUF_PAYLOAD] = { 0 };
     uint8_t mode = __nondet_u8();
     __CPROVER_assume(mode < 3u);
     vsf_pbuf_t ext = { 0 };
@@ -249,18 +254,37 @@ int main(void)
         __CPROVER_assert(vsf_pbuf_buffer_read(&ext, dst, 2, 0u) == -1, "no_read rejects read");
         __CPROVER_assert(vsf_pbuf_free(&ext) == NULL, "VSF_PBUF_NO_FREE returns NULL");
     }
-
 #ifdef VSF_CBMC_COVER
-    __CPROVER_cover(r0 == 0u);
-    __CPROVER_cover(r0 == 30u);
-    __CPROVER_cover(wlen == 0u);
-    __CPROVER_cover(bad_off >= VSF_CBMC_PBUF_PAYLOAD);
-    __CPROVER_cover(bad_len <= 0);
-    __CPROVER_cover(wlen > 0u && off + wlen > VSF_CBMC_PBUF_PAYLOAD);
-    __CPROVER_cover(wlen > 0u && off + wlen <= VSF_CBMC_PBUF_PAYLOAD);
     __CPROVER_cover(mode == 0u);
     __CPROVER_cover(mode == 1u);
     __CPROVER_cover(mode == 2u);
 #endif
+}
+
+int main(void)
+{
+    vsf_pbuf_pool_t pool = { 0 };
+    vsf_cbmc_pbuf_slot_t slots[VSF_CBMC_PBUF_COUNT] = { 0 };
+
+    const vsf_pbuf_adapter_t adapters[2] = {
+        {
+            .target_ptr = &pool,
+            .ID = 0u,
+            .methods_ptr = &VSF_PBUF_ADAPTER_METHODS_STREAM_SRC,
+        },
+        {
+            .target_ptr = NULL,
+            .ID = 1u,
+            .methods_ptr = &__indirect_methods,
+        },
+    };
+    vsf_adapter_register(adapters, 2u);
+    __CPROVER_assert(vsf_pbuf_adapter_get(0u) == &adapters[0], "adapter 0 lookup succeeds");
+    __CPROVER_assert(vsf_pbuf_adapter_get(2u) == NULL, "out-of-range adapter returns NULL");
+
+    __verify_pbuf_pool(&pool, slots, adapters);
+    __verify_pbuf_short_init_and_ref();
+    __verify_pbuf_direct_rw();
+    __verify_pbuf_indirect_and_flags();
     return 0;
 }
