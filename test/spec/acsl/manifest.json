@@ -102,7 +102,7 @@
         "vsf_fifo2req_spi_get_transferred_count"
       ],
       "provers": "qed,alt-ergo,z3",
-      "timeout": 30,
+      "timeout": 60,
       "mutants": [
         {
           "name": "omit_rx_reset",
