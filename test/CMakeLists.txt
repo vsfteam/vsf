@@ -30,6 +30,7 @@ add_subdirectory(unit/hal/sthal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
 add_subdirectory(unit/service/json)
+add_subdirectory(unit/service/json_bounds)
 add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
@@ -120,6 +121,7 @@ set(VSF_COV_SOURCES_crypto
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
     \"$<TARGET_FILE:test_json>\"
+    \"$<TARGET_FILE:test_json_unit>\"
     \"$<TARGET_FILE:test_mem_stream_unit>\"
     \"$<TARGET_FILE:test_pool>\"
     \"$<TARGET_FILE:test_stream_writer>\"
@@ -167,6 +169,7 @@ set(VSF_COV_SOURCES_usb
         test_evtq_list_no_timer
         test_input_touchscreen
         test_json
+        test_json_unit
         test_mem_stream_unit
         test_pool
         test_sim_clock_worst_case
