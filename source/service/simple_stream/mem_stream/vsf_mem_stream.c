@@ -201,7 +201,7 @@ static uint_fast32_t __vsf_mem_stream_read(vsf_stream_t *stream, uint8_t *buf, u
 
     vsf_protect_t orig = __vsf_mem_stream_protect();
         mem_stream->data_size -= rsize;
-        if ((size < data_len) || mem_stream->is_writing) {
+        if ((mem_stream->data_size > 0) || mem_stream->is_writing) {
             mem_stream->rpos += rsize;
             mem_stream->rpos %= mem_stream->use_as__vsf_mem_t.size;
         } else {
