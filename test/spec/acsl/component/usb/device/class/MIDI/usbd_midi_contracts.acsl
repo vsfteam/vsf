@@ -1,0 +1,103 @@
+logic integer midi_cin_spec_len(integer cin) =
+  ((cin & 0x0F) == 0x0 || (cin & 0x0F) == 0x1) ? 0 :
+  (((cin & 0x0F) == 0x5 || (cin & 0x0F) == 0xF) ? 1 :
+  (((cin & 0x0F) == 0x2 || (cin & 0x0F) == 0x6 ||
+    (cin & 0x0F) == 0xC || (cin & 0x0F) == 0xD) ? 2 : 3));
+
+function vk_usbd_midi_cin_payload_len:
+  contract:
+    assigns \nothing;
+    ensures bounded: 0 <= \result <= 3;
+    ensures spec_match: \result == midi_cin_spec_len(cin);
+
+function vk_usbd_midi_encode_packet:
+  contract:
+    requires pkt == \null || \valid(pkt);
+    requires midi == \null || (len > 0 ==> \valid_read(midi + (0 .. len - 1)));
+    requires pkt == \null || midi == \null || len == 0 ||
+             \separated(pkt, midi + (0 .. len - 1));
+    assigns pkt->header, pkt->midi[0 .. 2];
+    behavior bad_param:
+      assumes pkt == \null || cable >= 16 || cin > 15 ||
+              len < midi_cin_spec_len(cin);
+      assigns \nothing;
+      ensures \result == VSF_ERR_INVALID_PARAMETER;
+    behavior null_payload:
+      assumes pkt != \null && cable < 16 && cin <= 15 &&
+              len >= midi_cin_spec_len(cin) &&
+              midi_cin_spec_len(cin) > 0 && midi == \null;
+      assigns \nothing;
+      ensures \result == VSF_ERR_INVALID_PTR;
+    behavior valid_packet:
+      assumes pkt != \null && cable < 16 && cin <= 15 &&
+              len >= midi_cin_spec_len(cin) &&
+              (midi_cin_spec_len(cin) == 0 || midi != \null);
+      assigns pkt->header, pkt->midi[0 .. 2];
+      ensures \result == VSF_ERR_NONE;
+      ensures header_set: pkt->header == (uint8_t)(((cable & 0x0F) << 4) | (cin & 0x0F));
+      ensures payload_0: pkt->midi[0] == (midi_cin_spec_len(cin) > 0 ? midi[0] : 0);
+      ensures payload_1: pkt->midi[1] == (midi_cin_spec_len(cin) > 1 ? midi[1] : 0);
+      ensures payload_2: pkt->midi[2] == (midi_cin_spec_len(cin) > 2 ? midi[2] : 0);
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbd_midi_decode_packet:
+  contract:
+    requires pkt == \null || \valid_read(pkt);
+    requires cable_out == \null || \valid(cable_out);
+    requires cin_out == \null || \valid(cin_out);
+    requires len_out == \null || \valid(len_out);
+    requires midi_out == \null || \valid(midi_out + (0 .. 2));
+    requires \separated(pkt, cable_out, cin_out, len_out, midi_out + (0 .. 2));
+    behavior null_pkt:
+      assumes pkt == \null;
+      assigns \nothing;
+      ensures \result == VSF_ERR_INVALID_PARAMETER;
+    behavior valid_pkt:
+      assumes pkt != \null;
+      assigns *cable_out, *cin_out, *len_out, midi_out[0 .. 2];
+      ensures \result == VSF_ERR_NONE;
+      ensures cable_decoded: cable_out != \null ==> *cable_out == ((pkt->header >> 4) & 0x0F);
+      ensures cin_decoded: cin_out != \null ==> *cin_out == (pkt->header & 0x0F);
+      ensures len_bounded: len_out != \null ==> 0 <= *len_out <= 3;
+      ensures len_decoded: len_out != \null ==> *len_out == midi_cin_spec_len(pkt->header & 0x0F);
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbd_midi_parse_packets:
+  contract:
+    requires midi == \null || \valid_read(midi);
+    requires midi == \null || midi->on_packet == \null ||
+             midi->on_packet == &usbd_midi_wp_on_packet;
+    requires buf == \null || (size > 0 ==> \valid_read(buf + (0 .. size - 1)));
+    requires midi == \null || buf == \null || size == 0 ||
+             \separated(midi, buf + (0 .. size - 1));
+    assigns \nothing;
+    ensures zero_on_invalid: (midi == \null || buf == \null || size < 4) ==> \result == 0;
+    ensures packet_count_exact: (midi != \null && buf != \null) ==> \result == size / 4;
+    ensures bounded_packets: \result * 4 <= size;
+  at loop 1:
+    loop invariant 0 <= off <= size;
+    loop invariant off % 4 == 0;
+    loop invariant parsed == off / 4;
+    loop invariant parsed * 4 == off;
+    loop assigns off, parsed;
+    loop variant size - off;
+
+function __vk_usbd_midi_drain_tx_ring:
+  contract:
+    requires \valid(midi);
+    requires midi->tx_cap > 0 && midi->tx_tail < midi->tx_cap;
+    requires midi->tx_count <= midi->tx_cap;
+    requires \valid_read(midi->tx_ring_ptr + (0 .. midi->tx_cap * 4 - 1));
+    requires \separated(midi, midi->tx_ring_ptr + (0 .. midi->tx_cap * 4 - 1));
+    assigns midi->tx_stage[0 .. 63], midi->tx_tail, midi->tx_count;
+    ensures batch_bounded: \result <= 16;
+    ensures count_dec: midi->tx_count == \old(midi->tx_count) - \result;
+    ensures tail_in_bounds: midi->tx_tail < midi->tx_cap;
+  at loop 1:
+    loop invariant 0 <= batch <= max_batch;
+    loop invariant midi->tx_tail < midi->tx_cap;
+    loop invariant midi->tx_count + batch == \at(midi->tx_count, Pre);
+    loop assigns batch, midi->tx_stage[0 .. 63], midi->tx_tail, midi->tx_count;
+    loop variant max_batch - batch;

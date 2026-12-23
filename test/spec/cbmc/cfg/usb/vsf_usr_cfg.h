@@ -49,6 +49,11 @@
 #define VSF_USBD_CFG_EDA_PRIORITY vsf_prio_0
 #endif
 
+#if defined(VSF_CBMC_USE_USBD_MIDI)
+#define VSF_USBD_USE_MIDI         ENABLED
+#define VSF_USBD_CFG_EDA_PRIORITY vsf_prio_0
+#endif
+
 #if defined(VSF_CBMC_USE_USBH)
 #define VSF_USE_USB_HOST             ENABLED
 #define VSF_USBH_USE_HID             ENABLED

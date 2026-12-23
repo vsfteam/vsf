@@ -101,6 +101,7 @@
 #define VSF_USBD_USE_CDCACM                     ENABLED
 #define VSF_USBD_USE_MSC                        ENABLED
 #define VSF_USBD_USE_UAC                        ENABLED
+#define VSF_USBD_USE_MIDI                       ENABLED
 
 #define VSF_HAL_USE_GPIO                        DISABLED
 #define VSF_HAL_USE_USART                       DISABLED

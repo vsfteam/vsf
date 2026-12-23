@@ -52,3 +52,12 @@ vsf_add_usbip_e2e_test(usbip_e2e_uac_test
     INCLUDE_DIRS
         "${CMAKE_CURRENT_LIST_DIR}/config"
 )
+
+vsf_add_usbip_e2e_test(usbip_e2e_midi_test
+    TEST_NAME usbip_class_e2e_midi
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/test_usbip_e2e_midi.c"
+        "${VSF_SRC}/component/usb/device/class/MIDI/vsf_usbd_MIDI.c"
+    INCLUDE_DIRS
+        "${CMAKE_CURRENT_LIST_DIR}/config"
+)
