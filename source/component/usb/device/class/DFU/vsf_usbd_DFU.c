@@ -66,6 +66,13 @@ void vk_usbd_dfu_downloaded(vk_usbd_dfu_t *dfu, vsf_err_t result)
     if (VSF_ERR_NONE == result) {
         dfu->addr += dfu->cur_size;
         dfu->block_idx++;
+        // DFU 1.1 §7: the zero-length DNLOAD ending the Transfer phase moved
+        // bState to dfuMANIFEST_SYNC (request_process DNLOAD branch); keep it
+        // so GETSTATUS can walk the manifestation ladder
+        // (MANIFEST_SYNC -> MANIFEST -> MANIFEST_WAIT_RESET, §7 p.26).
+        // Unconditionally overwriting with dfuDNLOAD_IDLE here (old behaviour)
+        // made the manifestation states unreachable — hosts saw bState=5 after
+        // the final block and the spec'd manifest handshake never happened.
         if (dfu->cur_size > 0) {
             dfu->status.bState = DFU_dfuDNLOAD_IDLE;
         }
@@ -84,7 +91,11 @@ static vsf_err_t __vk_usbd_dfu_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
     dfu->dev = dev;
     dfu->block_idx = 0;
     dfu->addr = 0;
+    // Explicitly initialize the whole GETSTATUS payload: bwPollTimeout/iString
+    // were never assigned anywhere (only bState/bStatus are maintained) — any
+    // non-zero residue would be reported to the host as a poll delay.
     memset(&dfu->status, 0, sizeof(dfu->status));
+    dfu->status.bStatus = DFU_OK;
     dfu->status.bState = DFU_dfuIDLE;
     return VSF_ERR_NONE;
 }
@@ -114,6 +125,20 @@ static vsf_err_t __vk_usbd_dfu_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
     case USB_DFUREQ_UPLOAD:
         break;
     case USB_DFUREQ_GETSTATUS:
+        // DFU 1.1 p.20: bState reports the state the device is going to enter
+        // immediately following transmission of this response — so advance the
+        // manifestation ladder BEFORE replying (dfuMANIFEST-SYNC -> dfuMANIFEST
+        // on the anticipated GETSTATUS, §7 p.26; dfuMANIFEST ->
+        // dfuMANIFEST-WAIT-RESET observed by the next poll). Advancing after
+        // the reply (old behaviour, in request_process) made the host burn one
+        // extra poll per stage (~1s cadence in dfu-util 0.11) and race a
+        // willDetach device's self reset (b5 2026-07-29: the final poll hit
+        // the reset window -> LIBUSB_ERROR_IO, dfu-util exit 74).
+        if (DFU_dfuMANIFEST_SYNC == dfu->status.bState) {
+            dfu->status.bState = DFU_dfuMANIFEST;
+        } else if (DFU_dfuMANIFEST == dfu->status.bState) {
+            dfu->status.bState = DFU_dfuMANIFEST_WAIT_RESET;
+        }
         buffer = (uint8_t *)&dfu->status;
         size = sizeof(dfu->status);
         result = VSF_ERR_NONE;
@@ -149,11 +174,8 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
     case USB_DFUREQ_UPLOAD:
         break;
     case USB_DFUREQ_GETSTATUS:
-        switch (dfu->status.bState) {
-        case DFU_dfuMANIFEST_SYNC:
-            dfu->status.bState = DFU_dfuMANIFEST;
-            break;
-        }
+        // Manifestation ladder moved to request_prepare (state must be advanced
+        // BEFORE the response is transmitted, DFU 1.1 p.20).
         break;
     case USB_DFUREQ_CLRSTATUS:
         dfu->status.bStatus = DFU_OK;
