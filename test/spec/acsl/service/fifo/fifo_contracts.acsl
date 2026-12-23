@@ -2,6 +2,7 @@ function vsf_fifo_init:
   contract:
     requires \valid(&fifo->head) && \valid(&fifo->tail) &&
              \valid(&fifo->number) && \valid(&fifo->depth);
+    requires fifo_depth > 0 && fifo_depth <= 255;
     assigns fifo->head, fifo->tail, fifo->number, fifo->depth;
     ensures head_reset: fifo->head == 0;
     ensures tail_reset: fifo->tail == 0;
