@@ -143,8 +143,8 @@ static void __vk_audio_i2s_stream_evthandler(vsf_stream_t *stream, void *param, 
                     return;
                 }
                 i2s_cfg.mode = dev->i2s_mode | (16 == dev->capture.sample_bitlen ? VSF_I2S_DATA_BITLEN_16 : VSF_I2S_DATA_BITLEN_24);
-                i2s_cfg.data_sample_rate = dev->capture.sample_rate;
-                i2s_cfg.hw_sample_rate = dev->capture.hw_sample_rate != 0 ? dev->capture.hw_sample_rate : dev->capture.sample_rate;
+                i2s_cfg.data_sample_rate = VSF_AUDIO_SAMPLE_RATE_TO_HZ(dev->capture.sample_rate);
+                i2s_cfg.hw_sample_rate = VSF_AUDIO_SAMPLE_RATE_TO_HZ(dev->capture.hw_sample_rate != 0 ? dev->capture.hw_sample_rate : dev->capture.sample_rate);
                 i2s_cfg.channel_num = dev->capture.channel_num;
                 i2s_cfg.buffer_size = vsf_stream_get_wbuf(stream, &i2s_cfg.buffer);
                 i2s_cfg.isr.handler_fn = __vk_audio_i2s_isrhandler;
@@ -182,8 +182,8 @@ static void __vk_audio_i2s_stream_evthandler(vsf_stream_t *stream, void *param, 
                     i2s_cfg.buffer_size = vsf_stream_get_rbuf(stream, &i2s_cfg.buffer);
                 }
                 i2s_cfg.mode = dev->i2s_mode | (16 == dev->playback.sample_bitlen ? VSF_I2S_DATA_BITLEN_16 : VSF_I2S_DATA_BITLEN_24);
-                i2s_cfg.data_sample_rate = dev->playback.sample_rate;
-                i2s_cfg.hw_sample_rate = dev->playback.hw_sample_rate != 0 ? dev->playback.hw_sample_rate : dev->playback.sample_rate;
+                i2s_cfg.data_sample_rate = VSF_AUDIO_SAMPLE_RATE_TO_HZ(dev->playback.sample_rate);
+                i2s_cfg.hw_sample_rate = VSF_AUDIO_SAMPLE_RATE_TO_HZ(dev->playback.hw_sample_rate != 0 ? dev->playback.hw_sample_rate : dev->playback.sample_rate);
                 i2s_cfg.channel_num = dev->playback.channel_num;
                 i2s_cfg.isr.handler_fn = __vk_audio_i2s_isrhandler;
                 i2s_cfg.isr.target_ptr = audio_stream;
