@@ -3926,6 +3926,17 @@ entries:
     expect: violation
     source: "source/hal/driver/common/spi/fifo2req_spi.c"
 
+  - id: fifo2req_spi_cancel_drain_safety
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_cancel_fifo.qnt
+    main: cancel_drain
+    init: init
+    step: step
+    invariants: [nextRequestOwnsData]
+    backend: tlc
+    expect: pass
+    source: "source/hal/driver/common/spi/fifo2req_spi.c"
+
   # =========================================================================
   # Unified monotonic priority-lattice HAL concurrency models
   # =========================================================================
