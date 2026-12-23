@@ -1,0 +1,86 @@
+function ieee80211_hdrlen:
+  contract:
+    assigns \nothing;
+    ensures 4u <= \result <= 36u;
+    ensures (((fc & 0x000cu) == 0x000cu)) ==> \result == 4u;
+
+function ieee80211_get_hdrlen_from_skb:
+  contract:
+    requires \valid_read(skb);
+    requires skb->len >= 2u ==> \valid_read(skb->data + (0 .. 1));
+    assigns \nothing;
+    behavior too_short:
+      assumes skb->len < 2u;
+      ensures \result == 0u;
+    behavior ext_four_bytes:
+      assumes skb->len == 4u && ((acsl_skb_fc(skb->data) & 0x000cu) == 0x000cu);
+      ensures \result == 4u;
+    behavior general:
+      assumes skb->len >= 2u;
+      ensures \result == 0u || (4u <= \result <= skb->len && \result <= 36u);
+
+function snd_card_disconnect:
+  contract:
+    assigns \nothing;
+
+function snd_card_free:
+  contract:
+    requires acsl_kfree_calls < 1000u;
+    assigns acsl_kfree_calls, acsl_last_freed, acsl_live_allocs;
+    ensures acsl_kfree_calls == \old(acsl_kfree_calls) + 1u;
+    ensures acsl_last_freed == card;
+
+function snd_card_free_when_closed:
+  contract:
+    requires acsl_kfree_calls < 1000u;
+    assigns acsl_kfree_calls, acsl_last_freed, acsl_live_allocs;
+    ensures acsl_kfree_calls == \old(acsl_kfree_calls) + 1u;
+    ensures acsl_last_freed == card;
+
+function snd_pcm_lib_free_vmalloc_buffer:
+  contract:
+    requires substream == \null || \valid_read(substream);
+    requires (substream != \null && substream->runtime != \null) ==> (\valid(substream->runtime) && \separated(substream, substream->runtime));
+    requires acsl_kfree_calls < 1000u;
+    behavior invalid:
+      assumes substream == \null || substream->runtime == \null;
+      assigns \nothing;
+      ensures \result == -EINVAL;
+    behavior valid_rt:
+      assumes substream != \null && substream->runtime != \null;
+      assigns substream->runtime->dma_area, substream->runtime->dma_bytes, acsl_kfree_calls, acsl_last_freed, acsl_live_allocs;
+      ensures \result == 0;
+      ensures substream->runtime->dma_area == \null;
+      ensures substream->runtime->dma_bytes == 0u;
+      ensures acsl_live_allocs <= \old(acsl_live_allocs);
+    complete behaviors;
+    disjoint behaviors;
+
+function snd_pcm_lib_alloc_vmalloc_buffer:
+  contract:
+    requires substream == \null || \valid_read(substream);
+    requires (substream != \null && substream->runtime != \null) ==> (\valid(substream->runtime) && \separated(substream, substream->runtime));
+    requires (substream != \null && substream->runtime != \null && substream->runtime->dma_area == \null) ==> substream->runtime->dma_bytes == 0u;
+    requires acsl_live_allocs < 999u && acsl_kfree_calls < 999u;
+    behavior invalid:
+      assumes substream == \null || substream->runtime == \null;
+      assigns \nothing;
+      ensures \result == -EINVAL;
+    behavior reuse:
+      assumes substream != \null && substream->runtime != \null && substream->runtime->dma_area != \null && substream->runtime->dma_bytes >= size;
+      assigns \nothing;
+      ensures \result == 0;
+    behavior alloc_ok:
+      assumes substream != \null && substream->runtime != \null && (substream->runtime->dma_area == \null || substream->runtime->dma_bytes < size) && acsl_kmalloc_ok != 0;
+      assigns substream->runtime->dma_area, substream->runtime->dma_bytes, acsl_kfree_calls, acsl_last_freed, acsl_live_allocs;
+      ensures \result == 1;
+      ensures substream->runtime->dma_area == &acsl_dma_pool[0];
+      ensures substream->runtime->dma_bytes == size;
+    behavior alloc_oom:
+      assumes substream != \null && substream->runtime != \null && (substream->runtime->dma_area == \null || substream->runtime->dma_bytes < size) && acsl_kmalloc_ok == 0;
+      assigns substream->runtime->dma_area, substream->runtime->dma_bytes, acsl_kfree_calls, acsl_last_freed, acsl_live_allocs;
+      ensures \result == -ENOMEM;
+      ensures substream->runtime->dma_area == \null;
+      ensures substream->runtime->dma_bytes == 0u;
+    complete behaviors;
+    disjoint behaviors;

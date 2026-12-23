@@ -1,0 +1,3 @@
+#ifndef __LINUX_CORE_INTEG_DRIVER_H__
+#define __LINUX_CORE_INTEG_DRIVER_H__
+#endif
