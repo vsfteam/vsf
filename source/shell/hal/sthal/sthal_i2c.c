@@ -1798,8 +1798,8 @@ HAL_StatusTypeDef HAL_I2CEx_ConfigAnalogFilter(I2C_HandleTypeDef *hi2c,
     vsf_i2c_t *i2c_ptr = (vsf_i2c_t *)hi2c->Instance;
     VSF_STHAL_ASSERT(i2c_ptr != NULL);
 
-    vsf_err_t err = vsf_i2c_control(i2c_ptr, VSF_I2C_CTRL_ANALOG_FILTER,
-                                    (void *)AnalogFilter);
+    vsf_err_t err = vsf_i2c_ctrl(i2c_ptr, VSF_I2C_CTRL_ANALOG_FILTER,
+                                 &AnalogFilter);
     if (err != VSF_ERR_NONE) {
         return HAL_ERROR;
     }
@@ -1820,8 +1820,8 @@ HAL_StatusTypeDef HAL_I2CEx_ConfigDigitalFilter(I2C_HandleTypeDef *hi2c,
     vsf_i2c_t *i2c_ptr = (vsf_i2c_t *)hi2c->Instance;
     VSF_STHAL_ASSERT(i2c_ptr != NULL);
 
-    vsf_err_t err = vsf_i2c_control(i2c_ptr, VSF_I2C_CTRL_DIGITAL_FILTER,
-                                    (void *)DigitalFilter);
+    vsf_err_t err = vsf_i2c_ctrl(i2c_ptr, VSF_I2C_CTRL_DIGITAL_FILTER,
+                                 &DigitalFilter);
     if (err != VSF_ERR_NONE) {
         return HAL_ERROR;
     }

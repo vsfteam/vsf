@@ -22,6 +22,7 @@ add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/component/usb/device)
 add_subdirectory(unit/hal)
+add_subdirectory(unit/hal/sthal)
 add_subdirectory(unit/service/dynarr)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/trace)
@@ -134,6 +135,7 @@ set(VSF_COV_SOURCES_usb
         test_vsf_test
         test_usbd_hid_qa_unit
         test_hal_unit_all
+        test_hal_sthal
         test_hal_spec_all
         test_spec_runner_unit
         test_kernel_spec_all

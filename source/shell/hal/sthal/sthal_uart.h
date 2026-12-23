@@ -62,35 +62,35 @@ extern "C" {
 #    define UART_HWCONTROL_CTS     VSF_USART_CTS_HWCONTROL
 #    define UART_HWCONTROL_RTS_CTS VSF_USART_RTS_CTS_HWCONTROL
 
-#    define UART_MODE_RX    (VSF_USART_TX_ENABLE | VSF_USART_RX_DISABLE)
-#    define UART_MODE_TX    (VSF_USART_RX_ENABLE | VSF_USART_TX_DISABLE)
+#    define UART_MODE_RX    (VSF_USART_RX_ENABLE | VSF_USART_TX_DISABLE)
+#    define UART_MODE_TX    (VSF_USART_TX_ENABLE | VSF_USART_RX_DISABLE)
 #    define UART_MODE_TX_RX (VSF_USART_TX_ENABLE | VSF_USART_RX_ENABLE)
 
 #    if defined(VSF_USART_LINE_BREAK_DETECT_LENGTH_MASK)
-#        if define VSF_USART_LINE_BREAK_DETECT_LENGTH_10B
+#        if defined(VSF_USART_LINE_BREAK_DETECT_LENGTH_10B)
 #            define UART_LINBREAKDETECTLENGTH_10B                              \
                 VSF_USART_LINE_BREAK_DETECT_LENGTH_10B
 #        endif
-#        if define VSF_USART_LINE_BREAK_DETECT_LENGTH_11B
+#        if defined(VSF_USART_LINE_BREAK_DETECT_LENGTH_11B)
 #            define UART_LINBREAKDETECTLENGTH_11B                              \
                 VSF_USART_LINE_BREAK_DETECT_LENGTH_11B
 #        endif
 #    endif
 
 #    if defined(VSF_USART_OVER_SAMPLING_MASK)
-#        if define VSF_USART_OVER_SAMPLING_16
+#        if defined(VSF_USART_OVER_SAMPLING_16)
 #            define UART_OVERSAMPLING_16 VSF_USART_OVER_SAMPLING_16
 #        endif
-#        if define VSF_USART_OVER_SAMPLING_8
+#        if defined(VSF_USART_OVER_SAMPLING_8)
 #            define UART_OVERSAMPLING_8 VSF_USART_OVER_SAMPLING_8
 #        endif
 #    endif
 
 #    if defined(VSF_USART_WAKEUP_METHOD_MASK)
-#        if define VSF_USART_WAKEUP_METHOD_IDLE_LINE
+#        if defined(VSF_USART_WAKEUP_METHOD_IDLE_LINE)
 #            define UART_WAKEUPMETHOD_IDLELINE VSF_USART_WAKEUP_METHOD_IDLE_LINE
 #        endif
-#        if define VSF_USART_WAKEUP_METHOD_IDLE_ADDRESS_MARK
+#        if defined(VSF_USART_WAKEUP_METHOD_IDLE_ADDRESS_MARK)
 #            define UART_WAKEUPMETHOD_ADDRESSMARK                              \
                 VSF_USART_WAKEUP_METHOD_IDLE_ADDRESS_MARK
 #        endif

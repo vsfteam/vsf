@@ -410,8 +410,12 @@ HAL_StatusTypeDef HAL_TIM_Base_Start_DMA(TIM_HandleTypeDef *htim,
             htim->State = HAL_TIM_STATE_BUSY;
         }
     }
+    vsf_timer_channel_request_t req = {
+        .length        = Length,
+        .period_buffer = pData,
+    };
     vsf_timer_irq_enable(timer, VSF_TIMER_IRQ_MASK_REQUEST_CPL);
-    if (vsf_timer_channel_request_start(timer, 0, pData, Length) !=
+    if (vsf_timer_channel_request_start(timer, 0, &req) !=
         VSF_ERR_NONE) {
         return HAL_ERROR;
     } else {
@@ -1015,11 +1019,11 @@ HAL_StatusTypeDef HAL_TIM_GenerateEvent(TIM_HandleTypeDef *htim,
 
     htim->State = HAL_TIM_STATE_BUSY;
 
-#   if defined(VSF_TIMERL_CTRL_GENERATE_EVENT)
+#   if defined(VSF_TIMER_CTRL_GENERATE_EVENT)
     // TODO: convert EventSource to vsf_timer_event_source_t
-    vsf_err_t err = vsf_timer_channel_ctrl(
-        timer, VSF_TIMERL_CTRL_GENERATE_EVENT,
-        (void *)EventSource);
+    vsf_err_t err = vsf_timer_ctrl(
+        timer, VSF_TIMER_CTRL_GENERATE_EVENT,
+        &EventSource);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
 
@@ -1046,10 +1050,10 @@ HAL_StatusTypeDef HAL_TIM_ConfigOCrefClear(
 
     VSF_STHAL_LOCK(htim);
 
-#   if defined(VSF_TIMERL_CHANNEL_CTRL_OUPUT_CAPTURE_CLEAR)
+#   if defined(VSF_TIMER_CHANNEL_CTRL_OUTPUT_CAPTURE_CLEAR)
     // TODO: convert sClearInputConfig to vsf_timer_clear_input_config_t
     vsf_err_t err = vsf_timer_channel_ctrl(
-        timer, VSF_TIMERL_CHANNEL_CTRL_OUPUT_CAPTURE_CLEAR,
+        timer, (uint8_t)Channel, VSF_TIMER_CHANNEL_CTRL_OUTPUT_CAPTURE_CLEAR,
         (void *)sClearInputConfig);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
@@ -1073,10 +1077,10 @@ HAL_StatusTypeDef HAL_TIM_ConfigClockSource(
 
     VSF_STHAL_ASSERT(IS_TIM_CLOCKSOURCE(sClockSourceConfig->ClockSource));
 
-#   if defined(VSF_TIMERL_CTRL_CLOCK_SOURCE)
+#   if defined(VSF_TIMER_CTRL_CLOCK_SOURCE)
     // TODO: convert sClockSourceConfig to vsf_timer_clock_source_t
-    vsf_err_t err = vsf_timer_channel_ctrl(timer, VSF_TIMERL_CTRL_CLOCK_SOURCE,
-                                           (void *)sClockSourceConfig);
+    vsf_err_t err = vsf_timer_ctrl(timer, VSF_TIMER_CTRL_CLOCK_SOURCE,
+                                   (void *)sClockSourceConfig);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
 
@@ -1111,10 +1115,10 @@ HAL_StatusTypeDef HAL_TIM_SlaveConfigSynchro(
 
     VSF_STHAL_LOCK(htim);
 
-#   if defined(VSF_TIMERL_CTRL_SLAVE_SYNC)
+#   if defined(VSF_TIMER_CTRL_SLAVE_SYNC)
     // TODO: convert sSlaveConfig to vsf_timer_slave_config_t
-    vsf_err_t err = vsf_timer_channel_ctrl(timer, VSF_TIMERL_CTRL_SLAVE_SYNC,
-                                           (void *)sSlaveConfig);
+    vsf_err_t err = vsf_timer_ctrl(timer, VSF_TIMER_CTRL_SLAVE_SYNC,
+                                   (void *)sSlaveConfig);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
 
@@ -1135,11 +1139,11 @@ HAL_StatusTypeDef HAL_TIM_SlaveConfigSynchro_IT(
     VSF_STHAL_ASSERT(IS_TIM_SLAVE_MODE(sSlaveConfig->SlaveMode));
     VSF_STHAL_ASSERT(IS_TIM_TRIGGER_SELECTION(sSlaveConfig->InputTrigger));
 
-#   if defined(VSF_TIMERL_CTRL_SLAVE_SYNC)
+#   if defined(VSF_TIMER_CTRL_SLAVE_SYNC)
     // TODO: convert sSlaveConfig to vsf_timer_slave_config_t
     // TODO: enable slave sync interrupt
-    vsf_err_t err = vsf_timer_channel_ctrl(timer, VSF_TIMERL_CTRL_SLAVE_SYNC,
-                                           (void *)sSlaveConfig);
+    vsf_err_t err = vsf_timer_ctrl(timer, VSF_TIMER_CTRL_SLAVE_SYNC,
+                                   (void *)sSlaveConfig);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
 
