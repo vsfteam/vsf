@@ -19,7 +19,7 @@
       "description": "RTC date/epoch validity WP/RTE + boundary mutants",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/rtc/rtc_wp.c"
+        "test/spec/acsl/hal/driver/common/rtc/rtc_wp.c"
       ],
       "wp_args": [
         "-wp-rte"
@@ -51,7 +51,7 @@
       "description": "RTC weekday boundary Eva value analysis",
       "mode": "eva",
       "files": [
-        "test/spec/acsl/hal/rtc/rtc_eva.c"
+        "test/spec/acsl/hal/driver/common/rtc/rtc_eva.c"
       ],
       "eva_args": [
         "-main",
@@ -83,7 +83,7 @@
       "description": "FIFO-to-request SPI cancel and transferred-count WP/RTE + mutant",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/spi/fifo2req_spi_wp.c"
+        "test/spec/acsl/hal/driver/common/spi/fifo2req_spi_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/driver/common/spi"
@@ -117,7 +117,7 @@
       "description": "FIFO-to-request USART request_rx/cancel/get_count WP/RTE + mutant",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/usart/fifo2req_usart_wp.c"
+        "test/spec/acsl/hal/driver/common/usart/fifo2req_usart_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/driver/common/usart"
@@ -152,7 +152,7 @@
       "description": "SPI inline data-width helper WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/spi/spi_inline_wp.c"
+        "test/spec/acsl/hal/driver/common/template/spi_inline_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -172,7 +172,7 @@
       "description": "USART inline data-width and break helper WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/usart/usart_inline_wp.c"
+        "test/spec/acsl/hal/driver/common/template/usart_inline_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -193,11 +193,11 @@
       "description": "Per-byte I2C request helper and IRQ handler WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/i2c/i2c_request_wp.c"
+        "test/spec/acsl/hal/driver/common/i2c/i2c_request_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/i2c/i2c_request_calls.acsl",
+        "test/spec/acsl/hal/driver/common/i2c/i2c_request_calls.acsl",
         "-wp-rte",
         "-wp-no-volatile",
         "-rte-no-pointer-call",
@@ -217,11 +217,11 @@
       "description": "I2C public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/i2c/i2c_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/i2c/i2c_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/i2c/i2c_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/i2c/i2c_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -254,11 +254,11 @@
       "description": "SPI public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/spi/spi_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/spi/spi_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/spi/spi_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/spi/spi_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -299,11 +299,11 @@
       "description": "USART public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/usart/usart_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/usart/usart_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/usart/usart_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/usart/usart_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -340,7 +340,7 @@
       "description": "PWM unit conversion WP/RTE + wrong_scale mutant",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/pwm/pwm_conv_wp.c"
+        "test/spec/acsl/hal/driver/common/pwm/pwm_conv_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -368,7 +368,7 @@
       "description": "Timer-to-PWM set adapter WP/RTE + wrong_mask mutant",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/pwm/timer_to_pwm_wp.c"
+        "test/spec/acsl/hal/driver/common/pwm/timer_to_pwm_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -394,11 +394,11 @@
       "description": "ADC public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/adc_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/adc/adc_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/adc_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/adc/adc_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -436,11 +436,11 @@
       "description": "DAC public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dac_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/dac/dac_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/dac_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/dac/dac_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -470,11 +470,11 @@
       "description": "I2S public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/i2s_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/i2s/i2s_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/i2s_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/i2s/i2s_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -506,11 +506,11 @@
       "description": "DMA public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dma_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/dma/dma_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/dma_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/dma/dma_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -541,11 +541,11 @@
       "description": "TIMER public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/timer_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/timer/timer_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/timer_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/timer/timer_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -581,11 +581,11 @@
       "description": "PWM public dispatch WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/pwm_dispatch_wp.c"
+        "test/spec/acsl/hal/driver/common/pwm/pwm_dispatch_wp.c"
       ],
       "wp_args": [
         "-acsl-import",
-        "test/spec/acsl/hal/analog/pwm_dispatch_calls.acsl",
+        "test/spec/acsl/hal/driver/common/pwm/pwm_dispatch_calls.acsl",
         "-wp-rte",
         "-rte-no-pointer-call",
         "-wp-model",
@@ -613,7 +613,7 @@
       "description": "ADC remapped forwarding WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/adc_remap_wp.c"
+        "test/spec/acsl/hal/utilities/remap/adc/adc_remap_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/utilities/remap/adc"
@@ -647,7 +647,7 @@
       "description": "DAC remapped forwarding WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dac_remap_wp.c"
+        "test/spec/acsl/hal/utilities/remap/dac/dac_remap_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/utilities/remap/dac"
@@ -681,7 +681,7 @@
       "description": "I2S remapped forwarding WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/i2s_remap_wp.c"
+        "test/spec/acsl/hal/utilities/remap/i2s/i2s_remap_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/utilities/remap/i2s"
@@ -717,7 +717,7 @@
       "description": "DMA remapped forwarding WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dma_remap_wp.c"
+        "test/spec/acsl/hal/utilities/remap/dma/dma_remap_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/utilities/remap/dma"
@@ -760,7 +760,7 @@
       "description": "PWM remapped forwarding WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/pwm_remap_wp.c"
+        "test/spec/acsl/hal/utilities/remap/pwm/pwm_remap_wp.c"
       ],
       "cpp_args": [
         "-Isource/hal/utilities/remap/pwm"
@@ -795,7 +795,7 @@
       "description": "ADC template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/adc_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/adc/adc_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -816,7 +816,7 @@
       "description": "DAC template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dac_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/dac/dac_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -837,7 +837,7 @@
       "description": "I2S template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/i2s_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/i2s/i2s_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -859,7 +859,7 @@
       "description": "DMA template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/dma_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/dma/dma_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -882,7 +882,7 @@
       "description": "TIMER template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/timer_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/timer/timer_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
@@ -920,7 +920,7 @@
       "description": "PWM template default WP/RTE",
       "mode": "wp",
       "files": [
-        "test/spec/acsl/hal/analog/pwm_defaults_wp.c"
+        "test/spec/acsl/hal/driver/common/pwm/pwm_defaults_wp.c"
       ],
       "wp_args": [
         "-wp-rte",
