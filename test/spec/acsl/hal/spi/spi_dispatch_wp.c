@@ -21,8 +21,6 @@
 extern vsf_err_t bus_proof_backend_vsf_spi_init(vsf_spi_t * spi_ptr, vsf_spi_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->init == &bus_proof_backend_vsf_spi_init;
     requires spi_ptr == bus_proof_vsf_spi_init_spi_ptr;
     requires cfg_ptr == bus_proof_vsf_spi_init_cfg_ptr;
@@ -45,8 +43,6 @@ vsf_err_t vsf_spi_init(vsf_spi_t * spi_ptr, vsf_spi_cfg_t * cfg_ptr);
 extern void bus_proof_backend_vsf_spi_fini(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->fini == &bus_proof_backend_vsf_spi_fini;
     requires spi_ptr == bus_proof_vsf_spi_fini_spi_ptr;
     requires bus_proof_calls == 0;
@@ -71,10 +67,7 @@ void vsf_spi_fini(vsf_spi_t * spi_ptr);
 extern vsf_err_t bus_proof_backend_vsf_spi_get_configuration(vsf_spi_t * spi_ptr, vsf_spi_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->get_configuration == &bus_proof_backend_vsf_spi_get_configuration;
-    requires cfg_ptr != \null;
     requires spi_ptr == bus_proof_vsf_spi_get_configuration_spi_ptr;
     requires cfg_ptr == bus_proof_vsf_spi_get_configuration_cfg_ptr;
     requires bus_proof_calls == 0;
@@ -98,8 +91,6 @@ vsf_err_t vsf_spi_get_configuration(vsf_spi_t * spi_ptr, vsf_spi_cfg_t * cfg_ptr
 extern fsm_rt_t bus_proof_backend_vsf_spi_enable(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->enable == &bus_proof_backend_vsf_spi_enable;
     requires spi_ptr == bus_proof_vsf_spi_enable_spi_ptr;
     requires bus_proof_calls == 0;
@@ -123,8 +114,6 @@ fsm_rt_t vsf_spi_enable(vsf_spi_t * spi_ptr);
 extern fsm_rt_t bus_proof_backend_vsf_spi_disable(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->disable == &bus_proof_backend_vsf_spi_disable;
     requires spi_ptr == bus_proof_vsf_spi_disable_spi_ptr;
     requires bus_proof_calls == 0;
@@ -148,8 +137,6 @@ fsm_rt_t vsf_spi_disable(vsf_spi_t * spi_ptr);
 extern void bus_proof_backend_vsf_spi_irq_enable(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->irq_enable == &bus_proof_backend_vsf_spi_irq_enable;
     requires spi_ptr == bus_proof_vsf_spi_irq_enable_spi_ptr;
     requires irq_mask == bus_proof_vsf_spi_irq_enable_irq_mask;
@@ -173,8 +160,6 @@ void vsf_spi_irq_enable(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq_mask);
 extern void bus_proof_backend_vsf_spi_irq_disable(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->irq_disable == &bus_proof_backend_vsf_spi_irq_disable;
     requires spi_ptr == bus_proof_vsf_spi_irq_disable_spi_ptr;
     requires irq_mask == bus_proof_vsf_spi_irq_disable_irq_mask;
@@ -200,8 +185,6 @@ void vsf_spi_irq_disable(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq_mask);
 extern vsf_spi_irq_mask_t bus_proof_backend_vsf_spi_irq_clear(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->irq_clear == &bus_proof_backend_vsf_spi_irq_clear;
     requires spi_ptr == bus_proof_vsf_spi_irq_clear_spi_ptr;
     requires irq_mask == bus_proof_vsf_spi_irq_clear_irq_mask;
@@ -226,8 +209,6 @@ vsf_spi_irq_mask_t vsf_spi_irq_clear(vsf_spi_t * spi_ptr, vsf_spi_irq_mask_t irq
 extern vsf_spi_status_t bus_proof_backend_vsf_spi_status(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->status == &bus_proof_backend_vsf_spi_status;
     requires spi_ptr == bus_proof_vsf_spi_status_spi_ptr;
     requires bus_proof_calls == 0;
@@ -253,8 +234,6 @@ vsf_spi_status_t vsf_spi_status(vsf_spi_t * spi_ptr);
 extern vsf_err_t bus_proof_backend_vsf_spi_cs_active(vsf_spi_t * spi_ptr, uint_fast8_t index);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->cs_active == &bus_proof_backend_vsf_spi_cs_active;
     requires spi_ptr == bus_proof_vsf_spi_cs_active_spi_ptr;
     requires index == bus_proof_vsf_spi_cs_active_index;
@@ -281,8 +260,6 @@ vsf_err_t vsf_spi_cs_active(vsf_spi_t * spi_ptr, uint_fast8_t index);
 extern vsf_err_t bus_proof_backend_vsf_spi_cs_inactive(vsf_spi_t * spi_ptr, uint_fast8_t index);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->cs_inactive == &bus_proof_backend_vsf_spi_cs_inactive;
     requires spi_ptr == bus_proof_vsf_spi_cs_inactive_spi_ptr;
     requires index == bus_proof_vsf_spi_cs_inactive_index;
@@ -315,8 +292,6 @@ vsf_err_t vsf_spi_cs_inactive(vsf_spi_t * spi_ptr, uint_fast8_t index);
 extern void bus_proof_backend_vsf_spi_fifo_transfer(vsf_spi_t * spi_ptr, void * out_buffer_ptr, uint_fast32_t * out_offset_ptr, void * in_buffer_ptr, uint_fast32_t * in_offset_ptr, uint_fast32_t cnt);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->fifo_transfer == &bus_proof_backend_vsf_spi_fifo_transfer;
     requires spi_ptr == bus_proof_vsf_spi_fifo_transfer_spi_ptr;
     requires out_buffer_ptr == bus_proof_vsf_spi_fifo_transfer_out_buffer_ptr;
@@ -350,8 +325,6 @@ void vsf_spi_fifo_transfer(vsf_spi_t * spi_ptr, void * out_buffer_ptr, uint_fast
 extern vsf_err_t bus_proof_backend_vsf_spi_request_transfer(vsf_spi_t * spi_ptr, void * out_buffer_ptr, void * in_buffer_ptr, uint_fast32_t count);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->request_transfer == &bus_proof_backend_vsf_spi_request_transfer;
     requires spi_ptr == bus_proof_vsf_spi_request_transfer_spi_ptr;
     requires out_buffer_ptr == bus_proof_vsf_spi_request_transfer_out_buffer_ptr;
@@ -378,8 +351,6 @@ vsf_err_t vsf_spi_request_transfer(vsf_spi_t * spi_ptr, void * out_buffer_ptr, v
 extern vsf_err_t bus_proof_backend_vsf_spi_cancel_transfer(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->cancel_transfer == &bus_proof_backend_vsf_spi_cancel_transfer;
     requires spi_ptr == bus_proof_vsf_spi_cancel_transfer_spi_ptr;
     requires bus_proof_calls == 0;
@@ -405,8 +376,6 @@ vsf_err_t vsf_spi_cancel_transfer(vsf_spi_t * spi_ptr);
 extern void bus_proof_backend_vsf_spi_get_transferred_count(vsf_spi_t * spi_ptr, uint_fast32_t * tx_count, uint_fast32_t * rx_count);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->get_transferred_count == &bus_proof_backend_vsf_spi_get_transferred_count;
     requires spi_ptr == bus_proof_vsf_spi_get_transferred_count_spi_ptr;
     requires tx_count == bus_proof_vsf_spi_get_transferred_count_tx_count;
@@ -431,8 +400,6 @@ void vsf_spi_get_transferred_count(vsf_spi_t * spi_ptr, uint_fast32_t * tx_count
 extern vsf_spi_capability_t bus_proof_backend_vsf_spi_capability(vsf_spi_t * spi_ptr);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->capability == &bus_proof_backend_vsf_spi_capability;
     requires spi_ptr == bus_proof_vsf_spi_capability_spi_ptr;
     requires bus_proof_calls == 0;
@@ -460,8 +427,6 @@ vsf_spi_capability_t vsf_spi_capability(vsf_spi_t * spi_ptr);
 extern vsf_err_t bus_proof_backend_vsf_spi_ctrl(vsf_spi_t * spi_ptr, vsf_spi_ctrl_t ctrl, void * param);
 
 /*@
-    requires \valid_read(spi_ptr);
-    requires \valid_read(spi_ptr->op);
     requires spi_ptr->op->ctrl == &bus_proof_backend_vsf_spi_ctrl;
     requires spi_ptr == bus_proof_vsf_spi_ctrl_spi_ptr;
     requires ctrl == bus_proof_vsf_spi_ctrl_ctrl;

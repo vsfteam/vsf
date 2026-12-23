@@ -53,20 +53,50 @@ extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
 #define VSF_HAL_USE_RNG                                 ENABLED
 #define VSF_HAL_USE_MULTIPLEX_RNG                       ENABLED
 
-#define VSF_I2C_CFG_MULTI_CLASS                         ENABLED
-#define VSF_USART_CFG_MULTI_CLASS                       ENABLED
-#define VSF_SPI_CFG_MULTI_CLASS                         ENABLED
-#define VSF_GPIO_CFG_MULTI_CLASS                        ENABLED
-#define VSF_ADC_CFG_MULTI_CLASS                         ENABLED
-#define VSF_DAC_CFG_MULTI_CLASS                         ENABLED
-#define VSF_I2S_CFG_MULTI_CLASS                         ENABLED
-#define VSF_DMA_CFG_MULTI_CLASS                         ENABLED
-#define VSF_FLASH_CFG_MULTI_CLASS                       ENABLED
-#define VSF_SDIO_CFG_MULTI_CLASS                        ENABLED
-#define VSF_ETH_CFG_MULTI_CLASS                         ENABLED
-#define VSF_PWM_CFG_MULTI_CLASS                         ENABLED
-#define VSF_TIMER_CFG_MULTI_CLASS                       ENABLED
-#define VSF_WDT_CFG_MULTI_CLASS                         ENABLED
-#define VSF_RNG_CFG_MULTI_CLASS                         ENABLED
+#ifndef VSF_I2C_CFG_MULTI_CLASS
+#   define VSF_I2C_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_USART_CFG_MULTI_CLASS
+#   define VSF_USART_CFG_MULTI_CLASS                    ENABLED
+#endif
+#ifndef VSF_SPI_CFG_MULTI_CLASS
+#   define VSF_SPI_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_GPIO_CFG_MULTI_CLASS
+#   define VSF_GPIO_CFG_MULTI_CLASS                     ENABLED
+#endif
+#ifndef VSF_ADC_CFG_MULTI_CLASS
+#   define VSF_ADC_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_DAC_CFG_MULTI_CLASS
+#   define VSF_DAC_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_I2S_CFG_MULTI_CLASS
+#   define VSF_I2S_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_DMA_CFG_MULTI_CLASS
+#   define VSF_DMA_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_FLASH_CFG_MULTI_CLASS
+#   define VSF_FLASH_CFG_MULTI_CLASS                    ENABLED
+#endif
+#ifndef VSF_SDIO_CFG_MULTI_CLASS
+#   define VSF_SDIO_CFG_MULTI_CLASS                     ENABLED
+#endif
+#ifndef VSF_ETH_CFG_MULTI_CLASS
+#   define VSF_ETH_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_PWM_CFG_MULTI_CLASS
+#   define VSF_PWM_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_TIMER_CFG_MULTI_CLASS
+#   define VSF_TIMER_CFG_MULTI_CLASS                    ENABLED
+#endif
+#ifndef VSF_WDT_CFG_MULTI_CLASS
+#   define VSF_WDT_CFG_MULTI_CLASS                      ENABLED
+#endif
+#ifndef VSF_RNG_CFG_MULTI_CLASS
+#   define VSF_RNG_CFG_MULTI_CLASS                      ENABLED
+#endif
 
 #endif

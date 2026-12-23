@@ -64,5 +64,5 @@ jobs:
                 } >> ~/.why3.conf
               fi
               why3 config list-provers
-              python3 test/spec/acsl/run_wp.py --jobs 4
+              python3 test/spec/acsl/run_wp.py --jobs "$(nproc)"
             '
