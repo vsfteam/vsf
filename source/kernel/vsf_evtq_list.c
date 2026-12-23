@@ -412,8 +412,8 @@ vsf_err_t vsf_evtq_poll(vsf_evtq_t *pthis)
                 }
                 vsf_unprotect_sched(orig);
                 orig = vsf_protect_int();
-#endif
             }
+#endif
         }
         vsf_unprotect_int(orig);
     }
