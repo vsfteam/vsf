@@ -24,3 +24,4 @@
 - [块设备 mal](component/mal/README_zh.md)
 ### 2.3 移植与测试
 - [新板/新芯片移植与分级验收指南](board_porting_and_verification_guide.md)
+- [外设驱动测试范围选型与逐层验证指南（含 Quint ITF 轨迹重放全解）](hal/peripheral-driver-testing-guide.md)
