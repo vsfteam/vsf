@@ -296,7 +296,7 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         for (uint_fast8_t i = 0; i < hid->num_of_report; i++) {
             if (    (hid->reports[i].type == USB_HID_REPORT_INPUT)
                 &&  ((0 == id) || (hid->reports[i].id == id))) {
-                hid->reports[i].idle = request->wValue >> 8;
+                hid->reports[i].idle = (uint8_t)(request->wValue >> 8);
             }
         }
         break;
@@ -306,7 +306,7 @@ static vsf_err_t __vk_usbd_hid_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
                  && (request->wValue != USB_HID_PROTOCOL_REPORT))) {
             return VSF_ERR_FAIL;
         }
-        hid->protocol = request->wValue;
+        hid->protocol = (uint8_t)request->wValue;
         break;
     default:
         return VSF_ERR_FAIL;
