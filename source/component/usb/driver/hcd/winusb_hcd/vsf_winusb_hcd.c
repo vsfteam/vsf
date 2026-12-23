@@ -35,6 +35,8 @@
 #include <dbt.h>
 #include <initguid.h>
 #include <Usbiodef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #if VSF_WINUSB_CFG_INSTALL_DRIVER == ENABLED
 #   include "libwdi.h"
@@ -64,6 +66,11 @@
 
 typedef struct vk_winusb_hcd_dev_ep_t {
     int8_t ep2ifs;
+    bool is_raw_io;
+    bool is_timeout_set;
+    ULONG last_timeout;
+    CRITICAL_SECTION io_lock;
+    vsf_dlist_t in_order_list;
 #if VSF_WINUSB_CFG_WIN7 == ENABLED
     WINUSB_PIPE_INFORMATION pipe_info;
 #else
@@ -124,6 +131,8 @@ typedef struct vk_winusb_hcd_t {
 typedef struct vk_winusb_hcd_urb_t {
     vsf_dlist_node_t urb_node;
     vsf_dlist_node_t urb_pending_node;
+    vsf_dlist_node_t in_order_node;
+    vk_winusb_hcd_dev_ep_t *in_order_ep;
 
     enum {
         VSF_WINUSB_HCD_URB_STATE_IDLE,
@@ -134,6 +143,14 @@ typedef struct vk_winusb_hcd_urb_t {
     bool is_to_free;
     bool is_irq_enabled;
     bool is_msg_processed;
+    bool is_in_ordered;
+    bool is_in_done;
+
+    /* hDev 以 FILE_FLAG_OVERLAPPED 打开(见 CreateFileA 处), 此时 WinUsb_* 传
+     * NULL Overlapped 是未定义用法。每个 urb 自带一套重叠结构与事件, 由该 urb 的
+     * 线程独占, 传输后用 WinUsb_GetOverlappedResult(bWait=TRUE) 取长度。 */
+    OVERLAPPED overlapped;
+    HANDLE overlapped_evt;
 
     vsf_arch_irq_thread_t irq_thread;
     vsf_arch_irq_request_t irq_request;
@@ -191,6 +208,9 @@ static vk_winusb_hcd_t __vk_winusb_hcd = {
 
 /*============================ IMPLEMENTATION ================================*/
 
+/* 板层可覆写: 返回 false 即本表位不被认领。在【打开设备之前】问, 故可用来在同一份
+ * 设备表里按运行期条件挑一颗 —— 认领之后再拒(如在类驱动的 on_new 回调里)已经晚了,
+ * 第一颗被 attach 之后 host 不会再去认第二颗。默认全认领, 行为与加本钩子之前一致。 */
 #if VSF_WINUSB_CFG_INSTALL_DRIVER == ENABLED
 VSF_CAL_WEAK(vsf_winusb_on_install_driver)
 void vsf_winusb_on_install_driver(uint_fast16_t vid, uint_fast16_t pid)
@@ -328,14 +348,18 @@ static HANDLE __vk_winusb_open_device(uint_fast16_t vid, uint_fast16_t pid)
                         continue;
                     }
                 }
-                vsf_trace_debug("Device path: %s" VSF_TRACE_CFG_LINEEND, pInterfaceDetailData->DevicePath);
+                __vsf_arch_irq_start(&__vk_winusb_hcd.init_thread);
+                    vsf_trace_debug("Device path: %s" VSF_TRACE_CFG_LINEEND, pInterfaceDetailData->DevicePath);
+                __vsf_arch_irq_end(&__vk_winusb_hcd.init_thread, false);
                 hDev = CreateFileA(pInterfaceDetailData->DevicePath, GENERIC_READ | GENERIC_WRITE,
                         FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
                 if (hDev != INVALID_HANDLE_VALUE) {
                     goto done;
                 }
 
-                __vk_winusb_print_last_error("Fail to open device");
+                __vsf_arch_irq_start(&__vk_winusb_hcd.init_thread);
+                    __vk_winusb_print_last_error("Fail to open device");
+                __vsf_arch_irq_end(&__vk_winusb_hcd.init_thread, false);
             }
         }
     }
@@ -398,6 +422,15 @@ static void __vk_winusb_hcd_assign_endpoints(vk_winusb_hcd_dev_t *winusb_dev, ui
             idx += pipe.PipeId & USB_ENDPOINT_ADDRESS_MASK;
             winusb_dev->ep[idx].ep2ifs = ifs;
             winusb_dev->ep[idx].pipe_info = pipe;
+            winusb_dev->ep[idx].is_raw_io = false;
+            winusb_dev->ep[idx].is_timeout_set = false;
+            if (    USB_ENDPOINT_DIRECTION_IN(pipe.PipeId)
+                &&  ((pipe.PipeType == UsbdPipeTypeBulk) || (pipe.PipeType == UsbdPipeTypeInterrupt))) {
+                UCHAR raw_io = 1;
+                if (WinUsb_SetPipePolicy(winusb_dev->hUsbIfs[ifs], pipe.PipeId, RAW_IO, sizeof(raw_io), &raw_io)) {
+                    winusb_dev->ep[idx].is_raw_io = true;
+                }
+            }
         }
     } while (0);
 }
@@ -471,6 +504,10 @@ static int __vk_winusb_hcd_init(void)
         winusb_dev->evt_mask.value = 0;
         winusb_dev->hDev = INVALID_HANDLE_VALUE;
         winusb_dev->addr = -1;
+        for (int e = 0; e < dimof(winusb_dev->ep); e++) {
+            InitializeCriticalSection(&winusb_dev->ep[e].io_lock);
+            vsf_dlist_init(&winusb_dev->ep[e].in_order_list);
+        }
 
         __vsf_arch_irq_request_init(&winusb_dev->irq_request);
         __vsf_arch_irq_init(&winusb_dev->irq_thread, "winusb_hcd_dev", __vk_winusb_hcd_dev_thread, param->priority);
@@ -478,6 +515,37 @@ static int __vk_winusb_hcd_init(void)
 
     __vsf_arch_irq_init(&__vk_winusb_hcd.detect_thread, "winusb_hcd_dev", __vk_winusb_hcd_dev_detect_thread, param->priority);
     return 0;
+}
+
+/* 备好本 urb 的 OVERLAPPED 并复位事件; 与 __vk_winusb_hcd_wait_overlapped() 配对。 */
+static LPOVERLAPPED __vk_winusb_hcd_urb_overlapped(vk_usbh_hcd_urb_t *urb)
+{
+    vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
+    memset(&winusb_urb->overlapped, 0, sizeof(winusb_urb->overlapped));
+    winusb_urb->overlapped.hEvent = winusb_urb->overlapped_evt;
+    ResetEvent(winusb_urb->overlapped_evt);
+    return &winusb_urb->overlapped;
+}
+
+static volatile uint32_t __winusb_timeout_ep, __winusb_timeout_ms, __winusb_timeout_pending;
+
+static bool __vk_winusb_hcd_wait_overlapped(vk_usbh_hcd_urb_t *urb, bool started,
+        WINUSB_INTERFACE_HANDLE handle, PULONG real_size, DWORD timeout_ms)
+{
+    vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
+    if (!started && (ERROR_IO_PENDING != GetLastError())) {
+        return false;
+    }
+    if (timeout_ms != 0) {
+        if (WAIT_OBJECT_0 != WaitForSingleObject(winusb_urb->overlapped_evt, timeout_ms)) {
+            __winusb_timeout_ep = urb->pipe.endpoint;
+            __winusb_timeout_ms = timeout_ms;
+            __winusb_timeout_pending = 1;
+            WinUsb_AbortPipe(handle, urb->pipe.endpoint |
+                    (urb->pipe.dir_in1out0 ? 0x80 : 0x00));
+        }
+    }
+    return WinUsb_GetOverlappedResult(handle, &winusb_urb->overlapped, real_size, TRUE);
 }
 
 static bool __vk_winusb_hcd_sumbit_urb_epnz(vk_usbh_hcd_urb_t *urb, WINUSB_INTERFACE_HANDLE handle, PULONG real_size)
@@ -505,8 +573,11 @@ static bool __vk_winusb_hcd_sumbit_urb_epnz(vk_usbh_hcd_urb_t *urb, WINUSB_INTER
 
         if (pipe.dir_in1out0) {
             USBD_ISO_PACKET_DESCRIPTOR desc[urb->iso_packet.number_of_packets];
+            LPOVERLAPPED ov = __vk_winusb_hcd_urb_overlapped(urb);
+            ULONG iso_size = 0;
             result = WinUsb_ReadIsochPipeAsap(buffer_handle, 0, urb->transfer_length, FALSE,
-                        urb->iso_packet.number_of_packets, (PUSBD_ISO_PACKET_DESCRIPTOR)&desc, NULL);
+                        urb->iso_packet.number_of_packets, (PUSBD_ISO_PACKET_DESCRIPTOR)&desc, ov);
+            result = __vk_winusb_hcd_wait_overlapped(urb, result, handle, &iso_size, 0);
 
             if (result) {
                 *real_size = 0;
@@ -517,7 +588,10 @@ static bool __vk_winusb_hcd_sumbit_urb_epnz(vk_usbh_hcd_urb_t *urb, WINUSB_INTER
                 }
             }
         } else {
-            result = WinUsb_WriteIsochPipeAsap(buffer_handle, 0, urb->transfer_length, FALSE, NULL);
+            LPOVERLAPPED ov = __vk_winusb_hcd_urb_overlapped(urb);
+            ULONG iso_size = 0;
+            result = WinUsb_WriteIsochPipeAsap(buffer_handle, 0, urb->transfer_length, FALSE, ov);
+            result = __vk_winusb_hcd_wait_overlapped(urb, result, handle, &iso_size, 0);
             for (int i = 0; i < urb->iso_packet.number_of_packets; i++) {
                 urb->iso_packet.frame_desc[i].status = result ? URB_OK : URB_FAIL;
             }
@@ -525,10 +599,61 @@ static bool __vk_winusb_hcd_sumbit_urb_epnz(vk_usbh_hcd_urb_t *urb, WINUSB_INTER
         WinUsb_UnregisterIsochBuffer(buffer_handle);
 #endif
     } else {
+        LPOVERLAPPED ov = __vk_winusb_hcd_urb_overlapped(urb);
         if (pipe.dir_in1out0) {
-            result = WinUsb_ReadPipe(handle, 0x80 | pipe.endpoint, urb->buffer, urb->transfer_length, real_size, NULL);
+            vk_winusb_hcd_dev_t *winusb_dev = urb->dev_hcd->dev_priv;
+            vk_winusb_hcd_dev_ep_t *ep = &winusb_dev->ep[0x10 | pipe.endpoint];
+            vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
+            uint16_t maxpkt = ep->pipe_info.MaximumPacketSize;
+            uint8_t *read_buf = urb->buffer;
+            ULONG read_len = urb->transfer_length;
+            uint8_t *aligned_buf = NULL;
+
+            if (ep->is_raw_io && (maxpkt > 0) && ((0 == read_len) || ((read_len % maxpkt) != 0))) {
+                ULONG aligned_len = ((read_len + maxpkt - 1) / maxpkt) * maxpkt;
+                if (0 == aligned_len) {
+                    aligned_len = maxpkt;
+                }
+                aligned_buf = vsf_usbh_malloc(aligned_len);
+                if (NULL == aligned_buf) {
+                    SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+                    return false;
+                }
+                read_buf = aligned_buf;
+                read_len = aligned_len;
+            }
+
+            EnterCriticalSection(&ep->io_lock);
+                vsf_dlist_init_node(vk_winusb_hcd_urb_t, in_order_node, winusb_urb);
+                winusb_urb->in_order_ep = ep;
+                winusb_urb->is_in_done = false;
+                winusb_urb->is_in_ordered = true;
+                vsf_dlist_add_to_tail(vk_winusb_hcd_urb_t, in_order_node, &ep->in_order_list, winusb_urb);
+                result = WinUsb_ReadPipe(handle, 0x80 | pipe.endpoint, read_buf, read_len, NULL, ov);
+                if (!result && (ERROR_IO_PENDING != GetLastError())) {
+                    vsf_dlist_remove(vk_winusb_hcd_urb_t, in_order_node, &ep->in_order_list, winusb_urb);
+                    winusb_urb->in_order_ep = NULL;
+                    winusb_urb->is_in_ordered = false;
+                    LeaveCriticalSection(&ep->io_lock);
+                    if (aligned_buf != NULL) {
+                        vsf_usbh_free(aligned_buf);
+                    }
+                    return false;
+                }
+            LeaveCriticalSection(&ep->io_lock);
+
+            result = __vk_winusb_hcd_wait_overlapped(urb, result, handle, real_size, 0);
+            if (aligned_buf != NULL) {
+                if (result && (urb->buffer != NULL) && (urb->transfer_length > 0)) {
+                    ULONG copy_len = *real_size < urb->transfer_length ? *real_size : urb->transfer_length;
+                    memcpy(urb->buffer, aligned_buf, copy_len);
+                    *real_size = copy_len;
+                }
+                vsf_usbh_free(aligned_buf);
+            }
         } else {
-            result = WinUsb_WritePipe(handle, pipe.endpoint, urb->buffer, urb->transfer_length, real_size, NULL);
+            result = WinUsb_WritePipe(handle, pipe.endpoint, urb->buffer, urb->transfer_length, NULL, ov);
+            result = __vk_winusb_hcd_wait_overlapped(urb, result, handle, real_size, 0);
         }
     }
     return result;
@@ -589,8 +714,11 @@ static int __vk_winusb_hcd_submit_urb_do(vk_usbh_hcd_urb_t *urb)
                     // workaround: set ifs_num large enough
                     winusb_dev->ifs_num = 0xFF;
                 }
-                if (!WinUsb_ControlTransfer(winusb_dev->hUsbIfs[ifs_no], SetupPacket, urb->buffer,
-                            setup->wLength, &real_size, NULL)) {
+                LPOVERLAPPED ov = __vk_winusb_hcd_urb_overlapped(urb);
+                BOOL started = WinUsb_ControlTransfer(winusb_dev->hUsbIfs[ifs_no], SetupPacket,
+                        urb->buffer, setup->wLength, NULL, ov);
+                /* 5s: USB 规范里控制传输的最长完成时间远小于此, 超了就是设备不响应。 */
+                if (!__vk_winusb_hcd_wait_overlapped(urb, started, winusb_dev->hUsbIfs[ifs_no], &real_size, 5000)) {
                     return -GetLastError();
                 }
                 return real_size;
@@ -605,14 +733,20 @@ static int __vk_winusb_hcd_submit_urb_do(vk_usbh_hcd_urb_t *urb)
             WINUSB_INTERFACE_HANDLE handle = winusb_dev->hUsbIfs[ifs_idx];
 
             if ((pipe.type == USB_ENDPOINT_XFER_BULK) || (pipe.type == USB_ENDPOINT_XFER_INT)) {
-                // PIPE_TRANSFER_TIMEOUT is per-pipe state, so set it on every
-                // bulk/interrupt URB submission to honor the URB's timeout value.
-                // timeout == 0 means infinite wait in WinUSB.
-                // Note: PIPE_TRANSFER_TIMEOUT does not apply to isochronous pipes.
+                // Only update PIPE_TRANSFER_TIMEOUT when the timeout changes to avoid
+                // concurrent WinUsb_SetPipePolicy calls while pipelined IN reads are active.
+                vk_winusb_hcd_dev_ep_t *ep = &winusb_dev->ep[ep_idx];
                 ULONG timeout_ms = urb->timeout;
-                WinUsb_SetPipePolicy(handle,
-                        pipe.endpoint | (pipe.dir_in1out0 ? 0x80 : 0x00),
-                        PIPE_TRANSFER_TIMEOUT, sizeof(timeout_ms), &timeout_ms);
+                EnterCriticalSection(&ep->io_lock);
+                    if (!ep->is_timeout_set || (ep->last_timeout != timeout_ms)) {
+                        if (WinUsb_SetPipePolicy(handle,
+                                pipe.endpoint | (pipe.dir_in1out0 ? 0x80 : 0x00),
+                                PIPE_TRANSFER_TIMEOUT, sizeof(timeout_ms), &timeout_ms)) {
+                            ep->last_timeout = timeout_ms;
+                            ep->is_timeout_set = true;
+                        }
+                    }
+                LeaveCriticalSection(&ep->io_lock);
             }
 
             if (!__vk_winusb_hcd_sumbit_urb_epnz(urb, handle, &real_size)) {
@@ -685,7 +819,7 @@ static void __vk_winusb_hcd_urb_thread(void *arg)
     while (1) {
         __vsf_arch_irq_request_pend(irq_request);
 
-        while (!winusb_urb->is_msg_processed) {
+        while (!winusb_urb->is_msg_processed && !winusb_urb->is_to_free) {
             __vsf_arch_irq_sleep(1);
         }
 
@@ -766,7 +900,9 @@ static void __vk_winusb_hcd_init_thread(void *arg)
                         }
                         __vk_winusb_hcd_on_arrived(winusb_dev);
                     } else {
-                        __vk_winusb_print_last_error("Fail to initialize winusb");
+                        __vsf_arch_irq_start(irq_thread);
+                            __vk_winusb_print_last_error("Fail to initialize winusb");
+                        __vsf_arch_irq_end(irq_thread, false);
                         CloseHandle(winusb_dev->hDev);
                         winusb_dev->hDev = INVALID_HANDLE_VALUE;
 
@@ -811,6 +947,10 @@ static bool __vk_winusb_hcd_free_urb_do(vk_usbh_hcd_urb_t *urb)
         __vsf_arch_irq_request_send(&winusb_urb->irq_request);
         return false;
     } else if (urb->transfer_flags & __URB_NEED_FREE) {
+        if (winusb_urb->overlapped_evt != NULL) {
+            CloseHandle(winusb_urb->overlapped_evt);
+            winusb_urb->overlapped_evt = NULL;
+        }
         vk_usbh_hcd_urb_free_buffer(urb);
         vsf_usbh_free(urb);
         return true;
@@ -934,19 +1074,64 @@ static void __vk_winusb_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 }
             } while (0);
 
+            if (winusb_urb->is_in_ordered) {
+                vk_winusb_hcd_dev_ep_t *ep = winusb_urb->in_order_ep;
+                if (ep != NULL) {
+                    EnterCriticalSection(&ep->io_lock);
+                    winusb_urb->is_in_done = true;
+                    while (1) {
+                        vk_winusb_hcd_urb_t *head = NULL;
+                        vsf_dlist_peek_head(vk_winusb_hcd_urb_t, in_order_node, &ep->in_order_list, head);
+                        if ((NULL == head) || !head->is_in_done) {
+                            break;
+                        }
+                        vsf_dlist_remove_head(vk_winusb_hcd_urb_t, in_order_node, &ep->in_order_list, head);
+                        head->in_order_ep = NULL;
+                        head->is_in_ordered = false;
+                        head->is_in_done = false;
+                        LeaveCriticalSection(&ep->io_lock);
+
+                        vk_usbh_hcd_urb_t *head_urb = vsf_container_of(head, vk_usbh_hcd_urb_t, priv);
+                        if (head->is_to_free) {
+                            vsf_protect_t orig = vsf_protect_sched();
+                                if (vsf_dlist_is_in(vk_winusb_hcd_urb_t, urb_node, &__vk_winusb_hcd.urb_list, head)) {
+                                    vsf_dlist_remove(vk_winusb_hcd_urb_t, urb_node, &__vk_winusb_hcd.urb_list, head);
+                                }
+                            vsf_unprotect_sched(orig);
+                            if (!__vk_winusb_hcd_free_urb_do(head_urb)) {
+                                head->is_msg_processed = true;
+                            }
+                        } else {
+                            head->state = VSF_WINUSB_HCD_URB_STATE_IDLE;
+                            vk_usbh_hcd_urb_complete(head_urb);
+                        }
+                        EnterCriticalSection(&ep->io_lock);
+                    }
+                    LeaveCriticalSection(&ep->io_lock);
+                    break;
+                }
+                winusb_urb->is_in_ordered = false;
+                winusb_urb->is_in_done = false;
+            }
+
             if (winusb_urb->is_to_free) {
                 vsf_protect_t orig = vsf_protect_sched();
-                    if (vsf_dlist_is_in(vk_winusb_hcd_urb_t, urb_pending_node, &__vk_winusb_hcd.urb_list, winusb_urb)) {
-                        vsf_dlist_remove(vk_winusb_hcd_urb_t, urb_pending_node, &__vk_winusb_hcd.urb_list, winusb_urb);
+                    if (vsf_dlist_is_in(vk_winusb_hcd_urb_t, urb_node, &__vk_winusb_hcd.urb_list, winusb_urb)) {
+                        vsf_dlist_remove(vk_winusb_hcd_urb_t, urb_node, &__vk_winusb_hcd.urb_list, winusb_urb);
                     }
                 vsf_unprotect_sched(orig);
                 if (!__vk_winusb_hcd_free_urb_do(urb)) {
                     winusb_urb->is_msg_processed = true;
                 }
             } else {
-                vk_usbh_hcd_urb_complete(urb);
+                /* 不在此放行 urb 线程: vk_usbh_hcd_urb_complete() 只是把完成事件投递
+                 * 给上层 eda, 上层此刻尚未读走 buffer 与 actual_length。就地置
+                 * is_msg_processed 会让 urb 线程立即发起下一次传输并覆盖两者, 上层
+                 * 随后读到的是下一次的长度(实测表现为 ACL 长度整体移位一拍, btstack
+                 * 按 wrong size 整包丢弃)。改由 submit_urb 放行 —— 上层重新提交即
+                 * 表明它已读完。 */
                 winusb_urb->state = VSF_WINUSB_HCD_URB_STATE_IDLE;
-                winusb_urb->is_msg_processed = true;
+                vk_usbh_hcd_urb_complete(urb);
             }
         }
         break;
@@ -1046,6 +1231,11 @@ static vk_usbh_hcd_urb_t * __vk_winusb_hcd_alloc_urb(vk_usbh_hcd_t *hcd)
 
         vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
         vk_winusb_hcd_param_t *param = __vk_winusb_hcd.hcd->param;
+        winusb_urb->overlapped_evt = CreateEvent(NULL, TRUE, FALSE, NULL);
+        if (NULL == winusb_urb->overlapped_evt) {
+            vsf_usbh_free(urb);
+            return NULL;
+        }
         __vsf_arch_irq_request_init(&winusb_urb->irq_request);
         winusb_urb->is_msg_processed = true;
         winusb_urb->is_irq_enabled = true;
@@ -1057,23 +1247,39 @@ static vk_usbh_hcd_urb_t * __vk_winusb_hcd_alloc_urb(vk_usbh_hcd_t *hcd)
 static void __vk_winusb_hcd_free_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *urb)
 {
     vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
-    if (!winusb_urb->is_to_free) {
-        winusb_urb->is_to_free = true;
-        if (winusb_urb->is_irq_enabled) {
-            __vsf_arch_irq_request_send(&winusb_urb->irq_request);
-            return;
+    bool need_wakeup = false;
+    vsf_protect_t orig = vsf_protect_sched();
+        if (!winusb_urb->is_to_free) {
+            winusb_urb->is_to_free = true;
+            winusb_urb->is_msg_processed = true;
+            /* If the URB is queued in urb_list, let VSF_EVT_SYNC dequeue and trigger
+             * __vk_winusb_hcd_free_urb_do() to avoid racing with urb_thread exit. */
+            if (winusb_urb->is_irq_enabled && (winusb_urb->state != VSF_WINUSB_HCD_URB_STATE_QUEUED)) {
+                need_wakeup = true;
+            }
         }
+    vsf_unprotect_sched(orig);
+    if (need_wakeup) {
+        __vsf_arch_irq_request_send(&winusb_urb->irq_request);
     }
 }
 
 static vsf_err_t __vk_winusb_hcd_submit_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *urb)
 {
     vk_winusb_hcd_urb_t *winusb_urb = (vk_winusb_hcd_urb_t *)urb->priv;
+    if (__winusb_timeout_pending) {
+        __winusb_timeout_pending = 0;
+        vsf_trace_error("winusb: ep%d transfer timeout after %dms" VSF_TRACE_CFG_LINEEND,
+                (int)__winusb_timeout_ep, (int)__winusb_timeout_ms);
+    }
     vsf_dlist_init_node(vk_winusb_hcd_urb_t, urb_node, winusb_urb);
     vsf_dlist_init_node(vk_winusb_hcd_urb_t, urb_pending_node, winusb_urb);
     vsf_protect_t orig = vsf_protect_sched();
         vsf_dlist_add_to_tail(vk_winusb_hcd_urb_t, urb_node, &__vk_winusb_hcd.urb_list, winusb_urb);
         winusb_urb->state = VSF_WINUSB_HCD_URB_STATE_QUEUED;
+        /* 上层重新提交 = 它已读完上一次的 buffer 与 actual_length, 此时才放行 urb
+         * 线程发起下一次传输。放行点提前会导致数据被覆盖, 见 urb_complete 处注释。 */
+        winusb_urb->is_msg_processed = true;
     vsf_unprotect_sched(orig);
     vsf_eda_sem_post(&__vk_winusb_hcd.sem);
     return VSF_ERR_NONE;
