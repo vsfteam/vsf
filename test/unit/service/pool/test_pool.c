@@ -1,8 +1,7 @@
 #include "service/vsf_service.h"
+#include "component/test/vsf_test/vsf_test.h"
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 static vsf_protect_t __dummy_enter(void) { return 0; }
 static void __dummy_leave(vsf_protect_t orig) { (void)orig; }
@@ -28,42 +27,44 @@ void vsf_heap_free_imp(void *buffer)
     free(buffer);
 }
 
-int main(void)
+static void __vsf_test_pool_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
 {
-    /* Regression: vsf_pool_init with cfg_ptr == NULL under STATISTIC_MODE + FEED_ON_HEAP */
-    vsf_pool_t pool_null;
-    static uint8_t backing[4 * 32];
+    VSF_UNUSED_PARAM(inst);
+    VSF_UNUSED_PARAM(kv);
 
-    vsf_pool_init(&pool_null, 32, 8, NULL);
-    if (vsf_pool_get_region(&pool_null) != &vsf_protect_region_int) {
-        fprintf(stderr, "FAIL: NULL cfg_ptr did not default to vsf_protect_region_int\n");
-        return 1;
-    }
-    if (!vsf_pool_add_buffer(&pool_null, (uintptr_t)backing, sizeof(backing), 32)) {
-        fprintf(stderr, "FAIL: vsf_pool_add_buffer failed\n");
-        return 1;
-    }
-    uintptr_t item = vsf_pool_alloc(&pool_null);
-    if (0 == item) {
-        fprintf(stderr, "FAIL: vsf_pool_alloc returned 0\n");
-        return 1;
-    }
-    vsf_pool_free(&pool_null, item);
+    if (case_idx == 0u) {
+        /* Regression: vsf_pool_init with cfg_ptr == NULL under STATISTIC_MODE + FEED_ON_HEAP */
+        static vsf_pool_t pool_null;
+        static uint8_t backing[4 * 32];
 
-    /* Normal cfg_ptr path */
-    vsf_pool_t pool_named;
-    vsf_pool_cfg_t cfg = {
-        .pool_name_str = (const uint8_t *)"unit_pool",
-        .target_ptr = (uintptr_t)0x1234u,
-        .region_ptr = NULL,
-        .item_init_fn = NULL,
-    };
-    vsf_pool_init(&pool_named, 32, 8, &cfg);
-    if (vsf_pool_get_region(&pool_named) != &vsf_protect_region_int) {
-        fprintf(stderr, "FAIL: named cfg_ptr with NULL region_ptr did not default\n");
-        return 1;
+        vsf_pool_init(&pool_null, 32, 8, NULL);
+        VSF_TEST_ASSERT_CTX(runner, vsf_pool_get_region(&pool_null) == &vsf_protect_region_int);
+        VSF_TEST_ASSERT_CTX(runner, vsf_pool_add_buffer(&pool_null, (uintptr_t)backing, sizeof(backing), 32));
+        uintptr_t item = vsf_pool_alloc(&pool_null);
+        VSF_TEST_ASSERT_NE_CTX(runner, item, 0);
+        vsf_pool_free(&pool_null, item);
+    } else if (case_idx == 1u) {
+        /* Normal cfg_ptr path with NULL region_ptr */
+        static vsf_pool_t pool_named;
+        vsf_pool_cfg_t cfg = {
+            .pool_name_str = (const uint8_t *)"unit_pool",
+            .target_ptr = (uintptr_t)0x1234u,
+            .region_ptr = NULL,
+            .item_init_fn = NULL,
+        };
+        vsf_pool_init(&pool_named, 32, 8, &cfg);
+        VSF_TEST_ASSERT_CTX(runner, vsf_pool_get_region(&pool_named) == &vsf_protect_region_int);
+    } else {
+        VSF_TEST_SKIP_CTX(runner, "invalid_case");
     }
-
-    printf("PASS: vsf_pool unit tests (NULL cfg_ptr + default region)\n");
-    return 0;
 }
+
+const vsf_test_suite_t vsf_test_pool_unit = {
+    .name       = "pool_unit",
+    .tags       = "unit,service,pool",
+    .cap_req    = NULL,
+    .exec_mode  = VSF_TEST_EXEC_SYNC,
+    .case_count = 2u,
+    .run_fn     = __vsf_test_pool_run,
+};
+VSF_TEST_SUITE_REGISTER(vsf_test_pool_unit);

@@ -1,0 +1,34 @@
+id: test-function-definitions
+language: C
+severity: info
+message: "Test function definition span metadata for test-quality function-size ratchet"
+files:
+  - "test/**/*.c"
+ignores:
+  - "**/.git/**"
+  - "**/.scratch/**"
+  - "**/build/**"
+  - "**/cmake-build/**"
+  - "**/.cmake_build*/**"
+  - "**/__pycache__/**"
+rule:
+  kind: function_definition
+  has:
+    field: declarator
+    any:
+      - kind: function_declarator
+        has:
+          field: declarator
+          kind: identifier
+          pattern: $FN
+      - has:
+          stopBy:
+            not:
+              any:
+                - kind: pointer_declarator
+                - kind: function_declarator
+          kind: function_declarator
+          has:
+            field: declarator
+            kind: identifier
+            pattern: $FN

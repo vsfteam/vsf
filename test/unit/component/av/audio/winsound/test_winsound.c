@@ -1,5 +1,5 @@
 /*****************************************************************************
- *   Copyright(C)2009-2022 by VSF Team                                       *
+ *   Copyright(C)2009-2026 by VSF Team                                       *
  *                                                                           *
  *  Licensed under the Apache License, Version 2.0 (the "License");          *
  *  you may not use this file except in compliance with the License.         *
@@ -20,7 +20,6 @@
 #define __VSF_WINSOUND_CLASS_IMPLEMENT
 #define __VSF_EDA_CLASS_INHERIT__
 
-#include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -32,6 +31,7 @@
 #include "component/av/audio/driver/winsound/vsf_winsound.h"
 
 #include <Windows.h>
+#include "component/test/vsf_test/vsf_test.h"
 
 static struct {
     bool returned;
@@ -44,41 +44,13 @@ static struct {
     uint32_t irq_init_cnt;
 } __g_ws_env;
 
-static bool __g_catch_assert = false;
-static bool __g_assert_hit = false;
-static jmp_buf __g_assert_jmp;
-
 void vsf_winsound_unit_assert_fail(const char *expr, const char *file, int line)
 {
-    if (__g_catch_assert) {
-        __g_assert_hit = true;
-        longjmp(__g_assert_jmp, 1);
-    }
+    (void)vsf_test_on_assert_fail(file, (uint32_t)line, expr);
+    vsf_test_assert_fail_ctx(NULL, file, (uint32_t)line, __func__, expr, "true", "false");
     fprintf(stderr, "UNEXPECTED VSF_ASSERT(%s) at %s:%d\n", expr, file, line);
     fflush(stderr);
     _Exit(1);
-}
-
-static void __check_true(bool cond, const char *msg, int line)
-{
-    if (!cond) {
-        fprintf(stderr, "FAIL at line %d: %s\n", line, msg);
-        fflush(stderr);
-        _Exit(1);
-    }
-}
-
-#define CHECK(cond) __check_true((cond), #cond, __LINE__)
-
-static bool __expect_assert_fired(void (*fn)(void *), void *ctx)
-{
-    __g_catch_assert = true;
-    __g_assert_hit = false;
-    if (setjmp(__g_assert_jmp) == 0) {
-        fn(ctx);
-    }
-    __g_catch_assert = false;
-    return __g_assert_hit;
 }
 
 void *vsf_heap_malloc_aligned(uint_fast32_t size, uint_fast32_t alignment)
@@ -183,7 +155,7 @@ vsf_err_t __vsf_call_eda(uintptr_t evthandler, uintptr_t param, size_t local_siz
                          size_t local_buff_size, uintptr_t local_buff)
 {
     (void)local_size;
-    CHECK(local_buff_size <= sizeof(__g_ws_env.frame.local_buf));
+    VSF_TEST_ASSERT(local_buff_size <= sizeof(__g_ws_env.frame.local_buf));
     __g_ws_env.returned = false;
     __g_ws_env.return_val = 0;
     __g_ws_env.frame.param_slot = param;
@@ -213,19 +185,19 @@ vsf_err_t __vsf_eda_call_eda_ex(uintptr_t func, uintptr_t param,
     return __vsf_call_eda(func, param, 0, 0, 0);
 }
 
-typedef struct {
-    vk_winsound_dev_t *dev;
-    vsf_stream_t *stream;
-    vk_audio_format_t fmt;
-} ws_start_args_t;
-
-static void __call_ws_start(void *ctx)
+static void __close_winsound_handles(vk_winsound_dev_t *wdev)
 {
-    ws_start_args_t *a = ctx;
-    (void)vk_audio_start(&a->dev->use_as__vk_audio_dev_t, 0, a->stream, &a->fmt);
+    if (wdev->playback_ctx.hEvent != NULL) {
+        CloseHandle(wdev->playback_ctx.hEvent);
+        wdev->playback_ctx.hEvent = NULL;
+    }
+    if (wdev->capture_ctx.hEvent != NULL) {
+        CloseHandle(wdev->capture_ctx.hEvent);
+        wdev->capture_ctx.hEvent = NULL;
+    }
 }
 
-int main(void)
+static void __test_winsound_init_and_reinit(vsf_test_ctx_t *runner)
 {
     memset(&__g_ws_env, 0, sizeof(__g_ws_env));
 
@@ -237,79 +209,118 @@ int main(void)
         .capture_dev_id = 5u,
         .use_capture_dev_id = true,
     };
-
     vk_av_control_value_t mute_val = { .uval16 = 0u };
-    vk_av_control_value_t half_val = { .uval16 = 0x8000u };
 
-    CHECK(vk_audio_init(&wdev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
-    CHECK(__g_ws_env.irq_init_cnt == 2);
-    CHECK(wdev.stream_num == 2);
-    CHECK(wdev.stream[0].stream_index == 0);
-    CHECK(wdev.stream[0].dir_in1out0 == 0);
-    CHECK(wdev.stream[0].dev == &wdev.use_as__vk_audio_dev_t);
-    CHECK(wdev.stream[1].stream_index == 1);
-    CHECK(wdev.stream[1].dir_in1out0 == 1);
-    CHECK(wdev.stream[1].dev == &wdev.use_as__vk_audio_dev_t);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&wdev.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_ws_env.irq_init_cnt, 2u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.stream_num, 2u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.stream[0].stream_index, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.stream[0].dir_in1out0, 0u);
+    VSF_TEST_ASSERT_CTX(runner, wdev.stream[0].dev == &wdev.use_as__vk_audio_dev_t);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.stream[1].stream_index, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.stream[1].dir_in1out0, 1u);
+    VSF_TEST_ASSERT_CTX(runner, wdev.stream[1].dev == &wdev.use_as__vk_audio_dev_t);
 
     /* Public device ID config survives vk_audio_init; volume defaults to 0xFFFFu */
-    CHECK(wdev.use_playback_dev_id && (wdev.playback_dev_id == 3u));
-    CHECK(wdev.use_capture_dev_id && (wdev.capture_dev_id == 5u));
-    CHECK(wdev.playback_ctx.volume == 0xFFFFu);
+    VSF_TEST_ASSERT_CTX(runner, wdev.use_playback_dev_id);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.playback_dev_id, 3u);
+    VSF_TEST_ASSERT_CTX(runner, wdev.use_capture_dev_id);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.capture_dev_id, 5u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.playback_ctx.volume, 0xFFFFu);
 
     /* Re-init is idempotent and does not clobber volume set via vk_audio_control */
-    CHECK(vk_audio_control(&wdev.use_as__vk_audio_dev_t, 0, VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, mute_val) == VSF_ERR_NONE);
-    CHECK(__g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NONE));
-    CHECK(wdev.playback_ctx.volume == 0u);
-    CHECK(vk_audio_init(&wdev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
-    CHECK(__g_ws_env.irq_init_cnt == 2);
-    CHECK(wdev.playback_ctx.volume == 0u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_control(&wdev.use_as__vk_audio_dev_t, 0,
+                                                          VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, mute_val));
+    VSF_TEST_ASSERT_CTX(runner, __g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NONE));
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.playback_ctx.volume, 0u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&wdev.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_ws_env.irq_init_cnt, 2u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev.playback_ctx.volume, 0u);
+
+    __close_winsound_handles(&wdev);
+}
+
+static void __test_winsound_default_dev_and_control(vsf_test_ctx_t *runner)
+{
+    memset(&__g_ws_env, 0, sizeof(__g_ws_env));
 
     /* Default zero-initialized device leaves use_*_dev_id false (WAVE_MAPPER) */
     vk_winsound_dev_t wdev2 = {
         .drv = &vk_winsound_drv,
         .hw_prio = vsf_arch_prio_0,
     };
-    CHECK(vk_audio_init(&wdev2.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
-    CHECK(!wdev2.use_playback_dev_id);
-    CHECK(!wdev2.use_capture_dev_id);
-    CHECK(wdev2.playback_ctx.volume == 0xFFFFu);
+    vk_av_control_value_t half_val = { .uval16 = 0x8000u };
 
-    CHECK(vk_audio_control(&wdev2.use_as__vk_audio_dev_t, 0, VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, half_val) == VSF_ERR_NONE);
-    CHECK(__g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NONE));
-    CHECK(wdev2.playback_ctx.volume == 0x8000u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&wdev2.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_CTX(runner, !wdev2.use_playback_dev_id);
+    VSF_TEST_ASSERT_CTX(runner, !wdev2.use_capture_dev_id);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev2.playback_ctx.volume, 0xFFFFu);
+
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_control(&wdev2.use_as__vk_audio_dev_t, 0,
+                                                          VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, half_val));
+    VSF_TEST_ASSERT_CTX(runner, __g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NONE));
+    VSF_TEST_ASSERT_EQ_CTX(runner, wdev2.playback_ctx.volume, 0x8000u);
 
     /* Unsupported control on capture returns VSF_ERR_NOT_SUPPORT (does not hang EDA) */
-    CHECK(vk_audio_control(&wdev2.use_as__vk_audio_dev_t, 1, VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, half_val) == VSF_ERR_NONE);
-    CHECK(__g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NOT_SUPPORT));
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_control(&wdev2.use_as__vk_audio_dev_t, 1,
+                                                          VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, half_val));
+    VSF_TEST_ASSERT_CTX(runner, __g_ws_env.returned && ((vsf_err_t)__g_ws_env.return_val == VSF_ERR_NOT_SUPPORT));
+
+    __close_winsound_handles(&wdev2);
+}
+
+static void __test_winsound_invalid_format_assert(vsf_test_ctx_t *runner)
+{
+    memset(&__g_ws_env, 0, sizeof(__g_ws_env));
+
+    vk_winsound_dev_t wdev2 = {
+        .drv = &vk_winsound_drv,
+        .hw_prio = vsf_arch_prio_0,
+    };
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&wdev2.use_as__vk_audio_dev_t));
 
     /* Invalid big-endian format must assert on playback start */
     uint8_t sbuf[256];
     vsf_mem_stream_t ms = { .op = &vsf_mem_stream_op, .buffer = sbuf, .size = sizeof(sbuf) };
     vsf_stream_init(&ms.use_as__vsf_stream_t);
-    ws_start_args_t bad_fmt = {
-        .dev = &wdev2,
-        .stream = &ms.use_as__vsf_stream_t,
-        .fmt = {
-            .datatype.value = VSF_AUDIO_DATA_TYPE_BES16,
-            .channel_num = 2,
-            .sample_rate = 480,
-        },
+    vk_audio_format_t bad_fmt = {
+        .datatype.value = VSF_AUDIO_DATA_TYPE_BES16,
+        .channel_num = 2,
+        .sample_rate = 480,
     };
-    CHECK(__expect_assert_fired(__call_ws_start, &bad_fmt));
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_start(&wdev2.use_as__vk_audio_dev_t, 0,
+                                                            &ms.use_as__vsf_stream_t, &bad_fmt));
 
-    if (wdev.playback_ctx.hEvent != NULL) {
-        CloseHandle(wdev.playback_ctx.hEvent);
-    }
-    if (wdev.capture_ctx.hEvent != NULL) {
-        CloseHandle(wdev.capture_ctx.hEvent);
-    }
-    if (wdev2.playback_ctx.hEvent != NULL) {
-        CloseHandle(wdev2.playback_ctx.hEvent);
-    }
-    if (wdev2.capture_ctx.hEvent != NULL) {
-        CloseHandle(wdev2.capture_ctx.hEvent);
-    }
-
-    printf("ALL VSF WINSOUND UNIT TESTS PASSED\n");
-    return 0;
+    __close_winsound_handles(&wdev2);
 }
+
+static void __vsf_test_winsound_unit_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
+{
+    VSF_UNUSED_PARAM(inst);
+    VSF_UNUSED_PARAM(kv);
+
+    switch (case_idx) {
+    case 0u:
+        __test_winsound_init_and_reinit(runner);
+        break;
+    case 1u:
+        __test_winsound_default_dev_and_control(runner);
+        break;
+    case 2u:
+        __test_winsound_invalid_format_assert(runner);
+        break;
+    default:
+        VSF_TEST_SKIP_CTX(runner, "invalid_case");
+        break;
+    }
+}
+
+const vsf_test_suite_t vsf_test_winsound_unit = {
+    .name       = "winsound_unit",
+    .tags       = "unit,av,audio,winsound",
+    .cap_req    = NULL,
+    .exec_mode  = VSF_TEST_EXEC_SYNC,
+    .case_count = 3u,
+    .run_fn     = __vsf_test_winsound_unit_run,
+};
+VSF_TEST_SUITE_REGISTER(vsf_test_winsound_unit);

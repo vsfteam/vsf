@@ -1,5 +1,5 @@
 /*****************************************************************************
- *   Copyright(C)2009-2022 by VSF Team                                       *
+ *   Copyright(C)2009-2026 by VSF Team                                       *
  *                                                                           *
  *  Licensed under the Apache License, Version 2.0 (the "License");          *
  *  you may not use this file except in compliance with the License.         *
@@ -22,7 +22,6 @@
 #define __VSF_WAV_CLASS_IMPLEMENT
 #define __VSF_EDA_CLASS_INHERIT__
 
-#include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -33,6 +32,7 @@
 #include "service/vsf_service.h"
 #include "component/av/vsf_av.h"
 #include "component/av/audio/driver/i2s/vsf_audio_i2s.h"
+#include "component/test/vsf_test/vsf_test.h"
 
 /*============================ TYPES =========================================*/
 
@@ -77,43 +77,16 @@ typedef struct {
 
 static peda_env_t __g_peda;
 static mock_i2s_hw_t __g_i2s_hw;
-static bool __g_catch_assert = false;
-static bool __g_assert_hit = false;
-static jmp_buf __g_assert_jmp;
 
 /*============================ IMPLEMENTATION ================================*/
 
 void vsf_audio_unit_assert_fail(const char *expr, const char *file, int line)
 {
-    if (__g_catch_assert) {
-        __g_assert_hit = true;
-        longjmp(__g_assert_jmp, 1);
-    }
+    (void)vsf_test_on_assert_fail(file, (uint32_t)line, expr);
+    vsf_test_assert_fail_ctx(NULL, file, (uint32_t)line, __func__, expr, "true", "false");
     fprintf(stderr, "UNEXPECTED VSF_ASSERT(%s) at %s:%d\n", expr, file, line);
     fflush(stderr);
     _Exit(1);
-}
-
-static void __check_true(bool cond, const char *msg, int line)
-{
-    if (!cond) {
-        fprintf(stderr, "FAIL at line %d: %s\n", line, msg);
-        fflush(stderr);
-        _Exit(1);
-    }
-}
-
-#define CHECK(cond) __check_true((cond), #cond, __LINE__)
-
-static bool __expect_assert_fired(void (*fn)(void *), void *ctx)
-{
-    __g_catch_assert = true;
-    __g_assert_hit = false;
-    if (setjmp(__g_assert_jmp) == 0) {
-        fn(ctx);
-    }
-    __g_catch_assert = false;
-    return __g_assert_hit;
 }
 
 static void __peda_env_reset(void)
@@ -186,7 +159,7 @@ vsf_err_t __vsf_call_eda(uintptr_t evthandler, uintptr_t param, size_t local_siz
         __g_peda.fail_next_prepare = false;
         return VSF_ERR_NOT_ENOUGH_RESOURCES;
     }
-    CHECK(local_buff_size <= sizeof(__g_peda.frame.local_buf));
+    VSF_TEST_ASSERT(local_buff_size <= sizeof(__g_peda.frame.local_buf));
     __g_peda.pending_fn = (vsf_peda_evthandler_t)evthandler;
     __g_peda.pending_param = param;
     __g_peda.returned = false;
@@ -263,7 +236,7 @@ vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t level)
 
 vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
-    CHECK(i2s_ptr != NULL);
+    VSF_TEST_ASSERT(i2s_ptr != NULL);
     (void)cfg_ptr;
     __g_i2s_hw.inited = true;
     __g_i2s_hw.init_cnt++;
@@ -272,7 +245,7 @@ vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 
 vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
-    CHECK((i2s_ptr != NULL) && (cfg_ptr != NULL));
+    VSF_TEST_ASSERT((i2s_ptr != NULL) && (cfg_ptr != NULL));
     __g_i2s_hw.tx_cfg = *cfg_ptr;
     __g_i2s_hw.tx_inited = true;
     __g_i2s_hw.tx_init_cnt++;
@@ -281,7 +254,7 @@ vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 
 vsf_err_t vsf_i2s_tx_start(vsf_i2s_t *i2s_ptr)
 {
-    CHECK((i2s_ptr != NULL) && __g_i2s_hw.tx_inited);
+    VSF_TEST_ASSERT((i2s_ptr != NULL) && __g_i2s_hw.tx_inited);
     __g_i2s_hw.tx_started = true;
     __g_i2s_hw.tx_start_cnt++;
     return VSF_ERR_NONE;
@@ -289,7 +262,7 @@ vsf_err_t vsf_i2s_tx_start(vsf_i2s_t *i2s_ptr)
 
 void vsf_i2s_tx_fini(vsf_i2s_t *i2s_ptr)
 {
-    CHECK(i2s_ptr != NULL);
+    VSF_TEST_ASSERT(i2s_ptr != NULL);
     __g_i2s_hw.tx_started = false;
     __g_i2s_hw.tx_inited = false;
     __g_i2s_hw.tx_cfg.isr.handler_fn = NULL;
@@ -298,7 +271,7 @@ void vsf_i2s_tx_fini(vsf_i2s_t *i2s_ptr)
 
 vsf_err_t vsf_i2s_rx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
-    CHECK((i2s_ptr != NULL) && (cfg_ptr != NULL));
+    VSF_TEST_ASSERT((i2s_ptr != NULL) && (cfg_ptr != NULL));
     __g_i2s_hw.rx_cfg = *cfg_ptr;
     __g_i2s_hw.rx_inited = true;
     __g_i2s_hw.rx_init_cnt++;
@@ -307,7 +280,7 @@ vsf_err_t vsf_i2s_rx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 
 vsf_err_t vsf_i2s_rx_start(vsf_i2s_t *i2s_ptr)
 {
-    CHECK((i2s_ptr != NULL) && __g_i2s_hw.rx_inited);
+    VSF_TEST_ASSERT((i2s_ptr != NULL) && __g_i2s_hw.rx_inited);
     __g_i2s_hw.rx_started = true;
     __g_i2s_hw.rx_start_cnt++;
     return VSF_ERR_NONE;
@@ -315,7 +288,7 @@ vsf_err_t vsf_i2s_rx_start(vsf_i2s_t *i2s_ptr)
 
 void vsf_i2s_rx_fini(vsf_i2s_t *i2s_ptr)
 {
-    CHECK(i2s_ptr != NULL);
+    VSF_TEST_ASSERT(i2s_ptr != NULL);
     __g_i2s_hw.rx_started = false;
     __g_i2s_hw.rx_inited = false;
     __g_i2s_hw.rx_cfg.isr.handler_fn = NULL;
@@ -324,59 +297,38 @@ void vsf_i2s_rx_fini(vsf_i2s_t *i2s_ptr)
 
 /*============================ UNIT TESTS ====================================*/
 
-static void __test_format_macros_and_is_le(void)
+static void __test_format_macros_and_is_le(vsf_test_ctx_t *runner)
 {
-    CHECK(VSF_AUDIO_DATA_TYPE_IS_INT(VSF_AUDIO_DATA_TYPE_LES16));
-    CHECK(!VSF_AUDIO_DATA_TYPE_IS_FLOAT(VSF_AUDIO_DATA_TYPE_LES16));
-    CHECK(VSF_AUDIO_DATA_TYPE_IS_SIGNED(VSF_AUDIO_DATA_TYPE_LES16));
-    CHECK(VSF_AUDIO_DATA_TYPE_IS_UNSIGNED(VSF_AUDIO_DATA_TYPE_LEU16));
-    CHECK(VSF_AUDIO_DATA_TYPE_IS_LE(VSF_AUDIO_DATA_TYPE_LES16));
-    CHECK(!VSF_AUDIO_DATA_TYPE_IS_LE(VSF_AUDIO_DATA_TYPE_BES16));
-    CHECK(VSF_AUDIO_DATA_TYPE_IS_BE(VSF_AUDIO_DATA_TYPE_BES16));
-    CHECK(!VSF_AUDIO_DATA_TYPE_IS_BE(VSF_AUDIO_DATA_TYPE_LES16));
-    CHECK(VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES8) == 8);
-    CHECK(VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES16) == 16);
-    CHECK(VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES24) == 24);
-    CHECK(VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES32) == 32);
-    printf("[PASS] format_macros_and_is_le\n");
+    VSF_TEST_ASSERT_CTX(runner, VSF_AUDIO_DATA_TYPE_IS_INT(VSF_AUDIO_DATA_TYPE_LES16));
+    VSF_TEST_ASSERT_CTX(runner, !VSF_AUDIO_DATA_TYPE_IS_FLOAT(VSF_AUDIO_DATA_TYPE_LES16));
+    VSF_TEST_ASSERT_CTX(runner, VSF_AUDIO_DATA_TYPE_IS_SIGNED(VSF_AUDIO_DATA_TYPE_LES16));
+    VSF_TEST_ASSERT_CTX(runner, VSF_AUDIO_DATA_TYPE_IS_UNSIGNED(VSF_AUDIO_DATA_TYPE_LEU16));
+    VSF_TEST_ASSERT_CTX(runner, VSF_AUDIO_DATA_TYPE_IS_LE(VSF_AUDIO_DATA_TYPE_LES16));
+    VSF_TEST_ASSERT_CTX(runner, !VSF_AUDIO_DATA_TYPE_IS_LE(VSF_AUDIO_DATA_TYPE_BES16));
+    VSF_TEST_ASSERT_CTX(runner, VSF_AUDIO_DATA_TYPE_IS_BE(VSF_AUDIO_DATA_TYPE_BES16));
+    VSF_TEST_ASSERT_CTX(runner, !VSF_AUDIO_DATA_TYPE_IS_BE(VSF_AUDIO_DATA_TYPE_LES16));
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES8), 8);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES16), 16);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES24), 24);
+    VSF_TEST_ASSERT_EQ_CTX(runner, VSF_AUDIO_DATA_TYPE_BITLEN(VSF_AUDIO_DATA_TYPE_LES32), 32);
 }
 
-typedef struct {
-    vk_audio_dev_t *dev;
-    uint_fast8_t idx;
-} dev_idx_args_t;
-
-static void __call_control_oob(void *ctx)
-{
-    dev_idx_args_t *a = ctx;
-    vk_av_control_value_t v = { .uval16 = 0 };
-    (void)vk_audio_control(a->dev, a->idx, VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, v);
-}
-
-static void __call_stop_oob_or_idle(void *ctx)
-{
-    dev_idx_args_t *a = ctx;
-    (void)vk_audio_stop(a->dev, a->idx);
-}
-
-static void __test_core_bounds_rollback_and_idle_stop_assert(void)
+static void __test_core_bounds_rollback_and_idle_stop_assert(vsf_test_ctx_t *runner)
 {
     __peda_env_reset();
 
     vk_audio_dummy_dev_t ddev = { .drv = &vk_audio_dummy_drv };
-    CHECK(vk_audio_init(&ddev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
-    CHECK(ddev.stream_num == 2);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&ddev.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_EQ_CTX(runner, ddev.stream_num, 2);
 
-    dev_idx_args_t null_dev = { NULL, 0 };
-    CHECK(__expect_assert_fired(__call_control_oob, &null_dev));
-    CHECK(__expect_assert_fired(__call_stop_oob_or_idle, &null_dev));
+    vk_av_control_value_t ctrl_zero = { .uval16 = 0u };
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_control(NULL, 0, VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, ctrl_zero));
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_stop(NULL, 0));
 
-    dev_idx_args_t oob = { &ddev.use_as__vk_audio_dev_t, 2 };
-    CHECK(__expect_assert_fired(__call_control_oob, &oob));
-    CHECK(__expect_assert_fired(__call_stop_oob_or_idle, &oob));
-
-    dev_idx_args_t idle_stop = { &ddev.use_as__vk_audio_dev_t, 0 };
-    CHECK(__expect_assert_fired(__call_stop_oob_or_idle, &idle_stop));
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_control(&ddev.use_as__vk_audio_dev_t, 2,
+                                                              VSF_AUDIO_CTRL_VOLUME_PERCENTAGE, ctrl_zero));
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 2));
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, (void)vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0));
 
     uint8_t sbuf[64];
     vsf_mem_stream_t ms = {
@@ -393,19 +345,19 @@ static void __test_core_bounds_rollback_and_idle_stop_assert(void)
     };
 
     __g_peda.fail_next_prepare = true;
-    CHECK(vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &ms.use_as__vsf_stream_t, &fmt) ==
-          VSF_ERR_NOT_ENOUGH_RESOURCES);
-    CHECK(ddev.stream[0].stream == NULL);
+    VSF_TEST_ASSERT_ERR_CTX(runner,
+                            vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &ms.use_as__vsf_stream_t, &fmt),
+                            VSF_ERR_NOT_ENOUGH_RESOURCES);
+    VSF_TEST_ASSERT_CTX(runner, ddev.stream[0].stream == NULL);
 
-    CHECK(vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &ms.use_as__vsf_stream_t, &fmt) == VSF_ERR_NONE);
-    CHECK(ddev.stream[0].stream == &ms.use_as__vsf_stream_t);
-    CHECK(vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0) == VSF_ERR_NONE);
-    CHECK(ddev.stream[0].stream == NULL);
-
-    printf("[PASS] core_bounds_rollback_and_idle_stop_assert\n");
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner,
+                                 vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &ms.use_as__vsf_stream_t, &fmt));
+    VSF_TEST_ASSERT_CTX(runner, ddev.stream[0].stream == &ms.use_as__vsf_stream_t);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0));
+    VSF_TEST_ASSERT_CTX(runner, ddev.stream[0].stream == NULL);
 }
 
-static void __test_ticktock_ring_wrap_zerofill_and_fini(void)
+static void __test_ticktock_ring_wrap_zerofill_and_fini(vsf_test_ctx_t *runner)
 {
     __peda_env_reset();
 
@@ -425,35 +377,34 @@ static void __test_ticktock_ring_wrap_zerofill_and_fini(void)
 
     uint8_t burst[20];
     memset(burst, 0x77, sizeof(burst));
-    CHECK(vsf_stream_write(&audio_tx.use_as__vsf_stream_t, burst, sizeof(burst)) == sizeof(burst));
-    CHECK(vsf_stream_get_data_size(&tick_rx.use_as__vsf_stream_t) == 64);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&audio_tx.use_as__vsf_stream_t, burst, sizeof(burst)),
+                           sizeof(burst));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&tick_rx.use_as__vsf_stream_t), 64);
 
     uint8_t sink[32];
-    CHECK(vsf_stream_read(&tick_rx.use_as__vsf_stream_t, sink, 20) == 20);
-    CHECK(vsf_stream_write(&audio_tx.use_as__vsf_stream_t, burst, 8) == 8);
-    CHECK(vsf_stream_read(&tick_rx.use_as__vsf_stream_t, sink, 32) == 32);
-    CHECK(vsf_stream_get_data_size(&tick_rx.use_as__vsf_stream_t) == 64);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_read(&tick_rx.use_as__vsf_stream_t, sink, 20), 20);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&audio_tx.use_as__vsf_stream_t, burst, 8), 8);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_read(&tick_rx.use_as__vsf_stream_t, sink, 32), 32);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&tick_rx.use_as__vsf_stream_t), 64);
 
     vsf_audio_ticktock_stream_adapter_fini(&adapter);
-    CHECK(tick_rx.use_as__vsf_stream_t.tx.evthandler == NULL);
-    CHECK(tick_rx.use_as__vsf_stream_t.tx.param == NULL);
-    CHECK(audio_tx.use_as__vsf_stream_t.rx.evthandler == NULL);
-    CHECK(audio_tx.use_as__vsf_stream_t.rx.param == NULL);
-    CHECK(__g_peda.eda_fini_cnt == 1);
-
-    printf("[PASS] ticktock_ring_wrap_zerofill_and_fini\n");
+    VSF_TEST_ASSERT_CTX(runner, tick_rx.use_as__vsf_stream_t.tx.evthandler == NULL);
+    VSF_TEST_ASSERT_CTX(runner, tick_rx.use_as__vsf_stream_t.tx.param == NULL);
+    VSF_TEST_ASSERT_CTX(runner, audio_tx.use_as__vsf_stream_t.rx.evthandler == NULL);
+    VSF_TEST_ASSERT_CTX(runner, audio_tx.use_as__vsf_stream_t.rx.param == NULL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_peda.eda_fini_cnt, 1u);
 }
 
-static void __test_dummy_rearm_stop_unbind_and_capture(void)
+static void __test_dummy_rearm_stop_unbind_and_capture(vsf_test_ctx_t *runner)
 {
     __peda_env_reset();
 
     vk_audio_dummy_dev_t ddev = { .drv = &vk_audio_dummy_drv };
-    CHECK(vk_audio_init(&ddev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&ddev.use_as__vk_audio_dev_t));
 
     vk_av_control_value_t ctrl_val = { .enable = true };
-    CHECK(vk_audio_control(&ddev.use_as__vk_audio_dev_t, 0, VSF_AUDIO_CTRL_MUTE, ctrl_val) == VSF_ERR_NONE);
-    CHECK(__g_peda.returned && ((vsf_err_t)__g_peda.return_val == VSF_ERR_NOT_SUPPORT));
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_control(&ddev.use_as__vk_audio_dev_t, 0, VSF_AUDIO_CTRL_MUTE, ctrl_val));
+    VSF_TEST_ASSERT_CTX(runner, __g_peda.returned && ((vsf_err_t)__g_peda.return_val == VSF_ERR_NOT_SUPPORT));
 
     uint8_t buf_a[64], buf_b[64], buf_cap[192];
     vsf_mem_stream_t sa = { .op = &vsf_mem_stream_op, .buffer = buf_a, .size = sizeof(buf_a) };
@@ -472,27 +423,27 @@ static void __test_dummy_rearm_stop_unbind_and_capture(void)
         .sample_rate = 480,
     };
 
-    CHECK(vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &sa.use_as__vsf_stream_t, &fmt) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &sa.use_as__vsf_stream_t, &fmt));
     uint8_t pcm16[16];
     memset(pcm16, 0x33, sizeof(pcm16));
-    CHECK(vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16) == 16);
-    CHECK(!ddev.playback_ctx.is_timing);
-    CHECK(vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16) == 16);
-    CHECK(ddev.playback_ctx.is_timing);
-    CHECK(__g_peda.armed_timer != NULL);
-    CHECK(vsf_stream_get_data_size(&sa.use_as__vsf_stream_t) == 0);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16), 16);
+    VSF_TEST_ASSERT_CTX(runner, !ddev.playback_ctx.is_timing);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16), 16);
+    VSF_TEST_ASSERT_CTX(runner, ddev.playback_ctx.is_timing);
+    VSF_TEST_ASSERT_CTX(runner, __g_peda.armed_timer != NULL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&sa.use_as__vsf_stream_t), 0);
 
-    CHECK(vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0) == VSF_ERR_NONE);
-    CHECK(__g_peda.armed_timer == NULL);
-    CHECK(!vsf_stream_is_rx_connected(&sa.use_as__vsf_stream_t));
-    CHECK(sa.use_as__vsf_stream_t.rx.evthandler == NULL);
-    CHECK(sa.use_as__vsf_stream_t.rx.param == NULL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0));
+    VSF_TEST_ASSERT_CTX(runner, __g_peda.armed_timer == NULL);
+    VSF_TEST_ASSERT_CTX(runner, !vsf_stream_is_rx_connected(&sa.use_as__vsf_stream_t));
+    VSF_TEST_ASSERT_CTX(runner, sa.use_as__vsf_stream_t.rx.evthandler == NULL);
+    VSF_TEST_ASSERT_CTX(runner, sa.use_as__vsf_stream_t.rx.param == NULL);
 
-    CHECK(vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &sb.use_as__vsf_stream_t, &fmt) == VSF_ERR_NONE);
-    CHECK(vsf_stream_write(&sb.use_as__vsf_stream_t, pcm16, 16) == 16);
-    CHECK(vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16) == 16);
-    CHECK(vsf_stream_get_data_size(&sb.use_as__vsf_stream_t) == 16);
-    CHECK(vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&ddev.use_as__vk_audio_dev_t, 0, &sb.use_as__vsf_stream_t, &fmt));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&sb.use_as__vsf_stream_t, pcm16, 16), 16);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&sa.use_as__vsf_stream_t, pcm16, 16), 16);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&sb.use_as__vsf_stream_t), 16);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 0));
 
     vk_audio_format_t cap_fmt = {
         .datatype.value = VSF_AUDIO_DATA_TYPE_LES16,
@@ -500,35 +451,22 @@ static void __test_dummy_rearm_stop_unbind_and_capture(void)
         .sample_rate = 48,
     };
     memset(buf_cap, 0xAA, sizeof(buf_cap));
-    CHECK(vk_audio_start(&ddev.use_as__vk_audio_dev_t, 1, &scap.use_as__vsf_stream_t, &cap_fmt) == VSF_ERR_NONE);
-    CHECK(__g_peda.armed_timer != NULL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&ddev.use_as__vk_audio_dev_t, 1, &scap.use_as__vsf_stream_t, &cap_fmt));
+    VSF_TEST_ASSERT_CTX(runner, __g_peda.armed_timer != NULL);
     __g_peda.armed_timer->on_timer(__g_peda.armed_timer);
     uint32_t cap_bytes = (uint32_t)vsf_stream_get_data_size(&scap.use_as__vsf_stream_t);
-    CHECK(cap_bytes == 96);
+    VSF_TEST_ASSERT_EQ_CTX(runner, cap_bytes, 96u);
     uint8_t verify_zero[96];
-    CHECK(vsf_stream_read(&scap.use_as__vsf_stream_t, verify_zero, sizeof(verify_zero)) == sizeof(verify_zero));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_read(&scap.use_as__vsf_stream_t, verify_zero, sizeof(verify_zero)),
+                           sizeof(verify_zero));
     for (size_t i = 0; i < sizeof(verify_zero); i++) {
-        CHECK(verify_zero[i] == 0);
+        VSF_TEST_ASSERT_EQ_CTX(runner, verify_zero[i], 0u);
     }
-    CHECK(vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 1) == VSF_ERR_NONE);
-    CHECK(!vsf_stream_is_tx_connected(&scap.use_as__vsf_stream_t));
-
-    printf("[PASS] dummy_rearm_stop_unbind_and_capture\n");
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&ddev.use_as__vk_audio_dev_t, 1));
+    VSF_TEST_ASSERT_CTX(runner, !vsf_stream_is_tx_connected(&scap.use_as__vsf_stream_t));
 }
 
-typedef struct {
-    vsf_i2s_isr_handler_t *fn;
-    void *target;
-    vsf_i2s_t *i2s;
-} i2s_isr_call_t;
-
-static void __call_i2s_isr(void *ctx)
-{
-    i2s_isr_call_t *c = ctx;
-    c->fn(c->target, c->i2s, VSF_I2S_IRQ_MASK_TX_TGL_BUFFER);
-}
-
-static void __test_i2s_pingpong_underrun_silence_and_stop(void)
+static void __test_i2s_pingpong_underrun_silence_and_stop(vsf_test_ctx_t *runner)
 {
     __peda_env_reset();
 
@@ -543,8 +481,8 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(void)
         .playback_buffer = dma_pingpong,
         .playback_buffer_size = sizeof(dma_pingpong),
     };
-    CHECK(vk_audio_init(&idev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
-    CHECK(__g_i2s_hw.inited);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&idev.use_as__vk_audio_dev_t));
+    VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.inited);
 
     uint8_t sbuf[64];
     vsf_mem_stream_t pstream = { .op = &vsf_mem_stream_op, .buffer = sbuf, .size = sizeof(sbuf) };
@@ -557,64 +495,61 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(void)
         .sample_rate = 480,
     };
 
-    CHECK(vk_audio_start(&idev.use_as__vk_audio_dev_t, 0, &pstream.use_as__vsf_stream_t, &fmt) == VSF_ERR_NONE);
-    CHECK(!__g_i2s_hw.tx_started);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_start(&idev.use_as__vk_audio_dev_t, 0, &pstream.use_as__vsf_stream_t, &fmt));
+    VSF_TEST_ASSERT_CTX(runner, !__g_i2s_hw.tx_started);
 
     uint8_t pkt8[8];
     memset(pkt8, 0x42, sizeof(pkt8));
-    CHECK(vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt8, 8) == 8);
-    CHECK(!__g_i2s_hw.tx_started);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt8, 8), 8);
+    VSF_TEST_ASSERT_CTX(runner, !__g_i2s_hw.tx_started);
 
     uint8_t pkt16[16];
     memset(pkt16, 0x55, sizeof(pkt16));
-    CHECK(vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt16, 16) == 16);
-    CHECK(__g_i2s_hw.tx_started);
-    CHECK(__g_i2s_hw.tx_cfg.buffer == dma_pingpong);
-    CHECK(__g_i2s_hw.tx_cfg.buffer_size == 32);
-    CHECK((__g_i2s_hw.tx_cfg.mode & VSF_I2S_MODE_MASTER) == VSF_I2S_MODE_MASTER);
-    CHECK(vsf_stream_get_data_size(&pstream.use_as__vsf_stream_t) == 0);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt16, 16), 16);
+    VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.tx_started);
+    VSF_TEST_ASSERT_CTX(runner, __g_i2s_hw.tx_cfg.buffer == dma_pingpong);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.buffer_size, 32u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_cfg.mode & VSF_I2S_MODE_MASTER, VSF_I2S_MODE_MASTER);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_get_data_size(&pstream.use_as__vsf_stream_t), 0);
 
     for (int i = 0; i < 8; i++) {
-        CHECK(dma_pingpong[i] == 0x42);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x42u);
     }
     for (int i = 8; i < 24; i++) {
-        CHECK(dma_pingpong[i] == 0x55);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x55u);
     }
     for (int i = 24; i < 32; i++) {
-        CHECK(dma_pingpong[i] == 0x00);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x00u);
     }
 
     vsf_i2s_isr_handler_t *saved_isr = __g_i2s_hw.tx_cfg.isr.handler_fn;
     void *saved_target = __g_i2s_hw.tx_cfg.isr.target_ptr;
-    CHECK(saved_isr != NULL);
+    VSF_TEST_ASSERT_CTX(runner, saved_isr != NULL);
 
     saved_isr(saved_target, &hw_i2s, VSF_I2S_IRQ_MASK_TX_TGL_BUFFER);
     for (int i = 0; i < 16; i++) {
-        CHECK(dma_pingpong[i] == 0x00);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x00u);
     }
 
     uint8_t pkt12[12];
     memset(pkt12, 0x99, sizeof(pkt12));
-    CHECK(vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt12, 12) == 12);
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&pstream.use_as__vsf_stream_t, pkt12, 12), 12);
     saved_isr(saved_target, &hw_i2s, VSF_I2S_IRQ_MASK_TX_TGL_BUFFER);
     for (int i = 16; i < 28; i++) {
-        CHECK(dma_pingpong[i] == 0x99);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x99u);
     }
     for (int i = 28; i < 32; i++) {
-        CHECK(dma_pingpong[i] == 0x00);
+        VSF_TEST_ASSERT_EQ_CTX(runner, dma_pingpong[i], 0x00u);
     }
 
-    CHECK(vk_audio_stop(&idev.use_as__vk_audio_dev_t, 0) == VSF_ERR_NONE);
-    CHECK(__g_i2s_hw.tx_fini_cnt == 1);
-    CHECK(!__g_i2s_hw.tx_started);
-    CHECK(!vsf_stream_is_rx_connected(&pstream.use_as__vsf_stream_t));
-    CHECK(pstream.use_as__vsf_stream_t.rx.evthandler == NULL);
-    CHECK(idev.stream[0].stream == NULL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_stop(&idev.use_as__vk_audio_dev_t, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_i2s_hw.tx_fini_cnt, 1u);
+    VSF_TEST_ASSERT_CTX(runner, !__g_i2s_hw.tx_started);
+    VSF_TEST_ASSERT_CTX(runner, !vsf_stream_is_rx_connected(&pstream.use_as__vsf_stream_t));
+    VSF_TEST_ASSERT_CTX(runner, pstream.use_as__vsf_stream_t.rx.evthandler == NULL);
+    VSF_TEST_ASSERT_CTX(runner, idev.stream[0].stream == NULL);
 
-    i2s_isr_call_t bogus_isr = { saved_isr, saved_target, &hw_i2s };
-    CHECK(__expect_assert_fired(__call_i2s_isr, &bogus_isr));
-
-    printf("[PASS] i2s_pingpong_underrun_silence_and_stop\n");
+    VSF_TEST_EXPECT_ASSERT_CTX(runner, saved_isr(saved_target, &hw_i2s, VSF_I2S_IRQ_MASK_TX_TGL_BUFFER));
 }
 
 static void __write_le16(uint8_t *p, uint16_t v)
@@ -649,12 +584,12 @@ static void __build_wav_header(uint8_t out[44], uint16_t ch, uint32_t rate, uint
     __write_le32(out + 40, 0u);
 }
 
-static void __test_wav_pcm_8bit_unsigned_and_16bit_signed(void)
+static void __test_wav_pcm_8bit_unsigned_and_16bit_signed(vsf_test_ctx_t *runner)
 {
     __peda_env_reset();
 
     vk_audio_dummy_dev_t ddev = { .drv = &vk_audio_dummy_drv };
-    CHECK(vk_audio_init(&ddev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_audio_init(&ddev.use_as__vk_audio_dev_t));
 
     uint8_t wav8_hdr[44], sbuf8[128];
     __build_wav_header(wav8_hdr, 1, 48000, 8);
@@ -667,11 +602,12 @@ static void __test_wav_pcm_8bit_unsigned_and_16bit_signed(void)
         .stream = &ws8.use_as__vsf_stream_t,
         .audio_stream = 0,
     };
-    CHECK(vk_wav_playback_start(&wav8) == VSF_ERR_NONE);
-    CHECK(vsf_stream_write(&ws8.use_as__vsf_stream_t, wav8_hdr, sizeof(wav8_hdr)) == sizeof(wav8_hdr));
-    CHECK(wav8.format.datatype.value == VSF_AUDIO_DATA_TYPE_LEU8);
-    CHECK(wav8.format.sample_rate == 480);
-    CHECK(vk_wav_playback_stop(&wav8) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_start(&wav8));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&ws8.use_as__vsf_stream_t, wav8_hdr, sizeof(wav8_hdr)),
+                           sizeof(wav8_hdr));
+    VSF_TEST_ASSERT_EQ_CTX(runner, wav8.format.datatype.value, VSF_AUDIO_DATA_TYPE_LEU8);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wav8.format.sample_rate, 480u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_stop(&wav8));
 
     uint8_t wav16_hdr[44], sbuf16[128];
     __build_wav_header(wav16_hdr, 2, 44100, 16);
@@ -684,11 +620,12 @@ static void __test_wav_pcm_8bit_unsigned_and_16bit_signed(void)
         .stream = &ws16.use_as__vsf_stream_t,
         .audio_stream = 0,
     };
-    CHECK(vk_wav_playback_start(&wav16) == VSF_ERR_NONE);
-    CHECK(vsf_stream_write(&ws16.use_as__vsf_stream_t, wav16_hdr, sizeof(wav16_hdr)) == sizeof(wav16_hdr));
-    CHECK(wav16.format.datatype.value == VSF_AUDIO_DATA_TYPE_LES16);
-    CHECK(wav16.format.sample_rate == 441);
-    CHECK(vk_wav_playback_stop(&wav16) == VSF_ERR_NONE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_start(&wav16));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&ws16.use_as__vsf_stream_t, wav16_hdr, sizeof(wav16_hdr)),
+                           sizeof(wav16_hdr));
+    VSF_TEST_ASSERT_EQ_CTX(runner, wav16.format.datatype.value, VSF_AUDIO_DATA_TYPE_LES16);
+    VSF_TEST_ASSERT_EQ_CTX(runner, wav16.format.sample_rate, 441u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_stop(&wav16));
 
     /* Corrupt RIFF header must set VSF_ERR_FAIL and NOT start the audio device */
     uint8_t bad_hdr[44], sbuf_bad[128];
@@ -702,23 +639,50 @@ static void __test_wav_pcm_8bit_unsigned_and_16bit_signed(void)
         .stream = &ws_bad.use_as__vsf_stream_t,
         .audio_stream = 0,
     };
-    CHECK(vk_wav_playback_start(&wav_bad) == VSF_ERR_NONE);
-    CHECK(vsf_stream_write(&ws_bad.use_as__vsf_stream_t, bad_hdr, sizeof(bad_hdr)) == sizeof(bad_hdr));
-    CHECK(wav_bad.result == VSF_ERR_FAIL);
-    CHECK(ddev.stream[0].stream == NULL);
-    CHECK(vk_wav_playback_stop(&wav_bad) == VSF_ERR_NONE);
-
-    printf("[PASS] wav_pcm_8bit_unsigned_and_16bit_signed\n");
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_start(&wav_bad));
+    VSF_TEST_ASSERT_EQ_CTX(runner, vsf_stream_write(&ws_bad.use_as__vsf_stream_t, bad_hdr, sizeof(bad_hdr)),
+                           sizeof(bad_hdr));
+    VSF_TEST_ASSERT_ERR_CTX(runner, wav_bad.result, VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_CTX(runner, ddev.stream[0].stream == NULL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vk_wav_playback_stop(&wav_bad));
 }
 
-int main(void)
+static void __vsf_test_audio_unit_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
 {
-    __test_format_macros_and_is_le();
-    __test_core_bounds_rollback_and_idle_stop_assert();
-    __test_ticktock_ring_wrap_zerofill_and_fini();
-    __test_dummy_rearm_stop_unbind_and_capture();
-    __test_i2s_pingpong_underrun_silence_and_stop();
-    __test_wav_pcm_8bit_unsigned_and_16bit_signed();
-    printf("ALL VSF AUDIO UNIT TESTS PASSED\n");
-    return 0;
+    VSF_UNUSED_PARAM(inst);
+    VSF_UNUSED_PARAM(kv);
+
+    switch (case_idx) {
+    case 0u:
+        __test_format_macros_and_is_le(runner);
+        break;
+    case 1u:
+        __test_core_bounds_rollback_and_idle_stop_assert(runner);
+        break;
+    case 2u:
+        __test_ticktock_ring_wrap_zerofill_and_fini(runner);
+        break;
+    case 3u:
+        __test_dummy_rearm_stop_unbind_and_capture(runner);
+        break;
+    case 4u:
+        __test_i2s_pingpong_underrun_silence_and_stop(runner);
+        break;
+    case 5u:
+        __test_wav_pcm_8bit_unsigned_and_16bit_signed(runner);
+        break;
+    default:
+        VSF_TEST_SKIP_CTX(runner, "invalid_case");
+        break;
+    }
 }
+
+const vsf_test_suite_t vsf_test_audio_unit = {
+    .name       = "audio_unit",
+    .tags       = "unit,av,audio",
+    .cap_req    = NULL,
+    .exec_mode  = VSF_TEST_EXEC_SYNC,
+    .case_count = 6u,
+    .run_fn     = __vsf_test_audio_unit_run,
+};
+VSF_TEST_SUITE_REGISTER(vsf_test_audio_unit);

@@ -1,4 +1,5 @@
 #include "service/vsf_service.h"
+#include "component/test/vsf_test/vsf_test.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,12 @@ typedef struct guarded_hdr_t {
     uint32_t magic;
     uint8_t  head_guard[GUARD_BYTES];
 } guarded_hdr_t;
+
+typedef struct dynarr_test_cfg_t {
+    uint8_t  item_bitlen;
+    uint8_t  buf_bitlen;
+    uint32_t count;
+} dynarr_test_cfg_t;
 
 static int g_live_allocs = 0;
 static int g_canary_failures = 0;
@@ -64,68 +71,62 @@ void vsf_heap_free_imp(void *buffer)
     free(hdr);
 }
 
-static int test_config(uint8_t item_bitlen, uint8_t buf_bitlen, uint32_t count)
+/* Cover item_bitlen < buf_bitlen, ==, and > (regression for buffer_size unit mismatch) */
+static const dynarr_test_cfg_t __s_dynarr_cfgs[] = {
+    { 1u, 3u, 48u },
+    { 2u, 2u, 48u },
+    { 3u, 1u, 48u },
+    { 4u, 1u, 48u },
+    { 4u, 2u, 48u },
+};
+
+static void __vsf_test_dynarr_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
 {
+    VSF_UNUSED_PARAM(case_idx);
+    VSF_UNUSED_PARAM(inst);
+    VSF_UNUSED_PARAM(kv);
+
+    const dynarr_test_cfg_t *cfg = (const dynarr_test_cfg_t *)runner->params;
+    VSF_TEST_ASSERT_CTX(runner, cfg != NULL);
+
+    g_live_allocs = 0;
+    g_canary_failures = 0;
+
     vsf_dynarr_t arr;
     memset(&arr, 0, sizeof(arr));
     arr.item_size = sizeof(uint32_t);
-    arr.item_num_per_buf_bitlen = item_bitlen;
-    arr.buf_num_per_table_bitlen = buf_bitlen;
+    arr.item_num_per_buf_bitlen = cfg->item_bitlen;
+    arr.buf_num_per_table_bitlen = cfg->buf_bitlen;
 
-    if (vsf_dynarr_init(&arr) != VSF_ERR_NONE) {
-        fprintf(stderr, "FAIL: vsf_dynarr_init(%u, %u)\n", item_bitlen, buf_bitlen);
-        return 1;
-    }
-    if (vsf_dynarr_set_size(&arr, count) != VSF_ERR_NONE) {
-        fprintf(stderr, "FAIL: vsf_dynarr_set_size(%u, %u, %u)\n", item_bitlen, buf_bitlen, count);
-        return 1;
-    }
-    for (uint32_t i = 0; i < count; i++) {
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vsf_dynarr_init(&arr));
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, vsf_dynarr_set_size(&arr, cfg->count));
+
+    for (uint32_t i = 0; i < cfg->count; i++) {
         uint32_t *slot = (uint32_t *)vsf_dynarr_get(&arr, i);
-        if (NULL == slot) {
-            fprintf(stderr, "FAIL: vsf_dynarr_get(%u) returned NULL\n", i);
-            return 1;
-        }
+        VSF_TEST_ASSERT_CTX(runner, slot != NULL);
         *slot = 0x5A000000u ^ (i * 2654435761u);
     }
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = 0; i < cfg->count; i++) {
         uint32_t *slot = (uint32_t *)vsf_dynarr_get(&arr, i);
         uint32_t expect = 0x5A000000u ^ (i * 2654435761u);
-        if ((NULL == slot) || (*slot != expect)) {
-            fprintf(stderr, "FAIL: data mismatch at idx=%u\n", i);
-            return 1;
-        }
+        VSF_TEST_ASSERT_CTX(runner, slot != NULL);
+        VSF_TEST_ASSERT_EQ_CTX(runner, *slot, expect);
     }
+
     vsf_dynarr_fini(&arr);
 
-    if (g_live_allocs != 0) {
-        fprintf(stderr, "FAIL: memory leak (%d live allocs) for (%u, %u)\n",
-                g_live_allocs, item_bitlen, buf_bitlen);
-        return 1;
-    }
-    if (g_canary_failures != 0) {
-        fprintf(stderr, "FAIL: canary failure (%d) for (%u, %u)\n",
-                g_canary_failures, item_bitlen, buf_bitlen);
-        return 1;
-    }
-    return 0;
+    VSF_TEST_ASSERT_EQ_CTX(runner, g_live_allocs, 0);
+    VSF_TEST_ASSERT_EQ_CTX(runner, g_canary_failures, 0);
 }
 
-int main(void)
-{
-    /* Cover item_bitlen < buf_bitlen, ==, and > (regression for buffer_size unit mismatch) */
-    const uint8_t cfgs[][2] = {
-        { 1, 3 },
-        { 2, 2 },
-        { 3, 1 },
-        { 4, 1 },
-        { 4, 2 },
-    };
-    for (size_t i = 0; i < sizeof(cfgs) / sizeof(cfgs[0]); i++) {
-        if (test_config(cfgs[i][0], cfgs[i][1], 48u) != 0) {
-            return 1;
-        }
-    }
-    printf("PASS: vsf_dynarr unit tests (symmetric + asymmetric bitlen configs)\n");
-    return 0;
-}
+const vsf_test_suite_t vsf_test_dynarr_unit = {
+    .name          = "dynarr_unit",
+    .tags          = "unit,service,dynarr",
+    .cap_req       = NULL,
+    .exec_mode     = VSF_TEST_EXEC_SYNC,
+    .case_count    = (uint16_t)dimof(__s_dynarr_cfgs),
+    .params_stride = sizeof(__s_dynarr_cfgs[0]),
+    .params_table  = __s_dynarr_cfgs,
+    .run_fn        = __vsf_test_dynarr_run,
+};
+VSF_TEST_SUITE_REGISTER(vsf_test_dynarr_unit);

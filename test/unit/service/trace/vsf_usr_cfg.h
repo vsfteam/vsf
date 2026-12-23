@@ -4,11 +4,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
+extern void vsf_trace_unit_assert_fail(const char *expr, const char *file, int line);
 #define VSF_ASSERT(__EXPR)                      \
     do {                                        \
         if (!(__EXPR)) {                        \
-            vsf_test_assert_fail(#__EXPR, __FILE__, __LINE__); \
+            vsf_trace_unit_assert_fail(#__EXPR, __FILE__, __LINE__); \
         }                                       \
     } while (0)
 
