@@ -272,6 +272,19 @@ add_test(NAME i2c_util_nack COMMAND test_i2c_util nack)
 add_test(NAME i2c_util_regaddr_fail COMMAND test_i2c_util regaddr_fail)
 add_test(NAME i2c_util_data_fail COMMAND test_i2c_util data_fail)
 
+add_hal_reg_target(test_sdio_probe
+    test_sdio_probe.c
+    "${VSF_ROOT}/source/hal/driver/common/sdio/sdio_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/sdio/sdio_probe.c"
+    ${COMMON_SOURCES}
+)
+if(NOT MSVC)
+    target_compile_options(test_sdio_probe PRIVATE -Werror=incompatible-pointer-types)
+endif()
+add_test(NAME sdio_probe_sd_v2 COMMAND test_sdio_probe sd_v2)
+add_test(NAME sdio_probe_mmc_fallback COMMAND test_sdio_probe mmc_fallback)
+add_test(NAME sdio_template_remap COMMAND test_sdio_probe remap)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
