@@ -18,6 +18,7 @@ get_filename_component(VSF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/vsf_test_helpers.cmake")
 
 add_subdirectory(unit/component/av/audio)
+add_subdirectory(unit/component/btstack)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/component/usb/device)
@@ -137,11 +138,20 @@ set(VSF_COV_OBJECTS_usb
 set(VSF_COV_SOURCES_usb
     \"source/component/usb/device/\"
 )
+set(VSF_COV_OBJECTS_btstack
+    \"$<TARGET_FILE:test_btstack_run_loop>\"
+    \"$<TARGET_FILE:test_btstack_run_loop_unprotected>\"
+)
+set(VSF_COV_SOURCES_btstack
+    \"source/component/3rd-party/btstack/port/btstack_run_loop_vsf.c\"
+)
 "
     )
 
     set(_vsf_cov_deps
         test_audio
+        test_btstack_run_loop
+        test_btstack_run_loop_unprotected
         test_crc
         test_dynarr
         test_evtq_list_no_timer
