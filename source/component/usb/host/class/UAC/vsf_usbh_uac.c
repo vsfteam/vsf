@@ -92,11 +92,13 @@ typedef struct vk_usbh_uac_t {
     uint8_t stream_cur;
     uint8_t stream_num;
     uint8_t is_ep0_busy         : 1;
+    uint8_t is_ep0_locked       : 1;
     uint8_t is_req_pending      : 1;
     uint8_t is_cur_req          : 1;
 
     struct usb_ctrlrequest_t req;
     void *req_data;
+    int16_t req_status;
     struct {
         void (*on_finish)(void *uac_ptr, void *param);
         void *param;
@@ -237,6 +239,9 @@ static void __vk_usbh_uac_iso_complete(void *param, vk_usbh_hcd_urb_t *urb_hcd)
         }
     }
     VSF_USB_ASSERT((urb_idx >= 0) && (urb_idx < VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM));
+    if ((urb_idx < 0) || (urb_idx >= VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM)) {
+        return;
+    }
 #endif
 
     vsf_stream_t *stream = uac_stream->stream;
@@ -264,6 +269,9 @@ static void __vk_usbh_uac_iso_complete(void *param, vk_usbh_hcd_urb_t *urb_hcd)
 
 static bool __vk_usbh_uac_submit_urb_iso(vk_usbh_uac_t *uac, vk_usbh_uac_stream_t *uac_stream, uint_fast8_t urb_idx)
 {
+    if (urb_idx >= VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM) {
+        return false;
+    }
     vk_usbh_urb_t *urb = &uac_stream->urb[urb_idx];
     vsf_stream_t *stream = uac_stream->stream;
     uint_fast16_t frame_size;
@@ -313,13 +321,13 @@ static bool __vk_usbh_uac_submit_urb_iso(vk_usbh_uac_t *uac, vk_usbh_uac_stream_
             uac_stream->next_frame = cur_frame + 1;
             start_frame = 0;
         }
-        uac_stream->urb_mask |= 1 << urb_idx;
+        uac_stream->urb_mask |= (uint8_t)(1UL << urb_idx);
         vk_usbh_urb_set_complete(urb, __vk_usbh_uac_iso_complete, uac_stream);
         vk_usbh_submit_urb_iso(uac->usbh, urb, start_frame);
         return true;
     }
 
-    uac_stream->urb_mask &= ~(1 << urb_idx);
+    uac_stream->urb_mask &= (uint8_t)~(1UL << urb_idx);
     return false;
 }
 
@@ -356,6 +364,7 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             if (0 == pipe.endpoint) {
                 if (uac->is_cur_req) {
                     uac->is_req_pending = false;
+                    uac->req_status = status;
                     if (uac->req_callback.on_finish != NULL) {
                         uac->req_callback.on_finish((void *)uac, uac->req_callback.param);
                     }
@@ -444,7 +453,7 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                                     vsf_stream_get_free_size(uac_stream->stream)
                                 :   vsf_stream_get_data_size(uac_stream->stream);
                     if (stream_size >= frame_size) {
-                        urb_idx = vsf_ffz32(uac_stream->urb_mask | ~((1 << sizeof(uac_stream->urb_mask)) - 1));
+                        urb_idx = vsf_ffz32(uac_stream->urb_mask | ~((1UL << (sizeof(uac_stream->urb_mask) * 8)) - 1));
                         if (urb_idx >= 0) {
                             __vk_usbh_uac_submit_urb_iso(uac, uac_stream, urb_idx);
                         }
@@ -466,6 +475,7 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         }
         // fall through
     case VSF_EVT_SYNC:
+        uac->is_ep0_locked = true;
     check_next_ctrl_transfer:
         uac->is_cur_req = false;
         for (uint_fast8_t i = 0; i < uac->stream_num; i++) {
@@ -493,15 +503,24 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             if (uac->req_data != NULL) {
                 vk_usbh_urb_set_buffer(&uac->dev->ep0.urb, uac->req_data, uac->req.wLength);
             }
-            if (VSF_ERR_NONE == vk_usbh_control_msg(uac->usbh, uac->dev, &uac->req)) {
+            vsf_err_t err = vk_usbh_control_msg(uac->usbh, uac->dev, &uac->req);
+            if (VSF_ERR_NONE == err) {
                 return;
             } else {
-                // TODO: notify user
+                uac->is_req_pending = false;
+                uac->is_cur_req = false;
+                uac->req_status = (int16_t)err;
+                if (uac->req_callback.on_finish != NULL) {
+                    uac->req_callback.on_finish((void *)uac, uac->req_callback.param);
+                }
             }
         }
 
         // if runs here, no pending operation, exit critical section
-        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        if (uac->is_ep0_locked) {
+            uac->is_ep0_locked = false;
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        }
         uac->is_ep0_busy = false;
         break;
     }
@@ -540,17 +559,35 @@ static void * __vk_usbh_uac_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_i
     if (USB_AUDIO_SUBCLASS_AUDIOCONTROL == desc_ifs->bInterfaceSubClass) {
         uint8_t *parser_ptr = (uint8_t *)desc_ifs + desc_ifs->bLength;
         usb_uac_ac_interface_header_desc_t *ac_header = (usb_uac_ac_interface_header_desc_t *)parser_ptr;
+        uint_fast32_t max_len = 0;
 
-        if (    (ac_header->bDescriptorType != USB_DT_CS_INTERFACE)
-            ||  (ac_header->bDescriptorSubtype != 0x01)     /* HEADER */
-            ||  (le16_to_cpu(ac_header->bcdADC) != 0x0100)  /* VERSION */) {
+        if ((usbh->parser != NULL) && (usbh->parser->desc_config != NULL)) {
+            uint8_t *cfg_start = (uint8_t *)usbh->parser->desc_config;
+            uint8_t *cfg_end = cfg_start + le16_to_cpu(usbh->parser->desc_config->wTotalLength);
+            if ((parser_ptr < cfg_start) || (parser_ptr > cfg_end)) {
+                return NULL;
+            }
+            max_len = (uint_fast32_t)(cfg_end - parser_ptr);
+        } else if (parser_alt->desc_size >= desc_ifs->bLength) {
+            max_len = parser_alt->desc_size - desc_ifs->bLength;
+        }
+        if (max_len < sizeof(usb_uac_ac_interface_header_desc_t)) {
             return NULL;
         }
 
-        uac = vsf_usbh_malloc(sizeof(vk_usbh_uac_t) + ac_header->wTotalLength - sizeof(usb_uac_ac_interface_header_desc_t));
+        uint_fast16_t total_len = le16_to_cpu(ac_header->wTotalLength);
+        if (    (ac_header->bDescriptorType != USB_DT_CS_INTERFACE)
+            ||  (ac_header->bDescriptorSubtype != 0x01)     /* HEADER */
+            ||  (le16_to_cpu(ac_header->bcdADC) != 0x0100)  /* VERSION */
+            ||  (total_len < sizeof(usb_uac_ac_interface_header_desc_t))
+            ||  (total_len > max_len)) {
+            return NULL;
+        }
+
+        uac = vsf_usbh_malloc(sizeof(vk_usbh_uac_t) + total_len - sizeof(usb_uac_ac_interface_header_desc_t));
         if (NULL == uac) { return NULL; }
         memset(uac, 0, sizeof(*uac));
-        memcpy(&uac->ac_header, ac_header, ac_header->wTotalLength);
+        memcpy(&uac->ac_header, ac_header, total_len);
         ac_header = &uac->ac_header;
         uac->usbh = usbh;
         uac->dev = dev;
@@ -602,6 +639,8 @@ static void * __vk_usbh_uac_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_i
                 }
             }
         }
+    } else {
+        return NULL;
     }
 
     uac->task.fn.evthandler = __vk_usbh_uac_evthandler;
@@ -626,6 +665,10 @@ static void __vk_usbh_uac_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *
 {
     vk_usbh_uac_t *uac = (vk_usbh_uac_t *)param;
     vk_usbh_uac_stream_t *uac_stream;
+    if (uac->is_ep0_locked) {
+        uac->is_ep0_locked = false;
+        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+    }
     __vk_usbh_uac_free_urb(uac);
 
     for (uint_fast8_t i = 0; i < uac->stream_num; i++) {
