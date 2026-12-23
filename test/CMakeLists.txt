@@ -28,6 +28,7 @@ add_subdirectory(unit/service/json)
 add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/trace)
+add_subdirectory(unit/utilities/compiler)
 add_subdirectory(utilities/sim_clock)
 if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
     add_subdirectory(module/component/coremark)
@@ -162,6 +163,8 @@ set(VSF_COV_SOURCES_usb
         ${VSF_HAL_DRIVER_DIFF_TARGETS}
     )
     foreach(_opt_target IN ITEMS
+        test_x86_type_mingw32_guard
+        test_x86_type_mingw64_guard
         test_hal_simbus_dual
         test_coremark_host
         test_audio_codec_perf_host
