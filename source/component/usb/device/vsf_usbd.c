@@ -571,8 +571,13 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
                 if (0 == ep) {
                     break;
                 } else {
-                    vk_usbd_ifs_t *ifs = __vk_usbd_get_ifs_byep(config, ep);
-                    VSF_USB_ASSERT(ifs != NULL);
+                    VSF_USB_ASSERT(config != NULL);
+                    vk_usbd_ifs_t *ifs = dev->configured
+                                       ? __vk_usbd_get_ifs_byep(config, ep)
+                                       : NULL;
+                    if (NULL == ifs) {
+                        return VSF_ERR_FAIL;
+                    }
                     const vk_usbd_class_op_t *class_op = ifs->class_op;
 
                     vk_usbd_drv_ep_clear_stall(ep);
