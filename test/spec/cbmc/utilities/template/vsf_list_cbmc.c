@@ -77,11 +77,10 @@ static void __verify_slist(void)
     int_fast16_t idx = __vsf_slist_get_index_imp(&list, &nodes[pick], off);
     __CPROVER_assert(idx == (int_fast16_t)pick, "slist index matches append position");
 
-    /* Upstream __vsf_slist_get_item_by_index_imp has a known defect for index == 1
-     * (post-decrement reaches 0 and terminates while(index) before visiting node 1);
-     * verify index 0 here and verify all indices 0..2 via __vsf_slist_get_index_imp. */
-    void *found0 = __vsf_slist_get_item_by_index_imp(&list, 0u, off);
-    __CPROVER_assert(found0 == &nodes[0], "slist get_item_by_index(0) returns head node");
+    void *found = __vsf_slist_get_item_by_index_imp(&list, pick, off);
+    __CPROVER_assert(found == &nodes[pick], "slist get_item_by_index(pick) returns nodes[pick]");
+    __CPROVER_assert(__vsf_slist_get_item_by_index_imp(&list, 3u, off) == NULL,
+                     "slist get_item_by_index(3) returns NULL when out of bounds");
 
     void *removed = __vsf_slist_remove_imp(&list, &nodes[pick], off);
     __CPROVER_assert(removed == &nodes[pick], "slist remove returns removed node");
