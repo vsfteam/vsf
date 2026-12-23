@@ -19,6 +19,13 @@
 #define VSF_USART_CFG_DEC_UPCASE_PREFIX MOCK
 #include "hal/driver/common/usart/usart_template.h"
 
+#if VSF_HAL_USE_RNG == ENABLED
+#include "hal/driver/common/template/vsf_template_rng.h"
+#define VSF_RNG_CFG_DEC_PREFIX          mock
+#define VSF_RNG_CFG_DEC_UPCASE_PREFIX   MOCK
+#include "hal/driver/common/rng/rng_template.h"
+#endif
+
 #endif
 
 #endif
