@@ -49,6 +49,19 @@
 #define VSF_USBD_CFG_EDA_PRIORITY vsf_prio_0
 #endif
 
+#if defined(VSF_CBMC_USE_USBD_CDCACM)
+#undef VSF_USE_FIFO
+#define VSF_USE_FIFO                     ENABLED
+#undef VSF_USE_SIMPLE_STREAM
+#define VSF_USE_SIMPLE_STREAM            ENABLED
+#define VSF_MEM_STREAM_CFG_PROTECT_LEVEL none
+#define VSF_FIFO_CFG_PROTECT_LEVEL       none
+#undef VSF_USBD_CFG_STREAM_EN
+#define VSF_USBD_CFG_STREAM_EN           ENABLED
+#define VSF_USBD_USE_CDC                 ENABLED
+#define VSF_USBD_USE_CDCACM              ENABLED
+#endif
+
 #if defined(VSF_CBMC_USE_USBH)
 #define VSF_USE_USB_HOST             ENABLED
 #define VSF_USBH_USE_HID             ENABLED

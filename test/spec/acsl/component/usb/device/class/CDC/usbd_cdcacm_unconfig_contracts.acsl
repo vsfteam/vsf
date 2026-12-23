@@ -1,0 +1,49 @@
+function __vk_usbd_cdcacm_control_request_prepare:
+  contract:
+    requires \valid(dev);
+    requires \valid_read(ifs);
+    requires \valid((vk_usbd_cdcacm_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_cdcacm_t *)ifs->class_param);
+    requires \let acm = (vk_usbd_cdcacm_t *)ifs->class_param;
+             (acm->callback.set_line_coding == \null ||
+              acm->callback.set_line_coding == &acsl_stub_set_line_coding) &&
+             (acm->callback.set_control_line == \null ||
+              acm->callback.set_control_line == &acsl_stub_set_control_line) &&
+             (acm->callback.send_break == \null ||
+              acm->callback.send_break == &acsl_stub_send_break);
+    requires \let req = &dev->ctrl_handler.request;
+             (req->bRequest != 0x20 && req->bRequest != 0x21 &&
+              req->bRequest != 0x22 && req->bRequest != 0x23) ==>
+             \valid_function(vk_usbd_cdc_control.request_prepare) &&
+             vk_usbd_cdc_control.request_prepare == &acsl_stub_cdc_ctrl_req_prep;
+    behavior set_ctrl_line_unconfigured_or_invalid:
+      assumes dev->ctrl_handler.request.bRequest == 0x22;
+      assumes !dev->configured ||
+              ((vk_usbd_cdcacm_t *)ifs->class_param)->stream.tx.dev == \null ||
+              dev->ctrl_handler.request.wLength != 0 ||
+              dev->ctrl_handler.request.wValue > 3;
+      assigns \nothing;
+      ensures unconfigured_stalls: \result == VSF_ERR_FAIL;
+    behavior set_ctrl_line_configured_valid:
+      assumes dev->ctrl_handler.request.bRequest == 0x22;
+      assumes dev->configured;
+      assumes ((vk_usbd_cdcacm_t *)ifs->class_param)->stream.tx.dev != \null;
+      assumes dev->ctrl_handler.request.wLength == 0;
+      assumes dev->ctrl_handler.request.wValue <= 3;
+      assigns ((vk_usbd_cdcacm_t *)ifs->class_param)->control_line,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+      ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+      ensures ((vk_usbd_cdcacm_t *)ifs->class_param)->control_line ==
+              (uint8_t)dev->ctrl_handler.request.wValue;
+    behavior other_cdcacm_req:
+      assumes dev->ctrl_handler.request.bRequest != 0x22;
+      assigns ((vk_usbd_cdcacm_t *)ifs->class_param)->line_coding.bitrate,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+      ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    complete behaviors;
+    disjoint behaviors;
+  at indirect_call 1: calls acsl_stub_set_control_line;
+  at indirect_call 2: calls acsl_stub_send_break;
+  at indirect_call 3: calls acsl_stub_cdc_ctrl_req_prep;

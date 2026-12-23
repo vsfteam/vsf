@@ -46,6 +46,7 @@ extern void vsf_usbd_unit_assert_fail(const char *expr, const char *file, int li
 #define VSF_OS_CFG_PRIORITY_NUM                 2
 
 /* Stream */
+#define VSF_USE_FIFO                            ENABLED
 #define VSF_USE_SIMPLE_STREAM                   ENABLED
 #define VSF_MEM_STREAM_CFG_PROTECT_LEVEL        interrupt
 
@@ -56,6 +57,8 @@ extern void vsf_usbd_unit_assert_fail(const char *expr, const char *file, int li
 #define VSF_USBD_CFG_EDA_PRIORITY               vsf_prio_0
 #define VSF_USBD_CFG_HW_PRIORITY                vsf_arch_prio_0
 #define VSF_USBD_CFG_STREAM_EN                  ENABLED
+#define VSF_USBD_USE_CDC                        ENABLED
+#define VSF_USBD_USE_CDCACM                     ENABLED
 #define VSF_USBD_USE_DFU                        ENABLED
 #define VSF_USBD_USE_MSC                        ENABLED
 #define VSF_USBD_USE_HID                        ENABLED

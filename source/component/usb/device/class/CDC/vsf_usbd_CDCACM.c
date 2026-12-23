@@ -72,6 +72,7 @@ static vsf_err_t __vk_usbd_cdcacm_control_request_prepare(
         vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
 {
     vk_usbd_cdcacm_t *acm = ifs->class_param;
+    VSF_USB_ASSERT(acm != NULL);
     vk_usbd_ctrl_handler_t *ctrl_handler = &dev->ctrl_handler;
     struct usb_ctrlrequest_t *request = &ctrl_handler->request;
     usb_cdcacm_line_coding_t *line_coding = &acm->line_coding;
@@ -97,7 +98,11 @@ static vsf_err_t __vk_usbd_cdcacm_control_request_prepare(
         size = 7;
         break;
     case USB_CDCACM_REQ_SET_CONTROL_LINE_STATE:
-        if (    (request->wLength != 0)
+        if (    !dev->configured
+#if VSF_USE_SIMPLE_STREAM == ENABLED
+            ||  (NULL == acm->stream.tx.dev)
+#endif
+            ||  (request->wLength != 0)
             ||  (request->wValue & ~USB_CDCACM_CONTROLLINE_MASK)) {
             return VSF_ERR_FAIL;
         }
