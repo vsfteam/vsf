@@ -81,6 +81,32 @@
 #define vsf_usbh_free                __vsf_cbmc_usbh_free
 #endif
 
+#if defined(VSF_CBMC_USE_LIBUSB_HCD)
+#define __LINUX__                      1
+#define VSF_USE_USB_HOST               ENABLED
+#define VSF_USBH_CFG_ENABLE_ROOT_HUB   DISABLED
+#define VSF_USBH_USE_HUB               DISABLED
+#define VSF_USBH_USE_HCD_LIBUSB        ENABLED
+#define VSF_LIBUSB_HCD_CFG_DEV_NUM     1
+#define VSF_LIBUSB_HCD_DEV0_VID        0x1234
+#define VSF_LIBUSB_HCD_DEV0_PID        0x5678
+#define VSF_LIBUSB_CFG_INSTALL_DRIVER  DISABLED
+#define VSF_LIBUSB_HCD_CFG_TRACE_URB_EN DISABLED
+#define VSF_LIBUSB_HCD_CFG_TRACE_IRQ_EN DISABLED
+#define VSF_LIBUSB_CFG_INCLUDE         "vsf_cbmc_libusb.h"
+#define vsf_usbh_malloc                __vsf_cbmc_libusb_malloc
+#define vsf_usbh_free                  __vsf_cbmc_libusb_free
+extern void *__vsf_cbmc_libusb_malloc(uint_fast32_t size);
+extern void __vsf_cbmc_libusb_free(void *buffer);
+typedef struct vsf_arch_irq_thread_t {
+    int dummy;
+} vsf_arch_irq_thread_t;
+typedef struct vsf_arch_irq_request_t {
+    int dummy;
+} vsf_arch_irq_request_t;
+typedef void (*vsf_arch_irq_entry_t)(void *);
+#endif
+
 #if defined(VSF_CBMC_USE_KERNEL)
 #define VSF_USE_KERNEL                              ENABLED
 #define VSF_OS_CFG_PRIORITY_NUM                     1
