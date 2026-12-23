@@ -157,6 +157,7 @@ recv_next:
 
     if (0 == msg->pos) {
         // header receviced
+        msg->header.datalen = le32_to_cpu(msg->header.datalen);
         msg->header.hash_header = le32_to_cpu(msg->header.hash_header);
         msg->header.hash_data = le32_to_cpu(msg->header.hash_data);
         msg->header.addr = le16_to_cpu(msg->header.addr);
@@ -165,6 +166,9 @@ recv_next:
         uint_fast16_t hash = msg->header.hash_header;
         msg->header.hash_header = 0;
         if (hash != __vsf_distbus_hash((uint8_t *)&msg->header, sizeof(msg->header))) {
+            goto on_hash_error;
+        }
+        if (msg->header.datalen > distbus->mtu) {
             goto on_hash_error;
         }
 
