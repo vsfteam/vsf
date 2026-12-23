@@ -1,0 +1,3 @@
+#ifndef _HARDWARE_REGS_STUBS_H
+#define _HARDWARE_REGS_STUBS_H
+#endif

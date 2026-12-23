@@ -1,0 +1,3 @@
+#ifndef _HARDWARE_STRUCTS_ADC_STUB_H
+#define _HARDWARE_STRUCTS_ADC_STUB_H
+#endif

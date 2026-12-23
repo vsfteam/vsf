@@ -1,0 +1,3 @@
+#ifndef _HARDWARE_REGS_PWM_STUB_H
+#define _HARDWARE_REGS_PWM_STUB_H
+#endif

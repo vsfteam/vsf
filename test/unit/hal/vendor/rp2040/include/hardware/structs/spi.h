@@ -1,0 +1,3 @@
+#ifndef _HARDWARE_STRUCTS_SPI_STUB_H
+#define _HARDWARE_STRUCTS_SPI_STUB_H
+#endif

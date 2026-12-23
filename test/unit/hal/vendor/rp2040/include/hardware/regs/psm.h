@@ -1,0 +1,3 @@
+#ifndef _HARDWARE_REGS_PSM_STUB_H
+#define _HARDWARE_REGS_PSM_STUB_H
+#endif

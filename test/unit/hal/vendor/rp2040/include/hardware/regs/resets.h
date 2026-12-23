@@ -1,0 +1,6 @@
+#ifndef _HARDWARE_REGS_RESETS_H
+#define _HARDWARE_REGS_RESETS_H
+
+#define RESET_RTC 14u
+
+#endif
