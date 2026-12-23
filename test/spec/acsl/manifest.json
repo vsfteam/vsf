@@ -1559,6 +1559,45 @@
       ]
     },
     {
+      "name": "hal_usart_stream",
+      "description": "USART stream init error early-return and enable fsm_rt_cpl polling WP/RTE + mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/hal/utilities/stream/usart/usart_stream_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_USART_STREAM=1",
+        "-Isource/hal/utilities/stream/usart"
+      ],
+      "wp_args": [
+        "-acsl-import-keep-unused-symbols",
+        "-acsl-import",
+        "test/spec/acsl/hal/utilities/stream/usart/usart_stream_contracts.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "vsf_usart_stream_init"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "usart_stream_skip_init_err_check",
+          "file": "source/hal/utilities/stream/usart/vsf_usart_stream.c",
+          "old": "    vsf_err_t err = vsf_usart_init(usart_stream->usart, cfg);\n    if (err != VSF_ERR_NONE) {\n        return err;\n    }",
+          "new": "    vsf_usart_init(usart_stream->usart, cfg);"
+        },
+        {
+          "name": "usart_stream_single_shot_enable",
+          "file": "source/hal/utilities/stream/usart/vsf_usart_stream.c",
+          "old": "    while (fsm_rt_cpl != vsf_usart_enable(usart_stream->usart));",
+          "new": "    while (fsm_rt_cpl != vsf_usart_enable(usart_stream->usart)) { break; }"
+        }
+      ]
+    },
+    {
       "name": "kernel_eda_slist_queue",
       "description": "Kernel EDA singly-linked message queue WP/RTE + mutant",
       "mode": "wp",

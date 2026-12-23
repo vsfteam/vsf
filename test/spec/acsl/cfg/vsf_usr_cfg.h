@@ -56,6 +56,21 @@ typedef uint64_t vsf_systimer_tick_t;
 
 #else
 
+#ifdef VSF_ACSL_USART_STREAM
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_SIMPLE_STREAM                           ENABLED
+#define VSF_STREAM_CFG_TICKTOCK                         DISABLED
+#define VSF_STREAM_CFG_THRESHOLD                        DISABLED
+#define __OOC_DEBUG__                                   1
+#define PLOOC_CFG_REMOVE_MEMORY_LAYOUT_BOUNDARY___USE_WITH_CAUTION___
+#define VSF_ARCH_PRI_NUM                                1
+#define VSF_ARCH_SWI_NUM                                0
+#endif
+
 #ifndef VSF_DRIVER_HEADER
 #define VSF_DRIVER_HEADER                              "common_reg_driver.h"
 #endif
