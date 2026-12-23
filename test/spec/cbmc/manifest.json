@@ -518,6 +518,19 @@
       "unwind": 4,
       "cfg": "usb_ext",
       "lower_plooc": true
+    },
+    {
+      "name": "vsf_audio_i2s",
+      "group": "component",
+      "sources": [
+        "test/spec/cbmc/component/av/audio/vsf_audio_i2s_cbmc.c"
+      ],
+      "flags": [
+        "-std=gnu11"
+      ],
+      "unwind": 4,
+      "cfg": "av",
+      "lower_plooc": true
     }
   ]
 }

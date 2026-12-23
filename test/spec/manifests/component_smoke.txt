@@ -11,6 +11,8 @@ vsf_audio_ticktock_mut_legacy_half_write
 vsf_audio_i2s_fixed
 vsf_audio_i2s_mut_stop_nofini
 vsf_audio_i2s_mut_zerocopy_underrun_stale
+vsf_audio_i2s_rate_fixed
+vsf_audio_i2s_mut_rate_no_100hz_scale
 
 # Audio dummy re-arm & stop teardown
 vsf_audio_dummy_fixed
