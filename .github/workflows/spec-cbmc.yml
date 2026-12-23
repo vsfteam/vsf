@@ -1,0 +1,64 @@
+name: vsf spec cbmc
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/spec/cbmc/**'
+      - '.gitmodules'
+      - '.github/workflows/spec-cbmc.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/spec/cbmc/**'
+      - '.gitmodules'
+      - '.github/workflows/spec-cbmc.yml'
+  workflow_dispatch:
+    inputs:
+      group:
+        description: 'CBMC harness group filter'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - utilities
+          - kernel
+          - service
+          - hal
+          - component
+
+jobs:
+  spec-cbmc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize PLOOC submodule
+        run: git submodule update --init source/utilities/3rd-party/PLOOC/raw
+
+      - name: Install CBMC and ARM GCC
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y gcc-arm-none-eabi python3 curl
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/cbmc.deb \
+            https://github.com/diffblue/cbmc/releases/download/cbmc-6.11.0/ubuntu-24.04-cbmc-6.11.0-Linux.deb
+          echo "b3721aa541038384d7801ea3aeabbcddc3e8845ac8f1cbff637cf8dec7481ac8  /tmp/cbmc.deb" | sha256sum -c -
+          sudo apt-get install -y /tmp/cbmc.deb
+          rm -f /tmp/cbmc.deb
+          cbmc --version
+          arm-none-eabi-gcc --version | head -n 1
+
+      - name: Run CBMC bounded proofs
+        env:
+          GROUP: ${{ inputs.group || 'all' }}
+        run: |
+          GROUP_ARGS=()
+          if [ "$GROUP" != "all" ]; then
+            GROUP_ARGS=(--group "$GROUP")
+          fi
+          /usr/bin/python3 test/spec/cbmc/run_all.py -j "$(nproc)" --timeout 180 "${GROUP_ARGS[@]}"

@@ -1,0 +1,68 @@
+name: vsf spec acsl wp
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/spec/acsl/**'
+      - 'test/module/hal/common_regression/**'
+      - '.gitmodules'
+      - '.github/workflows/spec-acsl-wp.yml'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'source/**'
+      - 'test/spec/acsl/**'
+      - 'test/module/hal/common_regression/**'
+      - '.gitmodules'
+      - '.github/workflows/spec-acsl-wp.yml'
+  workflow_dispatch:
+
+jobs:
+  acsl-wp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Initialize PLOOC submodule
+        run: git submodule update --init source/utilities/3rd-party/PLOOC/raw
+
+      - name: Run verified VSF HAL ACSL/WP proofs in Frama-C 34.0 container
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            framac/frama-c:34.0 \
+            bash -euo pipefail -c '
+              git config --global --add safe.directory /work
+              sudo apt-get update -y >/dev/null
+              sudo apt-get install -y python3 z3 >/dev/null
+              frama-c -version
+              why3 --version
+              alt-ergo --version
+              z3 --version
+              why3 config detect
+              if ! why3 config list-provers | grep -qE "^Alt-Ergo [0-9]"; then
+                ae_bin="$(command -v alt-ergo)"
+                ae_ver="$(alt-ergo --version | sed "s/-.*//")"
+                {
+                  echo ""
+                  echo "[prover]"
+                  echo "command = \"${ae_bin} --timelimit %.t %f\""
+                  echo "command_steps = \"${ae_bin} --steps-bound=%S %f\""
+                  echo "driver = \"alt_ergo\""
+                  echo "in_place = false"
+                  echo "interactive = false"
+                  echo "name = \"Alt-Ergo\""
+                  echo "shortcut = \"alt-ergo\""
+                  echo "version = \"${ae_ver}\""
+                } >> ~/.why3.conf
+              fi
+              why3 config list-provers
+              python3 test/spec/acsl/run_wp.py --jobs 4
+            '
