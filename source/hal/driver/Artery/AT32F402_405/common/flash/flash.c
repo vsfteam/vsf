@@ -103,7 +103,6 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_init)(
         NVIC_SetPriority(flash_ptr->irqn, (uint32_t)flash_ptr->isr.prio);
         NVIC_EnableIRQ(flash_ptr->irqn);
     } else {
-        vsf_trace_warning("vsf_hw_flash: irq not enabled, erase/write operation will not complete!!!");
         NVIC_DisableIRQ(flash_ptr->irqn);
     }
     return VSF_ERR_NONE;
@@ -160,6 +159,36 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_erase_multi_sector)(
         return VSF_ERR_BUSY;
     }
 
+    if ((offset > flash_ptr->size) || (size > (flash_ptr->size - offset))) {
+        return VSF_ERR_INVALID_RANGE;
+    }
+    if (0 == size) {
+        return VSF_ERR_NONE;
+    }
+
+    if (NULL == flash_ptr->isr.handler_fn) {
+        vsf_flash_size_t sector_size = (vsf_flash_size_t)1u << sector_size_bits;
+        vsf_err_t err = VSF_ERR_NONE;
+        VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_unlock)(reg);
+        for (vsf_flash_size_t pos = 0; pos < size; pos += sector_size) {
+            reg->sts = FLASH_ODF_FLAG | FLASH_PRGMERR_FLAG | FLASH_EPPERR_FLAG;
+            reg->ctrl_bit.secers = 1;
+            reg->addr = flash_ptr->addr + offset + pos;
+            reg->ctrl_bit.erstr = 1;
+            while (reg->sts_bit.obf) {
+            }
+            uint32_t sts = reg->sts;
+            reg->sts = sts;
+            reg->ctrl_bit.secers = 0;
+            if (sts & (FLASH_PRGMERR_FLAG | FLASH_EPPERR_FLAG)) {
+                err = VSF_ERR_IO;
+                break;
+            }
+        }
+        VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_lock)(reg);
+        return err;
+    }
+
     flash_ptr->cur_size = size;
     flash_ptr->cur_addr = offset;
     flash_ptr->erase0_write1 = 0;
@@ -168,7 +197,7 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_erase_multi_sector)(
     if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK)) {
         reg->ctrl_bit.odfie = 1;
     }
-    if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK)) {
+    if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_ERROR_MASK | VSF_FLASH_IRQ_WRITE_ERROR_MASK)) {
         reg->ctrl_bit.errie = 1;
     }
     reg->addr = flash_ptr->cur_addr + flash_ptr->addr;
@@ -184,12 +213,40 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_write_multi_sector)(
 ) {
     VSF_HAL_ASSERT(flash_ptr != NULL);
     VSF_HAL_ASSERT(NULL != buffer);
-    VSF_HAL_ASSERT(!(offset & ((1 << 8) - 1)));
-    VSF_HAL_ASSERT(!(size & ((1 << 8) - 1)));
+    VSF_HAL_ASSERT(!(offset & 3u));
+    VSF_HAL_ASSERT(!(size & 3u));
+
+    if ((offset > flash_ptr->size) || (size > (flash_ptr->size - offset))) {
+        return VSF_ERR_INVALID_RANGE;
+    }
+    if (0 == size) {
+        return VSF_ERR_NONE;
+    }
 
     flash_type *reg = flash_ptr->reg;
     if (reg->sts_bit.obf) {
         return VSF_ERR_BUSY;
+    }
+
+    if (NULL == flash_ptr->isr.handler_fn) {
+        vsf_err_t err = VSF_ERR_NONE;
+        VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_unlock)(reg);
+        for (vsf_flash_size_t pos = 0; pos < size; pos += 4u) {
+            reg->sts = FLASH_ODF_FLAG | FLASH_PRGMERR_FLAG | FLASH_EPPERR_FLAG;
+            reg->ctrl_bit.fprgm = 1;
+            *(volatile uint32_t *)(flash_ptr->addr + offset + pos) = get_unaligned_le32(buffer + pos);
+            while (reg->sts_bit.obf) {
+            }
+            uint32_t sts = reg->sts;
+            reg->sts = sts;
+            reg->ctrl_bit.fprgm = 0;
+            if (sts & (FLASH_PRGMERR_FLAG | FLASH_EPPERR_FLAG)) {
+                err = VSF_ERR_IO;
+                break;
+            }
+        }
+        VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_lock)(reg);
+        return err;
     }
 
     flash_ptr->cur_size = size;
@@ -201,11 +258,11 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_write_multi_sector)(
     if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK)) {
         reg->ctrl_bit.odfie = 1;
     }
-    if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_MASK | VSF_FLASH_IRQ_WRITE_MASK)) {
+    if (flash_ptr->irq_mask & (VSF_FLASH_IRQ_ERASE_ERROR_MASK | VSF_FLASH_IRQ_WRITE_ERROR_MASK)) {
         reg->ctrl_bit.errie = 1;
     }
     reg->ctrl_bit.fprgm = 1;
-    *(uint32_t *)flash_ptr->cur_addr = get_unaligned_le32(flash_ptr->cur_buffer);
+    *(volatile uint32_t *)(flash_ptr->cur_addr + flash_ptr->addr) = get_unaligned_le32(flash_ptr->cur_buffer);
 
     return VSF_ERR_NONE;
 }
@@ -230,8 +287,9 @@ vsf_err_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_read_multi_sector)(
 vsf_flash_status_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_status)(
     VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_t) *flash_ptr
 ) {
+    VSF_HAL_ASSERT(flash_ptr != NULL);
     return (vsf_flash_status_t) {
-        .is_busy          = 0,
+        .is_busy          = (flash_ptr->reg->sts_bit.obf != 0) || (flash_ptr->cur_size > 0),
     };
 }
 
@@ -270,7 +328,7 @@ static void VSF_MCONNECT(__, VSF_FLASH_CFG_IMP_PREFIX, _flash_irqhandler)(
         }
         if (flash_ptr->cur_size > 0) {
             reg->ctrl_bit.fprgm = 1;
-            *(uint32_t *)flash_ptr->cur_addr = get_unaligned_le32(flash_ptr->cur_buffer);
+            *(volatile uint32_t *)(flash_ptr->cur_addr + flash_ptr->addr) = get_unaligned_le32(flash_ptr->cur_buffer);
             return;
         }
     } else if (irq_mask & VSF_FLASH_IRQ_ERASE_MASK) {
@@ -321,7 +379,7 @@ vsf_flash_capability_t VSF_MCONNECT(VSF_FLASH_CFG_IMP_PREFIX, _flash_capability)
         .base_address               = flash_ptr->addr,
         .max_size                   = flash_ptr->size,
         .erase_sector_size          = flash_ptr->size == (256 * 1024) ? 2048 : 1024,
-        .write_sector_size          = 256,
+        .write_sector_size          = 4,
         .none_sector_aligned_write  = 0,
         .none_sector_aligned_read   = 1,
     };
