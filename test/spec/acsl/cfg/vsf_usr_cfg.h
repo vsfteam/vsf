@@ -11,6 +11,39 @@
     ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
 */
 extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
+#elif defined(VSF_ACSL_USBD_MIDI)
+
+#define VSF_DRIVER_HEADER                               "vsf_acsl_usb_driver.h"
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_STREAM                                  DISABLED
+#define VSF_USE_SIMPLE_STREAM                           DISABLED
+#define VSF_USE_INPUT                                   DISABLED
+#define VSF_HAL_USE_USBD                                ENABLED
+#define VSF_USE_USB_DEVICE                              ENABLED
+#define VSF_USBD_USE_MIDI                               ENABLED
+#define VSF_USBD_CFG_RAW_MODE                           DISABLED
+#define VSF_USBD_CFG_AUTOSETUP                          ENABLED
+#define VSF_USBD_CFG_STREAM_EN                          DISABLED
+#define VSF_USBD_CFG_USE_EDA                            DISABLED
+#define VSF_USBD_CFG_PROTECT_LEVEL                      none
+#define VSF_USBD_CFG_TRACE                              DISABLED
+#define VSF_USBD_CFG_TRACE_SETUP                        DISABLED
+#define VSF_USBD_CFG_TRACE_EVT                          DISABLED
+
+#define VSF_ARCH_PRI_NUM                                1
+#define VSF_ARCH_SWI_NUM                                0
+#define VSF_USB_ASSERT(__EXPR)                          VSF_ASSERT(__EXPR)
+
+typedef uint32_t vsf_gint_state_t;
+typedef uint64_t vsf_systimer_tick_t;
+
 #else
 /*@ requires \false;
     assigns \nothing;

@@ -648,6 +648,9 @@ void vk_usbd_ep_stream_connect_dev(vk_usbd_ep_stream_t *obj,
 #if VSF_USBD_USE_DFU == ENABLED
 #   include "./class/DFU/vsf_usbd_DFU.h"
 #endif
+#if VSF_USBD_USE_MIDI == ENABLED
+#   include "./class/MIDI/vsf_usbd_MIDI.h"
+#endif
 
 #if defined(VSF_USBD_CFG_DRV_LV0_OO) && defined(VSF_USBD_CFG_DRV_LV0_OO_OBJ_HEADER)
 #   include VSF_USBD_CFG_DRV_LV0_OO_OBJ_HEADER
