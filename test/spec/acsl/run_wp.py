@@ -99,8 +99,26 @@ def _prepare_mutant(
     override_root = tmp_dir / "override"
     rel_norm = Path(rel_file).as_posix()
     sub_rel = rel_norm[len("source/") :] if rel_norm.startswith("source/") else Path(rel_file).name
-    dst_path = override_root / sub_rel
+    sub_path = Path(sub_rel)
+    dst_path = override_root / sub_path
     dst_path.parent.mkdir(parents=True, exist_ok=True)
+    if rel_norm.startswith("source/"):
+        for rel_dir in (sub_path.parent, *sub_path.parent.parents):
+            if rel_dir == Path("."):
+                continue
+            src_dir = repo_root / "source" / rel_dir
+            dst_dir = override_root / rel_dir
+            if src_dir.is_dir():
+                dst_dir.mkdir(parents=True, exist_ok=True)
+                for entry in src_dir.iterdir():
+                    target = dst_dir / entry.name
+                    if entry.is_file():
+                        shutil.copy2(entry, target)
+                    elif entry.is_dir() and not target.exists():
+                        try:
+                            os.symlink(entry.resolve(), target, target_is_directory=True)
+                        except OSError:
+                            shutil.copytree(entry, target)
     dst_path.write_text(mutated, encoding="utf-8")
 
     new_cpp = [f"-I{override_root}", f"-I{src_path.parent}", *cpp_args]
