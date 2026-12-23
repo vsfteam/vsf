@@ -176,7 +176,11 @@ vsf_evt_t __vsf_yield(void)
     {
         if (vsf_eda_polling_state_get(eda)) {
             /* VSF_APP_STATE_WAIT_EVENT */
-            vsf_eda_polling_state_set(eda, VSF_APP_STATE_YIELD);
+            if (VSF_EVT_YIELD == vsf_eda_get_cur_evt()) {
+                vsf_eda_polling_state_set(eda, VSF_APP_STATE_YIELD);
+            } else {
+                result = VSF_EVT_NONE;
+            }
         } else {
             __vsf_eda_yield();
             /* VSF_APP_STATE_YIELD */
