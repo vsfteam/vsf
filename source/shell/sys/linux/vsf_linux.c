@@ -1374,6 +1374,8 @@ vsf_linux_process_t * vsf_linux_create_process(int stack_size, int heap_size, in
         VSF_LINUX_ASSERT(cur_process != NULL);
         process->parent_process = cur_process;
         process->shell_process = cur_process->shell_process;
+        process->id.ppid = cur_process->id.pid;
+        process->id.gid = cur_process->id.gid;
 
         vsf_protect_t orig = vsf_protect_sched();
             vsf_dlist_add_to_tail(vsf_linux_process_t, child_node, &cur_process->child_list, process);
@@ -2118,7 +2120,7 @@ static int __vsf_linux_get_exe_path(char *pathname, int pathname_len, char *cmd,
     else if (pathname != pathname_local) {
         vsf_linux_fd_t *sfd = __vsf_linux_fd_get_ex(NULL, exefd);
         VSF_LINUX_ASSERT((sfd != NULL) && (sfd->op->feature & VSF_LINUX_FDOP_FEATURE_FS));
-        if (sfd->fd_flags & (1 << __FD_OPENBYLINK)) {
+        if (sfd->fd_flags & (1u << __FD_OPENBYLINK)) {
             vk_file_t *file = ((vsf_linux_fs_priv_t *)sfd->priv)->file;
 
             char *tmp = &pathname[pathname_len - 1];
@@ -2654,8 +2656,8 @@ int pipe2(int pipefd[2], int flags)
             fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
         }
         if (flags & O_NONBLOCK) {
-            fcntl(pipefd[0], F_SETFD, O_NONBLOCK);
-            fcntl(pipefd[1], F_SETFD, O_NONBLOCK);
+            fcntl(pipefd[0], F_SETFL, fcntl(pipefd[0], F_GETFL) | O_NONBLOCK);
+            fcntl(pipefd[1], F_SETFL, fcntl(pipefd[1], F_GETFL) | O_NONBLOCK);
         }
     }
     return res;
@@ -2738,30 +2740,35 @@ int sigaction(int signum, const struct sigaction *act, struct sigaction *oldact)
     vsf_linux_process_t *process = vsf_linux_get_cur_process();
     VSF_LINUX_ASSERT(process != NULL);
     vsf_linux_sig_handler_t *handler = __vsf_linux_get_sighandler_ex(process, signum);
-    bool new_handler = NULL == handler;
-
-    if (new_handler) {
-        handler = calloc(1, sizeof(vsf_linux_sig_handler_t));
-        if (NULL == handler) {
-            return -1;
-        }
-        handler->sig = signum;
-        handler->sighandler = SIG_DFL;
-    }
 
     if (oldact != NULL) {
-        oldact->sa_handler = handler->sighandler;
-        oldact->sa_flags = handler->flags;
-        oldact->sa_mask = handler->mask;
+        if (handler != NULL) {
+            oldact->sa_handler = handler->sighandler;
+            oldact->sa_flags = handler->flags;
+            oldact->sa_mask = handler->mask;
+        } else {
+            memset(oldact, 0, sizeof(*oldact));
+            oldact->sa_handler = SIG_DFL;
+        }
     }
-    handler->sighandler = act->sa_handler;
-    handler->flags = act->sa_flags;
-    handler->mask = act->sa_mask;
+    if (act != NULL) {
+        bool new_handler = NULL == handler;
+        if (new_handler) {
+            handler = calloc(1, sizeof(vsf_linux_sig_handler_t));
+            if (NULL == handler) {
+                return -1;
+            }
+            handler->sig = signum;
+        }
+        handler->sighandler = act->sa_handler;
+        handler->flags = act->sa_flags;
+        handler->mask = act->sa_mask;
 
-    if (new_handler) {
-        vsf_protect_t orig = vsf_protect_sched();
-            vsf_dlist_add_to_tail(vsf_linux_sig_handler_t, node, &process->sig.handler_list, handler);
-        vsf_unprotect_sched(orig);
+        if (new_handler) {
+            vsf_protect_t orig = vsf_protect_sched();
+                vsf_dlist_add_to_tail(vsf_linux_sig_handler_t, node, &process->sig.handler_list, handler);
+            vsf_unprotect_sched(orig);
+        }
     }
     return 0;
 #else
@@ -2870,6 +2877,10 @@ static pid_t __vsf_linux_wait_any(int *status, int options)
                 child_pgid = _->id.gid;
             }
         }
+        if (options & WNOHANG) {
+            vsf_unprotect_sched(orig);
+            return 0;
+        }
         if (cur_process->thread_pending_child != NULL) {
             vsf_unprotect_sched(orig);
             return (pid_t)-1;
@@ -2906,7 +2917,7 @@ pid_t vsf_linux_waitpid(pid_t pid, int *status, int options, bool cleanup)
     if (pid <= 0) {
         return __vsf_linux_wait_any(status, options);
     }
-    if (options != 0) {
+    if (options & ~WNOHANG) {
         VSF_LINUX_ASSERT(false);
         return -1;
     }
@@ -3116,7 +3127,19 @@ int sigprocmask(int how, const sigset_t *set, sigset_t *oldset)
             case SIG_UNBLOCK:   sigdelsetmask(&process->sig.mask, set->sig[0]); break;
             case SIG_SETMASK:   process->sig.mask = *set;                       break;
             }
+#if VSF_LINUX_CFG_SUPPORT_SIG == ENABLED
+            uint64_t deliverable = process->sig.pending.sig[0] & ~process->sig.mask.sig[0];
+#endif
         vsf_unprotect_sched(orig);
+#if VSF_LINUX_CFG_SUPPORT_SIG == ENABLED
+        if (((how == SIG_UNBLOCK) || (how == SIG_SETMASK)) && (deliverable != 0)) {
+            for (int sig = 1; (sig <= _NSIG) && (sig < 64); sig++) {
+                if (deliverable & (1ULL << sig)) {
+                    __vsf_linux_kill_process(process, sig);
+                }
+            }
+        }
+#endif
     }
     return 0;
 }
@@ -5007,7 +5030,7 @@ int sysinfo(struct sysinfo *info)
     vsf_unprotect_sched(orig);
 
 #if VSF_USE_HEAP == ENABLED && VSF_HEAP_CFG_STATISTICS == ENABLED
-    vsf_heap_statistics_t heap_statistics;
+    vsf_heap_statistics_t heap_statistics = { 0 };
 #   if VSF_LINUX_CFG_HEAP_SIZE > 0
     __vsf_heap_statistics(&__vsf_linux_heap.use_as__vsf_heap_t, &heap_statistics);
 #   elif VSF_USE_ARCH_HEAP != ENABLED || VSF_ARCH_HEAP_HAS_STATISTICS == ENABLED

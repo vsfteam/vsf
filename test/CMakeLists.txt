@@ -35,6 +35,7 @@ add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
 add_subdirectory(unit/service/trace)
 add_subdirectory(unit/service/trace_fini)
+add_subdirectory(unit/shell/linux/proc)
 add_subdirectory(unit/utilities/compiler)
 add_subdirectory(unit/utilities/slist)
 add_subdirectory(utilities/sim_clock)
@@ -178,6 +179,7 @@ set(VSF_COV_SOURCES_usb
         test_usbd_ifs_oob_unit
         test_usbip_dcd_unit
         test_utilities_slist
+        test_linux_proc
         test_hal_unit_all
         test_hal_sthal
         test_hal_spec_all
