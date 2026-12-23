@@ -67,6 +67,7 @@ vsf_class(vk_dwcotg_dcd_trans_t) {
         uint32_t size;
         uint32_t zlp    : 1;
         uint32_t use_dma: 1;
+        uint32_t armed  : 1;
     )
 };
 

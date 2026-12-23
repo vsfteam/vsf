@@ -21,6 +21,7 @@ add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/component/usb/device)
+add_subdirectory(unit/component/usb/dwcotg)
 add_subdirectory(unit/hal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
@@ -133,9 +134,11 @@ set(VSF_COV_SOURCES_audio
 set(VSF_COV_OBJECTS_usb
     \"$<TARGET_FILE:test_usbd_hid_qa_unit>\"
     \"$<TARGET_FILE:test_usbd_dfu_unit>\"
+    \"$<TARGET_FILE:test_dwcotg_unit>\"
 )
 set(VSF_COV_SOURCES_usb
     \"source/component/usb/device/\"
+    \"source/component/usb/driver/otg/dwcotg/\"
 )
 "
     )
@@ -152,6 +155,7 @@ set(VSF_COV_SOURCES_usb
         test_vsf_test
         test_usbd_hid_qa_unit
         test_usbd_dfu_unit
+        test_dwcotg_unit
         test_hal_unit_all
         test_hal_spec_all
         test_spec_runner_unit
