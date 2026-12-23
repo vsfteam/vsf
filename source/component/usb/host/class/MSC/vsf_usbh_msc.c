@@ -62,6 +62,10 @@ typedef struct vk_usbh_msc_t {
     uint32_t total_size;
     uint32_t remain_size;
     uint8_t max_lun;
+#if VSF_USE_SCSI == ENABLED
+    uint8_t scsi_dev_num;
+#endif
+    bool is_ep0_locked;
     enum {
         VSF_USBH_MSC_STATE_COMMAND,
         VSF_USBH_MSC_STATE_DATA,
@@ -265,7 +269,14 @@ static void __vk_usbh_msc_scsi_execute_do(vk_usbh_msc_t *msc, uint_fast8_t lun, 
                 goto reply_stage;
             case VSF_USBH_MSC_STATE_REPLY:
                 __vsf_eda_crit_npb_leave(&msc->crit);
-                vsf_eda_return(msc->buffer.csw.dCSWStatus == 0 ? msc->total_size - msc->remain_size : VSF_ERR_FAIL);
+                if (    (vk_usbh_urb_get_actual_length(&urb) >= sizeof(msc->buffer.csw))
+                    &&  (msc->buffer.csw.dCSWSignature == cpu_to_le32(USB_MSC_CSW_SIGNATURE))
+                    &&  (msc->buffer.csw.dCSWTag == cpu_to_le32(0x5A5A5A5A))
+                    &&  (0 == msc->buffer.csw.dCSWStatus)) {
+                    vsf_eda_return(msc->total_size - msc->remain_size);
+                } else {
+                    vsf_eda_return(VSF_ERR_FAIL);
+                }
                 break;
             }
         }
@@ -341,22 +352,33 @@ static void __vk_usbh_msc_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         }
         // fall through
     case VSF_EVT_SYNC:
+        msc->is_ep0_locked = true;
         if (VSF_ERR_NONE != __vk_usbh_msc_get_max_lun(msc)) {
             // per the USB BOT spec, a device not supporting multiple LUNs may
             //  STALL GET_MAX_LUN: fall back to a single-LUN device instead of
             //  removing a working mass-storage interface
             msc->max_lun = 0;
+            msc->is_ep0_locked = false;
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+#if VSF_USE_SCSI == ENABLED
+            msc->scsi_dev_num = 1;
+            vsf_scsi_on_new(&msc->scsi_devs[0]);
+#endif
         }
         break;
     case VSF_EVT_MESSAGE:
-        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        if (msc->is_ep0_locked) {
+            msc->is_ep0_locked = false;
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        }
 #if VSF_USE_SCSI == ENABLED
         // max_lun is the max LUN index(BOT allows up to 16); only expose as
         //  many instances as the scsi_devs array can hold
         if (msc->max_lun >= dimof(msc->scsi_devs)) {
             msc->max_lun = dimof(msc->scsi_devs) - 1;
         }
-        for (uint_fast8_t i = 0; i <= msc->max_lun; i++) {
+        msc->scsi_dev_num = msc->max_lun + 1;
+        for (uint_fast8_t i = 0; i < msc->scsi_dev_num; i++) {
             vsf_scsi_on_new(&msc->scsi_devs[i]);
         }
 #endif
@@ -437,12 +459,18 @@ free_all:
 static void __vk_usbh_msc_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *param)
 {
     vk_usbh_msc_t *msc = (vk_usbh_msc_t *)param;
+    if (msc->is_ep0_locked) {
+        msc->is_ep0_locked = false;
+        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+    }
 #if VSF_USE_SCSI == ENABLED
-    for (uint_fast8_t i = 0; i < dimof(msc->scsi_devs); i++) {
+    for (uint_fast8_t i = 0; i < msc->scsi_dev_num; i++) {
         vsf_scsi_on_delete(&msc->scsi_devs[i]);
     }
+    msc->scsi_dev_num = 0;
 #endif
     __vk_usbh_msc_free_urb(msc);
+    vsf_eda_fini(&msc->eda);
 }
 
 #endif
