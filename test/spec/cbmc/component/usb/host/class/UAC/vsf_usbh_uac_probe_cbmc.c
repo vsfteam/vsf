@@ -1,0 +1,2 @@
+/* @cbmc-json {"name": "vsf_usbh_uac_probe", "group": "component", "sources": ["source/component/usb/host/class/UAC/vsf_usbh_uac.c"], "flags": ["-DVSF_CBMC_UAC_MODE=0", "-DVSF_CBMC_USE_USBH_UAC=1", "-DVSF_USBH_UAC_CFG_STREAM_NUM=1", "-DVSF_USBH_UAC_CFG_URB_NUM_PER_STREAM=1", "-DVSF_USBH_UAC_CFG_URB_WITH_BUFFER=0", "-DVSF_CBMC_USE_KERNEL=1", "-std=gnu11"], "unwind": 2, "cfg": "usb_ext", "lower_plooc": true} */
+#include "vsf_usbh_uac_common.inc"

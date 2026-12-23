@@ -23,7 +23,7 @@
 #define VSF_USE_STREAM DISABLED
 #define VSF_USE_INPUT  DISABLED
 
-#if defined(VSF_CBMC_USE_USBD_UAC)
+#if defined(VSF_CBMC_USE_USBD_UAC) || defined(VSF_CBMC_USE_USBH_UAC)
 #define VSF_USE_SIMPLE_STREAM ENABLED
 #define VSF_USE_AUDIO         ENABLED
 #else
@@ -79,6 +79,27 @@
 #define vsf_usbh_malloc              __vsf_cbmc_usbh_malloc
 #define vsf_usbh_malloc_aligned      __vsf_cbmc_usbh_malloc_aligned
 #define vsf_usbh_free                __vsf_cbmc_usbh_free
+#endif
+
+#if defined(VSF_CBMC_USE_USBH_UAC)
+#define VSF_USE_USB_HOST                    ENABLED
+#define VSF_USBH_USE_UAC                    ENABLED
+#ifndef VSF_USBH_UAC_CFG_STREAM_NUM
+#   define VSF_USBH_UAC_CFG_STREAM_NUM      1
+#endif
+#ifndef VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM
+#   define VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM 2
+#endif
+#ifndef VSF_USBH_UAC_CFG_URB_WITH_BUFFER
+#   define VSF_USBH_UAC_CFG_URB_WITH_BUFFER ENABLED
+#endif
+#define VSF_USBH_CFG_ENABLE_ROOT_HUB        DISABLED
+#define VSF_USBH_CFG_ISO_EN                 ENABLED
+#define VSF_USBH_CFG_ISO_PACKET_LIMIT       1
+#define VSF_USBH_CFG_MAX_DEVICE             2
+#define vsf_usbh_malloc                     __vsf_cbmc_usbh_malloc
+#define vsf_usbh_malloc_aligned             __vsf_cbmc_usbh_malloc_aligned
+#define vsf_usbh_free                       __vsf_cbmc_usbh_free
 #endif
 
 #if defined(VSF_CBMC_USE_KERNEL)
