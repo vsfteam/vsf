@@ -300,7 +300,7 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         USB_PORT_FEAT_C_SUSPEND);
                 retain_state = true;
             } else if (hub->hub_portsts.wPortChange & USB_PORT_STAT_C_OVERCURRENT) {
-                hub->hub_portsts.wPortChange &= ~USB_PORT_FEAT_C_OVER_CURRENT;
+                hub->hub_portsts.wPortChange &= ~USB_PORT_STAT_C_OVERCURRENT;
                 err = __vk_usbh_hub_clear_port_feature(hub->usbh, dev, hub->cur_dev_idx,
                         USB_PORT_FEAT_C_OVER_CURRENT);
                 retain_state = true;
