@@ -36,6 +36,7 @@ module vsf_winusb_hcd_core {
     bufferRace: bool,
     accessedAfterFree: bool,
     duplicateDelivery: bool,
+    detachMinDelivered: int,
   }
 
   var hcd: Hcd
@@ -68,6 +69,12 @@ module vsf_winusb_hcd_core {
   pure def listContains(xs: List[int], target: int): bool =
     xs.foldl(false, (acc, x) => acc or x == target)
 
+  pure def listCount(xs: List[int], target: int): int =
+    xs.foldl(0, (acc, x) => if (x == target) acc + 1 else acc)
+
+  pure def listUnique(xs: List[int]): bool =
+    IDS.forall(id => listCount(xs, id) <= 1)
+
   pure def isStrictlyIncreasing(xs: List[int]): bool =
     if (xs.length() <= 1) true
     else range(0, xs.length() - 1).foldl(true, (acc, i) => acc and xs[i] < xs[i + 1])
@@ -76,6 +83,7 @@ module vsf_winusb_hcd_core {
     range(0, xs.length()).foldl(true, (acc, i) => acc and xs[i] == i + 1)
 
   action init = {
+    nondet detachMin = oneOf(Set(0, 2, 3))
     hcd' = {
       urbs: IDS.mapBy(_ => initialUrb),
       urbList: [],
@@ -93,6 +101,7 @@ module vsf_winusb_hcd_core {
       bufferRace: false,
       accessedAfterFree: false,
       duplicateDelivery: false,
+      detachMinDelivered: detachMin,
     }
   }
 
@@ -490,13 +499,22 @@ module vsf_winusb_hcd_core {
   action triggerDetach = all {
     not(hcd.hcdReaping),
     hcd.devState == "attached",
+    hcd.deliveredLog.length() >= hcd.detachMinDelivered,
     hcd' = { ...hcd, devState: "detaching" },
+  }
+
+  // 驱动卸载 / 宿主主动停机 (未经历物理 USB 拔出): 停止接收新 URB 并中止在途总线 IRP
+  action triggerForcedUnload = all {
+    not(hcd.hcdReaping),
+    hcd.devState == "attached",
+    hcd.deliveredLog.length() >= hcd.detachMinDelivered,
+    hcd' = { ...hcd, devState: "unloading" },
   }
 
   // 清理设备私有指针: __vk_winusb_hcd_free_device (vsf_winusb_hcd.c:1222-1225)
   action freeDevice = all {
     not(hcd.hcdReaping),
-    hcd.devState == "detaching",
+    hcd.devState.in(Set("detaching", "unloading")),
     not(hcd.devPrivNull),
     if (MODE == "free_dev_early") true
     else (hcd.inOrderList.length() == 0 and hcd.busQueue.length() == 0 and IDS.forall(id => hcd.urbs.get(id).upper == "freed")),
@@ -529,6 +547,7 @@ module vsf_winusb_hcd_core {
     hcdReapHead,
     hcdReapStop,
     triggerDetach,
+    triggerForcedUnload,
     freeDevice,
   }
 
@@ -557,8 +576,23 @@ module vsf_winusb_hcd_core {
     )
   })
 
+  val invQueueUniqueness = all {
+    listUnique(hcd.urbList),
+    listUnique(hcd.inOrderList),
+    listUnique(hcd.busQueue),
+    listUnique(hcd.hcdMsgQueue),
+  }
+
+  val invDevPrivNullListClean =
+    hcd.devPrivNull implies (
+      hcd.inOrderList.length() == 0
+        and hcd.busQueue.length() == 0
+        and IDS.forall(id => not(hcd.urbs.get(id).isInOrdered))
+    )
+
   invariant invAll =
     invOrder and invNoDuplicate and invNoBufferRace and invNoUseAfterFree
+      and invQueueUniqueness and invDevPrivNullListClean
 
   // 活性: 弱公平下，每条已入队(submitted/freeing) URB 最终完成或取消回收
   temporal propAllUrbsTerminated = (
@@ -586,6 +620,28 @@ module vsf_winusb_hcd_core {
       hcd.urbs.get(id).upper == "freed"
     ),
   }))
+
+  temporal propUnloadExitsAllThreads = (
+    hcdSync.weakFair(vars)
+    and hcdHandleMsg.weakFair(vars)
+    and hcdReapHead.weakFair(vars)
+    and hcdReapStop.weakFair(vars)
+    and busAbortOnDetach.weakFair(vars)
+    and upperFreeUrb(1).weakFair(vars)
+    and upperFreeUrb(2).weakFair(vars)
+    and urbThreadWake(1).weakFair(vars)
+    and urbThreadWake(2).weakFair(vars)
+    and urbThreadCheckGate(1).weakFair(vars)
+    and urbThreadCheckGate(2).weakFair(vars)
+    and urbThreadSubmitIoAtomic(1).weakFair(vars)
+    and urbThreadSubmitIoAtomic(2).weakFair(vars)
+    and urbThreadPostMsg(1).weakFair(vars)
+    and urbThreadPostMsg(2).weakFair(vars)
+  ) implies always(
+    (hcd.devState == "unloading") implies eventually(
+      IDS.forall(id => hcd.urbs.get(id).threadPc == "exited" and hcd.urbs.get(id).upper == "freed")
+    )
+  )
 
   // 见证谓词
   val witnessReorderedHold =
@@ -626,4 +682,9 @@ module vsf_winusb_hcd_sync_free_uaf {
 
 module vsf_winusb_hcd_urb_list_wrong_node {
   import vsf_winusb_hcd_core(MODE = "urb_list_wrong_node").*
+}
+
+// Negative mutation: mark is_msg_processed=true on delivery before upper layer consumes buffer (violates invAll / invNoBufferRace).
+module vsf_winusb_hcd_mut_early_msg_processed {
+  import vsf_winusb_hcd_core(MODE = "early_msg_processed").*
 }
