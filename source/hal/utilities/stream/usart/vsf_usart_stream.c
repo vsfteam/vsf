@@ -113,9 +113,12 @@ vsf_err_t vsf_usart_stream_init(vsf_usart_stream_t *usart_stream, vsf_usart_cfg_
 
     cfg->isr.handler_fn = vsf_usart_stream_isrhandler;
     cfg->isr.target_ptr = usart_stream;
-    vsf_usart_init(usart_stream->usart, cfg);
+    vsf_err_t err = vsf_usart_init(usart_stream->usart, cfg);
+    if (err != VSF_ERR_NONE) {
+        return err;
+    }
     vsf_usart_irq_enable(usart_stream->usart, VSF_USART_IRQ_MASK_RX | VSF_USART_IRQ_MASK_TX_CPL | VSF_USART_IRQ_MASK_ERR);
-    vsf_usart_enable(usart_stream->usart);
+    while (fsm_rt_cpl != vsf_usart_enable(usart_stream->usart));
 
     if (usart_stream->stream_rx != NULL) {
         VSF_STREAM_CONNECT_TX(usart_stream->stream_rx);
