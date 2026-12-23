@@ -1,0 +1,79 @@
+function vsf_stream_disconnect_tx:
+  contract:
+    requires \separated(stream, &acsl_msc_last_tx_stream, &acsl_msc_tx_disconn_cnt);
+    requires acsl_msc_tx_disconn_cnt < 1000000;
+    assigns acsl_msc_last_tx_stream, acsl_msc_tx_disconn_cnt;
+    ensures acsl_msc_last_tx_stream == stream;
+    ensures acsl_msc_tx_disconn_cnt == \old(acsl_msc_tx_disconn_cnt) + 1;
+
+function vsf_stream_disconnect_rx:
+  contract:
+    requires \separated(stream, &acsl_msc_last_rx_stream, &acsl_msc_rx_disconn_cnt);
+    requires acsl_msc_rx_disconn_cnt < 1000000;
+    assigns acsl_msc_last_rx_stream, acsl_msc_rx_disconn_cnt;
+    ensures acsl_msc_last_rx_stream == stream;
+    ensures acsl_msc_rx_disconn_cnt == \old(acsl_msc_rx_disconn_cnt) + 1;
+
+function vsf_eda_fini:
+  contract:
+    requires \separated(pthis, &acsl_msc_last_eda_fini, &acsl_msc_eda_fini_cnt);
+    requires acsl_msc_eda_fini_cnt < 1000000;
+    assigns acsl_msc_last_eda_fini, acsl_msc_eda_fini_cnt;
+    ensures acsl_msc_last_eda_fini == pthis;
+    ensures acsl_msc_eda_fini_cnt == \old(acsl_msc_eda_fini_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function acsl_msc_has_fini_op:
+  contract:
+    assigns \nothing;
+    ensures \result == 1;
+
+function __vk_usbd_msc_fini:
+  contract:
+    requires \valid(ifs);
+    requires \valid((vk_usbd_msc_t *)ifs->class_param);
+    requires \separated(ifs, (vk_usbd_msc_t *)ifs->class_param,
+                        &acsl_msc_tx_disconn_cnt, &acsl_msc_rx_disconn_cnt, &acsl_msc_eda_fini_cnt,
+                        &acsl_msc_last_tx_stream, &acsl_msc_last_rx_stream, &acsl_msc_last_eda_fini);
+    requires acsl_msc_tx_disconn_cnt < 1000000 && acsl_msc_rx_disconn_cnt < 1000000 && acsl_msc_eda_fini_cnt < 1000000;
+    assigns acsl_msc_last_tx_stream, acsl_msc_tx_disconn_cnt,
+            acsl_msc_last_rx_stream, acsl_msc_rx_disconn_cnt,
+            acsl_msc_last_eda_fini, acsl_msc_eda_fini_cnt,
+            ((vk_usbd_msc_t *)ifs->class_param)->dev,
+            ((vk_usbd_msc_t *)ifs->class_param)->is_stream,
+            ((vk_usbd_msc_t *)ifs->class_param)->is_scsi_done,
+            ((vk_usbd_msc_t *)ifs->class_param)->is_data_done;
+    ensures \result == VSF_ERR_NONE;
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->dev == \null;
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->is_stream == 0;
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->is_scsi_done == 0;
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->is_data_done == 0;
+    ensures acsl_msc_last_eda_fini == &((vk_usbd_msc_t *)ifs->class_param)->eda;
+    ensures acsl_msc_eda_fini_cnt == \old(acsl_msc_eda_fini_cnt) + 1;
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->stream != \null ==>
+            (acsl_msc_tx_disconn_cnt == \old(acsl_msc_tx_disconn_cnt) + 1 &&
+             acsl_msc_rx_disconn_cnt == \old(acsl_msc_rx_disconn_cnt) + 1 &&
+             acsl_msc_last_tx_stream == ((vk_usbd_msc_t *)ifs->class_param)->stream &&
+             acsl_msc_last_rx_stream == ((vk_usbd_msc_t *)ifs->class_param)->stream);
+    ensures ((vk_usbd_msc_t *)ifs->class_param)->stream == \null ==>
+            (acsl_msc_tx_disconn_cnt == \old(acsl_msc_tx_disconn_cnt) &&
+             acsl_msc_rx_disconn_cnt == \old(acsl_msc_rx_disconn_cnt));
+
+function __vk_usbd_msc_request_prepare:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_msc_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_msc_t *)ifs->class_param);
+    assigns dev->ctrl_handler.trans.buffer, dev->ctrl_handler.trans.size;
+    ensures (dev->ctrl_handler.request.bRequest == USB_MSC_REQ_GET_MAX_LUN &&
+             dev->ctrl_handler.request.wLength == 1 &&
+             dev->ctrl_handler.request.wValue == 0) ==>
+            (\result == VSF_ERR_NONE &&
+             dev->ctrl_handler.trans.buffer == (uint8_t *)&((vk_usbd_msc_t *)ifs->class_param)->max_lun &&
+             dev->ctrl_handler.trans.size == 1);
+    ensures (dev->ctrl_handler.request.bRequest == USB_MSC_REQ_GET_MAX_LUN &&
+             (dev->ctrl_handler.request.wLength != 1 || dev->ctrl_handler.request.wValue != 0)) ==>
+            \result == VSF_ERR_FAIL;
+    ensures (dev->ctrl_handler.request.bRequest != USB_MSC_REQ_GET_MAX_LUN) ==>
+            \result == VSF_ERR_NOT_SUPPORT;
