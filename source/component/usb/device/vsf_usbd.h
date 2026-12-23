@@ -505,7 +505,9 @@ vsf_class(vk_usbd_dev_t) {
         uint8_t address;
         uint8_t configuration;
         uint8_t feature;
-        bool configured;
+        uint8_t alt_previous;
+        vk_usbd_ifs_t *ctrl_ifs;
+        vk_usbd_ifs_t *alt_ifs;
 #endif
         vsf_slist_t trans_list;
 #if VSF_USBD_CFG_USE_EDA == ENABLED
@@ -515,6 +517,12 @@ vsf_class(vk_usbd_dev_t) {
 #   else
         vsf_eda_t eda;
 #   endif
+#endif
+#if VSF_USBD_CFG_RAW_MODE != ENABLED
+        bool configured;
+        bool suspended;
+        bool ctrl_pending;
+        bool ctrl_vendor;
 #endif
     )
 };
@@ -573,11 +581,18 @@ end_def_class(vk_usbd_ep_stream_src_t)
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ PROTOTYPES ====================================*/
 
+extern vsf_err_t vsf_usbd_notify_user(vk_usbd_dev_t *dev, usb_evt_t evt, void *param);
 extern void vk_usbd_init(vk_usbd_dev_t *dev);
 extern void vk_usbd_fini(vk_usbd_dev_t *dev);
 extern void vk_usbd_connect(vk_usbd_dev_t *dev);
 extern void vk_usbd_disconnect(vk_usbd_dev_t *dev);
 extern void vk_usbd_wakeup(vk_usbd_dev_t *dev);
+#if VSF_USBD_CFG_RAW_MODE != ENABLED
+extern bool vk_usbd_is_configured(const vk_usbd_dev_t *dev);
+extern bool vk_usbd_is_suspended(const vk_usbd_dev_t *dev);
+extern uint8_t vk_usbd_get_configuration(const vk_usbd_dev_t *dev);
+extern uint8_t vk_usbd_get_alternate_setting(const vk_usbd_ifs_t *ifs);
+#endif
 
 #if defined(__VSF_USBD_CLASS_IMPLEMENT) || defined(__VSF_USBD_CLASS_INHERIT__)
 

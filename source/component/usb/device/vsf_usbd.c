@@ -35,6 +35,7 @@
 #include "./vsf_usbd.h"
 #include "./vsf_usbd_drv_ifs.h"
 
+
 /*============================ MACROS ========================================*/
 
 #if VSF_USBD_CFG_STREAM_EN == ENABLED && VSF_USE_SIMPLE_STREAM == ENABLED && defined(VSF_USBD_CFG_PROTECT_LEVEL)
@@ -129,7 +130,6 @@ static const char * __vsf_usbd_trace_evts[] = {
 /*============================ PROTOTYPES ====================================*/
 
 static void __vk_usbd_hal_evthandler(void *, usb_evt_t, uint_fast8_t);
-extern vsf_err_t vsf_usbd_notify_user(vk_usbd_dev_t *dev, usb_evt_t evt, void *param);
 
 /*============================ IMPLEMENTATION ================================*/
 
@@ -186,7 +186,23 @@ static void __vk_usbd_cfg_fini(vk_usbd_dev_t *dev)
                 ifs->class_op->fini(dev, ifs);
             }
         }
+        ifs->alternate_setting = 0;
     }
+
+    // non-ep0 transfers and the ep->ifs map belong to this configuration, release them with it
+    vk_usbd_trans_t *trans;
+    vsf_protect_t orig = __vsf_usbd_protect();
+    vsf_slist_peek_next(vk_usbd_trans_t, node, &dev->trans_list, trans);
+    while (trans != NULL) {
+        vk_usbd_trans_t *next;
+        vsf_slist_peek_next(vk_usbd_trans_t, node, &trans->node, next);
+        if (trans->ep & 0x0F) {
+            vsf_slist_remove(vk_usbd_trans_t, node, &dev->trans_list, trans);
+        }
+        trans = next;
+    }
+    __vsf_usbd_unprotect(orig);
+    memset(config->ep_ifs_map, -1, sizeof(config->ep_ifs_map));
 }
 #endif
 
@@ -384,6 +400,26 @@ static vsf_err_t __vk_usbd_auto_init(vk_usbd_dev_t *dev)
     }
     return VSF_ERR_NONE;
 }
+
+static bool __vk_usbd_has_alternate(vk_usbd_dev_t *dev, uint8_t index, uint8_t alternate)
+{
+    vk_usbd_desc_t *desc = vk_usbd_get_descriptor(dev->desc, dev->num_of_desc,
+                                                  USB_DT_CONFIG, dev->configuration, 0);
+    if (desc == NULL) {
+        return false;
+    }
+    const uint8_t *data = desc->buffer;
+    uint_fast32_t left = desc->size;
+    while ((left >= 2) && (data[0] >= 2) && (data[0] <= left)) {
+        if ((data[1] == USB_DT_INTERFACE) && (data[0] >= 9)
+        &&  (data[2] == index) && (data[3] == alternate)) {
+            return true;
+        }
+        left -= data[0];
+        data += data[0];
+    }
+    return false;
+}
 #endif    // VSF_USBD_CFG_AUTOSETUP
 
 static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
@@ -421,9 +457,9 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
             dev->feature |= USB_CONFIG_ATT_WAKEUP;
             break;
         case USB_REQ_SET_ADDRESS:
-            if (    (request->wValue > 127)
-                ||  (request->wIndex != 0)
-                ||  (dev->configuration != 0)) {
+            if (    (request->bRequestType != (USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_DEVICE))
+                ||  (request->wValue > 127) || (request->wLength != 0)
+                ||  (request->wIndex != 0) || dev->configured) {
                 return VSF_ERR_FAIL;
             }
             break;
@@ -442,37 +478,41 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
             }
             break;
         case USB_REQ_GET_CONFIGURATION:
-            if ((request->wValue != 0) || (request->wIndex != 0)) {
+            if (    (request->bRequestType != (USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_DEVICE))
+                ||  (request->wLength != 1) || (request->wValue != 0) || (request->wIndex != 0)) {
                 return VSF_ERR_FAIL;
             }
-            buffer[0] = config->configuration_value;
+            buffer[0] = vk_usbd_get_configuration(dev);
             size = 1;
             break;
         case USB_REQ_SET_CONFIGURATION:
-            if ((request->wIndex != 0) || (__vk_usbd_get_config(dev, request->wValue) < 0)) {
+            if (    (request->bRequestType != (USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_DEVICE))
+                ||  (request->wIndex != 0) || (request->wLength != 0) || (request->wValue > 255)) {
+                return VSF_ERR_FAIL;
+            }
+            int_fast16_t config_idx = __vk_usbd_get_config(dev, request->wValue);
+            if ((request->wValue != 0) && (config_idx < 0)) {
                 return VSF_ERR_FAIL;
             }
             dev->configured = false;
-
-            // Initialize configuration in SETUP stage to avoid USB cache conflict.
-            //  Adding USB ep will update USB cache, and maybe next transact is already started.
-            int_fast16_t config_idx = __vk_usbd_get_config(dev, request->wValue);
-            if (config_idx < 0) {
-                return VSF_ERR_FAIL;
-            }
             __vk_usbd_cfg_fini(dev);
+            dev->configuration = 0;
+            dev->feature = 0;
+            if (request->wValue == 0) {
+                break;
+            }
             dev->configuration = (uint8_t)config_idx;
             config = &dev->config[dev->configuration];
 
 #if VSF_USBD_CFG_AUTOSETUP == ENABLED
             if (VSF_ERR_NONE != __vk_usbd_auto_init(dev)) {
-                return VSF_ERR_FAIL;
+                goto rollback_cfg;
             }
 #endif
 
             // call user initialization
             if ((config->init != NULL) && (VSF_ERR_NONE != config->init(dev))) {
-                return VSF_ERR_FAIL;
+                goto rollback_cfg;
             }
 
             vk_usbd_ifs_t *ifs = config->ifs;
@@ -482,22 +522,26 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
                 if (    (ifs->class_op != NULL)
                     &&  (ifs->class_op->init != NULL)
                     &&  (VSF_ERR_NONE != ifs->class_op->init(dev, ifs))) {
-                    return VSF_ERR_FAIL;
+                    goto rollback_cfg;
                 }
                 ifs->is_inited = true;
             }
             break;
+        rollback_cfg:
+            __vk_usbd_cfg_fini(dev);
+            dev->configuration = 0;
+            dev->feature = 0;
+            return VSF_ERR_FAIL;
         default:
             return VSF_ERR_FAIL;
         }
     } else if (USB_RECIP_INTERFACE == recip) {
+        if (request->wIndex >= config->num_of_ifs) {
+            return VSF_ERR_FAIL;
+        }
         uint_fast8_t ifs_idx = request->wIndex;
         vk_usbd_ifs_t *ifs = &config->ifs[ifs_idx];
         const vk_usbd_class_op_t *class_op = ifs->class_op;
-
-        if (ifs_idx >= config->num_of_ifs) {
-            return VSF_ERR_FAIL;
-        }
 
         switch (request->bRequest) {
         case USB_REQ_GET_STATUS:
@@ -528,16 +572,36 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
             }
             break;
         case USB_REQ_GET_INTERFACE:
-            if (request->wValue != 0) {
+            if (    !dev->configured || (request->wValue != 0) || (request->wLength != 1)
+                ||  (request->bRequestType != (USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE))) {
                 return VSF_ERR_FAIL;
             }
             buffer[0] = ifs->alternate_setting;
             size = 1;
             break;
-        case USB_REQ_SET_INTERFACE:
-            ifs->alternate_setting = request->wValue;
-            if ((class_op != NULL) && (class_op->request_prepare != NULL)) {
-                class_op->request_prepare(dev, ifs);
+        case USB_REQ_SET_INTERFACE: {
+                if (    !dev->configured || (request->wValue > 255) || (request->wLength != 0)
+                    ||  (request->bRequestType != (USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_INTERFACE))) {
+                    return VSF_ERR_FAIL;
+                }
+#if VSF_USBD_CFG_AUTOSETUP == ENABLED
+                if (!__vk_usbd_has_alternate(dev, ifs_idx, request->wValue)) {
+                    return VSF_ERR_FAIL;
+                }
+#else
+                if ((request->wValue != 0) && ((class_op == NULL) || (class_op->request_prepare == NULL))) {
+                    return VSF_ERR_FAIL;
+                }
+#endif
+                uint8_t previous = ifs->alternate_setting;
+                ifs->alternate_setting = request->wValue;
+                if ((class_op != NULL) && (class_op->request_prepare != NULL)
+                &&  (class_op->request_prepare(dev, ifs) < 0)) {
+                    ifs->alternate_setting = previous;
+                    return VSF_ERR_FAIL;
+                }
+                dev->alt_ifs = ifs;
+                dev->alt_previous = previous;
             }
             break;
         default:
@@ -545,14 +609,14 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
         }
     } else if (USB_RECIP_ENDPOINT == recip) {
         uint_fast8_t ep = request->wIndex & 0xFF;
-
-        if ((request->bRequestType & USB_DIR_MASK) == USB_DIR_IN) {
-            return VSF_ERR_FAIL;
-        }
+        bool is_dir_in = (request->bRequestType & USB_DIR_MASK) == USB_DIR_IN;
 
         switch (request->bRequest) {
         case USB_REQ_GET_STATUS:
-            if (request->wValue != 0) {
+            /* 端点状态是 device->host 方向的必选标准请求(USB 2.0 9.4.5), 对等时端点同样
+             * 必须应答: 主机拿不到端点状态就转去走错误恢复(CLEAR_FEATURE(ENDPOINT_HALT)),
+             * 并放弃在该端点上开流。 */
+            if (!is_dir_in || (request->wValue != 0)) {
                 return VSF_ERR_FAIL;
             }
             if (vk_usbd_drv_ep_is_stalled(ep)) {
@@ -564,7 +628,7 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
             size = 2;
             break;
         case USB_REQ_CLEAR_FEATURE: {
-                if (request->wValue != USB_ENDPOINT_HALT) {
+                if (is_dir_in || (request->wValue != USB_ENDPOINT_HALT)) {
                     return VSF_ERR_FAIL;
                 }
 
@@ -572,7 +636,9 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
                     break;
                 } else {
                     vk_usbd_ifs_t *ifs = __vk_usbd_get_ifs_byep(config, ep);
-                    VSF_USB_ASSERT(ifs != NULL);
+                    if (NULL == ifs) {
+                        return VSF_ERR_FAIL;
+                    }
                     const vk_usbd_class_op_t *class_op = ifs->class_op;
 
                     vk_usbd_drv_ep_clear_stall(ep);
@@ -613,21 +679,23 @@ static vsf_err_t __vk_usbd_stdctrl_process(vk_usbd_dev_t *dev)
             vk_usbd_drv_set_address(dev->address);
             break;
         case USB_REQ_SET_CONFIGURATION:
-            dev->configured = true;
+            if (request->wValue != 0) {
+                dev->configured = true;
+            }
             break;
         }
     } else if (USB_RECIP_INTERFACE == recip) {
-        uint_fast8_t ifs_idx = request->wIndex;
         config = &dev->config[dev->configuration];
+        if (request->wIndex >= config->num_of_ifs) {
+            return VSF_ERR_FAIL;
+        }
+        uint_fast8_t ifs_idx = request->wIndex;
         ifs = &config->ifs[ifs_idx];
         const vk_usbd_class_op_t *class_op = ifs->class_op;
 
-        if (ifs_idx >= config->num_of_ifs) {
-            return VSF_ERR_FAIL;
-        }
-
         switch (request->bRequest) {
         case USB_REQ_SET_INTERFACE:
+            dev->alt_ifs = NULL;
             if ((class_op != NULL) && (class_op->request_process != NULL)) {
                 class_op->request_process(dev, ifs);
             }
@@ -644,78 +712,55 @@ static vsf_err_t __vk_usbd_stdctrl_process(vk_usbd_dev_t *dev)
 
 static vsf_err_t __vk_usbd_ctrl_prepare(vk_usbd_dev_t *dev)
 {
-    vk_usbd_cfg_t *config = &dev->config[dev->configuration];
-    vk_usbd_ctrl_handler_t *ctrl_handler = &dev->ctrl_handler;
-    struct usb_ctrlrequest_t *request = &ctrl_handler->request;
+    struct usb_ctrlrequest_t *request = &dev->ctrl_handler.request;
     uint_fast8_t type = request->bRequestType & USB_TYPE_MASK;
-    vsf_err_t err = VSF_ERR_FAIL;
-
     if (USB_TYPE_STANDARD == type) {
-        err = __vk_usbd_stdctrl_prepare(dev);
-    } else {
-        uint_fast8_t tmp = request->wIndex & 0xFF;
-        vk_usbd_ifs_t *ifs = NULL;
-
-        switch (request->bRequestType & USB_RECIP_MASK) {
-        case USB_RECIP_INTERFACE:
-            if (tmp < config->num_of_ifs) {
-                ifs = &config->ifs[tmp];
-            }
-            break;
-        case USB_RECIP_ENDPOINT:
-            ifs = __vk_usbd_get_ifs_byep(config, tmp);
-            break;
-        default:
-            if ((USB_TYPE_VENDOR == type) && (dev->vendor.prepare != NULL)) {
-                err = dev->vendor.prepare(dev);
-            } else {
-                VSF_USB_ASSERT(false);
-                return VSF_ERR_FAIL;
-            }
-        }
-        if (ifs && (ifs->class_op != NULL) && (ifs->class_op->request_prepare != NULL)) {
-            err = ifs->class_op->request_prepare(dev, ifs);
-        }
+        return __vk_usbd_stdctrl_prepare(dev);
     }
 
+    vk_usbd_cfg_t *config = &dev->config[dev->configuration];
+    uint_fast8_t recip = request->bRequestType & USB_RECIP_MASK;
+    uint_fast8_t index = request->wIndex & 0xFF;
+    vk_usbd_ifs_t *ifs = NULL;
+
+    if (USB_RECIP_INTERFACE == recip) {
+        if (index < config->num_of_ifs) {
+            ifs = &config->ifs[index];
+        }
+    } else if (USB_RECIP_ENDPOINT == recip) {
+        ifs = __vk_usbd_get_ifs_byep(config, index);
+    } else if (USB_TYPE_VENDOR != type) {
+        VSF_USB_ASSERT(false);
+        return VSF_ERR_FAIL;
+    }
+
+    vsf_err_t err = VSF_ERR_FAIL;
+    if (ifs != NULL && ifs->class_op != NULL && ifs->class_op->request_prepare != NULL) {
+        err = ifs->class_op->request_prepare(dev, ifs);
+        if (err >= 0) {
+            dev->ctrl_ifs = ifs;
+            return err;
+        }
+    }
+    if ((USB_TYPE_VENDOR == type) && ((USB_RECIP_DEVICE == recip) || (USB_RECIP_INTERFACE == recip))
+    &&  (dev->vendor.prepare != NULL)) {
+        err = dev->vendor.prepare(dev);
+        dev->ctrl_vendor = err >= 0;
+    }
     return err;
 }
 
 static void __vk_usbd_ctrl_process(vk_usbd_dev_t *dev)
 {
-    vk_usbd_cfg_t *config = &dev->config[dev->configuration];
-    vk_usbd_ctrl_handler_t *ctrl_handler = &dev->ctrl_handler;
-    struct usb_ctrlrequest_t *request = &ctrl_handler->request;
-    uint_fast8_t type = request->bRequestType & USB_TYPE_MASK;
-
-    if (USB_TYPE_STANDARD == type) {
+    if ((dev->ctrl_handler.request.bRequestType & USB_TYPE_MASK) == USB_TYPE_STANDARD) {
         __vk_usbd_stdctrl_process(dev);
-    } else {
-        uint_fast8_t tmp = request->wIndex & 0xFF;
-        vk_usbd_ifs_t *ifs = NULL;
-
-        switch (request->bRequestType & USB_RECIP_MASK) {
-        case USB_RECIP_INTERFACE:
-            if (tmp < config->num_of_ifs) {
-                ifs = &config->ifs[tmp];
-            }
-            break;
-        case USB_RECIP_ENDPOINT:
-            ifs = __vk_usbd_get_ifs_byep(config, tmp);
-            break;
-        default:
-            if (USB_TYPE_VENDOR == type) {
-                if (dev->vendor.process != NULL) {
-                    dev->vendor.process(dev);
-                }
-            } else {
-                VSF_USB_ASSERT(false);
-                return;
-            }
-        }
-        if (ifs && (ifs->class_op != NULL) && (ifs->class_op->request_process != NULL)) {
+    } else if (dev->ctrl_ifs != NULL) {
+        vk_usbd_ifs_t *ifs = dev->ctrl_ifs;
+        if (ifs->class_op != NULL && ifs->class_op->request_process != NULL) {
             ifs->class_op->request_process(dev, ifs);
         }
+    } else if (dev->ctrl_vendor && dev->vendor.process != NULL) {
+        dev->vendor.process(dev);
     }
 }
 
@@ -741,6 +786,13 @@ static void __vk_usbd_setup_status_callback(void *param)
     VSF_USBD_DRV_PREPARE(dev);
     vsf_err_t err = vsf_usbd_notify_user(dev, (usb_evt_t)USB_ON_STATUS_QUERY, NULL);
     if (err > 0) { return; } else if (err < 0) {
+#if VSF_USBD_CFG_RAW_MODE != ENABLED
+        dev->ctrl_pending = false;
+        if (dev->alt_ifs != NULL) {
+            dev->alt_ifs->alternate_setting = dev->alt_previous;
+            dev->alt_ifs = NULL;
+        }
+#endif
         vk_usbd_drv_ep_set_stall(0 | USB_DIR_OUT);
         vk_usbd_drv_ep_set_stall(0 | USB_DIR_IN);
         return;
@@ -837,14 +889,19 @@ static void __vk_usbd_evthandler(vsf_eda_t *eda, vsf_evt_t evt_eda)
 #endif
 
     switch (evt) {
+    case USB_ON_SOF:
     case USB_ON_ATTACH:
-    case USB_ON_SUSPEND:
-    case USB_ON_RESUME:
     case USB_ON_UNDERFLOW:
     case USB_ON_OVERFLOW:
     case USB_ON_ERROR:
-    case USB_ON_SOF:
     case USB_ON_NAK:
+        vsf_usbd_notify_user(dev, evt, (void *)(uintptr_t)value);
+        break;
+    case USB_ON_SUSPEND:
+    case USB_ON_RESUME:
+#if VSF_USBD_CFG_RAW_MODE != ENABLED
+        dev->suspended = evt == USB_ON_SUSPEND;
+#endif
         vsf_usbd_notify_user(dev, evt, (void *)(uintptr_t)value);
         break;
     case USB_ON_DETACH:
@@ -852,15 +909,25 @@ static void __vk_usbd_evthandler(vsf_eda_t *eda, vsf_evt_t evt_eda)
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
             vk_usbd_cfg_t *config;
 
+            dev->ctrl_pending = false;
+            dev->suspended = false;
+            dev->configured = false;
             __vk_usbd_cfg_fini(dev);
+            while (dev->trans_list.head != NULL) {
+                vk_usbd_trans_t *trans;
+                vsf_slist_remove_from_head(vk_usbd_trans_t, node, &dev->trans_list, trans);
+            }
             config = dev->config;
             for (uint_fast8_t i = 0; i < dev->num_of_config; i++, config++) {
                 memset(config->ep_ifs_map, -1, sizeof(config->ep_ifs_map));
             }
 
-            dev->configured = false;
+            dev->address = 0;
             dev->configuration = 0;
             dev->feature = 0;
+            dev->ctrl_ifs = NULL;
+            dev->alt_ifs = NULL;
+            dev->ctrl_vendor = false;
 #endif
 
             if (USB_ON_RESET == evt) {
@@ -894,41 +961,53 @@ static void __vk_usbd_evthandler(vsf_eda_t *eda, vsf_evt_t evt_eda)
         }
     case USB_ON_SETUP: {
             struct usb_ctrlrequest_t *request = &dev->ctrl_handler.request;
-            vsf_err_t err;
-
+            vsf_protect_t orig = __vsf_usbd_protect();
+            vsf_slist_remove(vk_usbd_trans_t, node, &dev->trans_list, &dev->ctrl_handler.trans);
+            __vsf_usbd_unprotect(orig);
             vk_usbd_drv_get_setup(request);
             __vsf_usbd_trace_setup(request);
 
-            err = vsf_usbd_notify_user(dev, evt, request);
-            if (err > 0) { break; } else if (err < 0) {
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
-            stall_ep0:
+            dev->ctrl_ifs = NULL;
+            dev->ctrl_vendor = false;
+            dev->ctrl_pending = false;
+            if (dev->alt_ifs != NULL) {
+                dev->alt_ifs->alternate_setting = dev->alt_previous;
+                dev->alt_ifs = NULL;
+            }
 #endif
+            vsf_err_t err = vsf_usbd_notify_user(dev, evt, request);
+#if VSF_USBD_CFG_RAW_MODE != ENABLED
+            if (err == VSF_ERR_NONE) {
+                err = __vk_usbd_ctrl_prepare(dev);
+                dev->ctrl_pending = err >= 0;
+            }
+#endif
+            if (err < 0) {
                 vk_usbd_drv_ep_set_stall(0 | USB_DIR_OUT);
                 vk_usbd_drv_ep_set_stall(0 | USB_DIR_IN);
-                break;
+            } else if (err == VSF_ERR_NONE) {
+                vk_usbd_stdreq_data_stage(dev);
             }
-
-#if VSF_USBD_CFG_RAW_MODE != ENABLED
-            err = __vk_usbd_ctrl_prepare(dev);
-            if (err > 0) { break; } else if (err < 0) {
-                goto stall_ep0;
-            }
-#endif
-
-            vk_usbd_stdreq_data_stage(dev);
             break;
         }
     case USB_ON_STATUS:
         vsf_usbd_notify_user(dev, evt, &dev->ctrl_handler.request);
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
-        __vk_usbd_ctrl_process(dev);
+        if (dev->ctrl_pending) {
+            dev->ctrl_pending = false;
+            __vk_usbd_ctrl_process(dev);
+        }
 #endif
         break;
     case USB_ON_IN: {
             uint_fast8_t ep = value | USB_DIR_IN;
             vk_usbd_trans_t *trans = __vk_usbd_get_trans(dev, ep);
-            VSF_USB_ASSERT(trans != NULL);
+            if (NULL == trans) {
+                vsf_trace_warning("usbd: completion for unarmed ep%u after reset" VSF_TRACE_CFG_LINEEND, ep);
+                vk_usbd_ep_stall(dev, ep);
+                break;
+            }
 
             if (trans->use_as__vsf_mem_t.size) {
                 __vk_usbd_ep_send_imp(dev, trans);
@@ -943,7 +1022,11 @@ static void __vk_usbd_evthandler(vsf_eda_t *eda, vsf_evt_t evt_eda)
     case USB_ON_OUT: {
             uint_fast8_t ep = value | USB_DIR_OUT;
             vk_usbd_trans_t *trans = __vk_usbd_get_trans(dev, ep);
-            VSF_USB_ASSERT(trans != NULL);
+            if (NULL == trans) {
+                vsf_trace_warning("usbd: completion for unarmed ep%u after reset" VSF_TRACE_CFG_LINEEND, ep);
+                vk_usbd_ep_stall(dev, ep);
+                break;
+            }
 
             if (!trans->use_as__vsf_mem_t.buffer) {
                 __vk_usbd_trans_finish(dev, trans);
@@ -990,7 +1073,16 @@ void vk_usbd_disconnect(vk_usbd_dev_t *dev)
     VSF_USBD_DRV_PREPARE(dev);
 
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
+    dev->suspended = false;
+    dev->ctrl_pending = false;
+    dev->configured = false;
     __vk_usbd_cfg_fini(dev);
+    dev->address = 0;
+    dev->configuration = 0;
+    dev->feature = 0;
+    dev->ctrl_ifs = NULL;
+    dev->alt_ifs = NULL;
+    dev->ctrl_vendor = false;
 #endif
     vk_usbd_drv_disconnect();
 }
@@ -1016,6 +1108,26 @@ void vk_usbd_wakeup(vk_usbd_dev_t *dev)
 }
 
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
+bool vk_usbd_is_configured(const vk_usbd_dev_t *dev)
+{
+    return dev->configured;
+}
+
+bool vk_usbd_is_suspended(const vk_usbd_dev_t *dev)
+{
+    return dev->suspended;
+}
+
+uint8_t vk_usbd_get_alternate_setting(const vk_usbd_ifs_t *ifs)
+{
+    return ifs->alternate_setting;
+}
+
+uint8_t vk_usbd_get_configuration(const vk_usbd_dev_t *dev)
+{
+    return dev->configured ? dev->config[dev->configuration].configuration_value : 0;
+}
+
 vk_usbd_cfg_t * vk_usbd_get_cur_cfg(vk_usbd_dev_t *dev)
 {
     return &dev->config[dev->configuration];
@@ -1046,6 +1158,12 @@ void vk_usbd_init(vk_usbd_dev_t *dev)
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
     VSF_USB_ASSERT(dev->config != NULL);
 
+    dev->address = 0;
+    dev->suspended = false;
+    dev->ctrl_pending = false;
+    dev->ctrl_ifs = NULL;
+    dev->alt_ifs = NULL;
+    dev->ctrl_vendor = false;
     dev->configured = false;
     dev->configuration = 0;
     dev->feature = 0;
@@ -1053,6 +1171,10 @@ void vk_usbd_init(vk_usbd_dev_t *dev)
 
     dev->ctrl_handler.trans.ep = 0;
     dev->ctrl_handler.trans.param = dev;
+    vsf_protect_t orig = __vsf_usbd_protect();
+    vsf_slist_init_node(vk_usbd_trans_t, node, &dev->ctrl_handler.trans);
+    dev->trans_list.head = NULL;
+    __vsf_usbd_unprotect(orig);
 
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
     vk_usbd_cfg_t *config = dev->config;
@@ -1110,10 +1232,21 @@ void vk_usbd_init(vk_usbd_dev_t *dev)
 void vk_usbd_fini(vk_usbd_dev_t *dev)
 {
     VSF_USB_ASSERT(dev != NULL);
+#if VSF_USBD_CFG_USE_EDA == ENABLED
+    VSF_USB_ASSERT(vsf_eda_get_cur() != (vsf_eda_t *)&dev->eda);
+#endif
     VSF_USBD_DRV_PREPARE(dev);
 
     vk_usbd_disconnect(dev);
     vk_usbd_drv_fini();
+#if VSF_USBD_CFG_USE_EDA == ENABLED
+    // the usbd task owns its event queue: events queued for the controller just shut down die with it
+    vsf_eda_fini((vsf_eda_t *)&dev->eda);
+#endif
+    vsf_protect_t orig = __vsf_usbd_protect();
+    vsf_slist_init_node(vk_usbd_trans_t, node, &dev->ctrl_handler.trans);
+    dev->trans_list.head = NULL;
+    __vsf_usbd_unprotect(orig);
     vsf_usbd_notify_user(dev, (usb_evt_t)USB_ON_FINI, NULL);
 }
 
