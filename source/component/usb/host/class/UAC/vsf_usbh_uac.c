@@ -177,9 +177,17 @@ vsf_err_t vsf_usbh_uac_connect_stream(void *param, uint_fast8_t stream_idx, vsf_
         vsf_unprotect_sched(orig);
         return vsf_eda_post_evt((vsf_eda_t *)&uac->task, VSF_USBH_UAC_EVT_CONNECT + stream_idx);
     } else if (uac_stream->is_to_disconnect) {
+        vsf_stream_t *old_stream = uac_stream->stream;
         uac_stream->stream = stream;
         uac_stream->is_to_reconnect = true;
         vsf_unprotect_sched(orig);
+        if ((old_stream != NULL) && (old_stream != stream)) {
+            if (uac_stream->is_in) {
+                vsf_stream_disconnect_tx(old_stream);
+            } else {
+                vsf_stream_disconnect_rx(old_stream);
+            }
+        }
         return VSF_ERR_NONE;
     }
     vsf_unprotect_sched(orig);
