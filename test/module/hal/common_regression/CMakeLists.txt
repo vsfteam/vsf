@@ -54,6 +54,8 @@ add_test(NAME fifo2req_spi_err_irq_passthrough COMMAND test_fifo2req_spi err_irq
 add_test(NAME fifo2req_spi_irq_mutual_excl COMMAND test_fifo2req_spi irq_mutual_excl)
 add_test(NAME fifo2req_spi_init_rollback COMMAND test_fifo2req_spi init_rollback)
 add_test(NAME fifo2req_spi_cancel_idle_idempotent COMMAND test_fifo2req_spi cancel_idle_idempotent)
+add_test(NAME fifo2req_spi_cancel_isolate_tx COMMAND test_fifo2req_spi cancel_isolate_tx)
+add_test(NAME fifo2req_spi_cancel_isolate_rx COMMAND test_fifo2req_spi cancel_isolate_rx)
 
 add_hal_reg_target(test_multiplex_spi test_multiplex_spi.c ${COMMON_SOURCES})
 add_test(NAME mspi_irq_disable_shared COMMAND test_multiplex_spi irq_disable_shared)
