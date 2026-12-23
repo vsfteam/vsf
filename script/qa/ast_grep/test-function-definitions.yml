@@ -1,3 +1,11 @@
+# ==============================================================================
+# 规则用途: 提取 test/ 下所有 C 测试函数的函数名（$FN）及起止行号元数据，
+#           供测试质量门禁脚本计算每个函数的总行数并执行 <= 120 行的棘轮检查。
+#           （本规则本身只负责“收集函数位置”，因此 severity 为 info）
+# 服务门禁: test/qa/test_test_quality_gate.py（配合 test/qa/test_quality_baseline.json）
+# 作用范围: test/**/*.c（排除 .git、.scratch、build、cmake-build、.cmake_build* 等目录）
+# 严重级别: info（信息采集规则；实际超行阻断由 Python 门禁脚本判定）
+# ==============================================================================
 id: test-function-definitions
 language: C
 severity: info
@@ -12,16 +20,23 @@ ignores:
   - "**/.cmake_build*/**"
   - "**/__pycache__/**"
 rule:
+  # 匹配每一个完整的 C 函数定义（包含返回类型、声明器与函数体）
   kind: function_definition
   has:
     field: declarator
     any:
+      # 分支 1：普通函数定义（如 void test_foo(void)），declarator 直接是 function_declarator
       - kind: function_declarator
         has:
           field: declarator
           kind: identifier
+          # 将函数名捕获到元变量 $FN，供门禁脚本拼接 `文件::函数名` 键名
           pattern: $FN
+      # 分支 2：返回指针的函数定义（如 static void *test_bar(void)），
+      # 在 C AST 中 function_declarator 外面会包裹一层或多层 pointer_declarator，需要往内层穿透查找
       - has:
+          # stopBy 限制只允许沿着 pointer_declarator / function_declarator 链往下找，
+          # 一旦遇到参数列表、函数体等其他节点就立即停步，避免误抓参数里的标识符
           stopBy:
             not:
               any:
