@@ -140,7 +140,7 @@ long int random(void)
     return rand();
 }
 
-#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_TIME == ENABLED)
+#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_TIME == ENABLED) && !defined(__MINGW32__) && !defined(__MINGW64__)
 #       if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
 #           if VSF_KERNEL_CFG_SUPPORT_THREAD == ENABLED
 int nanosleep(const struct timespec *requested_time, struct timespec *remaining)
