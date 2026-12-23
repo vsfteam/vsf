@@ -104,6 +104,54 @@ def main() -> int:
                         if got_n < min_n:
                             sys.exit(f"FAIL: eda rule [{rid}] expected >={min_n}, got {got_n}\n{joined}")
                 print(f"[PASS] {dname}/{bf.name}: caught {len(findings)} findings")
+
+    # 3. --git-diff hunk parser & changed-line filtering
+    sample_diff = (
+        "diff --git a/source/kernel/vsf_evtq_list.c b/source/kernel/vsf_evtq_list.c\n"
+        "--- a/source/kernel/vsf_evtq_list.c\n"
+        "+++ b/source/kernel/vsf_evtq_list.c\n"
+        "@@ -410 +410,0 @@\n"
+        "@@ -415,0 +415,2 @@\n"
+        "+            }\n"
+        "+#endif\n"
+    )
+    parsed = run_qa.parse_diff_lines(sample_diff, REPO_ROOT)
+    evtq_path = (REPO_ROOT / "source/kernel/vsf_evtq_list.c").resolve()
+    if parsed.get(evtq_path) != {415, 416}:
+        sys.exit(f"FAIL: parse_diff_lines expected {{415, 416}}, got {parsed.get(evtq_path)}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        sample_c = tmp_dir / "macro_if.c"
+        sample_c.write_text(
+            "#define CUSTOM_ASSERT_IF(c) if (c) ; else (void)0\n"
+            "extern void untouched_proto(int x);\n"
+            "void f(int x) {\n"
+            "    CUSTOM_ASSERT_IF(x > 0);\n"
+            "    if (x > 0);\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        cc = [{"directory": str(tmp_dir), "command": f'"{clang_bin}" -std=c11 -c "{sample_c}"', "file": str(sample_c)}]
+        (tmp_dir / "compile_commands.json").write_text(json.dumps(cc), encoding="utf-8")
+        # Full-file check catches line 2 extern & line 5 if(x>0);, ignores line 4 macro expansion
+        ok_full, f_full = run_qa.check_file(sample_c, ["__baseline__"], domains, tmp_dir, tidy_bin, query_bin, [])
+        if (
+            ok_full
+            or any(":4:" in x for x in f_full)
+            or not any(":2:" in x and "[extern-prototype-in-c]" in x for x in f_full)
+            or not any(":5:" in x and "[empty-conditional]" in x for x in f_full)
+        ):
+            sys.exit(f"FAIL: macro_if full-file check unexpected findings:\n" + "\n".join(f_full))
+        # Changed-line check restricted to line 4 passes (untouched line 2 & line 5 ignored)
+        ok_diff, f_diff = run_qa.check_file(sample_c, ["__baseline__"], domains, tmp_dir, tidy_bin, query_bin, [], changed_lines={4})
+        if not ok_diff or f_diff:
+            sys.exit(f"FAIL: macro_if changed_lines={{4}} had unexpected findings:\n" + "\n".join(f_diff))
+        # Changed-line check restricted to line 2 catches only line 2
+        ok_l2, f_l2 = run_qa.check_file(sample_c, ["__baseline__"], domains, tmp_dir, tidy_bin, query_bin, [], changed_lines={2})
+        if ok_l2 or len(f_l2) != 1 or "[extern-prototype-in-c]" not in f_l2[0]:
+            sys.exit(f"FAIL: macro_if changed_lines={{2}} unexpected findings:\n" + "\n".join(f_l2))
+    print("[PASS] git-diff hunk parsing and macro-expanded empty-conditional filtering")
     return 0
 
 
