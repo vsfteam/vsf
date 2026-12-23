@@ -22,3 +22,23 @@ vsf_configure_host_test(test_evtq_list_no_timer
 )
 add_test(NAME kernel_evtq_list_no_timer COMMAND test_evtq_list_no_timer)
 set_tests_properties(kernel_evtq_list_no_timer PROPERTIES TIMEOUT 30 LABELS "unit;kernel")
+
+vsf_add_host_suite_exe(test_kernel_evtq_array
+    TEST_NAME vsf_kernel_evtq_array_unit
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/evtq_array/test_evtq_array.c"
+        "${CMAKE_CURRENT_LIST_DIR}/common/kernel_unit_stub.c"
+        "${VSF_ROOT}/source/kernel/vsf_eda.c"
+        "${VSF_ROOT}/source/kernel/__eda/vsf_eda_sync.c"
+        "${VSF_ROOT}/source/kernel/__eda/vsf_eda_timer.c"
+        "${VSF_ROOT}/source/kernel/vsf_evtq_array.c"
+        "${VSF_ROOT}/source/utilities/template/vsf_list.c"
+    INCLUDE_DIRS
+        "${CMAKE_CURRENT_LIST_DIR}/evtq_array"
+        "${CMAKE_CURRENT_LIST_DIR}/common"
+        "${VSF_ROOT}/source/kernel"
+    DRIVER_HEADER "kernel_unit_driver.h"
+    DEFINITIONS VSF_TEST_CFG_STANDALONE=1
+    TIMEOUT 30
+    LABELS unit kernel
+)
