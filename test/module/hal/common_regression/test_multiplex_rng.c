@@ -1,6 +1,7 @@
 #define __VSF_RNG_MULTIPLEX_CLASS_IMPLEMENT
 #include "hal/driver/driver.h"
 #include "hal/driver/common/rng/multiplex_rng.h"
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -131,6 +132,7 @@ static int test_init_fail_rollback(void)
     }
 
     vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    assert(hw.fini_cnt == 1 && mux.init_mask == 0);
     if (hw.fini_cnt != 1 || mux.init_mask != 0) {
         fprintf(stderr, "FAIL mrng_init_fail_rollback[fini]: fini_cnt=%d init_mask=0x%x\n",
                 hw.fini_cnt, (unsigned)mux.init_mask);
@@ -196,6 +198,7 @@ static int test_multi_client_queue(void)
         return 1;
     }
     vsf_rng_fini(&c1.use_as__vsf_rng_t);
+    assert(hw.fini_cnt == 1 && mux.init_mask == 0);
     if (hw.fini_cnt != 1 || mux.init_mask != 0) {
         fprintf(stderr, "FAIL mrng_multi_client_queue[fini1]: fini_cnt=%d mask=0x%x\n",
                 hw.fini_cnt, (unsigned)mux.init_mask);
@@ -248,6 +251,7 @@ static int test_start_fail_release(void)
     }
 
     vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    assert(ctx.count == 1 && !mux.is_busy && mux.req_m_rng == NULL);
     printf("PASS mrng_start_fail_release\n");
     return 0;
 }
@@ -313,6 +317,7 @@ static int test_fini_detach(void)
     }
 
     vsf_rng_fini(&c2.use_as__vsf_rng_t);
+    assert(hw.fini_cnt == 1 && mux.init_mask == 0);
     if (hw.fini_cnt != 1 || mux.init_mask != 0) {
         return 1;
     }
@@ -382,6 +387,7 @@ static int test_cb_resubmit(void)
     }
 
     vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    assert(ctx.count == 2 && ctx.resubmit_err == VSF_ERR_NONE && !mux.is_busy);
     printf("PASS mrng_cb_resubmit\n");
     return 0;
 }
