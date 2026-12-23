@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_base", "main": "vsf_usbd", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_ind_closure", "main": "vsf_usbd", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_live_ctrl", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propCtrlTerminates", "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_live_ep", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propEpTransTerminates", "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_live_wakeup", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propWakeupCompletes", "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_reset_keeps_trans", "main": "vsf_usbd_m_reset_keeps_trans", "expect": "violation", "invariants": ["invResetClearsTrans"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_set_addr_when_configured", "main": "vsf_usbd_m_set_addr_when_configured", "expect": "violation", "invariants": ["invSetAddrGuard"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_setup_no_abort_ep0", "main": "vsf_usbd_m_setup_no_abort_ep0", "expect": "violation", "invariants": ["invNoTransCycle"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_ep_get_status_rejects_in", "main": "vsf_usbd_m_ep_get_status_rejects_in", "expect": "violation", "invariants": ["invEpGetStatusIn"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_missing_zlp", "main": "vsf_usbd_m_missing_zlp", "expect": "violation", "invariants": ["invZlpExact"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_clear_halt_unmapped", "main": "vsf_usbd_m_clear_halt_unmapped", "expect": "violation", "invariants": ["invClearHaltMapped"], "source": "test/spec/quint/README.md §vsf_usbd"}, {"id": "vsf_usbd_m_ignore_ep0_in_reject", "main": "vsf_usbd_m_ignore_ep0_in_reject", "expect": "violation", "invariants": ["invEp0StartFailTerminates"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_ignore_ep0_out_reject", "main": "vsf_usbd_m_ignore_ep0_out_reject", "expect": "violation", "invariants": ["invEp0StartFailTerminates"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_set_cfg_no_rollback", "main": "vsf_usbd_m_set_cfg_no_rollback", "expect": "violation", "invariants": ["invCfgFailRollback"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_defer_ep_init_to_status", "main": "vsf_usbd_m_defer_ep_init_to_status", "expect": "violation", "invariants": ["invSetCfgStagedWindow"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_early_publish_configured", "main": "vsf_usbd_m_early_publish_configured", "expect": "violation", "invariants": ["invSetCfgStagedWindow"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_swap_in_packets", "main": "vsf_usbd_m_swap_in_packets", "expect": "violation", "invariants": ["invPacketBytes"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_wrong_offset_pkt", "main": "vsf_usbd_m_wrong_offset_pkt", "expect": "violation", "invariants": ["invPacketBytes"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_set_cfg_pre_status", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessSetCfgPreStatus)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_set_cfg_rollback", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessSetCfgRollback)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_ctrl_zlp", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessCtrlZlp)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_ep_in_zlp", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessEpInZlp)"], "source": "VSF spec vsf_usbd"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_base", "main": "vsf_usbd", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_ind_closure", "main": "vsf_usbd", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_live_ctrl", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propCtrlTerminates", "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_live_ep", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propEpTransTerminates", "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_live_wakeup", "main": "vsf_usbd_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propWakeupCompletes", "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_reset_keeps_trans", "main": "vsf_usbd_m_reset_keeps_trans", "expect": "violation", "invariants": ["invResetClearsTrans"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_set_addr_when_configured", "main": "vsf_usbd_m_set_addr_when_configured", "expect": "violation", "invariants": ["invSetAddrGuard"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_setup_no_abort_ep0", "main": "vsf_usbd_m_setup_no_abort_ep0", "expect": "violation", "invariants": ["invNoTransCycle"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_ep_get_status_rejects_in", "main": "vsf_usbd_m_ep_get_status_rejects_in", "expect": "violation", "invariants": ["invEpGetStatusIn"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_missing_zlp", "main": "vsf_usbd_m_missing_zlp", "expect": "violation", "invariants": ["invZlpExact"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_clear_halt_unmapped", "main": "vsf_usbd_m_clear_halt_unmapped", "expect": "violation", "invariants": ["invClearHaltMapped"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}, {"id": "vsf_usbd_m_ignore_ep0_in_reject", "main": "vsf_usbd_m_ignore_ep0_in_reject", "expect": "violation", "invariants": ["invEp0StartFailTerminates"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_ignore_ep0_out_reject", "main": "vsf_usbd_m_ignore_ep0_out_reject", "expect": "violation", "invariants": ["invEp0StartFailTerminates"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_set_cfg_no_rollback", "main": "vsf_usbd_m_set_cfg_no_rollback", "expect": "violation", "invariants": ["invCfgFailRollback"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_defer_ep_init_to_status", "main": "vsf_usbd_m_defer_ep_init_to_status", "expect": "violation", "invariants": ["invSetCfgStagedWindow"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_early_publish_configured", "main": "vsf_usbd_m_early_publish_configured", "expect": "violation", "invariants": ["invSetCfgStagedWindow"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_swap_in_packets", "main": "vsf_usbd_m_swap_in_packets", "expect": "violation", "invariants": ["invPacketBytes"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_wrong_offset_pkt", "main": "vsf_usbd_m_wrong_offset_pkt", "expect": "violation", "invariants": ["invPacketBytes"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_set_cfg_pre_status", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessSetCfgPreStatus)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_set_cfg_rollback", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessSetCfgRollback)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_ctrl_zlp", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessCtrlZlp)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_w_ep_in_zlp", "main": "vsf_usbd", "expect": "violation", "invariants": ["not(witnessEpInZlp)"], "source": "VSF spec vsf_usbd"}, {"id": "vsf_usbd_m_ifs_oob_read", "main": "vsf_usbd_m_ifs_oob_read", "expect": "violation", "invariants": ["invIfsBounds"], "source": "test/spec/quint/README.md \u00a7vsf_usbd"}]}
 module vsf_usbd_core {
   const MODE: str
   const PREEMPT_SETUP: bool
@@ -59,6 +59,7 @@ module vsf_usbd_core {
     faultDeferEpInit: bool,
     faultEarlyConfigured: bool,
     faultPacketBytes: bool,
+    faultIfsOobRead: bool,
     negRejectSeen: bool,
     negDomainOk: bool,
   }
@@ -112,6 +113,7 @@ module vsf_usbd_core {
     faultDeferEpInit: false,
     faultEarlyConfigured: false,
     faultPacketBytes: false,
+    faultIfsOobRead: false,
     negRejectSeen: false,
     negDomainOk: true,
   }
@@ -318,6 +320,47 @@ module vsf_usbd_core {
         ctrlOp: "set_ifs",
         ctrlArg: newAlt,
         alt: newAlt,
+        faultTransCycle: s.faultTransCycle or abortedCycle,
+      }
+    },
+  }
+
+  action setupIfsBoundsCheck(ifs: int, isGet: bool): bool = all {
+    setupAllowed(s),
+    Set(0, 1, 2, 256).contains(ifs),
+    val abortedCycle = (MODE == "setup_no_abort_ep0") and s.ep0InList
+    val numIfs = if (s.cfg == 2) 2 else 1
+    val oob = ifs >= numIfs
+    val derefBeforeCheck = (MODE == "ifs_oob_read") and oob
+    if (oob) {
+      s' = {
+        ...clearCtrl(s, "stalled"),
+        faultTransCycle: s.faultTransCycle or abortedCycle,
+        faultIfsOobRead: s.faultIfsOobRead or derefBeforeCheck,
+      }
+    } else if (isGet) {
+      s' = {
+        ...clearCtrl(s, "data_in"),
+        ctrlOp: "get_status_ep",
+        ctrlTotal: 2,
+        ctrlRem: 2,
+        ctrlZlp: false,
+        ctrlNeedZlp: false,
+        ctrlArg: 0,
+        ep0InList: true,
+        faultTransCycle: s.faultTransCycle or abortedCycle,
+      }
+    } else if (s.bus == "configured") {
+      s' = {
+        ...clearCtrl(s, "status_in"),
+        ctrlOp: "set_ifs",
+        ctrlArg: 0,
+        alt: 0,
+        faultTransCycle: s.faultTransCycle or abortedCycle,
+      }
+    } else {
+      s' = {
+        ...clearCtrl(s, "stalled"),
         faultTransCycle: s.faultTransCycle or abortedCycle,
       }
     },
@@ -709,6 +752,9 @@ module vsf_usbd_core {
     nondet i = oneOf(Set(0, 1))
     nondet alt = oneOf(Set(0, 1))
     setupSetInterface(i, alt),
+    nondet oobIfs = oneOf(Set(0, 1, 2, 256))
+    nondet isGet = oneOf(Bool)
+    setupIfsBoundsCheck(oobIfs, isGet),
     nondet ep = oneOf(Set(0, EP_IN, EP_OUT, EP_UNMAPPED))
     setupClearFeatureHalt(ep),
     nondet en = oneOf(Bool)
@@ -871,6 +917,7 @@ module vsf_usbd_core {
   val invSetAddrGuard = not(s.faultBadSetAddr)
   val invEpGetStatusIn = not(s.faultEpGetStatusIn)
   val invClearHaltMapped = not(s.faultClearHaltUnmapped)
+  val invIfsBounds = not(s.faultIfsOobRead)
   val invZlpExact = not(s.faultMissingZlp)
 
   val invPacketBytes = and {
@@ -909,6 +956,7 @@ module vsf_usbd_core {
     invSetAddrGuard,
     invEpGetStatusIn,
     invClearHaltMapped,
+    invIfsBounds,
     invZlpExact,
     invPacketBytes,
     s.negDomainOk,
@@ -1094,6 +1142,7 @@ module vsf_usbd_core {
       faultDeferEpInit: false,
       faultEarlyConfigured: false,
       faultPacketBytes: false,
+      faultIfsOobRead: false,
       negRejectSeen: false,
       negDomainOk: true,
     }
@@ -1207,4 +1256,8 @@ module vsf_usbd_m_swap_in_packets {
 
 module vsf_usbd_m_wrong_offset_pkt {
   import vsf_usbd_core(MODE = "wrong_offset_pkt", PREEMPT_SETUP = true).*
+}
+
+module vsf_usbd_m_ifs_oob_read {
+  import vsf_usbd_core(MODE = "ifs_oob_read", PREEMPT_SETUP = true).*
 }

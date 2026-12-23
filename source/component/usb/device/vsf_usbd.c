@@ -389,6 +389,7 @@ static vsf_err_t __vk_usbd_auto_init(vk_usbd_dev_t *dev)
 static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
 {
     VSF_USBD_DRV_PREPARE(dev);
+    VSF_USB_ASSERT(dev->config != NULL);
     vk_usbd_cfg_t *config = &dev->config[dev->configuration];
     vk_usbd_ctrl_handler_t *ctrl_handler = &dev->ctrl_handler;
     struct usb_ctrlrequest_t *request = &ctrl_handler->request;
@@ -491,13 +492,13 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
             return VSF_ERR_FAIL;
         }
     } else if (USB_RECIP_INTERFACE == recip) {
+        if (request->wIndex >= config->num_of_ifs) {
+            return VSF_ERR_FAIL;
+        }
+        VSF_USB_ASSERT(config->ifs != NULL);
         uint_fast8_t ifs_idx = request->wIndex;
         vk_usbd_ifs_t *ifs = &config->ifs[ifs_idx];
         const vk_usbd_class_op_t *class_op = ifs->class_op;
-
-        if (ifs_idx >= config->num_of_ifs) {
-            return VSF_ERR_FAIL;
-        }
 
         switch (request->bRequest) {
         case USB_REQ_GET_STATUS:
@@ -617,14 +618,15 @@ static vsf_err_t __vk_usbd_stdctrl_process(vk_usbd_dev_t *dev)
             break;
         }
     } else if (USB_RECIP_INTERFACE == recip) {
-        uint_fast8_t ifs_idx = request->wIndex;
+        VSF_USB_ASSERT(dev->config != NULL);
         config = &dev->config[dev->configuration];
-        ifs = &config->ifs[ifs_idx];
-        const vk_usbd_class_op_t *class_op = ifs->class_op;
-
-        if (ifs_idx >= config->num_of_ifs) {
+        if (request->wIndex >= config->num_of_ifs) {
             return VSF_ERR_FAIL;
         }
+        VSF_USB_ASSERT(config->ifs != NULL);
+        uint_fast8_t ifs_idx = request->wIndex;
+        ifs = &config->ifs[ifs_idx];
+        const vk_usbd_class_op_t *class_op = ifs->class_op;
 
         switch (request->bRequest) {
         case USB_REQ_SET_INTERFACE:
