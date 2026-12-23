@@ -1,0 +1,116 @@
+function vsf_usbd_dfu_download:
+  contract:
+    requires \valid(dfu);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_usbd_dfu_downloaded:
+  contract:
+    requires \valid(dfu);
+    requires dfu->addr <= 0xFFFFFFFF - dfu->cur_size;
+    requires dfu->block_idx < 0xFFFF;
+    assigns dfu->addr, dfu->block_idx, dfu->status.bState, dfu->status.bStatus;
+    ensures ok_addr: result == VSF_ERR_NONE ==>
+        dfu->addr == \old(dfu->addr) + dfu->cur_size;
+    ensures ok_blk: result == VSF_ERR_NONE ==>
+        dfu->block_idx == \old(dfu->block_idx) + 1;
+    ensures ok_status: result == VSF_ERR_NONE ==>
+        dfu->status.bStatus == DFU_OK;
+    ensures ok_state: (result == VSF_ERR_NONE && dfu->cur_size > 0) ==>
+        dfu->status.bState == DFU_dfuDNLOAD_IDLE;
+    ensures fail_state: result != VSF_ERR_NONE ==>
+        (dfu->status.bState == DFU_dfuERROR && dfu->status.bStatus == DFU_errPROG);
+
+function __vk_usbd_dfu_init:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_dfu_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_dfu_t *)ifs->class_param);
+    assigns ((vk_usbd_dfu_t *)ifs->class_param)->ifs,
+            ((vk_usbd_dfu_t *)ifs->class_param)->dev,
+            ((vk_usbd_dfu_t *)ifs->class_param)->block_idx,
+            ((vk_usbd_dfu_t *)ifs->class_param)->addr,
+            ((vk_usbd_dfu_t *)ifs->class_param)->status;
+    ensures ok: \result == VSF_ERR_NONE;
+    ensures bound_ifs: ((vk_usbd_dfu_t *)ifs->class_param)->ifs == ifs;
+    ensures bound_dev: ((vk_usbd_dfu_t *)ifs->class_param)->dev == dev;
+    ensures block_zero: ((vk_usbd_dfu_t *)ifs->class_param)->block_idx == 0;
+    ensures addr_zero: ((vk_usbd_dfu_t *)ifs->class_param)->addr == 0;
+    ensures idle: ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == DFU_dfuIDLE;
+
+function __vk_usbd_dfu_request_prepare:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid_read((vk_usbd_dfu_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_dfu_t *)ifs->class_param);
+    assigns dev->ctrl_handler.trans.buffer,
+            dev->ctrl_handler.trans.size;
+    ensures dnload_accept:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD &&
+         dev->ctrl_handler.request.wValue == ((vk_usbd_dfu_t *)ifs->class_param)->block_idx &&
+         dev->ctrl_handler.request.wLength <= ((vk_usbd_dfu_t *)ifs->class_param)->transfer_size) ==>
+        (\result == VSF_ERR_NONE &&
+         dev->ctrl_handler.trans.buffer == ((vk_usbd_dfu_t *)ifs->class_param)->transfer_buffer &&
+         dev->ctrl_handler.trans.size == ((vk_usbd_dfu_t *)ifs->class_param)->transfer_size);
+    ensures dnload_oversize_reject:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD &&
+         dev->ctrl_handler.request.wLength > ((vk_usbd_dfu_t *)ifs->class_param)->transfer_size) ==>
+        (\result == VSF_ERR_FAIL &&
+         dev->ctrl_handler.trans.buffer == \null &&
+         dev->ctrl_handler.trans.size == 0);
+    ensures dnload_block_reject:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD &&
+         dev->ctrl_handler.request.wValue != ((vk_usbd_dfu_t *)ifs->class_param)->block_idx) ==>
+        (\result == VSF_ERR_FAIL &&
+         dev->ctrl_handler.trans.buffer == \null &&
+         dev->ctrl_handler.trans.size == 0);
+    ensures getstatus_ok:
+        dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATUS ==>
+        (\result == VSF_ERR_NONE &&
+         dev->ctrl_handler.trans.size == sizeof(((vk_usbd_dfu_t *)ifs->class_param)->status));
+    ensures getstate_ok:
+        dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATE ==>
+        (\result == VSF_ERR_NONE &&
+         dev->ctrl_handler.trans.size == sizeof(((vk_usbd_dfu_t *)ifs->class_param)->status.bState));
+    ensures abort_clr_ok:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_ABORT ||
+         dev->ctrl_handler.request.bRequest == USB_DFUREQ_CLRSTATUS) ==>
+        (\result == VSF_ERR_NONE &&
+         dev->ctrl_handler.trans.buffer == \null &&
+         dev->ctrl_handler.trans.size == 0);
+
+function __vk_usbd_dfu_request_process:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_dfu_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_dfu_t *)ifs->class_param);
+    assigns ((vk_usbd_dfu_t *)ifs->class_param)->cur_size,
+            ((vk_usbd_dfu_t *)ifs->class_param)->status.bState,
+            ((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus;
+    ensures dnload_oversize_reject:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD &&
+         dev->ctrl_handler.request.wLength > ((vk_usbd_dfu_t *)ifs->class_param)->transfer_size) ==>
+        (\result == VSF_ERR_FAIL &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->cur_size ==
+             \old(((vk_usbd_dfu_t *)ifs->class_param)->cur_size) &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState ==
+             \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState));
+    ensures dnload_valid_ok:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD &&
+         dev->ctrl_handler.request.wLength <= ((vk_usbd_dfu_t *)ifs->class_param)->transfer_size) ==>
+        (\result == VSF_ERR_NONE &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->cur_size == dev->ctrl_handler.request.wLength &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState ==
+             (dev->ctrl_handler.request.wLength > 0 ? DFU_dfuDNLOAD_SYNC : DFU_dfuMANIFEST_SYNC));
+    ensures clrstatus_ok:
+        dev->ctrl_handler.request.bRequest == USB_DFUREQ_CLRSTATUS ==>
+        (\result == VSF_ERR_NONE &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus == DFU_OK &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == DFU_dfuIDLE);
+    ensures abort_ok:
+        dev->ctrl_handler.request.bRequest == USB_DFUREQ_ABORT ==>
+        (\result == VSF_ERR_NONE &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == DFU_dfuIDLE);
