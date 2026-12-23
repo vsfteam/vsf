@@ -24,6 +24,7 @@
 
 #if VSF_USE_USB_DEVICE == ENABLED && VSF_USBD_USE_DCD_DWCOTG == ENABLED
 
+#include "component/usb/common/usb_common.h"
 #include "./vsf_dwcotg_common.h"
 
 #if     defined(__VSF_DWCOTG_DCD_CLASS_IMPLEMENT)
@@ -38,6 +39,16 @@ extern "C" {
 #endif
 
 /*============================ MACROS ========================================*/
+
+#define VSF_DWCOTG_DCD_SETUP_PACKET_COUNT     3
+
+#ifndef VSF_DWCOTG_DCD_CFG_DMA_ADDR_IS_VALID
+#   define VSF_DWCOTG_DCD_CFG_DMA_ADDR_IS_VALID(__ADDR)                         \
+        (((uintptr_t)(__ADDR) & 0xF0000000u) == 0x20000000u)
+#endif
+
+VSF_STATIC_ASSERT(sizeof(usb_ctrlrequest_t) == 8);
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 
 #define vsf_usb_dc_from_dwcotg_ip(__n, __obj, __drv_name)                       \
@@ -67,6 +78,7 @@ vsf_class(vk_dwcotg_dcd_trans_t) {
         uint32_t size;
         uint32_t zlp    : 1;
         uint32_t use_dma: 1;
+        uint32_t armed  : 1;
     )
 };
 
@@ -88,11 +100,12 @@ vsf_class(vk_dwcotg_dcd_t) {
             usb_dc_evthandler_t evthandler;
             void *param;
         } callback;
-        uint8_t setup[8];
+        VSF_CAL_ALIGN(4) uint8_t setup[VSF_DWCOTG_DCD_SETUP_PACKET_COUNT * sizeof(usb_ctrlrequest_t)];
         uint16_t buffer_word_pos;
         bool dma_en;
         ctrl_transfer_state_t ctrl_transfer_state;
         vk_dwcotg_dcd_trans_t trans[2 * VSF_DWCOTG_DCD_CFG_EP_NUM];
+        VSF_CAL_ALIGN(4) uint8_t dma_bounce[64];
     )
 };
 

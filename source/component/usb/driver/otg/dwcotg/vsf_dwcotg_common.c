@@ -61,9 +61,7 @@ void vk_dwcotg_phy_init(vk_dwcotg_t *dwcotg,
 
         __vk_dwcotg_reset(dwcotg);
     } else if (param->utmi_en) {
-        VSF_USB_ASSERT(hw_info->utmi_en);
-
-        global_regs->gccfg &= USB_OTG_GCCFG_PWRDWN;
+        __vk_dwcotg_reset(dwcotg);
 
         // init utmi
         global_regs->gusbcfg &= ~(USB_OTG_GUSBCFG_PHYSEL | USB_OTG_GUSBCFG_ULPI_UTMI_SEL |
@@ -71,7 +69,8 @@ void vk_dwcotg_phy_init(vk_dwcotg_t *dwcotg,
         // Select vbus source
         global_regs->gusbcfg &= ~(USB_OTG_GUSBCFG_ULPIEVBUSD | USB_OTG_GUSBCFG_ULPIEVBUSI);
 
-        __vk_dwcotg_reset(dwcotg);
+        // CSFTRST clears GCCFG: power the PHY up after the reset, not before
+        global_regs->gccfg |= USB_OTG_GCCFG_PWRDWN;
     } else {
         // init embedded phy
         global_regs->gusbcfg |= USB_OTG_GUSBCFG_PHYSEL;

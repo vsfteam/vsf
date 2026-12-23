@@ -114,12 +114,20 @@ vsf_err_t vk_dwcotg_dcd_init(vk_dwcotg_dcd_t *dwcotg_dcd, usb_dc_cfg_t *cfg)
 
     global_regs->gahbcfg |= USB_OTG_GAHBCFG_TXFELVL;
     if (dwcotg_dcd->dma_en) {
-        global_regs->gahbcfg |= USB_OTG_GAHBCFG_HBSTLEN_0 | USB_OTG_GAHBCFG_DMAEN;
+        global_regs->gahbcfg |= USB_OTG_GAHBCFG_HBSTLEN_0 | USB_OTG_GAHBCFG_HBSTLEN_1 | USB_OTG_GAHBCFG_DMAEN;
     }
 
     // set device mode
     global_regs->gusbcfg &= ~USB_OTG_GUSBCFG_FHMOD;
     global_regs->gusbcfg |= USB_OTG_GUSBCFG_FDMOD;
+
+    if (info.use_as__vk_dwcotg_hw_info_t.utmi_en) {
+        // UTMI: FS turnaround time must be >= 9 (TRDT=0 breaks EP0 data), and the
+        // HS PHY needs settle time after the mode switch per the vendor flow
+        global_regs->gusbcfg = (global_regs->gusbcfg & ~USB_OTG_GUSBCFG_TRDT)
+            | (0x9 << 10);
+        for (volatile uint32_t i = 0; i < 4000000; i++);
+    }
 
     // config 80% periodic frame interval to default
     if (param->speed == USB_DC_SPEED_HIGH) {
@@ -170,6 +178,8 @@ void vk_dwcotg_dcd_irq_disable(vk_dwcotg_dcd_t *dwcotg_dcd)
     dwcotg_dcd->param->op->IrqDisable();
 }
 
+static void __vk_dwcotg_dcd_ep0_out_setup_arm(vk_dwcotg_dcd_t *dwcotg_dcd);
+
 void vk_dwcotg_dcd_reset(vk_dwcotg_dcd_t *dwcotg_dcd, usb_dc_cfg_t *cfg)
 {
     struct dwcotg_dev_global_regs_t *dev_global_regs = dwcotg_dcd->reg.dev.global_regs;
@@ -186,6 +196,9 @@ void vk_dwcotg_dcd_reset(vk_dwcotg_dcd_t *dwcotg_dcd, usb_dc_cfg_t *cfg)
     }
     dev_global_regs->dcfg &= ~USB_OTG_DCFG_DAD;
     memset(dwcotg_dcd->trans, 0, sizeof(dwcotg_dcd->trans));
+    if (dwcotg_dcd->dma_en) {
+        __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
+    }
 }
 
 void vk_dwcotg_dcd_connect(vk_dwcotg_dcd_t *dwcotg_dcd)
@@ -229,17 +242,18 @@ uint_fast8_t vk_dwcotg_dcd_get_mframe_number(vk_dwcotg_dcd_t *dwcotg_dcd)
 
 void vk_dwcotg_dcd_get_setup(vk_dwcotg_dcd_t *dwcotg_dcd, uint8_t *buffer)
 {
-    memcpy(buffer, &dwcotg_dcd->setup, sizeof(dwcotg_dcd->setup));
+    memcpy(buffer, &dwcotg_dcd->setup, sizeof(usb_ctrlrequest_t));
 }
 
 void vk_dwcotg_dcd_status_stage(vk_dwcotg_dcd_t *dwcotg_dcd, bool is_in)
 {
     dwcotg_dcd->ctrl_transfer_state = DWCOTG_STATUS_STAGE;
     if (dwcotg_dcd->dma_en) {
+        // the status phase of a control transfer rides the STPCNT setup-catch arm,
+        // re-arming EP0 OUT here would drop its STPCNT and lose the next SETUP
         if (is_in) {
             vk_dwcotg_dcd_ep_transfer_send(dwcotg_dcd, 0x80, NULL, 0, true);
         }
-        vk_dwcotg_dcd_ep_transfer_recv(dwcotg_dcd, 0, (uint8_t *)&dwcotg_dcd->setup, 8);
     } else {
         if (is_in) {
             vk_dwcotg_dcd_ep_transfer_send(dwcotg_dcd, 0x80, NULL, 0, true);
@@ -288,11 +302,7 @@ vsf_err_t vk_dwcotg_dcd_ep_add(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8_t ep, usb
             return VSF_ERR_NOT_SUPPORT;
         }
         if (!is_in && dwcotg_dcd->dma_en) {
-            struct dwcotg_dev_out_ep_regs_t *out_regs = &dwcotg_dcd->reg.dev.ep.out_regs[0];
-            out_regs->doepdma = (uint32_t)&dwcotg_dcd->setup;
-            out_regs->doeptsiz &= ~(USB_OTG_DOEPTSIZ_XFRSIZ | USB_OTG_DOEPTSIZ_PKTCNT);
-            out_regs->doeptsiz |= (1 << 19) | sizeof(dwcotg_dcd->setup);
-            out_regs->doepctl |= USB_OTG_DOEPCTL_EPENA;
+            __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
         }
     } else {
         *ep_ctrl &= ~USB_OTG_DIEPCTL_EPTYP;
@@ -551,8 +561,26 @@ static vsf_err_t __vk_dwcotg_dcd_ep_out_transfer(vk_dwcotg_dcd_t *dwcotg_dcd, ui
         }
     }
 
+    trans->armed = true;
     out_regs->doepctl |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
     return VSF_ERR_NONE;
+}
+
+// in DMA mode the RXFIFO path is disabled, so SETUP packets are only delivered
+// when EP0 OUT is enabled with its DMA address pointed at the setup buffer
+static void __vk_dwcotg_dcd_ep0_out_setup_arm(vk_dwcotg_dcd_t *dwcotg_dcd)
+{
+    struct dwcotg_dev_out_ep_regs_t *out_regs = &dwcotg_dcd->reg.dev.ep.out_regs[0];
+
+    if (out_regs->doepctl & USB_OTG_DOEPCTL_EPENA) {
+        return;
+    }
+    dwcotg_dcd->trans[0].armed = false;
+    // STPCNT=3 (setup+data+status) is required for the core to commit SETUP
+    // packets to the DMA buffer and raise the setup-phase-done interrupt
+    out_regs->doeptsiz = (VSF_DWCOTG_DCD_SETUP_PACKET_COUNT << 29) | (1 << 19) | sizeof(dwcotg_dcd->setup);
+    out_regs->doepdma = (uint32_t)&dwcotg_dcd->setup;
+    out_regs->doepctl |= USB_OTG_DOEPCTL_USBAEP | USB_OTG_DOEPCTL_CNAK | USB_OTG_DOEPCTL_EPENA;
 }
 
 vsf_err_t vk_dwcotg_dcd_ep_transfer_recv(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size)
@@ -605,6 +633,7 @@ static vsf_err_t __vk_dwcotg_dcd_ep_in_transfer(vk_dwcotg_dcd_t *dwcotg_dcd, uin
     }
     uint_fast8_t pkt_cnt = (size + ep_size - 1) / ep_size;
 
+    trans->armed = true;
     trans->remain -= size;
     if (!trans->remain && (size % ep_size)) {
         trans->zlp = false;
@@ -630,10 +659,19 @@ static vsf_err_t __vk_dwcotg_dcd_ep_in_transfer(vk_dwcotg_dcd_t *dwcotg_dcd, uin
     }
 
     if (trans->use_dma) {
-        in_regs->diepdma = (uint32_t)trans->buffer;
-        in_regs->diepctl |= USB_OTG_DIEPCTL_EPENA | USB_OTG_DIEPCTL_CNAK;
+        // each arm moves one packet; flash-resident EP0 descriptors are bounced
+        // per packet so the DMA master never reads the flash controller
+        if ((((uintptr_t)trans->buffer & 0x03u) != 0)
+                || !VSF_DWCOTG_DCD_CFG_DMA_ADDR_IS_VALID(trans->buffer)) {
+            memcpy(dwcotg_dcd->dma_bounce, trans->buffer, size);
+            in_regs->diepdma = (uint32_t)dwcotg_dcd->dma_bounce;
+        } else {
+            in_regs->diepdma = (uint32_t)trans->buffer;
+        }
+        trans->buffer += size;
+        in_regs->diepctl |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
     } else {
-        in_regs->diepctl |= USB_OTG_DIEPCTL_EPENA | USB_OTG_DIEPCTL_CNAK;
+        in_regs->diepctl |= USB_OTG_DOEPCTL_EPENA | USB_OTG_DOEPCTL_CNAK;
         __vk_dwcotg_dcd_ep_write(dwcotg_dcd, ep_idx);
     }
     return VSF_ERR_NONE;
@@ -657,8 +695,11 @@ vsf_err_t vk_dwcotg_dcd_ep_transfer_send(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8
     trans->remain = size;
     trans->size = size;
     trans->zlp = zlp;
-    // if fifo transfer is not supported in dma mode(for unaligned buffer), add assert here
-    trans->use_dma = dwcotg_dcd->dma_en && !((uint32_t)trans->buffer & 0x03);
+    // DMA arms move one packet at a time; EP0 descriptors are flash-resident and
+    // bounce per arm in the transfer core, other endpoints need aligned RAM
+    trans->use_dma = dwcotg_dcd->dma_en && size != 0
+        && ((ep == 0) || (!(((uintptr_t)trans->buffer & 0x03u))
+            && VSF_DWCOTG_DCD_CFG_DMA_ADDR_IS_VALID(trans->buffer)));
 
     return __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep);
 }
@@ -747,19 +788,21 @@ void vk_dwcotg_dcd_irq(vk_dwcotg_dcd_t *dwcotg_dcd)
                     if ((ep_idx == 0) && (dwcotg_dcd->ctrl_transfer_state == DWCOTG_STATUS_STAGE)) {
                         dwcotg_dcd->ctrl_transfer_state = DWCOTG_SETUP_STAGE;
                         __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_STATUS, 0);
+                        if (dwcotg_dcd->dma_en) {
+                            __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
+                        }
                     } else {
                         trans = &dwcotg_dcd->trans[VSF_DWCOTG_DCD_CFG_EP_NUM + ep_idx];
-                        if (trans->remain) {
+                        // fifo flush or reset sequences complete a zero-size transfer with
+                        // no armed transaction behind it; only armed ones reach the usbd layer
+                        if (trans->armed && trans->remain) {
                             __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
-                        } else if (trans->zlp) {
-                            // OTG Programmer's Guild, 8.4:
-                            // To transmit a few maximum-packet-size packets and a zero-length
-                            //  data packet at the end of the transfer, the application must split
-                            //  the transfer in two parts. The first sends maximum-packet-sizedata
-                            //  packets and the second sends the zero-length data packet alone.
+                        } else if (trans->armed && trans->zlp) {
+                            // OTG Programmer's Guide 8.4: a trailing ZLP uses a separate transfer.
                             trans->zlp = false;
                             __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
-                        } else {
+                        } else if (trans->armed) {
+                            trans->armed = false;
                             __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_IN, ep_idx);
                         }
                     }
@@ -802,12 +845,24 @@ void vk_dwcotg_dcd_irq(vk_dwcotg_dcd_t *dwcotg_dcd)
                         if (!(int_status & USB_OTG_DOEPINT_STSPHSERCVD)) {
                             dwcotg_dcd->ctrl_transfer_state = DWCOTG_SETUP_STAGE;
                             __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_STATUS, 0);
+                            if (dwcotg_dcd->dma_en) {
+                                __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
+                            }
                         }
                     } else if (((ep_idx == 0) && dwcotg_dcd->ctrl_transfer_state == DWCOTG_DATA_STAGE) || (ep_idx > 0)) {
                         trans = &dwcotg_dcd->trans[ep_idx];
-                        if (trans->use_dma) {
+                        if (trans->use_dma && trans->armed) {
+                            trans->armed = false;
                             trans->remain = out_regs[ep_idx].doeptsiz & USB_OTG_DOEPTSIZ_XFRSIZ;
                             __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_OUT, ep_idx);
+                        } else if (trans->use_dma) {
+                            // the STPCNT setup-catch arm completing here is the status phase
+                            // of a control transfer whose IN event is still queued ahead
+                            if (ep_idx == 0) {
+                                dwcotg_dcd->ctrl_transfer_state = DWCOTG_SETUP_STAGE;
+                                __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_STATUS, 0);
+                                __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
+                            }
                         } else if (!trans->zlp) {
                             __vk_dwcotg_dcd_ep_out_transfer(dwcotg_dcd, ep_idx);
                         } else if (!(int_status & USB_OTG_DOEPINT_STSPHSERCVD)) {
@@ -824,13 +879,18 @@ void vk_dwcotg_dcd_irq(vk_dwcotg_dcd_t *dwcotg_dcd)
                     // need update address immediately
                     if (    ((((uint32_t *)dwcotg_dcd->setup)[0] & 0xFF00FFFF) == 0x00000500)
                         &&  (((uint32_t *)dwcotg_dcd->setup)[1] == 0x0)) {
-                        VSF_USB_ASSERT(!vk_dwcotg_dcd_get_address(dwcotg_dcd));
-                        dev_global_regs->dcfg |= (dwcotg_dcd->setup[2] & 0x7F) << 4;
+                        // the host retries SET_ADDRESS when the status stage is lost,
+                        // so re-applying over a non-zero address is legal
+                        dev_global_regs->dcfg = (dev_global_regs->dcfg & ~USB_OTG_DCFG_DAD)
+                            | ((dwcotg_dcd->setup[2] & 0x7F) << 4);
                     }
 
                     dwcotg_dcd->ctrl_transfer_state = DWCOTG_DATA_STAGE;
                     __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_SETUP, 0);
                     out_regs[ep_idx].doepint = USB_OTG_DOEPINT_STUP;
+                    if (dwcotg_dcd->dma_en && (ep_idx == 0)) {
+                        __vk_dwcotg_dcd_ep0_out_setup_arm(dwcotg_dcd);
+                    }
                 }
                 // back to back setup packets received
                 if (int_status & USB_OTG_DOEPINT_B2BSTUP) {

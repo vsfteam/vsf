@@ -430,7 +430,6 @@
 #endif
 
 #if VSF_HW_USB_OTG_MASK & (1 << 1)
-// TODO: 修复DMA模式BUG， 修复高速模式的BUG
 #   define VSF_HW_USB_OTG1_IRQN         77      // OTGHS_IRQn
 #   define VSF_HW_USB_OTG1_CONFIG                                               \
             .dc_ep_num                  = 8 << 1,                               \
@@ -441,11 +440,11 @@
             .phyclk                     = &VSF_HW_CLK_HEXT,                     \
             .phyclk_freq_required       = 12 * 1000 * 1000,                     \
             /* vk_dwcotg_hw_info_t */                                           \
-                .buffer_word_size       = 1024,                                 \
+                .buffer_word_size       = 1008,                                 \
                 .speed                  = USB_SPEED_HIGH,                       \
-                .dma_en                 = false,                                \
+                .dma_en                 = true,                                \
                 .ulpi_en                = false,                                \
-                .utmi_en                = false,                                \
+                .utmi_en                = true,                                 \
                 .vbus_en                = false,
 #endif
 
