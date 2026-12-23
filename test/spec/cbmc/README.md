@@ -80,14 +80,14 @@ cbmc --arch armel --os linux --gcc --c11 --unwind <N> \
 | `kernel/vsf_teda_cbmc.c` | `core` | `source/kernel/vsf_eda.c`, `source/kernel/vsf_evtq_array.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_KERNEL=1 -DVSF_CBMC_USE_TIMER=1` | 4 |
 | `kernel/vsf_os_evtq_list_cbmc.c` | `core_ext` | `source/kernel/vsf_os.c`, `source/kernel/vsf_evtq_list.c`, `source/kernel/vsf_eda_slist_queue.c`, `source/service/pool/vsf_pool.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_OS_EVTQ_LIST=1 -std=gnu11` | 2 |
 | `kernel/vsf_eda_bmpevt_cbmc.c` | `edge` | `source/kernel/vsf_eda.c`, `source/kernel/vsf_evtq_array.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_BMPEVT=1 -std=gnu11` | 6 |
-| `kernel/vsf_eda_queue_cbmc.c` | `edge` | `source/kernel/vsf_eda.c`, `source/kernel/vsf_evtq_array.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_EDA_QUEUE=1 -std=gnu11` | 6 |
+| `kernel/vsf_eda_queue_cbmc.c` | `edge` | `source/kernel/vsf_eda.c`, `source/kernel/vsf_evtq_array.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_EDA_QUEUE=1 -DVSF_CBMC_USE_PREEMPT=1 -std=gnu11` | 6 |
 | `kernel/vsf_delegate_cbmc.c` | `edge` | `source/utilities/language_extension/delegate.c` | — | 4 |
 | `service/fifo/vsf_ring_fifo_cbmc.c` | `core` | `source/utilities/template/vsf_queue.c`, `source/service/simple_stream/fifo_stream/vsf_fifo_stream.c` | — | 8 |
 | `service/fifo/vsf_fifo_cbmc.c` | `core_ext` | `source/service/fifo/vsf_fifo.c` | — | 8 |
 | `service/pbuf/vsf_pbuf_cbmc.c` | `core_ext` | `source/service/pbuf/vsf_pbuf.c`, `source/service/pbuf/vsf_pbuf_pool.c`, `source/service/pool/vsf_pool.c` | `-DVSF_CBMC_USE_PBUF=1` | 5 |
 | `service/pool/vsf_pool_cbmc.c` | `core` | `source/service/pool/vsf_pool.c` | — | 9 |
 | `service/simple_stream/vsf_stream_cbmc.c` | `core` | `source/service/simple_stream/fifo_stream/vsf_fifo_stream.c` | — | 6 |
-| `service/simple_stream/vsf_mem_stream_cbmc.c` | `core` | — | — | 10 |
+| `service/simple_stream/vsf_mem_stream_cbmc.c` | `core` | — | `-DVSF_CBMC_USE_PREEMPT=1` | 10 |
 | `service/simple_stream/vsf_block_stream_cbmc.c` | `core_ext` | `source/service/simple_stream/vsf_simple_stream.c`, `source/service/simple_stream/block_stream/vsf_block_stream.c`, `source/service/fifo/vsf_fifo.c` | — | 2 |
 | `service/simple_stream/vsf_queue_stream_cbmc.c` | `core_ext` | `source/service/simple_stream/queue_stream/vsf_queue_stream.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_QUEUE_STREAM=1` | 4 |
 | `service/distbus/vsf_distbus_cbmc.c` | `edge` | `source/service/distbus/vsf_distbus.c`, `source/utilities/template/vsf_list.c` | `-DVSF_CBMC_USE_DISTBUS=1` | 20 |
@@ -104,4 +104,13 @@ To run the CI-verified passing suite in parallel:
 
 ```bash
 python3 test/spec/cbmc/run_all.py -j 8
+```
+
+## Monotonic Priority-Lattice Preemption & Mutant Negative-Proof
+
+- Shared preemption model header: `test/spec/cbmc/common/vsf_cbmc_prio_preempt.h` (`VSF_CBMC_PRIO_IDLE`, `VSF_CBMC_PRIO_SCHED`, `VSF_CBMC_PRIO_INT`, `vsf_cbmc_protect_raise()`, `vsf_cbmc_protect_restore()`, `VSF_CBMC_MAYBE_PREEMPT()`, and lock-leak assertions).
+- Harnesses with `"mutants"` in `test/spec/cbmc/manifest.json` can be checked via `--verify-mutants` (each mutant must fail CBMC verification; surviving mutants fail the run):
+
+```bash
+python3 test/spec/cbmc/run_all.py --case vsf_mem_stream,vsf_eda_queue --verify-mutants --timeout 180
 ```

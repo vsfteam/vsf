@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define VSF_CBMC_PRIO_PREEMPT_IMPL
+#include "vsf_cbmc_prio_preempt.h"
 #include "service/vsf_service_cfg.h"
 #include "utilities/vsf_utilities.h"
 
@@ -54,15 +56,106 @@
 #define __VSF_BLOCK_STREAM_CLASS_INHERIT__
 #include "service/simple_stream/vsf_simple_stream.h"
 
-#include "service/fifo/vsf_fifo.c"
-#include "service/simple_stream/mem_stream/vsf_mem_stream.c"
-#include "service/simple_stream/block_stream/vsf_block_stream.c"
-
 enum {
     VSF_CBMC_MEM_SIZE = 8,
     VSF_CBMC_BLK_NUM = 3,
     VSF_CBMC_BLK_SIZE = 4,
 };
+
+static vsf_mem_stream_t *__g_preempt_ms = NULL;
+static bool __g_preempt_mode2 = false;
+static bool __g_preempt_copy = false;
+static bool __g_preempt_crit = false;
+static uint8_t __g_preempt_rx[VSF_CBMC_MEM_SIZE] = { 0 };
+static uint32_t __g_preempt_rx_len = 0u;
+
+static void __vsf_cbmc_isr_read_cb(void *arg)
+{
+    vsf_mem_stream_t *ms = (vsf_mem_stream_t *)arg;
+    bool prev_copy = __g_preempt_copy;
+    bool prev_crit = __g_preempt_crit;
+    __g_preempt_copy = false;
+    __g_preempt_crit = false;
+    if (__g_preempt_rx_len <= (uint32_t)(VSF_CBMC_MEM_SIZE - 3u)) {
+        uint_fast32_t r = vsf_mem_stream_op.read(&ms->use_as__vsf_stream_t,
+                                                 &__g_preempt_rx[__g_preempt_rx_len],
+                                                 3u);
+        __g_preempt_rx_len += (uint32_t)r;
+    }
+    __g_preempt_copy = prev_copy;
+    __g_preempt_crit = prev_crit;
+}
+
+static inline void __vsf_cbmc_maybe_isr_preempt(bool enabled)
+{
+    if (enabled && __g_preempt_ms != NULL) {
+        VSF_CBMC_MAYBE_PREEMPT(VSF_CBMC_PRIO_INT, __vsf_cbmc_isr_read_cb, __g_preempt_ms);
+    }
+}
+
+vsf_gint_state_t vsf_disable_interrupt(void)
+{
+    vsf_gint_state_t orig = (vsf_gint_state_t)vsf_cbmc_protect_raise(VSF_CBMC_PRIO_INT);
+    __vsf_cbmc_maybe_isr_preempt(__g_preempt_crit);
+    return orig;
+}
+
+vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t state)
+{
+    vsf_cbmc_protect_restore((vsf_cbmc_prio_t)state);
+    return state;
+}
+
+static inline vsf_cbmc_prio_t __vsf_cbmc_protect_sched_hook(void)
+{
+    vsf_cbmc_prio_t orig = vsf_cbmc_protect_raise(VSF_CBMC_PRIO_SCHED);
+    __vsf_cbmc_maybe_isr_preempt(__g_preempt_crit);
+    return orig;
+}
+
+static inline void __vsf_cbmc_unprotect_sched_hook(vsf_cbmc_prio_t state)
+{
+    vsf_cbmc_protect_restore(state);
+}
+
+static inline vsf_cbmc_prio_t __vsf_cbmc_protect_none_hook(void)
+{
+    __vsf_cbmc_maybe_isr_preempt(__g_preempt_crit);
+    return vsf_cbmc_prio_cur();
+}
+
+static void *__vsf_cbmc_memcpy_preempt(void *dst, const void *src, size_t n)
+{
+    __vsf_cbmc_maybe_isr_preempt(__g_preempt_copy);
+    uint8_t *d = (uint8_t *)dst;
+    const uint8_t *s = (const uint8_t *)src;
+    for (size_t i = 0u; i < n; i++) {
+        d[i] = s[i];
+    }
+    return dst;
+}
+
+#include "service/fifo/vsf_fifo.c"
+
+#define vsf_protect_scheduler()          __vsf_cbmc_protect_sched_hook()
+#define vsf_unprotect_scheduler(__state) __vsf_cbmc_unprotect_sched_hook(__state)
+#undef vsf_protect_none
+#undef vsf_unprotect_none
+#define vsf_protect_none()               __vsf_cbmc_protect_none_hook()
+#define vsf_unprotect_none(__state)      ((void)(__state))
+#define memcpy(__dst, __src, __n)                                              \
+    (__g_preempt_mode2 ? __vsf_cbmc_memcpy_preempt((__dst), (__src), (__n))    \
+                       : memcpy((__dst), (__src), (__n)))
+#include "service/simple_stream/mem_stream/vsf_mem_stream.c"
+#undef memcpy
+#undef vsf_protect_none
+#undef vsf_unprotect_none
+#define vsf_protect_none()               (0)
+#define vsf_unprotect_none(__state)      VSF_UNUSED_PARAM(__state)
+#undef vsf_protect_scheduler
+#undef vsf_unprotect_scheduler
+
+#include "service/simple_stream/block_stream/vsf_block_stream.c"
 
 typedef struct vsf_cbmc_mem_shadow_t {
     uint8_t ring[VSF_CBMC_MEM_SIZE];
@@ -289,9 +382,83 @@ declare_block_stream(cbmc_blk) define_block_stream(cbmc_blk, VSF_CBMC_BLK_NUM, V
 #endif
 }
 
+static void __vsf_cbmc_verify_mem_stream_preempt(void)
+{
+    vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
+    uint8_t storage[VSF_CBMC_MEM_SIZE] = { 0 };
+    vsf_mem_stream_t ms = { 0 };
+    ms.use_as__vsf_stream_t.op = &vsf_mem_stream_op;
+    ms.use_as__vsf_mem_t.buffer = storage;
+    ms.use_as__vsf_mem_t.size = VSF_CBMC_MEM_SIZE;
+    ms.align = 1u;
+    __g_preempt_mode2 = true;
+    __g_preempt_ms = &ms;
+    __g_preempt_rx_len = 0u;
+
+    vsf_mem_stream_op.init(&ms.use_as__vsf_stream_t);
+
+    uint8_t init_seq[2] = { 0x10u, 0x11u };
+    uint8_t wr_seq[3] = { 0x20u, 0x21u, 0x22u };
+
+    __CPROVER_assert(vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, init_seq, 2u) == 2u,
+                     "pre-fill write succeeds");
+
+    /* Producer write() preemptible by ISR read() during memcpy; read() must respect
+     * is_writing and protect(interrupt) must block ISR inside critical sections. */
+    __g_preempt_copy = true;
+    __g_preempt_crit = false;
+    uint_fast32_t w = vsf_mem_stream_op.write(&ms.use_as__vsf_stream_t, wr_seq, 3u);
+    __CPROVER_assert(w == 3u, "preempted write writes requested bytes");
+
+    __g_preempt_copy = false;
+    __g_preempt_crit = true;
+    uint8_t low_dst[2] = { 0 };
+    uint_fast32_t r_low = vsf_mem_stream_op.read(&ms.use_as__vsf_stream_t, low_dst, 2u);
+    __g_preempt_crit = false;
+    __g_preempt_ms = NULL;
+
+    vsf_cbmc_prio_assert_idle();
+    __CPROVER_assert(ms.data_size <= VSF_CBMC_MEM_SIZE, "data_size never underflows or overflows");
+    if (ms.data_size > VSF_CBMC_MEM_SIZE) {
+        return;
+    }
+    __CPROVER_assert(((ms.rpos + ms.data_size) % VSF_CBMC_MEM_SIZE) == ms.wpos,
+                     "ring invariant (rpos + data_size) % size == wpos preserved");
+
+    if (__g_preempt_rx_len == 2u) {
+        __CPROVER_assert(__g_preempt_rx[0] == 0x10u && __g_preempt_rx[1] == 0x11u,
+                         "isr read preserves init FIFO bytes");
+        __CPROVER_assert(r_low == 2u && low_dst[0] == 0x20u && low_dst[1] == 0x21u,
+                         "low read preserves wr FIFO bytes after isr drain");
+        __CPROVER_assert(ms.data_size == 1u, "1 byte remains after isr + low read");
+    } else {
+        __CPROVER_assert(__g_preempt_rx_len == 0u, "isr either drained 2 init bytes or 0");
+        __CPROVER_assert(r_low == 2u && low_dst[0] == 0x10u && low_dst[1] == 0x11u,
+                         "low read preserves init FIFO bytes");
+        __CPROVER_assert(ms.data_size == 3u, "3 wr bytes remain after low read");
+    }
+
+    /* Verify arbitrary numeric EDA priority & monotonic lattice discipline. */
+    vsf_cbmc_prio_snapshot_t entry = vsf_cbmc_prio_snapshot();
+    vsf_cbmc_prio_t eda_saved = vsf_cbmc_eda_enter((vsf_cbmc_prio_t)4u);
+    VSF_CBMC_MAYBE_PREEMPT((vsf_cbmc_prio_t)3u, __vsf_cbmc_isr_read_cb, &ms);
+    vsf_cbmc_eda_leave(eda_saved);
+    vsf_cbmc_prio_assert_balanced(entry);
+    __g_preempt_mode2 = false;
+}
+
 int main(void)
 {
-    __vsf_cbmc_verify_mem_stream();
-    __vsf_cbmc_verify_block_stream();
+    vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
+    uint8_t mode = __vsf_cbmc_nondet_u8();
+    __CPROVER_assume(mode < 3u);
+    if (mode == 0u) {
+        __vsf_cbmc_verify_mem_stream();
+    } else if (mode == 1u) {
+        __vsf_cbmc_verify_block_stream();
+    } else {
+        __vsf_cbmc_verify_mem_stream_preempt();
+    }
+    vsf_cbmc_prio_assert_idle();
     return 0;
 }

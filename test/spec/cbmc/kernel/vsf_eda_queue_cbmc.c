@@ -7,6 +7,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define VSF_CBMC_PRIO_PREEMPT_IMPL
+#include "vsf_cbmc_prio_preempt.h"
+
 #define __VSF_EDA_CLASS_INHERIT__
 #include "kernel/vsf_kernel.h"
 
@@ -31,14 +34,24 @@ static uint8_t __rx_get_cnt = 0u;
 static uint8_t __rx_cancel_cnt = 0u;
 static uint8_t __tx_get_cnt = 0u;
 static uint8_t __tx_cancel_cnt = 0u;
+static bool __preempt_isr_armed = false;
+
+static void __vsf_cbmc_isr_queue_cb(void *arg)
+{
+    vsf_eda_queue_t *q = (vsf_eda_queue_t *)arg;
+    __preempt_isr_armed = false;
+    void *out = NULL;
+    (void)vsf_eda_queue_recv_isr(q, &out);
+}
 
 vsf_gint_state_t vsf_disable_interrupt(void)
 {
-    return 0u;
+    return (vsf_gint_state_t)vsf_cbmc_protect_raise(VSF_CBMC_PRIO_INT);
 }
 
 vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t state)
 {
+    vsf_cbmc_protect_restore((vsf_cbmc_prio_t)state);
     return state;
 }
 
@@ -99,7 +112,9 @@ static uint8_t __vsf_cbmc_nondet_u8(void)
 
 static bool __vsf_cbmc_q_enqueue(vsf_eda_queue_t *q, void *node)
 {
-    (void)q;
+    if (__preempt_isr_armed) {
+        VSF_CBMC_MAYBE_PREEMPT(VSF_CBMC_PRIO_INT, __vsf_cbmc_isr_queue_cb, q);
+    }
     __CPROVER_assert(__q_used < VSF_CBMC_Q_CAP, "backing ring never overflows");
     __q_ring[__q_tail] = node;
     __q_tail = (uint8_t)((__q_tail + 1u) % VSF_CBMC_Q_CAP);
@@ -156,10 +171,38 @@ static void __vsf_cbmc_tx_waiter(vsf_eda_t *eda, vsf_evt_t evt)
     }
 }
 
+static void __vsf_cbmc_verify_preempt_and_isr(void)
+{
+    vsf_kernel_cfg_t kcfg = { .highest_prio = vsf_prio_0 };
+    vsf_kernel_init(&kcfg);
+    __CPROVER_assert(vsf_kernel_start() == VSF_ERR_NONE, "kernel_start initializes kernel_task");
+
+    /* Send with ISR preemption armed inside enqueue critical section:
+     * protect(interrupt) raises cur_prio to VSF_CBMC_PRIO_INT, blocking ISR mid-enqueue. */
+    __preempt_isr_armed = true;
+    __CPROVER_assert(vsf_eda_queue_send(&__queue, &__items[0], 0) == VSF_ERR_NONE, "protected send 0");
+    __preempt_isr_armed = false;
+
+    /* ISR send enqueues with readable=false; task recv must NOT see it before notify_for_isr. */
+    __CPROVER_assert(vsf_eda_queue_send_isr(&__queue, &__items[1]) == VSF_ERR_NONE, "send_isr succeeds");
+    __CPROVER_assert(vsf_eda_queue_get_cnt(&__queue) == 2u, "count is 2 after send_isr");
+    void *out = NULL;
+    __CPROVER_assert(vsf_eda_queue_recv(&__queue, &out, 0) == VSF_ERR_NONE && out == &__items[0],
+                     "recv consumes only task-sent item 0");
+    __CPROVER_assert(vsf_eda_queue_recv(&__queue, &out, 0) == VSF_ERR_NOT_READY,
+                     "isr-sent item stays hidden until kernel_task notify");
+
+    __CPROVER_assert(__vsf_cbmc_poll_evtq() == VSF_ERR_NONE, "kernel_task runs send_notify");
+    __CPROVER_assert(vsf_eda_queue_recv(&__queue, &out, 0) == VSF_ERR_NONE && out == &__items[1],
+                     "recv consumes isr item 1 after notify_for_isr");
+    __CPROVER_assert(vsf_eda_queue_get_cnt(&__queue) == 0u && __q_used == 0u, "queue empty");
+}
+
 int main(void)
 {
+    vsf_cbmc_prio_init(VSF_CBMC_PRIO_IDLE);
     uint8_t mode = __vsf_cbmc_nondet_u8();
-    __CPROVER_assume(mode < 4u);
+    __CPROVER_assume(mode < 5u);
 
     __evtq.node = __evtq_nodes;
     __evtq.bitsize = VSF_CBMC_EVTQ_BITS;
@@ -225,7 +268,7 @@ int main(void)
          * (2) MULTI_TX_EN=DISABLED overlays `eda_tx` onto `pending_list.head` (`&eda->pending_node`),
          *     so `__vsf_eda_queue_notify(tx=true)` dereferences `&eda->pending_node` as `vsf_eda_t *`. */
         hit_tx_block_wake = (cycles == 3u);
-    } else {
+    } else if (mode == 3u) {
         /* Cancel wakes pending RX or TX waiter with VSF_SYNC_CANCEL. */
         bool cancel_tx = (__vsf_cbmc_nondet_u8() & 1u) != 0u;
         if (!cancel_tx) {
@@ -247,7 +290,11 @@ int main(void)
             __CPROVER_assert(__tx_cancel_cnt == 1u, "tx waiter received VSF_SYNC_CANCEL");
             hit_cancel_tx = true;
         }
+    } else {
+        __vsf_cbmc_verify_preempt_and_isr();
     }
+
+    vsf_cbmc_prio_assert_idle();
 
 #ifdef VSF_CBMC_COVER
     __CPROVER_cover(hit_nonblock_full_empty);
