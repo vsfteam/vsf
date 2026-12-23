@@ -131,6 +131,7 @@ static void __vk_usbh_libusb_disconnect(vk_usbh_t *usbh,
         }
 
         if (ldev->is_opened) {
+            ldev->dev = NULL;
             ldev->is_to_remove = true;
         } else {
             __vk_usbh_libusb_free(ldev);
