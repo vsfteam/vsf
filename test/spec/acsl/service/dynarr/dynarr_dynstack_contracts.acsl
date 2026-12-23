@@ -1,0 +1,76 @@
+function vsf_heap_malloc_imp:
+  contract:
+    requires acsl_heap_oom;
+    assigns \nothing;
+    ensures oom_null: \result == \null;
+
+function vsf_heap_free_imp:
+  contract:
+    assigns \nothing;
+
+function vsf_dynarr_get_size:
+  contract:
+    requires \valid_read(dynarr);
+    assigns \nothing;
+    ensures ret_len: \result == dynarr->length;
+
+function __vsf_dynarr_get_table:
+  contract:
+    requires \valid_read(dynarr);
+    requires \valid_read(&acsl_dynarr_tbl_mem);
+    requires \separated(dynarr, &acsl_dynarr_tbl_mem);
+    requires dynarr->table_list.head == &acsl_dynarr_tbl_mem.table_node;
+    requires acsl_dynarr_tbl_mem.table_node.next == \null;
+    requires dynarr->length == 1;
+    requires dynarr->item_num_per_buf_bitlen == 1;
+    requires dynarr->buf_num_per_table_bitlen == 1;
+    requires buf_idx == 0;
+    assigns \nothing;
+    ensures ret_tbl: \result == (vsf_dynarr_table_t *)&acsl_dynarr_tbl_mem;
+
+function vsf_dynarr_set_size:
+  contract:
+    requires \valid(dynarr);
+    requires \valid(&acsl_dynarr_tbl_mem);
+    requires \separated(dynarr, &acsl_dynarr_tbl_mem, &acsl_heap_oom, &vsf_acsl_assert_count);
+    requires dynarr->table_list.head == &acsl_dynarr_tbl_mem.table_node;
+    requires acsl_dynarr_tbl_mem.table_node.next == \null;
+    requires vsf_acsl_assert_count < 255;
+    requires dynarr->item_size == 4;
+    requires dynarr->item_num_per_buf_bitlen == 1;
+    requires dynarr->buf_num_per_table_bitlen == 1;
+    requires dynarr->length == 1;
+    requires size == 3;
+    requires acsl_heap_oom;
+    assigns dynarr->length, vsf_acsl_assert_count;
+    ensures oom_err: \result == VSF_ERR_NOT_ENOUGH_RESOURCES;
+    ensures len_preserved: dynarr->length == \old(dynarr->length);
+
+function vsf_dynstack_pop:
+  contract:
+    requires \valid(stack);
+    requires \separated(stack, &acsl_dynstack_word);
+    assigns stack->sp;
+    behavior ok:
+      assumes stack->sp >= num && num > 0;
+      ensures sp_dec: stack->sp == \old(stack->sp) - num;
+      ensures ret_word: \result == &acsl_dynstack_word;
+    behavior fail:
+      assumes !(stack->sp >= num && num > 0);
+      ensures sp_kept: stack->sp == \old(stack->sp);
+      ensures ret_null: \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_dynstack_pop_ext:
+  contract:
+    requires \valid(stack);
+    requires \separated(stack, &acsl_dynstack_word);
+    requires len == 4;
+    requires ptr != \null && \valid((uint32_t *)ptr);
+    requires \separated((uint32_t *)ptr, stack, &acsl_dynstack_word);
+    requires stack->item_size == 2 || stack->item_size == 4;
+    requires stack->sp == 0;
+    assigns stack->sp, *((uint32_t *)ptr);
+    ensures invalid_or_short_fails: \result == VSF_ERR_FAIL;
+    ensures sp_preserved: stack->sp == \old(stack->sp);
