@@ -916,6 +916,51 @@
       ]
     },
     {
+      "name": "hal_swi_template",
+      "description": "HAL ARM SWI template protected reload, NULL clear, and ISR dispatch WP/RTE + mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/hal/driver/common/swi/swi_template_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/hal/driver/common/swi"
+      ],
+      "wp_args": [
+        "-acsl-import-keep-unused-symbols",
+        "-acsl-import",
+        "test/spec/acsl/hal/driver/common/swi/swi_template_calls.acsl,test/spec/acsl/hal/driver/common/swi/swi_template_contracts.acsl",
+        "-inline-calls",
+        "__vsf_drv_swi_init,__vsf_drv_swi_trigger",
+        "-wp-rte",
+        "-wp-no-volatile",
+        "-wp-par",
+        "4",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "SWI0_IRQHandler",
+        "vsf_drv_usr_swi_init",
+        "vsf_drv_usr_swi_trigger"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 8,
+      "mutants": [
+        {
+          "name": "swi_drop_disable_on_reinit",
+          "file": "source/hal/driver/common/swi/arm/vsf_swi_template.inc",
+          "old": "        vsf_protect_t orig = vsf_protect_int();\n        NVIC_DisableIRQ(__mcu_soft_irq[idx]);\n        if (handler != NULL) {",
+          "new": "        vsf_protect_t orig = vsf_protect_int();\n        if (handler != NULL) {"
+        },
+        {
+          "name": "swi_null_handler_keep_slot",
+          "file": "source/hal/driver/common/swi/arm/vsf_swi_template.inc",
+          "old": "        } else {\n            __mcu_common.swi[idx].handler = NULL;\n            __mcu_common.swi[idx].param = NULL;\n        }",
+          "new": "        } else {\n            NVIC_DisableIRQ(__mcu_soft_irq[idx]);\n        }"
+        }
+      ]
+    },
+    {
       "name": "analog_defaults_pwm",
       "description": "PWM template default WP/RTE",
       "mode": "wp",

@@ -1,0 +1,105 @@
+function NVIC_DisableIRQ:
+  contract:
+    requires irq == 0;
+    assigns vsf_acsl_nvic_irq_enabled;
+    ensures vsf_acsl_nvic_irq_enabled == 0;
+
+function NVIC_EnableIRQ:
+  contract:
+    requires irq == 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_nvic_irq_enabled == 0;
+    assigns vsf_acsl_nvic_irq_enabled;
+    ensures vsf_acsl_nvic_irq_enabled == 1;
+
+function NVIC_SetPriority:
+  contract:
+    requires irq == 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_nvic_irq_enabled == 0;
+    assigns vsf_acsl_nvic_irq_priority;
+    ensures vsf_acsl_nvic_irq_priority == (unsigned int)priority;
+
+function NVIC_SetPendingIRQ:
+  contract:
+    requires irq == 0;
+    assigns vsf_acsl_nvic_irq_pending;
+    ensures vsf_acsl_nvic_irq_pending == 1;
+
+function SWI0_IRQHandler:
+  contract:
+    requires __mcu_common.swi[0].handler == \null ||
+             __mcu_common.swi[0].handler == &vsf_acsl_swi_user_cb;
+    requires vsf_acsl_swi_cb_calls < 255;
+    behavior idle_slot:
+      assumes __mcu_common.swi[0].handler == \null;
+      assigns \nothing;
+      ensures vsf_acsl_swi_cb_calls == \old(vsf_acsl_swi_cb_calls);
+    behavior active_slot:
+      assumes __mcu_common.swi[0].handler != \null;
+      assigns vsf_acsl_swi_cb_calls;
+      ensures vsf_acsl_swi_cb_calls == \old(vsf_acsl_swi_cb_calls) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_usr_swi_init:
+  contract:
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count;
+    ensures \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+
+function vsf_usr_swi_trigger:
+  contract:
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count;
+    ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+
+function vsf_drv_usr_swi_init:
+  contract:
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_assert_count < 255;
+    behavior arm_slot:
+      assumes idx < 1;
+      assumes handler != \null;
+      assigns vsf_acsl_mask_prio, vsf_acsl_nvic_irq_enabled,
+              vsf_acsl_nvic_irq_priority, __mcu_common.swi[0];
+      ensures \result == VSF_ERR_NONE;
+      ensures __mcu_common.swi[0].handler == handler;
+      ensures __mcu_common.swi[0].param == param;
+      ensures vsf_acsl_nvic_irq_enabled == 1;
+      ensures vsf_acsl_nvic_irq_priority == (unsigned int)priority;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior clear_slot:
+      assumes idx < 1;
+      assumes handler == \null;
+      assigns vsf_acsl_mask_prio, vsf_acsl_nvic_irq_enabled,
+              __mcu_common.swi[0];
+      ensures \result == VSF_ERR_NONE;
+      ensures __mcu_common.swi[0].handler == \null;
+      ensures __mcu_common.swi[0].param == \null;
+      ensures vsf_acsl_nvic_irq_enabled == 0;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior oob_idx:
+      assumes idx >= 1;
+      assigns vsf_acsl_assert_count;
+      ensures \result == VSF_ERR_FAIL;
+      ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_drv_usr_swi_trigger:
+  contract:
+    requires vsf_acsl_assert_count < 255;
+    behavior valid_idx:
+      assumes idx < 1;
+      assigns vsf_acsl_nvic_irq_pending;
+      ensures vsf_acsl_nvic_irq_pending == 1;
+    behavior oob_idx:
+      assumes idx >= 1;
+      assigns vsf_acsl_assert_count;
+      ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+    complete behaviors;
+    disjoint behaviors;
