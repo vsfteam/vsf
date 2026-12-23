@@ -403,13 +403,46 @@ static int test_cancel_idle_idempotent(void)
     return 0;
 }
 
+static int test_cancel_isolate(bool pending_rx)
+{
+    mock_spi_t hw;
+    vsf_fifo2req_spi_t f2r;
+    cb_ctx_t ctx;
+    setup_f2r(&hw, &f2r, &ctx);
+
+    vsf_spi_t *spi = &f2r.use_as__vsf_spi_t;
+    uint8_t tx_a = 0x11, rx_a = 0, tx_b = 0xA5, rx_b = 0;
+    if (vsf_spi_request_transfer(spi, &tx_a, &rx_a, 1) != VSF_ERR_NONE) {
+        return 1;
+    }
+    if (pending_rx) {
+        mspi_hw_shift_all(&hw);
+    }
+    if (vsf_spi_cancel_transfer(spi) != VSF_ERR_NONE) {
+        return 1;
+    }
+    int cpl_before = ctx.cpl_cnt;
+    if (vsf_spi_request_transfer(spi, &tx_b, &rx_b, 1) != VSF_ERR_NONE) {
+        return 1;
+    }
+    mspi_hw_shift_all(&hw);
+    mspi_fire_irq(&hw, VSF_SPI_IRQ_MASK_RX);
+    if (ctx.cpl_cnt != cpl_before + 1 || rx_b != 0x5A) {
+        fprintf(stderr, "FAIL fifo2req_spi_cancel_isolate_%s: rx_b=0x%02X cpl=%d\n",
+                pending_rx ? "rx" : "tx", (unsigned)rx_b, ctx.cpl_cnt - cpl_before);
+        return 1;
+    }
+    printf("PASS fifo2req_spi_cancel_isolate_%s\n", pending_rx ? "rx" : "tx");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
         return test_dup_tx_cpl() | test_cancel_resurrect() | test_count_preserved() |
                test_cancel_reuse() | test_capability() | test_fini_reinit_clean() |
                test_err_irq_passthrough() | test_irq_mutual_excl() | test_init_rollback() |
-               test_cancel_idle_idempotent();
+               test_cancel_idle_idempotent() | test_cancel_isolate(false) | test_cancel_isolate(true);
     }
     if (strcmp(argv[1], "dup_tx_cpl") == 0) return test_dup_tx_cpl();
     if (strcmp(argv[1], "cancel_resurrect") == 0) return test_cancel_resurrect();
@@ -421,5 +454,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "irq_mutual_excl") == 0) return test_irq_mutual_excl();
     if (strcmp(argv[1], "init_rollback") == 0) return test_init_rollback();
     if (strcmp(argv[1], "cancel_idle_idempotent") == 0) return test_cancel_idle_idempotent();
+    if (strcmp(argv[1], "cancel_isolate_tx") == 0) return test_cancel_isolate(false);
+    if (strcmp(argv[1], "cancel_isolate_rx") == 0) return test_cancel_isolate(true);
     return 2;
 }
