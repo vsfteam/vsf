@@ -1,0 +1,39 @@
+function vsf_protect_test_custom:
+  contract:
+    requires depth_nonneg: acsl_protect_depth >= 0;
+    assigns acsl_protect_depth, __vsf_trace.stream;
+    ensures depth_inc: acsl_protect_depth == \old(acsl_protect_depth) + 1;
+    ensures preempt_may_clear: __vsf_trace.stream == \null ||
+        __vsf_trace.stream == \old(__vsf_trace.stream);
+
+function vsf_unprotect_test_custom:
+  contract:
+    requires depth_pos: acsl_protect_depth > 0;
+    assigns acsl_protect_depth;
+    ensures depth_dec: acsl_protect_depth == \old(acsl_protect_depth) - 1;
+
+function vsf_stream_write:
+  contract:
+    requires non_null_stream: stream != \null;
+    requires inside_protect: acsl_protect_depth > 0;
+    assigns \nothing;
+
+function vsf_stream_disconnect_tx:
+  contract:
+    requires non_null_stream: stream != \null;
+    requires outside_protect: acsl_protect_depth == 0;
+    requires cleared_before_disconnect: __vsf_trace.stream == \null;
+    assigns \nothing;
+
+function __vsf_trace_output:
+  contract:
+    requires valid_protect: acsl_protect_depth == 0;
+    assigns acsl_protect_depth, __vsf_trace.stream;
+    ensures protect_balanced: acsl_protect_depth == 0;
+
+function vsf_trace_fini:
+  contract:
+    requires valid_protect: acsl_protect_depth == 0;
+    assigns acsl_protect_depth, __vsf_trace.stream;
+    ensures stream_cleared: __vsf_trace.stream == \null;
+    ensures protect_balanced: acsl_protect_depth == 0;
