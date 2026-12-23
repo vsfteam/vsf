@@ -169,7 +169,7 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_get)(
     rtc_tm->tm_mon  = (uint8_t) ((rtc_1 >> RTC_RTC_1_MONTH_LSB) & 0xF);
     rtc_tm->tm_mday = (uint8_t) ((rtc_1 >> RTC_RTC_1_DAY_LSB)   & 0x1F);
 
-    rtc_tm->tm_wday = (uint8_t) ((rtc_0 >> RTC_RTC_0_DOTW_LSB)  & 0x7);
+    rtc_tm->tm_wday = (uint8_t)(((rtc_0 >> RTC_RTC_0_DOTW_LSB) & 0x7) + 1);
     rtc_tm->tm_hour = (uint8_t) ((rtc_0 >> RTC_RTC_0_HOUR_LSB)  & 0x1F);
     rtc_tm->tm_min  = (uint8_t) ((rtc_0 >> RTC_RTC_0_MIN_LSB)   & 0x3F);
     rtc_tm->tm_sec  = (uint8_t) ((rtc_0 >> RTC_RTC_0_SEC_LSB)   & 0x3F);
@@ -197,7 +197,8 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_set)(
                  | ((uint32_t)(rtc_tm->tm_mon  & 0xF)   << RTC_SETUP_0_MONTH_LSB)
                  | ((uint32_t)(rtc_tm->tm_mday & 0x1F)  << RTC_SETUP_0_DAY_LSB);
 
-    reg->setup_1 = ((uint32_t)(rtc_tm->tm_wday & 0x7)   << RTC_SETUP_1_DOTW_LSB)
+    uint8_t dotw = ((rtc_tm->tm_wday >= 1) && (rtc_tm->tm_wday <= 7)) ? (uint8_t)(rtc_tm->tm_wday - 1) : 0;
+    reg->setup_1 = ((uint32_t)(dotw & 0x7)              << RTC_SETUP_1_DOTW_LSB)
                  | ((uint32_t)(rtc_tm->tm_hour & 0x1F)  << RTC_SETUP_1_HOUR_LSB)
                  | ((uint32_t)(rtc_tm->tm_min  & 0x3F)  << RTC_SETUP_1_MIN_LSB)
                  | ((uint32_t)(rtc_tm->tm_sec  & 0x3F)  << RTC_SETUP_1_SEC_LSB);
@@ -242,7 +243,7 @@ static void __rp2040_rtc_epoch_to_tm(uint64_t seconds, vsf_rtc_tm_t *rtc_tm)
     rtc_tm->tm_sec  = secs_of_day % 60;
 
     // 1970-01-01 is a Thursday
-    rtc_tm->tm_wday = (uint8_t)((days + 4) % 7);
+    rtc_tm->tm_wday = (uint8_t)(((days + 4) % 7) + 1);
 
     int64_t z = (int64_t)days + 719468;
     int64_t era = (z >= 0 ? z : z - 146096) / 146097;
@@ -278,7 +279,7 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_set_time)(
                  | ((uint32_t)(rtc_tm.tm_mon  & 0xF)   << RTC_SETUP_0_MONTH_LSB)
                  | ((uint32_t)(rtc_tm.tm_mday & 0x1F)  << RTC_SETUP_0_DAY_LSB);
 
-    reg->setup_1 = ((uint32_t)(rtc_tm.tm_wday & 0x7)   << RTC_SETUP_1_DOTW_LSB)
+    reg->setup_1 = ((uint32_t)((rtc_tm.tm_wday - 1) & 0x7) << RTC_SETUP_1_DOTW_LSB)
                  | ((uint32_t)(rtc_tm.tm_hour & 0x1F)  << RTC_SETUP_1_HOUR_LSB)
                  | ((uint32_t)(rtc_tm.tm_min  & 0x3F)  << RTC_SETUP_1_MIN_LSB)
                  | ((uint32_t)(rtc_tm.tm_sec  & 0x3F)  << RTC_SETUP_1_SEC_LSB);
@@ -348,11 +349,12 @@ vsf_err_t VSF_MCONNECT(VSF_RTC_CFG_IMP_PREFIX, _rtc_ctrl)(
                          | ((uint32_t)(alarm_tm->tm_mon  & 0xF)   << RTC_IRQ_SETUP_0_MONTH_LSB)
                          | ((uint32_t)(alarm_tm->tm_mday & 0x1F)  << RTC_IRQ_SETUP_0_DAY_LSB);
 
+        uint8_t dotw = ((alarm_tm->tm_wday >= 1) && (alarm_tm->tm_wday <= 7)) ? (uint8_t)(alarm_tm->tm_wday - 1) : 0;
         reg->irq_setup_1 = RTC_IRQ_SETUP_1_DOTW_ENA_BITS
                          | RTC_IRQ_SETUP_1_HOUR_ENA_BITS
                          | RTC_IRQ_SETUP_1_MIN_ENA_BITS
                          | RTC_IRQ_SETUP_1_SEC_ENA_BITS
-                         | ((uint32_t)(alarm_tm->tm_wday & 0x7)   << RTC_IRQ_SETUP_1_DOTW_LSB)
+                         | ((uint32_t)(dotw & 0x7)              << RTC_IRQ_SETUP_1_DOTW_LSB)
                          | ((uint32_t)(alarm_tm->tm_hour & 0x1F)  << RTC_IRQ_SETUP_1_HOUR_LSB)
                          | ((uint32_t)(alarm_tm->tm_min  & 0x3F)  << RTC_IRQ_SETUP_1_MIN_LSB)
                          | ((uint32_t)(alarm_tm->tm_sec  & 0x3F)  << RTC_IRQ_SETUP_1_SEC_LSB);
