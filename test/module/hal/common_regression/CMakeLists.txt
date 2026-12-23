@@ -236,6 +236,22 @@ add_test(NAME mrng_start_fail_release COMMAND test_multiplex_rng start_fail_rele
 add_test(NAME mrng_fini_detach COMMAND test_multiplex_rng fini_detach)
 add_test(NAME mrng_cb_resubmit COMMAND test_multiplex_rng cb_resubmit)
 
+add_hal_reg_target(test_usart_stream
+    test_usart_stream.c
+    "${VSF_ROOT}/source/hal/utilities/stream/usart/vsf_usart_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/vsf_simple_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/mem_stream/vsf_mem_stream.c"
+    ${COMMON_SOURCES}
+)
+target_compile_definitions(test_usart_stream PRIVATE
+    VSF_USE_KERNEL=DISABLED
+    VSF_USE_SIMPLE_STREAM=ENABLED
+    VSF_USE_HEAP=DISABLED
+    VSF_USE_POOL=DISABLED
+)
+add_test(NAME usart_stream_enable_poll COMMAND test_usart_stream enable_poll)
+add_test(NAME usart_stream_init_error COMMAND test_usart_stream init_error)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
