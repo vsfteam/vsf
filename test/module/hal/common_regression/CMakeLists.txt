@@ -212,6 +212,7 @@ add_test(NAME mreq_i2c_write_cpl_tx_no_leak COMMAND test_mrequest_i2c write_cpl_
 add_test(NAME mreq_i2c_irq_disable_cpl_busy COMMAND test_mrequest_i2c irq_disable_cpl_busy)
 add_test(NAME mreq_i2c_fini_reinit_clean COMMAND test_mrequest_i2c fini_reinit_clean)
 add_test(NAME mreq_i2c_init_rollback COMMAND test_mrequest_i2c init_rollback)
+add_test(NAME mreq_i2c_enable_disable_fsm_rt COMMAND test_mrequest_i2c enable_disable_fsm_rt)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
