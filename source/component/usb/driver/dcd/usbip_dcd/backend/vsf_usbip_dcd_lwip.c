@@ -34,6 +34,7 @@
 typedef struct vk_usbip_server_lwip_t {
     vk_usbip_server_t *server;
     sys_thread_t thread;
+    uint16_t port;
 
     struct tcp_pcb *listener_pcb;
     struct tcp_pcb *work_pcb;
@@ -55,7 +56,6 @@ enum {
 
 /*============================ PROTOTYPES ====================================*/
 
-extern vsf_err_t __vk_usbip_server_done_urb(vk_usbip_server_t *server, vk_usbip_urb_t *urb);
 
 // extern pbuf_free_header, which is maybe not implemented in older lwip
 extern struct pbuf * pbuf_free_header(struct pbuf *q, u16_t size);
@@ -63,7 +63,7 @@ extern struct pbuf * pbuf_free_header(struct pbuf *q, u16_t size);
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
 
-static VSF_CAL_NO_INIT vk_usbip_server_lwip_t __vk_usbip_server_lwip;
+static vk_usbip_server_lwip_t *__vk_usbip_server_lwip;
 
 /*============================ IMPLEMENTATION ================================*/
 
@@ -91,11 +91,21 @@ static uint_fast32_t __vk_usbip_server_lwip_read(vk_usbip_server_lwip_t *backend
     return read_len;
 }
 
+static void __vk_usbip_server_lwip_detach_pcb(struct tcp_pcb *pcb)
+{
+    tcp_arg(pcb, NULL);
+    tcp_recv(pcb, NULL);
+    tcp_sent(pcb, NULL);
+    tcp_err(pcb, NULL);
+}
+
 static void __vk_usbip_server_lwip_reset(vk_usbip_server_lwip_t *backend)
 {
     backend->work_pcb = NULL;
     backend->mem_rx.size = 0;
     backend->sent_len = 0;
+    backend->to_send_len = 0;
+    backend->is_pending_tx = false;
     if (backend->pbuf_rx != NULL) {
         pbuf_free(backend->pbuf_rx);
         backend->pbuf_rx = NULL;
@@ -104,7 +114,11 @@ static void __vk_usbip_server_lwip_reset(vk_usbip_server_lwip_t *backend)
     vk_usbip_urb_t *urb;
     while (!vsf_dlist_is_empty(&backend->urb_list)) {
         vsf_dlist_remove_head(vk_usbip_urb_t, urb_node_ep, &backend->urb_list, urb);
-        __vk_usbip_server_done_urb(backend->server, urb);
+        if (backend->server != NULL) {
+            __vk_usbip_server_done_urb(backend->server, urb);
+        } else {
+            __vk_usbip_server_free_urb(urb);
+        }
     }
 }
 
@@ -112,6 +126,11 @@ static err_t __vk_usbip_server_lwip_on_sent(void *arg, struct tcp_pcb *tpcb, u16
 {
     vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)arg;
     vk_usbip_urb_t *urb;
+
+    VSF_UNUSED_PARAM(tpcb);
+    if ((NULL == backend) || backend->is_to_exit || (NULL == backend->server)) {
+        return ERR_OK;
+    }
 
     backend->sent_len += len;
 
@@ -146,6 +165,13 @@ static err_t __vk_usbip_server_lwip_on_sent(void *arg, struct tcp_pcb *tpcb, u16
 static err_t __vk_usbip_server_lwip_on_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err)
 {
     vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)arg;
+    if ((NULL == backend) || backend->is_to_exit || (NULL == backend->server)) {
+        if (p != NULL) {
+            tcp_recved(tpcb, p->tot_len);
+            pbuf_free(p);
+        }
+        return ERR_OK;
+    }
     vk_usbip_server_t *server = backend->server;
     bool is_to_send_evt = false;
 
@@ -179,6 +205,10 @@ static err_t __vk_usbip_server_lwip_on_recv(void *arg, struct tcp_pcb *tpcb, str
 static void __vk_usbip_server_lwip_on_err(void *arg, err_t err)
 {
     vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)arg;
+    VSF_UNUSED_PARAM(err);
+    if ((NULL == backend) || backend->is_to_exit || (NULL == backend->server)) {
+        return;
+    }
     vk_usbip_server_t *server = backend->server;
 
     __vk_usbip_server_lwip_reset(backend);
@@ -188,6 +218,13 @@ static void __vk_usbip_server_lwip_on_err(void *arg, err_t err)
 static err_t __vk_usbip_server_lwip_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 {
     vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)arg;
+    if ((NULL == backend) || backend->is_to_exit || (NULL == backend->server)) {
+        if (newpcb != NULL) {
+            tcp_abort(newpcb);
+            return ERR_ABRT;
+        }
+        return ERR_OK;
+    }
     vk_usbip_server_t *server = backend->server;
 
     if (err != ERR_OK) {
@@ -208,30 +245,35 @@ static err_t __vk_usbip_server_lwip_on_accept(void *arg, struct tcp_pcb *newpcb,
 static void __vk_usbip_server_backend_thread(void *param)
 {
     vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)param;
-    vk_usbip_server_t *server = backend->server;
+    vk_usbip_server_t *init_server = NULL;
 
     LOCK_TCPIP_CORE();
-        if (    (NULL == (backend->listener_pcb = tcp_new()))
-            ||  (ERR_OK != tcp_bind(backend->listener_pcb, IP_ADDR_ANY, server->port))
-            ||  (NULL == (backend->listener_pcb = tcp_listen_with_backlog(backend->listener_pcb, 1)))) {
+        if (!backend->is_to_exit && (backend->server != NULL)) {
+            init_server = backend->server;
+            if (    (NULL == (backend->listener_pcb = tcp_new()))
+                ||  (ERR_OK != tcp_bind(backend->listener_pcb, IP_ADDR_ANY, backend->port))
+                ||  (NULL == (backend->listener_pcb = tcp_listen_with_backlog(backend->listener_pcb, 1)))) {
 
-            if (backend->listener_pcb != NULL) {
-                tcp_close(backend->listener_pcb);
-                backend->listener_pcb = NULL;
+                if (backend->listener_pcb != NULL) {
+                    tcp_close(backend->listener_pcb);
+                    backend->listener_pcb = NULL;
+                }
+                init_server->err = VSF_ERR_FAIL;
+            } else {
+                tcp_arg(backend->listener_pcb, backend);
+                tcp_accept(backend->listener_pcb, __vk_usbip_server_lwip_on_accept);
             }
-            server->err = VSF_ERR_FAIL;
-        } else {
-            tcp_arg(backend->listener_pcb, backend);
-            tcp_accept(backend->listener_pcb, __vk_usbip_server_lwip_on_accept);
         }
     UNLOCK_TCPIP_CORE();
-    vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE);
+    if (init_server != NULL) {
+        vsf_eda_post_evt(&init_server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE);
+    }
 
     vsf_evt_t evt;
     err_t err;
-    while (1) {
+    while (!backend->is_to_exit) {
         evt = vsf_thread_wait();
-        if (backend->is_to_exit) {
+        if (backend->is_to_exit || (USBIP_SERVER_LWIP_EVT_CLOSE == evt)) {
             break;
         }
 
@@ -241,10 +283,12 @@ static void __vk_usbip_server_backend_thread(void *param)
                 VSF_USB_ASSERT(!backend->is_pending_tx);
                 char *buff = vsf_eda_get_cur_msg();
                 LOCK_TCPIP_CORE();
-                    err = tcp_write(backend->work_pcb, buff, backend->to_send_len, 0);
-                    err += tcp_output(backend->work_pcb);
+                    if (!backend->is_to_exit && (backend->work_pcb != NULL)) {
+                        err = tcp_write(backend->work_pcb, buff, backend->to_send_len, 0);
+                        err += tcp_output(backend->work_pcb);
+                        VSF_USB_ASSERT(ERR_OK == err);
+                    }
                 UNLOCK_TCPIP_CORE();
-                VSF_USB_ASSERT(ERR_OK == err);
             } else {
                 vk_usbip_urb_t *urb = vsf_eda_get_cur_msg();
                 uint_fast32_t actual_length = (urb->is_unlinked || !urb->req.direction) ?
@@ -253,25 +297,41 @@ static void __vk_usbip_server_backend_thread(void *param)
                 u8_t *curptr = urb->dynmem.buffer;
 
                 LOCK_TCPIP_CORE();
-                    vsf_dlist_add_to_tail(vk_usbip_urb_t, urb_node_ep, &backend->urb_list, urb);
-                    err = tcp_write(backend->work_pcb, &urb->rep, 48, 0);
-                    VSF_USB_ASSERT(ERR_OK == err);
-                    while (actual_length > 0) {
-                        curlen = vsf_min(actual_length, 8192);
-                        while (ERR_OK != tcp_write(backend->work_pcb, curptr, curlen, 0)) {
+                    if (backend->is_to_exit || (NULL == backend->work_pcb)) {
+                        __vk_usbip_server_free_urb(urb);
+                    } else {
+                        vsf_dlist_add_to_tail(vk_usbip_urb_t, urb_node_ep, &backend->urb_list, urb);
+                        err = tcp_write(backend->work_pcb, &urb->rep, 48, 0);
+                        VSF_USB_ASSERT(ERR_OK == err);
+                        while ((actual_length > 0) && !backend->is_to_exit && (backend->work_pcb != NULL)) {
+                            curlen = vsf_min(actual_length, 8192);
+                            while (!backend->is_to_exit && (backend->work_pcb != NULL) &&
+                                   (ERR_OK != tcp_write(backend->work_pcb, curptr, curlen, 0))) {
+                                err = tcp_output(backend->work_pcb);
+                                VSF_USB_ASSERT(ERR_OK == err);
+
+                                backend->is_pending_tx = true;
+                                UNLOCK_TCPIP_CORE();
+                                    vsf_evt_t pend_evt;
+                                    do {
+                                        pend_evt = vsf_thread_wait();
+                                    } while ((pend_evt != USBIP_SERVER_LWIP_EVT_PEND_TX) &&
+                                             (pend_evt != USBIP_SERVER_LWIP_EVT_CLOSE) &&
+                                             !backend->is_to_exit);
+                                LOCK_TCPIP_CORE();
+                                backend->is_pending_tx = false;
+                            }
+                            if (backend->is_to_exit || (NULL == backend->work_pcb)) {
+                                break;
+                            }
+                            actual_length -= curlen;
+                            curptr += curlen;
+                        }
+                        if (!backend->is_to_exit && (backend->work_pcb != NULL)) {
                             err = tcp_output(backend->work_pcb);
                             VSF_USB_ASSERT(ERR_OK == err);
-
-                            backend->is_pending_tx = true;
-                            UNLOCK_TCPIP_CORE();
-                                vsf_thread_wfe(USBIP_SERVER_LWIP_EVT_PEND_TX);
-                            LOCK_TCPIP_CORE();
                         }
-                        actual_length -= curlen;
-                        curptr += curlen;
                     }
-                    err = tcp_output(backend->work_pcb);
-                    VSF_USB_ASSERT(ERR_OK == err);
                 UNLOCK_TCPIP_CORE();
             }
             break;
@@ -279,31 +339,103 @@ static void __vk_usbip_server_backend_thread(void *param)
     }
 
     LOCK_TCPIP_CORE();
-        tcp_close(backend->work_pcb);
+        if (backend->work_pcb != NULL) {
+            __vk_usbip_server_lwip_detach_pcb(backend->work_pcb);
+            tcp_close(backend->work_pcb);
+            backend->work_pcb = NULL;
+        }
+        if (backend->listener_pcb != NULL) {
+            tcp_arg(backend->listener_pcb, NULL);
+            tcp_accept(backend->listener_pcb, NULL);
+            tcp_close(backend->listener_pcb);
+            backend->listener_pcb = NULL;
+        }
+        __vk_usbip_server_lwip_reset(backend);
     UNLOCK_TCPIP_CORE();
-    backend->work_pcb = NULL;
+    vsf_heap_free(backend);
 }
 
 void __vk_usbip_server_backend_init(vk_usbip_server_t *server)
 {
-    vk_usbip_server_lwip_t *backend = &__vk_usbip_server_lwip;
+    VSF_USB_ASSERT(server != NULL);
+    vk_usbip_server_lwip_t *backend = (vk_usbip_server_lwip_t *)vsf_heap_malloc(sizeof(*backend));
+    if (NULL == backend) {
+        server->err = VSF_ERR_NOT_ENOUGH_RESOURCES;
+        vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE);
+        return;
+    }
 
     memset(backend, 0, sizeof(*backend));
     backend->server = server;
+    backend->port = server->port;
+    __vk_usbip_server_lwip = backend;
     backend->thread = sys_thread_new("usbip_lwip", __vk_usbip_server_backend_thread, backend, 1024, TCPIP_THREAD_PRIO);
+    if (NULL == backend->thread) {
+        __vk_usbip_server_lwip = NULL;
+        vsf_heap_free(backend);
+        server->err = VSF_ERR_NOT_ENOUGH_RESOURCES;
+        vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE);
+    }
+}
+
+void __vk_usbip_server_backend_fini(void)
+{
+    vk_usbip_server_lwip_t *backend = __vk_usbip_server_lwip;
+    if (NULL == backend) {
+        return;
+    }
+    __vk_usbip_server_lwip = NULL;
+
+    LOCK_TCPIP_CORE();
+        backend->is_to_exit = true;
+        if (backend->work_pcb != NULL) {
+            __vk_usbip_server_lwip_detach_pcb(backend->work_pcb);
+            tcp_abort(backend->work_pcb);
+            backend->work_pcb = NULL;
+        }
+        if (backend->listener_pcb != NULL) {
+            tcp_arg(backend->listener_pcb, NULL);
+            tcp_accept(backend->listener_pcb, NULL);
+            tcp_close(backend->listener_pcb);
+            backend->listener_pcb = NULL;
+        }
+        __vk_usbip_server_lwip_reset(backend);
+        backend->server = NULL;
+        sys_thread_t thread = backend->thread;
+    UNLOCK_TCPIP_CORE();
+
+    if (thread != NULL) {
+        vsf_eda_post_evt((vsf_eda_t *)thread, USBIP_SERVER_LWIP_EVT_CLOSE);
+    } else {
+        vsf_heap_free(backend);
+    }
+}
+
+void __vk_usbip_server_backend_device_ready(bool ready)
+{
+    VSF_UNUSED_PARAM(ready);
 }
 
 void __vk_usbip_server_backend_close(void)
 {
-    vk_usbip_server_lwip_t *backend = &__vk_usbip_server_lwip;
-    backend->is_to_exit = true;
-    vsf_eda_post_evt((vsf_eda_t *)backend->thread, USBIP_SERVER_LWIP_EVT_CLOSE);
+    vk_usbip_server_lwip_t *backend = __vk_usbip_server_lwip;
+    if (NULL == backend) {
+        return;
+    }
+    struct tcp_pcb *pcb;
+
+    LOCK_TCPIP_CORE();
+    pcb = backend->work_pcb;
+    if (NULL != pcb) {
+        tcp_abort(pcb);
+    }
+    UNLOCK_TCPIP_CORE();
 }
 
 void __vk_usbip_server_backend_recv(uint8_t *buff, uint_fast32_t size)
 {
-    vk_usbip_server_lwip_t *backend = &__vk_usbip_server_lwip;
-    if (NULL == backend->work_pcb) {
+    vk_usbip_server_lwip_t *backend = __vk_usbip_server_lwip;
+    if ((NULL == backend) || (NULL == backend->work_pcb)) {
         return;
     }
     VSF_USB_ASSERT(0 == backend->mem_rx.size);
@@ -322,8 +454,8 @@ void __vk_usbip_server_backend_recv(uint8_t *buff, uint_fast32_t size)
 
 void __vk_usbip_server_backend_send(uint8_t *buff, uint_fast32_t size)
 {
-    vk_usbip_server_lwip_t *backend = &__vk_usbip_server_lwip;
-    if (NULL == backend->work_pcb) {
+    vk_usbip_server_lwip_t *backend = __vk_usbip_server_lwip;
+    if ((NULL == backend) || (NULL == backend->work_pcb)) {
         return;
     }
     VSF_USB_ASSERT(vsf_dlist_is_empty(&backend->urb_list));
@@ -335,8 +467,8 @@ void __vk_usbip_server_backend_send(uint8_t *buff, uint_fast32_t size)
 
 void __vk_usbip_server_backend_send_urb(vk_usbip_urb_t *urb)
 {
-    vk_usbip_server_lwip_t *backend = &__vk_usbip_server_lwip;
-    if (NULL == backend->work_pcb) {
+    vk_usbip_server_lwip_t *backend = __vk_usbip_server_lwip;
+    if ((NULL == backend) || (NULL == backend->work_pcb)) {
         return;
     }
     VSF_USB_ASSERT(0 == backend->to_send_len);
