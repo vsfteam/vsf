@@ -1,0 +1,65 @@
+/*****************************************************************************
+ *   Copyright(C)2009-2026 by VSF Team                                       *
+ *                                                                           *
+ *  Licensed under the Apache License, Version 2.0 (the "License");          *
+ *  you may not use this file except in compliance with the License.         *
+ *  You may obtain a copy of the License at                                  *
+ *                                                                           *
+ *     http://www.apache.org/licenses/LICENSE-2.0                            *
+ *                                                                           *
+ *  Unless required by applicable law or agreed to in writing, software      *
+ *  distributed under the License is distributed on an "AS IS" BASIS,        *
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. *
+ *  See the License for the specific language governing permissions and      *
+ *  limitations under the License.                                           *
+ *                                                                           *
+ ****************************************************************************/
+
+#include "service/vsf_service.h"
+
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    char out[128] = { 0 };
+    vsf_mem_t mem = {
+        .buffer = (uint8_t *)out,
+        .size   = sizeof(out),
+    };
+    vsf_json_constructor_t ctor;
+    vsf_json_constructor_init(&ctor, &mem, vsf_json_constructor_buffer_write_str);
+
+    char val[] = "a\fb\bc\nd\re\tf\"g\\h/i";
+    if (vsf_json_set_string(&ctor, NULL, val) != 0 || !ctor.result) {
+        fprintf(stderr, "FAIL: vsf_json_set_string failed\n");
+        return 1;
+    }
+
+    const char *expected = "\"a\\fb\\bc\\nd\\re\\tf\\\"g\\\\h\\/i\"";
+    if (strcmp(out, expected) != 0) {
+        fprintf(stderr, "FAIL: escaped JSON mismatch: got '%s', expected '%s'\n", out, expected);
+        return 1;
+    }
+
+    char ff_val[] = "hello\fworld";
+    memset(out, 0, sizeof(out));
+    mem.buffer = (uint8_t *)out;
+    mem.size = sizeof(out);
+    vsf_json_constructor_init(&ctor, &mem, vsf_json_constructor_buffer_write_str);
+    if (vsf_json_set_string(&ctor, NULL, ff_val) != 0 || !ctor.result ||
+        strcmp(out, "\"hello\\fworld\"") != 0) {
+        fprintf(stderr, "FAIL: form-feed JSON mismatch: got '%s'\n", out);
+        return 1;
+    }
+
+    char decoded[64] = { 0 };
+    int dec_len = vsf_json_get_string(out, decoded, (int)sizeof(decoded));
+    if (dec_len != (int)(strlen(ff_val) + 1u) || strcmp(decoded, ff_val) != 0) {
+        fprintf(stderr, "FAIL: round-trip vsf_json_get_string mismatch (dec_len=%d)\n", dec_len);
+        return 1;
+    }
+
+    printf("PASS: vsf_json_set_string form-feed escape\n");
+    return 0;
+}
