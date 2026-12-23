@@ -139,6 +139,56 @@ static const vsf_sdio_op_t s_remap_mock_sdio_op = {
 #   error "vsf_remap_sdio_fini was not undefined after sdio_template.inc"
 #endif
 
+static int check_cond(bool cond, const char *case_name, const char *step)
+{
+    if (!cond) {
+        fprintf(stderr, "FAIL %s[%s]\n", case_name, step);
+        return 1;
+    }
+    return 0;
+}
+
+static int run_sd_8bit_unsupported(mock_hw_sdio_t *hw, vsf_sdio_probe_t *probe,
+                                   const vsf_sdio_csd_t *csd, uint32_t resp[4])
+{
+    probe->bus_width = 8;
+    if (check_cond(vsf_sdio_probe_start(&hw->use_as__vsf_sdio_t, probe) == VSF_ERR_NONE,
+                   "sdio_probe_sd_v2", "8bit_start")) {
+        return 1;
+    }
+    resp[0] = 0;
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    resp[0] = 0x1AA;
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    resp[0] = R1_APP_CMD;
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    resp[0] = (1u << 31) | SD_OCR_VDD_32_33;
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    resp[0] = 0x22220000u;
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    memcpy(resp, csd, sizeof(uint32_t) * 4u);
+    if (vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
+        return 1;
+    }
+    resp[0] = R1_READY_FOR_DATA;
+    return check_cond(
+        vsf_sdio_probe_irqhandler(&hw->use_as__vsf_sdio_t, probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) == VSF_ERR_NOT_SUPPORT,
+        "sdio_probe_sd_v2", "sd_8bit_unsupported");
+}
+
 static int test_sd_v2_and_spurious_irq(void)
 {
     mock_hw_sdio_t hw;
@@ -152,61 +202,48 @@ static int test_sd_v2_and_spurious_irq(void)
     probe.bus_width = 4;
     probe.uhs_en = false;
 
-    if (vsf_sdio_probe_start(&hw.use_as__vsf_sdio_t, &probe) != VSF_ERR_NONE ||
-        hw.cmds[0] != MMC_GO_IDLE_STATE || hw.clock_hz != 400000u || hw.bus_width != 1) {
-        fprintf(stderr, "FAIL sdio_probe_sd_v2[start]\n");
+    if (check_cond(vsf_sdio_probe_start(&hw.use_as__vsf_sdio_t, &probe) == VSF_ERR_NONE &&
+                   hw.cmds[0] == MMC_GO_IDLE_STATE && hw.clock_hz == 400000u && hw.bus_width == 1,
+                   "sdio_probe_sd_v2", "start")) {
         return 1;
     }
 
     uint32_t resp[4] = { 0 };
-    /* Spurious IRQ without HOST_RESP_DONE while delay_ms == 0 must be ignored */
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, 0, 0, resp) != VSF_ERR_NOT_READY ||
-        hw.req_cnt != 1) {
-        fprintf(stderr, "FAIL sdio_probe_sd_v2[spurious_irq]: req_cnt=%d\n", hw.req_cnt);
+    if (check_cond(vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, 0, 0, resp) == VSF_ERR_NOT_READY &&
+                   hw.req_cnt == 1,
+                   "sdio_probe_sd_v2", "spurious_irq")) {
         return 1;
     }
 
-    /* GO_IDLE done -> SEND_IF_COND */
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[1] != SD_SEND_IF_COND) {
         return 1;
     }
-
-    /* SEND_IF_COND done (0x1AA) -> APP_CMD */
     resp[0] = 0x1AA;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[2] != MMC_APP_CMD || probe.version != SD_VERSION_2) {
         return 1;
     }
-
-    /* APP_CMD done -> ACMD41 */
     resp[0] = R1_APP_CMD;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[3] != SD_APP_OP_COND) {
         return 1;
     }
-
-    /* ACMD41 done -> ALL_SEND_CID */
     resp[0] = (1u << 31) | (1u << 30) | SD_OCR_VDD_32_33;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[4] != MMC_ALL_SEND_CID || !probe.high_capacity) {
         return 1;
     }
-
-    /* ALL_SEND_CID -> RELATIVE_ADDR */
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[5] != SD_SEND_RELATIVE_ADDR) {
         return 1;
     }
-
-    /* RELATIVE_ADDR -> SEND_CSD */
     resp[0] = 0x12340000u;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[6] != MMC_SEND_CSD) {
         return 1;
     }
 
-    /* SEND_CSD (SDv2, READ_BL_LEN=9, C_SIZE=1, DSR_IMP=0) -> SELECT_CARD */
     vsf_sdio_csd_t csd;
     memset(&csd, 0, sizeof(csd));
     csd.sd_v2.CSD_STRUCTURE = 1;
@@ -218,7 +255,6 @@ static int test_sd_v2_and_spurious_irq(void)
         return 1;
     }
 
-    /* SELECT_CARD -> APP_CMD -> SET_BUS_WIDTH */
     resp[0] = R1_READY_FOR_DATA;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[8] != MMC_APP_CMD) {
@@ -229,59 +265,21 @@ static int test_sd_v2_and_spurious_irq(void)
         hw.cmds[9] != SD_APP_SET_BUS_WIDTH) {
         return 1;
     }
-
-    /* SET_BUS_WIDTH -> SET_BLOCKLEN */
     resp[0] = R1_APP_CMD | R1_READY_FOR_DATA | R1_CUR_STATE(R1_STATE_TRAN);
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[10] != MMC_SET_BLOCKLEN || hw.bus_width != 4) {
         return 1;
     }
-
-    /* SET_BLOCKLEN -> delay_ms=1 -> DONE */
     resp[0] = R1_READY_FOR_DATA | R1_CUR_STATE(R1_STATE_TRAN);
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         probe.delay_ms != 1 || hw.clock_hz != 25000000u) {
         return 1;
     }
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, 0, 0, resp) != VSF_ERR_NONE) {
+    if (check_cond(vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, 0, 0, resp) == VSF_ERR_NONE,
+                   "sdio_probe_sd_v2", "done")) {
         return 1;
     }
-
-    /* 8-bit width on SD card must return VSF_ERR_NOT_SUPPORT */
-    probe.bus_width = 8;
-    if (vsf_sdio_probe_start(&hw.use_as__vsf_sdio_t, &probe) != VSF_ERR_NONE) {
-        return 1;
-    }
-    resp[0] = 0;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    resp[0] = 0x1AA;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    resp[0] = R1_APP_CMD;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    resp[0] = (1u << 31) | SD_OCR_VDD_32_33;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    resp[0] = 0x22220000u;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    memcpy(resp, &csd, sizeof(resp));
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
-        return 1;
-    }
-    resp[0] = R1_READY_FOR_DATA;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_SUPPORT) {
-        fprintf(stderr, "FAIL sdio_probe_sd_v2[sd_8bit_unsupported]\n");
+    if (run_sd_8bit_unsupported(&hw, &probe, &csd, resp) != 0) {
         return 1;
     }
 
@@ -305,19 +303,15 @@ static int test_sd_v1_mmc_and_retry_limit(void)
         return 1;
     }
     uint32_t resp[4] = { 0 };
-    /* GO_IDLE -> SEND_IF_COND */
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
         return 1;
     }
-    /* SEND_IF_COND fails (SDv1 / MMC) -> falls back to SD_VERSION_1_0 & sends APP_CMD */
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe,
-                                  SDIO_IRQ_MASK_HOST_RESP_DONE, SDIO_REQSTS_ERR_MASK, resp) != VSF_ERR_NOT_READY ||
-        probe.version != SD_VERSION_1_0 || hw.cmds[2] != MMC_APP_CMD) {
-        fprintf(stderr, "FAIL sdio_probe_mmc[sd_v1_fallback]: ver=0x%x cmd=%u\n",
-                (unsigned)probe.version, (unsigned)hw.cmds[2]);
+    if (check_cond(vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe,
+                                             SDIO_IRQ_MASK_HOST_RESP_DONE, SDIO_REQSTS_ERR_MASK, resp) == VSF_ERR_NOT_READY &&
+                   probe.version == SD_VERSION_1_0 && hw.cmds[2] == MMC_APP_CMD,
+                   "sdio_probe_mmc", "sd_v1_fallback")) {
         return 1;
     }
-    /* APP_CMD -> ACMD41 -> ACMD41 fails -> transitions to MMC_GO_IDLE */
     resp[0] = R1_APP_CMD;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY) {
         return 1;
@@ -331,12 +325,10 @@ static int test_sd_v1_mmc_and_retry_limit(void)
         hw.cmds[4] != MMC_GO_IDLE_STATE) {
         return 1;
     }
-    /* MMC GO_IDLE -> MMC_SEND_OP_COND */
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[5] != MMC_SEND_OP_COND) {
         return 1;
     }
-    /* MMC_SEND_OP_COND ready -> ALL_SEND_CID -> SET_RELATIVE_ADDR -> SEND_CSD -> SELECT_CARD -> SET_BLOCKLEN */
     resp[0] = (1u << 31) | 0x40000000u;
     if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
         hw.cmds[6] != MMC_ALL_SEND_CID) {
@@ -363,13 +355,12 @@ static int test_sd_v1_mmc_and_retry_limit(void)
         return 1;
     }
     resp[0] = R1_READY_FOR_DATA;
-    if (vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) != VSF_ERR_NOT_READY ||
-        hw.cmds[10] != MMC_SET_BLOCKLEN) {
-        fprintf(stderr, "FAIL sdio_probe_mmc[select_to_blocklen]: cmd10=%u\n", (unsigned)hw.cmds[10]);
+    if (check_cond(vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp) == VSF_ERR_NOT_READY &&
+                   hw.cmds[10] == MMC_SET_BLOCKLEN,
+                   "sdio_probe_mmc", "select_to_blocklen")) {
         return 1;
     }
 
-    /* Verify retry limit bounds polling */
     if (vsf_sdio_probe_start(&hw.use_as__vsf_sdio_t, &probe) != VSF_ERR_NONE) {
         return 1;
     }
@@ -384,7 +375,7 @@ static int test_sd_v1_mmc_and_retry_limit(void)
         if (err != VSF_ERR_NOT_READY) {
             break;
         }
-        resp[0] = 0; /* busy bit clear */
+        resp[0] = 0;
         err = vsf_sdio_probe_irqhandler(&hw.use_as__vsf_sdio_t, &probe, SDIO_IRQ_MASK_HOST_RESP_DONE, 0, resp);
         if (err != VSF_ERR_NOT_READY) {
             break;
@@ -394,8 +385,7 @@ static int test_sd_v1_mmc_and_retry_limit(void)
             break;
         }
     }
-    if (err != VSF_ERR_FAIL) {
-        fprintf(stderr, "FAIL sdio_probe_mmc[retry_limit]: err=%d\n", (int)err);
+    if (check_cond(err == VSF_ERR_FAIL, "sdio_probe_mmc", "retry_limit")) {
         return 1;
     }
 
@@ -410,14 +400,15 @@ static int test_sdio_remap_template(void)
     dev.use_as__vsf_sdio_t.op = &s_remap_mock_sdio_op;
 
     vsf_sdio_req_t req = { .cmd = MMC_GO_IDLE_STATE, .op = MMC_GO_IDLE_STATE_OP };
-    if (test_remap_sdio_set_clock(&dev, 12000000u, true) != VSF_ERR_NONE ||
-        !dev.is_ddr || dev.clock_hz != 12000000u ||
-        test_remap_sdio_host_request(&dev, &req) != VSF_ERR_NONE ||
-        dev.last_req != &req) {
+    if (check_cond(test_remap_sdio_set_clock(&dev, 12000000u, true) == VSF_ERR_NONE &&
+                   dev.is_ddr && dev.clock_hz == 12000000u &&
+                   test_remap_sdio_host_request(&dev, &req) == VSF_ERR_NONE &&
+                   dev.last_req == &req,
+                   "sdio_template_remap", "forward")) {
         return 1;
     }
     test_remap_sdio_fini(&dev);
-    if (dev.fini_cnt != 1) {
+    if (check_cond(dev.fini_cnt == 1, "sdio_template_remap", "fini")) {
         return 1;
     }
 
