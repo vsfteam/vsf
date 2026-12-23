@@ -1527,6 +1527,15 @@ extern vsf_err_t vsf_usart_ctrl(vsf_usart_t *usart_ptr, vsf_usart_ctrl_t ctrl, v
  * @param[in] mode: 要转换的模式值
  * @return 数据位数
  */
+/*@ assigns \nothing;
+    ensures width: \result == (
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_5_BIT_LENGTH ? 5 :
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_6_BIT_LENGTH ? 6 :
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_7_BIT_LENGTH ? 7 :
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_8_BIT_LENGTH ? 8 :
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_9_BIT_LENGTH ? 9 :
+        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_10_BIT_LENGTH ? 10 : 0);
+*/
 static inline uint8_t vsf_usart_mode_to_data_bits(vsf_usart_mode_t mode)
 {
     switch (mode & VSF_USART_BIT_LENGTH_MASK) {
@@ -1560,6 +1569,7 @@ static inline uint8_t vsf_usart_mode_to_data_bits(vsf_usart_mode_t mode)
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
  * @return vsf_err_t: 返回 USART 发送 BREAK 信号的结果，成功返回 VSF_ERR_NONE
  */
+/*@ requires usart_ptr != \null; */
 static inline vsf_err_t vsf_usart_send_break(vsf_usart_t *usart_ptr)
 {
     vsf_usart_capability_t cap = vsf_usart_capability(usart_ptr);
@@ -1579,6 +1589,7 @@ static inline vsf_err_t vsf_usart_send_break(vsf_usart_t *usart_ptr)
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
  * @return vsf_err_t: 返回 USART 设置 BREAK 信号的结果，成功返回 VSF_ERR_NONE
  */
+/*@ requires usart_ptr != \null; */
 static inline vsf_err_t vsf_usart_set_break(vsf_usart_t *usart_ptr)
 {
     vsf_usart_capability_t cap = vsf_usart_capability(usart_ptr);
@@ -1598,6 +1609,7 @@ static inline vsf_err_t vsf_usart_set_break(vsf_usart_t *usart_ptr)
  * @param[in] usart_ptr: 指向结构体 @ref vsf_usart_t 的指针
  * @return vsf_err_t: 返回 USART 清除 BREAK 信号的结果，成功返回 VSF_ERR_NONE
  */
+/*@ requires usart_ptr != \null; */
 static inline vsf_err_t vsf_usart_clear_break(vsf_usart_t *usart_ptr)
 {
     vsf_usart_capability_t cap = vsf_usart_capability(usart_ptr);

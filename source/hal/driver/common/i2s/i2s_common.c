@@ -34,6 +34,11 @@
 
 #if VSF_I2S_CFG_MULTI_CLASS == ENABLED
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->init != \null;
+*/
 vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -43,6 +48,11 @@ vsf_err_t vsf_i2s_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
     return i2s_ptr->op->init(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->fini != \null;
+*/
 void vsf_i2s_fini(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -52,6 +62,11 @@ void vsf_i2s_fini(vsf_i2s_t *i2s_ptr)
     i2s_ptr->op->fini(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->tx_init != \null;
+*/
 vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -61,6 +76,11 @@ vsf_err_t vsf_i2s_tx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
     return i2s_ptr->op->tx_init(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->tx_fini != \null;
+*/
 void vsf_i2s_tx_fini(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -70,6 +90,12 @@ void vsf_i2s_tx_fini(vsf_i2s_t *i2s_ptr)
     i2s_ptr->op->tx_fini(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->tx_get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_i2s_tx_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -80,6 +106,11 @@ vsf_err_t vsf_i2s_tx_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_pt
     return i2s_ptr->op->tx_get_configuration(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->tx_start != \null;
+*/
 vsf_err_t vsf_i2s_tx_start(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -89,6 +120,11 @@ vsf_err_t vsf_i2s_tx_start(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->tx_start(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->rx_init != \null;
+*/
 vsf_err_t vsf_i2s_rx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -98,6 +134,11 @@ vsf_err_t vsf_i2s_rx_init(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
     return i2s_ptr->op->rx_init(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->rx_fini != \null;
+*/
 void vsf_i2s_rx_fini(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -107,6 +148,12 @@ void vsf_i2s_rx_fini(vsf_i2s_t *i2s_ptr)
     i2s_ptr->op->rx_fini(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->rx_get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_i2s_rx_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -117,6 +164,11 @@ vsf_err_t vsf_i2s_rx_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_pt
     return i2s_ptr->op->rx_get_configuration(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->rx_start != \null;
+*/
 vsf_err_t vsf_i2s_rx_start(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -126,6 +178,11 @@ vsf_err_t vsf_i2s_rx_start(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->rx_start(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->enable != \null;
+*/
 fsm_rt_t vsf_i2s_enable(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -135,6 +192,11 @@ fsm_rt_t vsf_i2s_enable(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->enable(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->disable != \null;
+*/
 fsm_rt_t vsf_i2s_disable(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -144,6 +206,11 @@ fsm_rt_t vsf_i2s_disable(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->disable(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->status != \null;
+*/
 vsf_i2s_status_t vsf_i2s_status(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -153,6 +220,11 @@ vsf_i2s_status_t vsf_i2s_status(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->status(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->capability != \null;
+*/
 vsf_i2s_capability_t vsf_i2s_capability(vsf_i2s_t *i2s_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -162,6 +234,12 @@ vsf_i2s_capability_t vsf_i2s_capability(vsf_i2s_t *i2s_ptr)
     return i2s_ptr->op->capability(i2s_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_i2s_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);
@@ -172,6 +250,11 @@ vsf_err_t vsf_i2s_get_configuration(vsf_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
     return i2s_ptr->op->get_configuration(i2s_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2s_ptr);
+    requires \valid_read(i2s_ptr->op);
+    requires i2s_ptr->op->ctrl != \null;
+*/
 vsf_err_t vsf_i2s_ctrl(vsf_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(i2s_ptr != NULL);

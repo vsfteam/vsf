@@ -64,12 +64,15 @@
 #if VSF_ADC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_ADC_CFG_CAPABILITY_IRQ_MASK
 #       define VSF_ADC_CFG_CAPABILITY_IRQ_MASK                  VSF_ADC_IRQ_ALL_BITS_MASK
+#       define __VSF_ADC_DEFAULT_CAP_IRQ_MASK                   1
 #   endif
 #   ifndef VSF_ADC_CFG_CAPABILITY_MAX_DATA_BITS
 #       define VSF_ADC_CFG_CAPABILITY_MAX_DATA_BITS             12
+#       define __VSF_ADC_DEFAULT_CAP_MAX_DATA_BITS              1
 #   endif
 #   ifndef VSF_ADC_CFG_CAPABILITY_CHANNEL_COUNT
 #       define VSF_ADC_CFG_CAPABILITY_CHANNEL_COUNT             4
+#       define __VSF_ADC_DEFAULT_CAP_CHANNEL_COUNT              1
 #   endif
 #endif
 
@@ -77,6 +80,18 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_ADC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_ADC_DEFAULT_CAP_IRQ_MASK) \
+    &&  defined(__VSF_ADC_DEFAULT_CAP_MAX_DATA_BITS) \
+    &&  defined(__VSF_ADC_DEFAULT_CAP_CHANNEL_COUNT)
+/*@
+    assigns \nothing;
+    ensures irq_mask: \result.irq_mask == VSF_ADC_IRQ_ALL_BITS_MASK;
+    ensures max_data_bits: \result.max_data_bits == 12;
+    ensures channel_count: \result.channel_count == 4;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_adc_capability_t vsf_real_adc_capability(vsf_real_adc_t *adc_ptr)
 {
     vsf_adc_capability_t adc_capability = {
@@ -90,6 +105,21 @@ vsf_adc_capability_t vsf_real_adc_capability(vsf_real_adc_t *adc_ptr)
 #endif
 
 #if VSF_ADC_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires adc_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_adc_get_configuration(vsf_real_adc_t *adc_ptr, vsf_adc_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != adc_ptr);
@@ -102,6 +132,20 @@ vsf_err_t vsf_real_adc_get_configuration(vsf_real_adc_t *adc_ptr, vsf_adc_cfg_t 
 #endif
 
 #if VSF_ADC_CFG_REIMPLEMENT_API_CTRL == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires adc_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_adc_ctrl(vsf_real_adc_t *adc_ptr, vsf_adc_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != adc_ptr);
@@ -113,6 +157,20 @@ vsf_err_t vsf_real_adc_ctrl(vsf_real_adc_t *adc_ptr, vsf_adc_ctrl_t ctrl, void *
 #endif
 
 #if VSF_ADC_CFG_REIMPLEMENT_API_IRQ_CLEAR == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires adc_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_return: \result == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_adc_irq_mask_t vsf_real_adc_irq_clear(vsf_real_adc_t *adc_ptr, vsf_adc_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != adc_ptr);
@@ -140,6 +198,9 @@ vsf_adc_irq_mask_t vsf_real_adc_irq_clear(vsf_real_adc_t *adc_ptr, vsf_adc_irq_m
 #undef VSF_ADC_CFG_CAPABILITY_IRQ_MASK
 #undef VSF_ADC_CFG_CAPABILITY_MAX_DATA_BITS
 #undef VSF_ADC_CFG_CAPABILITY_CHANNEL_COUNT
+#undef __VSF_ADC_DEFAULT_CAP_IRQ_MASK
+#undef __VSF_ADC_DEFAULT_CAP_MAX_DATA_BITS
+#undef __VSF_ADC_DEFAULT_CAP_CHANNEL_COUNT
 
 #undef vsf_real_adc_t
 #undef vsf_real_adc_capability

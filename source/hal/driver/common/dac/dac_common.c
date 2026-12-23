@@ -35,6 +35,11 @@
 
 #if VSF_DAC_CFG_MULTI_CLASS == ENABLED
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->init != \null;
+*/
 vsf_err_t vsf_dac_init(vsf_dac_t *dac_ptr, vsf_dac_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -44,6 +49,11 @@ vsf_err_t vsf_dac_init(vsf_dac_t *dac_ptr, vsf_dac_cfg_t *cfg_ptr)
     return dac_ptr->op->init(dac_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->fini != \null;
+*/
 void vsf_dac_fini(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -53,6 +63,12 @@ void vsf_dac_fini(vsf_dac_t *dac_ptr)
     dac_ptr->op->fini(dac_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_dac_get_configuration(vsf_dac_t *dac_ptr, vsf_dac_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -63,6 +79,11 @@ vsf_err_t vsf_dac_get_configuration(vsf_dac_t *dac_ptr, vsf_dac_cfg_t *cfg_ptr)
     return dac_ptr->op->get_configuration(dac_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->enable != \null;
+*/
 fsm_rt_t vsf_dac_enable(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -72,6 +93,11 @@ fsm_rt_t vsf_dac_enable(vsf_dac_t *dac_ptr)
     return dac_ptr->op->enable(dac_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->disable != \null;
+*/
 fsm_rt_t vsf_dac_disable(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -81,6 +107,11 @@ fsm_rt_t vsf_dac_disable(vsf_dac_t *dac_ptr)
     return dac_ptr->op->disable(dac_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->irq_enable != \null;
+*/
 void vsf_dac_irq_enable(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -90,6 +121,11 @@ void vsf_dac_irq_enable(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
     dac_ptr->op->irq_enable(dac_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->irq_disable != \null;
+*/
 void vsf_dac_irq_disable(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -99,6 +135,11 @@ void vsf_dac_irq_disable(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
     dac_ptr->op->irq_disable(dac_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->irq_clear != \null;
+*/
 vsf_dac_irq_mask_t vsf_dac_irq_clear(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -108,6 +149,11 @@ vsf_dac_irq_mask_t vsf_dac_irq_clear(vsf_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_
     return dac_ptr->op->irq_clear(dac_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->status != \null;
+*/
 vsf_dac_status_t vsf_dac_status(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -117,6 +163,11 @@ vsf_dac_status_t vsf_dac_status(vsf_dac_t *dac_ptr)
     return dac_ptr->op->status(dac_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->capability != \null;
+*/
 vsf_dac_capability_t vsf_dac_capability(vsf_dac_t *dac_ptr)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -126,6 +177,11 @@ vsf_dac_capability_t vsf_dac_capability(vsf_dac_t *dac_ptr)
     return dac_ptr->op->capability(dac_ptr);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->channel_request_once != \null;
+*/
 vsf_err_t vsf_dac_channel_request_once(vsf_dac_t *dac_ptr, vsf_dac_channel_cfg_t *channel_cfg, uint_fast16_t value)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -135,6 +191,11 @@ vsf_err_t vsf_dac_channel_request_once(vsf_dac_t *dac_ptr, vsf_dac_channel_cfg_t
     return dac_ptr->op->channel_request_once(dac_ptr, channel_cfg, value);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->channel_config != \null;
+*/
 vsf_err_t vsf_dac_channel_config(vsf_dac_t *dac_ptr, vsf_dac_channel_cfg_t *channel_cfgs_ptr, uint_fast8_t channel_cfgs_cnt)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -144,6 +205,11 @@ vsf_err_t vsf_dac_channel_config(vsf_dac_t *dac_ptr, vsf_dac_channel_cfg_t *chan
     return dac_ptr->op->channel_config(dac_ptr, channel_cfgs_ptr, channel_cfgs_cnt);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->channel_request != \null;
+*/
 vsf_err_t vsf_dac_channel_request(vsf_dac_t *dac_ptr, void *buffer_ptr, uint_fast32_t count)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);
@@ -153,6 +219,11 @@ vsf_err_t vsf_dac_channel_request(vsf_dac_t *dac_ptr, void *buffer_ptr, uint_fas
     return dac_ptr->op->channel_request(dac_ptr, buffer_ptr, count);
 }
 
+/*@
+    requires \valid_read(dac_ptr);
+    requires \valid_read(dac_ptr->op);
+    requires dac_ptr->op->ctrl != \null;
+*/
 vsf_err_t vsf_dac_ctrl(vsf_dac_t *dac_ptr, vsf_dac_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(dac_ptr != NULL);

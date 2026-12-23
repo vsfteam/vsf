@@ -45,66 +45,110 @@ const vsf_dac_op_t vsf_remapped_dac_op = {
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_init(vsf_remapped_dac_t *dac, vsf_dac_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_init(dac->target, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 void vsf_remapped_dac_fini(vsf_remapped_dac_t *dac)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     vsf_dac_fini(dac->target);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_get_configuration(vsf_remapped_dac_t *dac, vsf_dac_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_get_configuration(dac->target, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_dac_status_t vsf_remapped_dac_status(vsf_remapped_dac_t *dac)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_status(dac->target);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_dac_capability_t vsf_remapped_dac_capability(vsf_remapped_dac_t *dac)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_capability(dac->target);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 fsm_rt_t vsf_remapped_dac_enable(vsf_remapped_dac_t *dac)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_enable(dac->target);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 fsm_rt_t vsf_remapped_dac_disable(vsf_remapped_dac_t *dac)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_disable(dac->target);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 void vsf_remapped_dac_irq_enable(vsf_remapped_dac_t *dac, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     vsf_dac_irq_enable(dac->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 void vsf_remapped_dac_irq_disable(vsf_remapped_dac_t *dac, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     vsf_dac_irq_disable(dac->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_dac_irq_mask_t vsf_remapped_dac_irq_clear(vsf_remapped_dac_t *dac, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));
     return vsf_dac_irq_clear(dac->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_channel_request_once(vsf_remapped_dac_t *dac,
         vsf_dac_channel_cfg_t *channel_cfg, uint_fast16_t value)
 {
@@ -112,6 +156,10 @@ vsf_err_t vsf_remapped_dac_channel_request_once(vsf_remapped_dac_t *dac,
     return vsf_dac_channel_request_once(dac->target, channel_cfg, value);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_channel_config(vsf_remapped_dac_t *dac,
         vsf_dac_channel_cfg_t *channel_cfgs, uint_fast8_t channel_cfgs_cnt)
 {
@@ -119,6 +167,10 @@ vsf_err_t vsf_remapped_dac_channel_config(vsf_remapped_dac_t *dac,
     return vsf_dac_channel_config(dac->target, channel_cfgs, channel_cfgs_cnt);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_channel_request(vsf_remapped_dac_t *dac,
         void *buffer, uint_fast32_t count)
 {
@@ -126,6 +178,10 @@ vsf_err_t vsf_remapped_dac_channel_request(vsf_remapped_dac_t *dac,
     return vsf_dac_channel_request(dac->target, buffer, count);
 }
 
+/*@
+    requires \valid_read(dac);
+    requires \valid_read(dac->target);
+*/
 vsf_err_t vsf_remapped_dac_ctrl(vsf_remapped_dac_t *dac, vsf_dac_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT((dac != NULL) && (dac->target != NULL));

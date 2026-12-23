@@ -84,24 +84,31 @@
 #if VSF_DMA_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_DMA_CFG_CAPABILITY_IRQ_MASK
 #       define VSF_DMA_CFG_CAPABILITY_IRQ_MASK                  VSF_DMA_IRQ_ALL_BITS_MASK
+#       define __VSF_DMA_DEFAULT_CAP_IRQ_MASK                   1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_CHANNEL_COUNT
 #       define VSF_DMA_CFG_CAPABILITY_CHANNEL_COUNT             8
+#       define __VSF_DMA_DEFAULT_CAP_CHANNEL_COUNT              1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_IRQ_COUNT
 #       define VSF_DMA_CFG_CAPABILITY_IRQ_COUNT                 VSF_DMA_CFG_CAPABILITY_CHANNEL_COUNT
+#       define __VSF_DMA_DEFAULT_CAP_IRQ_COUNT                  1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_SUPPORTED_MODES
 #       define VSF_DMA_CFG_CAPABILITY_SUPPORTED_MODES           VSF_DMA_MODE_ALL_BITS_MASK
+#       define __VSF_DMA_DEFAULT_CAP_SUPPORTED_MODES            1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_MAX_TRANSFER_COUNT
 #       define VSF_DMA_CFG_CAPABILITY_MAX_TRANSFER_COUNT        0xFFFFFFFF
+#       define __VSF_DMA_DEFAULT_CAP_MAX_TRANSFER_COUNT         1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_ADDR_ALIGNMENT
 #       define VSF_DMA_CFG_CAPABILITY_ADDR_ALIGNMENT            1
+#       define __VSF_DMA_DEFAULT_CAP_ADDR_ALIGNMENT             1
 #   endif
 #   ifndef VSF_DMA_CFG_CAPABILITY_SUPPORT_SCATTER_GATHER
 #       define VSF_DMA_CFG_CAPABILITY_SUPPORT_SCATTER_GATHER    0
+#       define __VSF_DMA_DEFAULT_CAP_SUPPORT_SCATTER_GATHER     1
 #   endif
 #endif
 
@@ -109,6 +116,26 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_DMA_DEFAULT_CAP_IRQ_MASK) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_CHANNEL_COUNT) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_IRQ_COUNT) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_SUPPORTED_MODES) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_MAX_TRANSFER_COUNT) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_ADDR_ALIGNMENT) \
+    &&  defined(__VSF_DMA_DEFAULT_CAP_SUPPORT_SCATTER_GATHER)
+/*@
+    assigns \nothing;
+    ensures irq_mask: \result.irq_mask == VSF_DMA_IRQ_ALL_BITS_MASK;
+    ensures channel_count: \result.channel_count == 8;
+    ensures irq_count: \result.irq_count == 8;
+    ensures supported_modes: \result.supported_modes == VSF_DMA_MODE_ALL_BITS_MASK;
+    ensures max_transfer_count: \result.max_transfer_count == 4294967295;
+    ensures addr_alignment: \result.addr_alignment == 1;
+    ensures support_scatter_gather: \result.support_scatter_gather == 0;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_dma_capability_t vsf_real_dma_capability(vsf_real_dma_t *dma_ptr)
 {
     vsf_dma_capability_t dma_capability = {
@@ -126,6 +153,20 @@ vsf_dma_capability_t vsf_real_dma_capability(vsf_real_dma_t *dma_ptr)
 #endif
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_SG_CONFIG_DESC == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures assert_count: vsf_acsl_assert_count == (dma_ptr == \null ? 1 : 0) + (sg_desc_ptr == \null ? 1 : 0) + (sg_count == 0 ? 1 : 0);
+    ensures result_code: \result == (dma_ptr == \null || sg_desc_ptr == \null || sg_count == 0 ? VSF_ERR_INVALID_PARAMETER : VSF_ERR_NOT_SUPPORT);
+*/
+#   else
+/*@
+    requires dma_ptr != \null && sg_desc_ptr != \null && sg_count > 0;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   endif
 vsf_err_t vsf_real_dma_channel_sg_config_desc(vsf_real_dma_t *dma_ptr, uint8_t channel, vsf_dma_isr_t isr,
             vsf_dma_channel_sg_desc_t *sg_desc_ptr, uint32_t sg_count)
 {
@@ -143,6 +184,20 @@ vsf_err_t vsf_real_dma_channel_sg_config_desc(vsf_real_dma_t *dma_ptr, uint8_t c
 #endif
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_SG_START == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures assert_count: vsf_acsl_assert_count == (dma_ptr == \null ? 1 : 0);
+    ensures result_code: \result == (dma_ptr == \null ? VSF_ERR_INVALID_PARAMETER : VSF_ERR_NOT_SUPPORT);
+*/
+#   else
+/*@
+    requires dma_ptr != \null;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   endif
 vsf_err_t vsf_real_dma_channel_sg_start(vsf_real_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -157,6 +212,21 @@ vsf_err_t vsf_real_dma_channel_sg_start(vsf_real_dma_t *dma_ptr, uint8_t channel
 #endif
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dma_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_dma_get_configuration(vsf_real_dma_t *dma_ptr, vsf_dma_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != dma_ptr);
@@ -170,6 +240,21 @@ vsf_err_t vsf_real_dma_get_configuration(vsf_real_dma_t *dma_ptr, vsf_dma_cfg_t 
 #endif
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_CHANNEL_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dma_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_dma_channel_get_configuration(vsf_real_dma_t *dma_ptr, uint8_t channel, vsf_dma_channel_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != dma_ptr);
@@ -183,6 +268,20 @@ vsf_err_t vsf_real_dma_channel_get_configuration(vsf_real_dma_t *dma_ptr, uint8_
 #endif
 
 #if VSF_DMA_CFG_REIMPLEMENT_API_CTRL == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dma_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_dma_ctrl(vsf_real_dma_t *dma_ptr, vsf_dma_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != dma_ptr);
@@ -243,6 +342,13 @@ vsf_dma_t * vsf_real_dma_channel_acquire_from_all(vsf_dma_channel_hint_t *channe
 #undef VSF_DMA_CFG_CAPABILITY_MAX_TRANSFER_COUNT
 #undef VSF_DMA_CFG_CAPABILITY_ADDR_ALIGNMENT
 #undef VSF_DMA_CFG_CAPABILITY_SUPPORT_SCATTER_GATHER
+#undef __VSF_DMA_DEFAULT_CAP_IRQ_MASK
+#undef __VSF_DMA_DEFAULT_CAP_CHANNEL_COUNT
+#undef __VSF_DMA_DEFAULT_CAP_IRQ_COUNT
+#undef __VSF_DMA_DEFAULT_CAP_SUPPORTED_MODES
+#undef __VSF_DMA_DEFAULT_CAP_MAX_TRANSFER_COUNT
+#undef __VSF_DMA_DEFAULT_CAP_ADDR_ALIGNMENT
+#undef __VSF_DMA_DEFAULT_CAP_SUPPORT_SCATTER_GATHER
 #undef vsf_real_dma_t
 #undef vsf_real_dma_capability
 #undef vsf_real_dma_ctrl

@@ -35,6 +35,11 @@
 
 #if VSF_DMA_CFG_MULTI_CLASS == ENABLED
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->init != \null;
+*/
 vsf_err_t vsf_dma_init(vsf_dma_t *dma_ptr, vsf_dma_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -44,6 +49,11 @@ vsf_err_t vsf_dma_init(vsf_dma_t *dma_ptr, vsf_dma_cfg_t *cfg_ptr)
     return dma_ptr->op->init(dma_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->fini != \null;
+*/
 void vsf_dma_fini(vsf_dma_t *dma_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -53,6 +63,12 @@ void vsf_dma_fini(vsf_dma_t *dma_ptr)
     dma_ptr->op->fini(dma_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_dma_get_configuration(vsf_dma_t *dma_ptr, vsf_dma_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -63,6 +79,11 @@ vsf_err_t vsf_dma_get_configuration(vsf_dma_t *dma_ptr, vsf_dma_cfg_t *cfg_ptr)
     return dma_ptr->op->get_configuration(dma_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->capability != \null;
+*/
 vsf_dma_capability_t vsf_dma_capability(vsf_dma_t *dma_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -72,6 +93,12 @@ vsf_dma_capability_t vsf_dma_capability(vsf_dma_t *dma_ptr)
     return dma_ptr->op->capability(dma_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_acquire != \null;
+    requires channel_hint_ptr != \null;
+*/
 vsf_err_t vsf_dma_channel_acquire(vsf_dma_t *dma_ptr, vsf_dma_channel_hint_t *channel_hint_ptr)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -82,6 +109,11 @@ vsf_err_t vsf_dma_channel_acquire(vsf_dma_t *dma_ptr, vsf_dma_channel_hint_t *ch
     return dma_ptr->op->channel_acquire(dma_ptr, channel_hint_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_release != \null;
+*/
 void vsf_dma_channel_release(vsf_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -91,6 +123,11 @@ void vsf_dma_channel_release(vsf_dma_t *dma_ptr, uint8_t channel)
     dma_ptr->op->channel_release(dma_ptr, channel);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_config != \null;
+*/
 vsf_err_t vsf_dma_channel_config(vsf_dma_t *dma_ptr, uint8_t channel,
                                  vsf_dma_channel_cfg_t *cfg_ptr)
 {
@@ -101,6 +138,12 @@ vsf_err_t vsf_dma_channel_config(vsf_dma_t *dma_ptr, uint8_t channel,
     return dma_ptr->op->channel_config(dma_ptr, channel, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_dma_channel_get_configuration(vsf_dma_t *dma_ptr, uint8_t channel,
                                             vsf_dma_channel_cfg_t *cfg_ptr)
 {
@@ -112,6 +155,11 @@ vsf_err_t vsf_dma_channel_get_configuration(vsf_dma_t *dma_ptr, uint8_t channel,
     return dma_ptr->op->channel_get_configuration(dma_ptr, channel, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_start != \null;
+*/
 vsf_err_t vsf_dma_channel_start(vsf_dma_t *dma_ptr, uint8_t channel,
                                 vsf_dma_addr_t src_address, vsf_dma_addr_t dst_address,
                                 uint32_t count)
@@ -124,6 +172,11 @@ vsf_err_t vsf_dma_channel_start(vsf_dma_t *dma_ptr, uint8_t channel,
                                       dst_address, count);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_sg_config_desc != \null;
+*/
 vsf_err_t vsf_dma_channel_sg_config_desc(vsf_dma_t *dma_ptr, uint8_t channel, vsf_dma_isr_t isr,
     vsf_dma_channel_sg_desc_t *sg_desc_ptr, uint32_t sg_count)
 {
@@ -135,6 +188,11 @@ vsf_err_t vsf_dma_channel_sg_config_desc(vsf_dma_t *dma_ptr, uint8_t channel, vs
         sg_desc_ptr, sg_count);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_sg_start != \null;
+*/
 vsf_err_t vsf_dma_channel_sg_start(vsf_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -144,6 +202,11 @@ vsf_err_t vsf_dma_channel_sg_start(vsf_dma_t *dma_ptr, uint8_t channel)
     return dma_ptr->op->channel_sg_start(dma_ptr, channel);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_cancel != \null;
+*/
 vsf_err_t vsf_dma_channel_cancel(vsf_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -153,6 +216,11 @@ vsf_err_t vsf_dma_channel_cancel(vsf_dma_t *dma_ptr, uint8_t channel)
     return dma_ptr->op->channel_cancel(dma_ptr, channel);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_get_transferred_count != \null;
+*/
 uint32_t vsf_dma_channel_get_transferred_count(vsf_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -162,6 +230,11 @@ uint32_t vsf_dma_channel_get_transferred_count(vsf_dma_t *dma_ptr, uint8_t chann
     return dma_ptr->op->channel_get_transferred_count(dma_ptr, channel);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->channel_status != \null;
+*/
 vsf_dma_channel_status_t vsf_dma_channel_status(vsf_dma_t *dma_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);
@@ -171,6 +244,11 @@ vsf_dma_channel_status_t vsf_dma_channel_status(vsf_dma_t *dma_ptr, uint8_t chan
     return dma_ptr->op->channel_status(dma_ptr, channel);
 }
 
+/*@
+    requires \valid_read(dma_ptr);
+    requires \valid_read(dma_ptr->op);
+    requires dma_ptr->op->ctrl != \null;
+*/
 vsf_err_t vsf_dma_ctrl(vsf_dma_t *dma_ptr, vsf_dma_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(dma_ptr != NULL);

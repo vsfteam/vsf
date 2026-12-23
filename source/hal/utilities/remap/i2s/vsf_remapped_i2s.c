@@ -45,96 +45,160 @@ const vsf_i2s_op_t vsf_remapped_i2s_op = {
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_init(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_init(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 void vsf_remapped_i2s_fini(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     vsf_i2s_fini(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_get_configuration(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_get_configuration(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_tx_init(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_tx_init(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 void vsf_remapped_i2s_tx_fini(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     vsf_i2s_tx_fini(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_tx_get_configuration(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_tx_get_configuration(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_tx_start(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_tx_start(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_rx_init(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_rx_init(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 void vsf_remapped_i2s_rx_fini(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     vsf_i2s_rx_fini(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_rx_get_configuration(vsf_remapped_i2s_t *i2s, vsf_i2s_cfg_t *i2s_cfg)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_rx_get_configuration(i2s->target, i2s_cfg);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_rx_start(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_rx_start(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 fsm_rt_t vsf_remapped_i2s_enable(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_enable(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 fsm_rt_t vsf_remapped_i2s_disable(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_disable(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_i2s_status_t vsf_remapped_i2s_status(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_status(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_i2s_capability_t vsf_remapped_i2s_capability(vsf_remapped_i2s_t *i2s)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));
     return vsf_i2s_capability(i2s->target);
 }
 
+/*@
+    requires \valid_read(i2s);
+    requires \valid_read(i2s->target);
+*/
 vsf_err_t vsf_remapped_i2s_ctrl(vsf_remapped_i2s_t *i2s, vsf_i2s_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT((i2s != NULL) && (i2s->target != NULL));

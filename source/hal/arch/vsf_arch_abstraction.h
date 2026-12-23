@@ -691,7 +691,34 @@ extern vsf_arch_prio_t vsf_get_base_priority(void);
 
 extern int vsf_get_interrupt_id(void);
 extern vsf_gint_state_t vsf_get_interrupt(void);
+
+/*@ ghost extern unsigned int vsf_acsl_cur_prio; */
+/*@ ghost extern unsigned int vsf_acsl_mask_prio; */
+
+/*@
+    logic integer VSF_ACSL_PRIO_IDLE      = 0;
+    logic integer VSF_ACSL_PRIO_SCHED_MAX = 1;
+    logic integer VSF_ACSL_PRIO_INT_MASK  = 2;
+
+    logic integer vsf_acsl_eff_prio(integer cur, integer mask) =
+        cur >= mask ? cur : mask;
+*/
+
+/*@ requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_mask_prio;
+    ensures vsf_acsl_mask_prio == (level ? VSF_ACSL_PRIO_IDLE : VSF_ACSL_PRIO_INT_MASK);
+    ensures \result == (\old(vsf_acsl_mask_prio) <= VSF_ACSL_PRIO_SCHED_MAX ? 1 : 0);
+*/
 extern vsf_gint_state_t vsf_set_interrupt(vsf_gint_state_t level);
+
+/*@ requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_mask_prio;
+    ensures vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_eff_prio(vsf_acsl_cur_prio, vsf_acsl_mask_prio) > VSF_ACSL_PRIO_SCHED_MAX;
+    ensures \result == (\old(vsf_acsl_mask_prio) <= VSF_ACSL_PRIO_SCHED_MAX ? 1 : 0);
+*/
 extern vsf_gint_state_t vsf_disable_interrupt(void);
 extern vsf_gint_state_t vsf_enable_interrupt(void);
 

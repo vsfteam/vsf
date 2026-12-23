@@ -72,9 +72,11 @@
 #if VSF_I2S_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_I2S_CFG_CAPABILITY_IS_SRC_SUPPORTED
 #       define VSF_I2S_CFG_CAPABILITY_IS_SRC_SUPPORTED      1
+#       define __VSF_I2S_DEFAULT_CAP_IS_SRC_SUPPORTED       1
 #   endif
 #   ifndef VSF_I2S_CFG_CAPABILITY_IS_DBUFFER_SUPPORTED
 #       define VSF_I2S_CFG_CAPABILITY_IS_DBUFFER_SUPPORTED  1
+#       define __VSF_I2S_DEFAULT_CAP_IS_DBUFFER_SUPPORTED   1
 #   endif
 #endif
 
@@ -82,6 +84,16 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_I2S_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_I2S_DEFAULT_CAP_IS_SRC_SUPPORTED) \
+    &&  defined(__VSF_I2S_DEFAULT_CAP_IS_DBUFFER_SUPPORTED)
+/*@
+    assigns \nothing;
+    ensures i2s_capability_is_src_supported: \result.i2s_capability.is_src_supported == 1;
+    ensures i2s_capability_is_dbuffer_supported: \result.i2s_capability.is_dbuffer_supported == 1;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_i2s_capability_t vsf_real_i2s_capability(vsf_real_i2s_t *i2s_ptr)
 {
     vsf_i2s_capability_t i2s_capability = {
@@ -96,6 +108,21 @@ vsf_i2s_capability_t vsf_real_i2s_capability(vsf_real_i2s_t *i2s_ptr)
 #endif
 
 #if VSF_I2S_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires i2s_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_i2s_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
@@ -106,6 +133,21 @@ vsf_err_t vsf_real_i2s_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t 
 #endif
 
 #if VSF_I2S_CFG_REIMPLEMENT_API_TX_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires i2s_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_i2s_tx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
@@ -116,6 +158,21 @@ vsf_err_t vsf_real_i2s_tx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 #endif
 
 #if VSF_I2S_CFG_REIMPLEMENT_API_RX_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires i2s_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_i2s_rx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
@@ -126,6 +183,20 @@ vsf_err_t vsf_real_i2s_rx_get_configuration(vsf_real_i2s_t *i2s_ptr, vsf_i2s_cfg
 #endif
 
 #if VSF_I2S_CFG_REIMPLEMENT_API_CTRL == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires i2s_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != i2s_ptr);
@@ -150,6 +221,8 @@ vsf_err_t vsf_real_i2s_ctrl(vsf_real_i2s_t *i2s_ptr, vsf_i2s_ctrl_t ctrl, void *
 #undef VSF_I2S_CFG_REIMPLEMENT_API_RX_GET_CONFIGURATION
 #undef VSF_I2S_CFG_CAPABILITY_IS_SRC_SUPPORTED
 #undef VSF_I2S_CFG_CAPABILITY_IS_DBUFFER_SUPPORTED
+#undef __VSF_I2S_DEFAULT_CAP_IS_SRC_SUPPORTED
+#undef __VSF_I2S_DEFAULT_CAP_IS_DBUFFER_SUPPORTED
 
 #undef vsf_real_i2s_t
 #undef vsf_real_i2s_capability

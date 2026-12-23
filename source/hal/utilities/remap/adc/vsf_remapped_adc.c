@@ -45,66 +45,110 @@ const vsf_adc_op_t vsf_remapped_adc_op = {
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_init(vsf_remapped_adc_t *adc, vsf_adc_cfg_t *cfg)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_init(adc->target, cfg);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 void vsf_remapped_adc_fini(vsf_remapped_adc_t *adc)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     vsf_adc_fini(adc->target);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_get_configuration(vsf_remapped_adc_t *adc, vsf_adc_cfg_t *cfg)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_get_configuration(adc->target, cfg);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_adc_status_t vsf_remapped_adc_status(vsf_remapped_adc_t *adc)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_status(adc->target);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_adc_capability_t vsf_remapped_adc_capability(vsf_remapped_adc_t *adc)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_capability(adc->target);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 fsm_rt_t vsf_remapped_adc_enable(vsf_remapped_adc_t *adc)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_enable(adc->target);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 fsm_rt_t vsf_remapped_adc_disable(vsf_remapped_adc_t *adc)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_disable(adc->target);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 void vsf_remapped_adc_irq_enable(vsf_remapped_adc_t *adc, vsf_adc_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     vsf_adc_irq_enable(adc->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 void vsf_remapped_adc_irq_disable(vsf_remapped_adc_t *adc, vsf_adc_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     vsf_adc_irq_disable(adc->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_adc_irq_mask_t vsf_remapped_adc_irq_clear(vsf_remapped_adc_t *adc, vsf_adc_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
     return vsf_adc_irq_clear(adc->target, irq_mask);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_channel_request_once(vsf_remapped_adc_t *adc,
         vsf_adc_channel_cfg_t *channel_cfg, void *buffer)
 {
@@ -112,6 +156,10 @@ vsf_err_t vsf_remapped_adc_channel_request_once(vsf_remapped_adc_t *adc,
     return vsf_adc_channel_request_once(adc->target, channel_cfg, buffer);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_channel_config(vsf_remapped_adc_t *adc,
         vsf_adc_channel_cfg_t *channel_cfgs, uint32_t channel_cfgs_cnt)
 {
@@ -119,6 +167,10 @@ vsf_err_t vsf_remapped_adc_channel_config(vsf_remapped_adc_t *adc,
     return vsf_adc_channel_config(adc->target, channel_cfgs, channel_cfgs_cnt);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_channel_request(vsf_remapped_adc_t *adc,
         void *buffer, uint_fast32_t count)
 {
@@ -126,6 +178,10 @@ vsf_err_t vsf_remapped_adc_channel_request(vsf_remapped_adc_t *adc,
     return vsf_adc_channel_request(adc->target, buffer, count);
 }
 
+/*@
+    requires \valid_read(adc);
+    requires \valid_read(adc->target);
+*/
 vsf_err_t vsf_remapped_adc_ctrl(vsf_remapped_adc_t *adc, vsf_adc_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT((adc != NULL) && (adc->target != NULL));
