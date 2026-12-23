@@ -285,6 +285,18 @@
       "is_script": true
     },
     {
+      "name": "vsf_json",
+      "group": "service",
+      "sources": [
+        "test/spec/cbmc/service/json/vsf_json_cbmc.c",
+        "source/service/json/vsf_json.c"
+      ],
+      "flags": [],
+      "unwind": 8,
+      "cfg_dir": "test/spec/cbmc/service/json",
+      "lower_plooc": true
+    },
+    {
       "name": "vsf_hal_gpio_exti",
       "group": "hal",
       "sources": [
