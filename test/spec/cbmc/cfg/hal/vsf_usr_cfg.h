@@ -44,7 +44,9 @@
 #define VSF_HAL_USE_RTC                DISABLED
 #define VSF_HAL_USE_FLASH              ENABLED
 #define VSF_HAL_USE_PWM                ENABLED
+#ifndef VSF_HAL_USE_SDIO
 #define VSF_HAL_USE_SDIO               DISABLED
+#endif
 #define VSF_HAL_USE_FB                 DISABLED
 #ifndef VSF_HAL_USE_RNG
 #define VSF_HAL_USE_RNG                DISABLED
