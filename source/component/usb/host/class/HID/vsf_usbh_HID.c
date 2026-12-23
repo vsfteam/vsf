@@ -77,6 +77,7 @@ static const vk_usbh_dev_id_t __vk_usbh_hid_dev_id[] = {
 
 static void * __vk_usbh_hid_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_ifs_parser_t *parser_ifs);
 static void __vk_usbh_hid_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *param);
+static void __vk_usbh_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt);
 
 /*============================ GLOBAL VARIABLES ==============================*/
 
@@ -107,10 +108,15 @@ static void __vk_usbh_hid_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             if (VSF_ERR_NONE != vk_usbh_get_class_descriptor(hid->usbh, hid->dev,
                     hid->ifs->no, USB_DT_REPORT, 0, hid->desc_len)) {
 
+                __vsf_eda_crit_npb_leave(&dev->ep0.crit);
                 vk_usbh_remove_interface(hid->usbh, dev, hid->ifs);
                 return;
             }
             break;
+        } else if (hid->user_evthandler == __vk_usbh_hid_evthandler) {
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+            vk_usbh_remove_interface(hid->usbh, dev, hid->ifs);
+            return;
         }
         // fall through
     case VSF_EVT_MESSAGE:
@@ -141,8 +147,9 @@ void * vk_usbh_hid_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
     uint_fast8_t epaddr;
 
     if (has_hid_desc) {
-        if (0 > vk_usbh_get_extra_descriptor((uint8_t *)desc_ifs,
-                parser_alt->desc_size, USB_DT_HID, (void **)&desc_hid)) {
+        if (    (0 > vk_usbh_get_extra_descriptor((uint8_t *)desc_ifs,
+                    parser_alt->desc_size, USB_DT_HID, (void **)&desc_hid))
+            ||  (0 == desc_hid->desc[0].wDescriptorLength)) {
             return NULL;
         }
     }
@@ -367,7 +374,7 @@ static void __vk_usbh_hid_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             uint_fast32_t desc_len;
             uint_fast8_t max_report_size;
 
-            if (vk_usbh_urb_get_status(urb) != URB_OK) {
+            if ((0 == hid->desc_len) || (vk_usbh_urb_get_status(urb) != URB_OK)) {
                 __vsf_eda_crit_npb_leave(&ep0->crit);
                 vk_usbh_remove_interface(hid->usbh, hid->dev, hid->ifs);
                 return;
