@@ -242,6 +242,15 @@ add_hal_reg_target(test_multiplex_rng
 add_test(NAME mrng_init_fail_rollback COMMAND test_multiplex_rng init_fail_rollback)
 add_test(NAME mrng_multi_client_queue COMMAND test_multiplex_rng multi_client_queue)
 
+add_hal_reg_target(test_i2c_util
+    test_i2c_util.c
+    "${VSF_ROOT}/source/hal/utilities/i2c_util/vsf_i2c_util.c"
+    ${COMMON_SOURCES}
+)
+add_test(NAME i2c_util_nack COMMAND test_i2c_util nack)
+add_test(NAME i2c_util_regaddr_fail COMMAND test_i2c_util regaddr_fail)
+add_test(NAME i2c_util_data_fail COMMAND test_i2c_util data_fail)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
