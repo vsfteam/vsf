@@ -24,6 +24,7 @@ set(COMMON_SOURCES
     "${VSF_ROOT}/source/hal/driver/common/flash/flash_common.c"
     "${VSF_ROOT}/source/hal/driver/common/eth/eth_common.c"
     "${VSF_ROOT}/source/hal/driver/common/pwm/pwm_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/rng/rng_common.c"
     "${VSF_ROOT}/source/hal/driver/common/timer/timer_common.c"
     "${VSF_ROOT}/source/hal/driver/common/wdt/wdt_common.c"
 )
@@ -232,6 +233,14 @@ add_hal_reg_target(test_timer_gpio_pwm
 target_compile_definitions(test_timer_gpio_pwm PRIVATE VSF_HAL_USE_TIMER_GPIO_PWM=ENABLED)
 add_test(NAME timer_gpio_pwm_single COMMAND test_timer_gpio_pwm single)
 add_test(NAME timer_gpio_pwm_multi COMMAND test_timer_gpio_pwm multi)
+
+add_hal_reg_target(test_multiplex_rng
+    test_multiplex_rng.c
+    "${VSF_ROOT}/source/hal/driver/common/rng/multiplex_rng.c"
+    ${COMMON_SOURCES}
+)
+add_test(NAME mrng_init_fail_rollback COMMAND test_multiplex_rng init_fail_rollback)
+add_test(NAME mrng_multi_client_queue COMMAND test_multiplex_rng multi_client_queue)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
