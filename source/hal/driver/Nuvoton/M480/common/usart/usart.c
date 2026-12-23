@@ -171,7 +171,7 @@ fsm_rt_t vsf_hw_usart_enable(vsf_hw_usart_t *usart_ptr)
 
 fsm_rt_t vsf_hw_usart_disable(vsf_hw_usart_t *usart_ptr)
 {
-    usart_ptr->is_enabled = true;
+    usart_ptr->is_enabled = false;
     return fsm_rt_cpl;
 }
 
