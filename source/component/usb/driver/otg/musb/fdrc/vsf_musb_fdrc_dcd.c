@@ -131,6 +131,7 @@ static vsf_bgtrace_t __vsf_musb_fdrc_bgtrace = {
 
 /*============================ IMPLEMENTATION ================================*/
 
+
 #if VSF_MUSB_FDRC_DCD_CFG_BGTRACE_SIZE > 0
 static void __vsf_musb_fdrc_bgtrace_print_ele(uint16_t pos, void *element)
 {
@@ -172,11 +173,19 @@ static void __vk_musb_fdrc_usbd_reset_do(vk_musb_fdrc_dcd_t *usbd)
 
     reg->Common->Power = 0;
     vk_musb_fdrc_interrupt_init(reg);
-    reg->Common->IntrUSBE = MUSB_INTRUSBE_RESET;
+    /* SOF interrupt gate: an application with no SOF consumer may define
+     * VSF_MUSB_FDRC_DCD_CFG_SOF_EN to DISABLED — the 1kHz SOF irq plus the
+     * usbd notify chain is pure idle churn then. Default keeps SOF enabled. */
+#if defined(VSF_MUSB_FDRC_DCD_CFG_SOF_EN) && (VSF_MUSB_FDRC_DCD_CFG_SOF_EN == DISABLED)
+    reg->Common->IntrUSBE = MUSB_INTRUSBE_RESET | MUSB_INTRUSBE_SUSPEND | MUSB_INTRUSBE_RESUME;
+#else
+    reg->Common->IntrUSBE = MUSB_INTRUSBE_RESET | MUSB_INTRUSBE_SUSPEND | MUSB_INTRUSBE_RESUME | MUSB_INTRUSBE_SOF;
+#endif
     usbd->ep_buf_ptr = 0;
     usbd->out_mask = usbd->in_mask = 0;
     usbd->ep0_state = MUSB_FDRC_USBD_EP0_WAIT_SETUP;
     usbd->is_status_notified = true;
+    usbd->is_ep0_setup_pending = false;
     usbd->is_to_notify_status_in_next_isr = false;
     vk_musb_fdrc_fifo_init(reg);
 #if VSF_MUSB_FDRC_DCD_CFG_BGTRACE_SIZE > 0
@@ -211,6 +220,7 @@ vsf_err_t vk_musb_fdrc_usbd_init(vk_musb_fdrc_dcd_t *usbd, usb_dc_cfg_t *cfg)
     }
 
     usbd->is_resetting = false;
+    usbd->is_fini = false;
     __vk_musb_fdrc_usbd_reset_do(usbd);
     return VSF_ERR_NONE;
 }
@@ -220,6 +230,7 @@ void vk_musb_fdrc_usbd_fini(vk_musb_fdrc_dcd_t *usbd)
     vk_musb_fdrc_reg_t *reg = &usbd->reg;
     reg->Common->IntrUSBE = 0;
     usbd->param->op->Fini();
+    usbd->is_fini = true;
 }
 
 void vk_musb_fdrc_usbd_reset(vk_musb_fdrc_dcd_t *usbd, usb_dc_cfg_t *cfg)
@@ -267,6 +278,9 @@ uint_fast8_t vk_musb_fdrc_usbd_get_mframe_number(vk_musb_fdrc_dcd_t *usbd)
 void vk_musb_fdrc_usbd_get_setup(vk_musb_fdrc_dcd_t *usbd, uint8_t *buffer)
 {
     vk_musb_fdrc_reg_t *reg = &usbd->reg;
+    // 线程取走 SETUP: 解除 EP0 ISR 的 SETUP-pending 封锁, 后续 RXPKTRDY
+    // 按数据阶段处理(见 EP0 ISR WAIT_SETUP 分支注释)
+    usbd->is_ep0_setup_pending = false;
     VSF_USB_ASSERT(8 == vk_musb_fdrc_usbd_ep_get_data_size(usbd, 0));
     vk_musb_fdrc_read_fifo(reg, 0, buffer, 8);
     reg->EP->EP0.CSR0 |= MUSBD_CSR0_SERVICEDRXPKGRDY;
@@ -293,13 +307,13 @@ vsf_err_t vk_musb_fdrc_usbd_ep_add(vk_musb_fdrc_dcd_t *usbd, uint_fast8_t ep, us
     uint_fast8_t ep_orig;
 
     if (size == 1023) { size = 1024; }
-    VSF_USB_ASSERT(!(size & 7) && (size >= 8) && (size <= 1024));
+    // TxMAXP/RxMAXP encode the max packet size in 8-byte units, so a descriptor
+    // wMaxPacketSize that is not a multiple of 8 must be rounded UP: rounding
+    // down would make the endpoint unable to carry the declared maximum.
+    size = (size + 7) & ~(uint_fast16_t)7;
+    VSF_USB_ASSERT((size >= 8) && (size <= 1024));
 
-    size_msk = vsf_msb32(size);
-    if (size & ~(1 << size_msk)) {
-        size_msk++;
-    }
-    size_msk -= 3;
+    size_msk = vk_musb_fdrc_fifo_size_msk(size);
     ep_orig = vk_musb_fdrc_set_ep(reg, ep & 0x0F);
     if (ep != 0) {  // skip EP0_OUT(0x00), should share same fifo as EP0_IN(0x80)
         usbd->ep_buf_ptr += vk_musb_fdrc_set_fifo(reg, ep, type, usbd->ep_buf_ptr, size, size_msk);
@@ -477,6 +491,8 @@ vsf_err_t vk_musb_fdrc_usbd_ep_transaction_read_buffer(vk_musb_fdrc_dcd_t *usbd,
 vsf_err_t vk_musb_fdrc_usbd_ep_transaction_enable_out(vk_musb_fdrc_dcd_t *usbd, uint_fast8_t ep)
 {
     VSF_USB_ASSERT(!(ep & 0x80) && ((ep & 0x0F)) < (usbd->ep_num / 2));
+    // arming a transfer on a finished controller is a caller bug: classes must be retired before fini
+    VSF_USB_ASSERT(!usbd->is_fini);
     ep &= 0x0F;
 
     vsf_protect_t orig = vsf_protect_int();
@@ -495,6 +511,7 @@ vsf_err_t vk_musb_fdrc_usbd_ep_transaction_enable_out(vk_musb_fdrc_dcd_t *usbd, 
 vsf_err_t vk_musb_fdrc_usbd_ep_transaction_set_data_size(vk_musb_fdrc_dcd_t *usbd, uint_fast8_t ep, uint_fast16_t size)
 {
     vk_musb_fdrc_reg_t *reg = &usbd->reg;
+    VSF_USB_ASSERT(!usbd->is_fini);
     uint_fast8_t ep_orig;
 
     VSF_USB_ASSERT((ep & 0x80) && ((ep & 0x0F)) < (usbd->ep_num / 2));
@@ -643,12 +660,32 @@ void vk_musb_fdrc_usbd_irq(vk_musb_fdrc_dcd_t *usbd)
             switch (usbd->ep0_state) {
             case MUSB_FDRC_USBD_EP0_WAIT_SETUP:
                 if (!usbd->is_status_notified) {
-                    // setup notified, but not processed yet.
-                    //  next possible interrupt is data out
+                    if (usbd->is_ep0_setup_pending) {
+                        // 硬件应对(EP0 控制传输协议正确性, 不可删): SETUP 事件已
+                        // 投递但 usbd 线程尚未经 get_setup 取走前, 到达的 RXPKTRDY
+                        // 只有两种可能: ①同一 SETUP 未服务(SERVICEDRXPKGRDY 未写)
+                        // 的电平重触发, ②host 中止在途传输发来的新 SETUP(覆盖
+                        // FIFO, 线程稍后读到的即最新内容, 符合 USB 中止语义)。
+                        // 两者都不是 DATA_OUT —— 数据阶段只会在线程取走 SETUP 并
+                        // 挂载 OUT transfer(置 out_mask)之后到达(在此之前硬件对
+                        // OUT 包回 NAK)。
+                        // 原实现此处 goto on_data_out 把 SETUP 误分类为数据阶段:
+                        // 翻转 out_mask bit0 却无真实数据包配对, 陈旧 bit0 在下一次
+                        // 同类误分类时投递无挂载 transfer 的 ON_OUT,0 →
+                        // vsf_usbd.c USB_ON_OUT trans==NULL 断言 → 断言挂死 evtq
+                        // 线程 → USB ISR 持续投递事件 → evtq 节点池耗尽 → 全系统
+                        // 事件处理死亡(取证: logs/20260726-062900 环记录,
+                        // 重放工具打开设备时的控制请求突发三连复现)。
+                        // 此处不动 out_mask、不投递事件, 等待线程取走 SETUP。
+                        break;
+                    }
+                    // setup 已被线程取走(is_ep0_setup_pending==false), 传输进行
+                    // 中, 该包是数据阶段
                     goto on_data_out;
                 }
             on_setup:
                 usbd->is_status_notified = false;
+                usbd->is_ep0_setup_pending = true;
                 __vk_musb_fdrc_usbd_notify(usbd, USB_ON_SETUP, 0);
                 break;
             case MUSB_FDRC_USBD_EP0_DATA_OUT:

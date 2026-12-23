@@ -102,9 +102,23 @@ void vk_musb_fdrc_fifo_init(vk_musb_fdrc_reg_t *reg)
 #endif
 }
 
+// FIFO size field encodes log2(size) - 3, size rounded up to a power of two
+uint_fast8_t vk_musb_fdrc_fifo_size_msk(uint_fast16_t size)
+{
+    uint_fast8_t size_msk = vsf_msb32(size);
+    if (size & ~(1 << size_msk)) {
+        size_msk++;
+    }
+    return size_msk - 3;
+}
+
 uint16_t vk_musb_fdrc_set_fifo(vk_musb_fdrc_reg_t *reg, uint_fast8_t ep, usb_ep_type_t type, uint16_t pos, uint_fast16_t size, uint_fast8_t size_msk)
 {
     uint_fast8_t ep_no = ep & 0x0F, ep_dir = !!(ep & 0x80);
+    // host IN pipes receive through the Rx FIFO, host OUT pipes transmit through the Tx FIFO
+    if (reg->Common->DevCtl & MUSB_DEVCTL_HOSTMODE) {
+        ep_dir = !ep_dir;
+    }
 #if     defined(VSF_MUSB_FDRC_NO_HWFIFO)
     VSF_USB_ASSERT(ep_no < dimof(reg->FIFO->FIFO));
     void *fifo = (void *)&reg->__fifo[pos];
@@ -113,9 +127,6 @@ uint16_t vk_musb_fdrc_set_fifo(vk_musb_fdrc_reg_t *reg, uint_fast8_t ep, usb_ep_
         reg->FIFO[0].FIFO[0] = fifo;
         reg->FIFO[1].FIFO[0] = fifo;
     } else {
-        if (reg->Common->DevCtl & MUSB_DEVCTL_HOSTMODE) {
-            ep_dir = !ep_dir;
-        }
         reg->FIFO[ep_dir].FIFO[ep_no] = fifo;
     }
     reg->set_ep_fifo(reg->param, ep, fifo, size);

@@ -38,6 +38,7 @@ typedef struct vk_musb_fdrc_hcd_t {
     vk_musb_fdrc_reg_t reg;
 
     enum vk_musb_fdrc_hcd_state_t {
+        MUSB_FDRC_HCD_STATE_FINI = 0,
         MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE,
         MUSB_FDRC_HCD_STATE_WAIT_CONNECT,
         MUSB_FDRC_HCD_STATE_WAIT_RESET,
@@ -46,6 +47,7 @@ typedef struct vk_musb_fdrc_hcd_t {
     } state;
     uint8_t epnum;
     uint8_t speed;
+    bool teda_inited;
 
     // ep_in_mask and ep_out_mask is used to mask the ep_idx used
     uint16_t ep_in_mask;
@@ -156,9 +158,11 @@ static void __vk_musb_fdrc_hcd_free_urb_do(vk_musb_fdrc_hcd_t *musb, vk_usbh_hcd
 {
     vk_musb_fdrc_urb_t *musb_urb = (vk_musb_fdrc_urb_t *)urb->priv;
 
-    if (urb->pipe.endpoint != 0) {
+    // fifo is 0 when the urb never reached the allocation in submit, or was already freed
+    if ((urb->pipe.endpoint != 0) && (musb_urb->fifo != 0)) {
         vsf_protect_t orig = vsf_protect_sched();
             vsf_musb_fdrc_hcd_free_fifo(musb->hcd, musb_urb->fifo);
+            musb_urb->fifo = 0;
         vsf_unprotect_sched(orig);
     }
 
@@ -211,8 +215,13 @@ static vsf_err_t __vk_musb_fdrc_hcd_urb_fsm(vk_musb_fdrc_hcd_t *musb, vk_usbh_hc
                     // NAK Timeout for BULK
                     reg->EP->EPN.RxInterval = 0;
                 }
+                if (pipe.type == USB_ENDPOINT_XFER_ISOC) {
+                    // isochronous has no handshake: the RxCSR2 ISO bit must be set or the
+                    // endpoint waits for ACKs that never come (same as the DCD side)
+                    reg->EP->EPN.RxCSR2 |= MUSBD_RXCSR2_ISO;
+                }
 
-                vk_musb_fdrc_set_fifo(reg, ep | 0x80, pipe.type, musb_urb->fifo, epsize, 0);
+                vk_musb_fdrc_set_fifo(reg, ep | 0x80, pipe.type, musb_urb->fifo, epsize, vk_musb_fdrc_fifo_size_msk(epsize));
                 reg->EP->EPN.RxCSR1 |= MUSBH_RXCSR1_FLUSHFIFO;
             } else {
                 reg->EP->EPN.TxType = (pipe.type << 4) | pipe.endpoint;
@@ -223,8 +232,14 @@ static vsf_err_t __vk_musb_fdrc_hcd_urb_fsm(vk_musb_fdrc_hcd_t *musb, vk_usbh_hc
                     // NAK Timeout for BULK
                     reg->EP->EPN.TxInterval = 0;
                 }
+                if (pipe.type == USB_ENDPOINT_XFER_ISOC) {
+                    // isochronous OUT: set ISO (and MODE, as the vendor CherryUSB host
+                    // port does); without it the pipe is driven as bulk/interrupt and
+                    // TXPKTRDY never completes on a handshake-less endpoint
+                    reg->EP->EPN.TxCSR2 |= MUSBD_TXCSR2_ISO | MUSB_TXCSR2_MODE;
+                }
 
-                vk_musb_fdrc_set_fifo(reg, ep, pipe.type, musb_urb->fifo, epsize, 0);
+                vk_musb_fdrc_set_fifo(reg, ep, pipe.type, musb_urb->fifo, epsize, vk_musb_fdrc_fifo_size_msk(epsize));
             }
             goto do_tx_rx;
         }
@@ -355,6 +370,8 @@ static void __vsf_musb_fdrc_hcd_process_ep(vk_musb_fdrc_hcd_t *musb, uint_fast8_
     vk_musb_fdrc_urb_t *musb_urb = (vk_musb_fdrc_urb_t *)urb->priv;
 
     if (musb_urb->is_to_free) {
+        musb_urb->state = MUSB_FDRC_URB_STATE_IDLE;
+        vsf_slist_remove(vk_musb_fdrc_urb_t, urb_node, &musb->dev_priv.urb_list, musb_urb);
         vsf_unprotect_int(orig);
 
         vsf_eda_post_msg(&musb->teda.use_as__vsf_eda_t, urb);
@@ -385,6 +402,9 @@ static void __vsf_musb_fdrc_hcd_process_ep(vk_musb_fdrc_hcd_t *musb, uint_fast8_
 static void __vk_musb_fdrc_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
     vk_musb_fdrc_hcd_t *musb = vsf_container_of(eda, vk_musb_fdrc_hcd_t, teda);
+    if ((NULL == musb) || (MUSB_FDRC_HCD_STATE_FINI == musb->state)) {
+        return;
+    }
     vk_musb_fdrc_reg_t *reg = &musb->reg;
 
     switch (evt) {
@@ -400,10 +420,13 @@ static void __vk_musb_fdrc_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
     do_disconnect:
 #endif
         if (MUSB_FDRC_HCD_STATE_CONNECTED == musb->state) {
-            vk_usbh_disconnect_device((vk_usbh_t *)musb->hcd, musb->dev);
-            reg->Common->FAddr = 0;
-            musb->dev = NULL;
+            vk_usbh_dev_t *dev = musb->dev;
+            vsf_protect_t orig = vsf_protect_int();
             musb->state = MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+            musb->dev = NULL;
+            reg->Common->FAddr = 0;
+            vsf_unprotect_int(orig);
+            vk_usbh_disconnect_device((vk_usbh_t *)musb->hcd, dev);
         }
         reg->Common->IntrUSBE = MUSB_INTRUSBE_CONN;
         break;
@@ -470,6 +493,9 @@ static void __vk_musb_fdrc_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 static void __vk_musb_fdrc_hcd_isrhandler(void *param)
 {
     vk_musb_fdrc_hcd_t *musb = param;
+    if ((NULL == musb) || (MUSB_FDRC_HCD_STATE_FINI == musb->state) || (NULL == musb->reg.Common)) {
+        return;
+    }
     vk_musb_fdrc_reg_t *reg = &musb->reg;
 
     uint_fast32_t status = reg->Common->IntrUSB;
@@ -481,7 +507,7 @@ static void __vk_musb_fdrc_hcd_isrhandler(void *param)
     }
     if (status & MUSB_INTRUSB_VBUSERROR) {
     }
-    if (status * MUSB_INTRUSB_SUSPEND) {
+    if (status & MUSB_INTRUSB_SUSPEND) {
     }
     if (status & MUSB_INTRUSB_CONN) {
         vsf_eda_post_evt(&musb->teda.use_as__vsf_eda_t, VSF_MUSB_FDRC_HCD_EVT_CONN);
@@ -512,11 +538,19 @@ static void __vk_musb_fdrc_hcd_isrhandler(void *param)
     }
 }
 
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+static void __vk_musb_fdrc_hcd_on_eda_terminate(vsf_eda_t *eda)
+{
+    vk_musb_fdrc_hcd_t *musb = vsf_container_of(eda, vk_musb_fdrc_hcd_t, teda);
+    vsf_usbh_free(musb);
+}
+#endif
+
 static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t evt, vk_usbh_hcd_t *hcd)
 {
-    vk_musb_fdrc_hcd_t *musb;
+    vk_musb_fdrc_hcd_t *musb = NULL;
     vk_musb_fdrc_hcd_param_t *param;
-    vk_musb_fdrc_reg_t *reg;
+    vk_musb_fdrc_reg_t *reg = NULL;
 
     VSF_USB_ASSERT(hcd != NULL);
     if (hcd->priv != NULL) {
@@ -528,6 +562,9 @@ static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t ev
     switch (evt) {
     case VSF_EVT_INIT:
         hcd->rh_speed = USB_SPEED_FULL;
+        if (hcd->priv != NULL) {
+            __vk_musb_fdrc_hcd_fini(hcd);
+        }
         musb = hcd->priv = vsf_usbh_malloc(sizeof(*musb));
         if (NULL == musb) {
             VSF_USB_ASSERT(false);
@@ -561,19 +598,36 @@ static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t ev
         // POWER MUST be cleared in param->op->Init
 //        reg->Common->Power = 0;
         vk_musb_fdrc_interrupt_init(reg);
-        reg->Common->IntrUSBE = MUSB_INTRUSBE_CONN;
-        reg->Common->IntrTx1E = 1 << 0;      // enable ep0 interrupt
         reg->Common->DevCtl = MUSB_DEVCTL_SESSION | MUSB_DEVCTL_HOSTREQ;
         musb->state = MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE;
         // fall through
     case VSF_EVT_TIMER:
+        if ((NULL == musb) || (MUSB_FDRC_HCD_STATE_FINI == musb->state)) {
+            return VSF_ERR_NOT_READY;
+        }
         VSF_USB_ASSERT(MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE == musb->state);
         if (!(reg->Common->DevCtl & MUSB_DEVCTL_HOSTMODE)) {
             vsf_teda_set_timer_ms(1);
         } else {
             musb->state = MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+            musb->teda.on_terminate = NULL;
+#endif
             musb->teda.fn.evthandler = __vk_musb_fdrc_hcd_evthandler;
+            musb->teda_inited = true;
             vsf_teda_init(&musb->teda);
+
+            bool connected;
+            vsf_protect_t orig = vsf_protect_int();
+                uint_fast8_t intr_usb = reg->Common->IntrUSB;
+                reg->Common->IntrTx1E = 1 << 0;      // enable ep0 interrupt
+                reg->Common->IntrUSBE = MUSB_INTRUSBE_CONN;
+                connected = (0 != (intr_usb & MUSB_INTRUSB_CONN))
+                         || (0 != (reg->Common->DevCtl & (MUSB_DEVCTL_FSDEV | MUSB_DEVCTL_LSDEV)));
+            vsf_unprotect_int(orig);
+            if (connected) {
+                vsf_eda_post_evt(&musb->teda.use_as__vsf_eda_t, VSF_MUSB_FDRC_HCD_EVT_CONN);
+            }
             return VSF_ERR_NONE;
         }
         break;
@@ -583,6 +637,52 @@ static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t ev
 
 static vsf_err_t __vk_musb_fdrc_hcd_fini(vk_usbh_hcd_t *hcd)
 {
+    vk_musb_fdrc_hcd_t *musb = hcd->priv;
+    vk_musb_fdrc_hcd_param_t *param = hcd->param;
+    bool free_async = false;
+
+    hcd->priv = NULL;
+    if (musb != NULL) {
+        bool was_active = (musb->state != MUSB_FDRC_HCD_STATE_FINI);
+        vsf_protect_t orig = vsf_protect_int();
+            musb->state = MUSB_FDRC_HCD_STATE_FINI;
+            if (was_active && (musb->reg.Common != NULL)) {
+                vk_musb_fdrc_interrupt_init(&musb->reg);
+                musb->reg.Common->DevCtl &= ~(MUSB_DEVCTL_SESSION | MUSB_DEVCTL_HOSTREQ);
+            }
+        vsf_unprotect_int(orig);
+
+        if (musb->dev != NULL) {
+            vk_usbh_dev_t *dev = musb->dev;
+            musb->dev = NULL;
+            hcd->priv = musb;
+            vk_usbh_disconnect_device((vk_usbh_t *)musb->hcd, dev);
+            hcd->priv = NULL;
+        }
+    }
+
+    if (param->op->IrqDisable != NULL) {
+        param->op->IrqDisable();
+    }
+
+    if (musb != NULL) {
+        if (musb->teda_inited) {
+            musb->teda_inited = false;
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+            musb->teda.on_terminate = __vk_musb_fdrc_hcd_on_eda_terminate;
+            free_async = true;
+#endif
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+            __vsf_teda_cancel_timer(&musb->teda);
+#endif
+            vsf_eda_fini(&musb->teda.use_as__vsf_eda_t);
+        }
+
+        if (!free_async) {
+            vsf_usbh_free(musb);
+        }
+    }
+
     return VSF_ERR_NONE;
 }
 
@@ -670,11 +770,14 @@ static void __vk_musb_fdrc_hcd_free_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *u
 static vsf_err_t __vk_musb_fdrc_hcd_relink_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *urb)
 {
     vk_musb_fdrc_hcd_t *musb = hcd->priv;
-
     vk_musb_fdrc_urb_t *musb_urb = (vk_musb_fdrc_urb_t *)urb->priv;
-    musb_urb->state = MUSB_FDRC_URB_STATE_START_SUBMITTING;
 
     vsf_protect_t orig = vsf_protect_int();
+    if (MUSB_FDRC_HCD_STATE_CONNECTED != musb->state) {
+        vsf_unprotect_int(orig);
+        return VSF_ERR_FAIL;
+    }
+    musb_urb->state = MUSB_FDRC_URB_STATE_START_SUBMITTING;
     VSF_USB_ASSERT(!vsf_slist_is_in(vk_musb_fdrc_urb_t, urb_node, &musb->dev_priv.urb_list, musb_urb));
     vsf_slist_add_to_head(vk_musb_fdrc_urb_t, urb_node, &musb->dev_priv.urb_list, musb_urb);
     vsf_unprotect_int(orig);
@@ -687,6 +790,10 @@ static vsf_err_t __vk_musb_fdrc_hcd_submit_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_u
 {
     vk_musb_fdrc_hcd_t *musb = hcd->priv;
     vk_musb_fdrc_urb_t *musb_urb = (vk_musb_fdrc_urb_t *)urb->priv;
+
+    if (MUSB_FDRC_HCD_STATE_CONNECTED != musb->state) {
+        return VSF_ERR_FAIL;
+    }
 
     // allocate ep resources
     vk_usbh_pipe_t pipe = urb->pipe;
