@@ -1,3 +1,12 @@
+# ==============================================================================
+# 规则用途: 检测“零断言空壳测试用例”——以 test_* 或 *_case_* 命名的测试函数，
+#           函数体内却没有任何断言/校验/跳过调用（只跑初始化或打印日志就结束），
+#           避免无效测试制造“全部通过”的假象。
+#           注释或字符串字面量里的 "ASSERT" 不会被误当成有效断言。
+# 服务门禁: test/qa/test_test_quality_gate.py（配合 test/qa/test_quality_baseline.json）
+# 作用范围: test/**/*.c（排除 .git、.scratch、build、cmake-build、.cmake_build* 等目录）
+# 严重级别: error（新测试零豁免；存量走只降不升白名单，或用 // vsf-qa: allow-test-zero-assertion-case）
+# ==============================================================================
 id: test-zero-assertion-case
 language: C
 severity: error
@@ -12,25 +21,31 @@ ignores:
   - "**/.cmake_build*/**"
   - "**/__pycache__/**"
 utils:
+  # 判定一个 function_declarator 是否属于真正的“测试用例函数”
   fn-is-case:
     any:
+      # 第一类：命名含 *_case_* 或 __case_* 的用例函数
       - kind: function_declarator
         all:
           - has:
               field: declarator
               kind: identifier
               regex: '^(?:.*_case_|__case_)'
+          # 排除 *_case_run / *_case_selected 这类只负责分发或筛选的辅助函数
           - not:
               has:
                 field: declarator
                 kind: identifier
                 regex: '(?:_case_run|_case_selected)'
+      # 第二类：以 test_ 开头的用例函数
       - kind: function_declarator
         all:
           - has:
               field: declarator
               kind: identifier
               regex: '^test_'
+          # 仅匹配空参 ()/(void) 或接收 vsf_test_ctx_t/vsf_test_case_t 测试上下文的签名，
+          # 防止把 test_callback_helper(void *target, int evt) 之类普通回调误判为测试用例
           - has:
               field: parameters
               kind: parameter_list
@@ -38,17 +53,20 @@ utils:
 rule:
   kind: function_definition
   all:
+    # 条件 1：函数声明器命中测试函数判定（兼容普通函数与返回指针的 pointer_declarator 包装）
     - has:
         field: declarator
         any:
           - matches: fn-is-case
           - has:
+              # 只允许沿着指针/函数声明器嵌套往下穿透，遇到其他 AST 节点即停止，防误匹配
               stopBy:
                 not:
                   any:
                     - kind: pointer_declarator
                     - kind: function_declarator
               matches: fn-is-case
+    # 条件 2：单独把函数名提取到元变量 $FN，供门禁脚本生成 `文件::函数名` 以匹配基线白名单
     - has:
         field: declarator
         any:
@@ -68,14 +86,18 @@ rule:
                 field: declarator
                 kind: identifier
                 pattern: $FN
+    # 条件 3：检查函数体（compound_statement）内完全不存在任何断言/校验类函数调用
     - has:
         field: body
         kind: compound_statement
         not:
           has:
+            # stopBy: end 表示递归搜索整个函数体内的所有嵌套块、分支与循环
             stopBy: end
+            # 仅匹配真实的 AST 函数/宏调用节点，天然免疫注释和字符串里的伪断言文本
             kind: call_expression
             has:
               field: function
               kind: identifier
+              # 不区分大小写匹配各类常见断言、表驱动测试执行器及显式跳过宏
               regex: '(?i)(?:assert|expect|check|require|fail|abort|vsf_test_table_run|vsf_test_skip)'
