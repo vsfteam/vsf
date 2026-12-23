@@ -105,7 +105,7 @@ static vsf_err_t __vk_usbd_dfu_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
 
     switch (request->bRequest) {
     case USB_DFUREQ_DNLOAD:
-        if (request->wValue == dfu->block_idx) {
+        if ((request->wValue == dfu->block_idx) && (request->wLength <= dfu->transfer_size)) {
             buffer = dfu->transfer_buffer;
             size = dfu->transfer_size;
             result = VSF_ERR_NONE;
@@ -142,6 +142,9 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
 
     switch (request->bRequest) {
     case USB_DFUREQ_DNLOAD:
+        if (request->wLength > dfu->transfer_size) {
+            return VSF_ERR_FAIL;
+        }
         dfu->cur_size = request->wLength;
         dfu->status.bState = (dfu->cur_size > 0) ? DFU_dfuDNLOAD_SYNC : DFU_dfuMANIFEST_SYNC;
         vsf_usbd_dfu_download(dfu, dfu->addr, dfu->transfer_buffer, dfu->cur_size);
