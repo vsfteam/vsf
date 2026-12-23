@@ -413,21 +413,23 @@ vsf_sync_reason_t vsf_eda_bmpevt_poll(  vsf_bmpevt_t *this_ptr,
     } else
 #endif
     if (evt == VSF_EVT_SYNC_CANCEL) {
+        vsf_dlist_node_t *next = eda->pending_node.next;
         if (this_ptr->cancelled_value & pender->mask) {
             __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
             reason = VSF_SYNC_CANCEL;
         } else {
             reason = VSF_SYNC_PENDING;
         }
-        __vsf_eda_bmpevt_post_evt(this_ptr, eda->pending_node.next, evt);
+        __vsf_eda_bmpevt_post_evt(this_ptr, next, evt);
     } else if (evt == VSF_EVT_SYNC_POLL) {
+        vsf_dlist_node_t *next = eda->pending_node.next;
         if (__vsf_eda_bmpevt_poll(this_ptr, pender)) {
             __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
             reason = VSF_SYNC_GET;
         } else {
             reason = VSF_SYNC_PENDING;
         }
-        __vsf_eda_bmpevt_post_evt(this_ptr, eda->pending_node.next, evt);
+        __vsf_eda_bmpevt_post_evt(this_ptr, next, evt);
     } else {
         VSF_KERNEL_ASSERT(false);
     }
