@@ -185,6 +185,9 @@ void vsf_usbh_bthci_on_packet(void *dev, uint8_t type, uint8_t *packet, uint16_t
 static vk_usbh_bthci_iocb_t * __vk_usbh_bthci_get_iocb(vk_usbh_bthci_t *bthci, vk_usbh_hcd_urb_t *urb_hcd)
 {
     vk_usbh_bthci_iocb_t *iocb = bthci->iocb;
+    if (NULL == urb_hcd) {
+        return NULL;
+    }
     /* CMD 方向不走自己的 urb, 走 dev->ep0.urb(见 __vk_usbh_bthci_send_packet), 而槽里
      * 存的是 probe 时抄的一份副本。__vk_usbh_control_msg_common 在 is_ep0_rdy 为假时会
      * 给 ep0 重新分配 urb, 副本不跟着走就此过期, 之后每个 CMD 完成消息都查不到槽位。
