@@ -99,6 +99,10 @@ int main(void)
     __vsf_bitmap_get1(&bmp2, begin_bit, got_bit);
     __CPROVER_assert(got_bit == true, "__vsf_bitmap_get1 normalizes set bit to 1");
 
+    uint8_t got_bit_u8 = 0x5Au;
+    __vsf_bitmap_get1(&bmp2, begin_bit, got_bit_u8);
+    __CPROVER_assert(got_bit_u8 == 1u, "__vsf_bitmap_get1 normalizes high bit to 1 in uint8_t");
+
     vsf_bitmap_clear_range(&bmp2, begin_bit, end_bit);
     __CPROVER_assert(__vsf_bitmap_get0(&bmp2, probe) == 0u, "clear_range clears every bit in [begin, end]");
 
