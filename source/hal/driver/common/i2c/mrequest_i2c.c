@@ -198,7 +198,7 @@ fsm_rt_t vsf_mrequest_i2c_enable(vsf_mrequest_i2c_t *m_i2c_ptr)
     vsf_i2c_t * real_i2c_ptr = m_i2c_ptr->i2c_ptr;
     VSF_HAL_ASSERT(NULL != real_i2c_ptr);
 
-    return fsm_rt_cpl != vsf_i2c_enable(real_i2c_ptr);
+    return vsf_i2c_enable(real_i2c_ptr);
 }
 
 fsm_rt_t vsf_mrequest_i2c_disable(vsf_mrequest_i2c_t *m_i2c_ptr)
@@ -220,7 +220,7 @@ fsm_rt_t vsf_mrequest_i2c_disable(vsf_mrequest_i2c_t *m_i2c_ptr)
             }
         __vsf_mrequest_i2c_unprotect(orig);
     }
-    return fsm_rt_cpl != rt;
+    return rt;
 }
 
 void vsf_mrequest_i2c_irq_enable(vsf_mrequest_i2c_t *m_i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
