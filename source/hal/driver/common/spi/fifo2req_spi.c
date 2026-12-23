@@ -95,7 +95,6 @@ static void __vsf_fifo2req_spi_isr_handler(void * target_ptr, vsf_spi_t *spi_ptr
         }
 
         if (irq_mask & VSF_SPI_IRQ_MASK_TX) {
-            irq_mask &= ~VSF_SPI_IRQ_MASK_TX;
             if (fifo2req_spi_ptr->out.cnt > 0) {
                 if (fifo2req_spi_ptr->out.offset < fifo2req_spi_ptr->out.cnt) {
                     vsf_spi_fifo_transfer(fifo2req_spi_ptr->spi,
