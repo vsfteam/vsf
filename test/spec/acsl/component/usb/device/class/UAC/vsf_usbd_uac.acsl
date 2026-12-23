@@ -1,0 +1,75 @@
+function __vk_usbd_uac_get_value:
+  contract:
+    requires \valid_read(uac_ac);
+    requires \valid(control);
+    requires \valid_read(control->info);
+    requires uac_ac->version == VK_USB_UAC1;
+    assigns \nothing;
+    ensures valid_uac1_req:
+        ((request & ~USB_UAC_REQ_GET) == USB_UAC_REQ_CUR ==> \result == &control->cur) &&
+        ((request & ~USB_UAC_REQ_GET) == USB_UAC_REQ_MIN ==> \result == (vk_av_control_value_t *)&control->info->min) &&
+        ((request & ~USB_UAC_REQ_GET) == USB_UAC_REQ_MAX ==> \result == (vk_av_control_value_t *)&control->info->max) &&
+        ((request & ~USB_UAC_REQ_GET) == USB_UAC_REQ_RES ==> \result == (vk_av_control_value_t *)&control->info->res);
+    ensures invalid_uac1_req:
+        ((request & ~USB_UAC_REQ_GET) != USB_UAC_REQ_CUR &&
+         (request & ~USB_UAC_REQ_GET) != USB_UAC_REQ_MIN &&
+         (request & ~USB_UAC_REQ_GET) != USB_UAC_REQ_MAX &&
+         (request & ~USB_UAC_REQ_GET) != USB_UAC_REQ_RES) ==> \result == \null;
+
+function __vk_usbd_uac_get_control:
+  contract:
+    requires \valid_read(uac_ac);
+    requires uac_ac->entity_num == 0 ||
+        (\valid_read(uac_ac->entity + (0 .. uac_ac->entity_num - 1)) &&
+         (\forall integer k; 0 <= k < uac_ac->entity_num ==>
+             uac_ac->entity[k].control_num == 0 ||
+             (\valid(uac_ac->entity[k].control + (0 .. uac_ac->entity[k].control_num - 1)) &&
+              (\forall integer m; 0 <= m < uac_ac->entity[k].control_num ==>
+                  \valid_read(uac_ac->entity[k].control[m].info)))));
+    assigns \nothing;
+    ensures \result == \null || (\valid(\result) && \valid_read(\result->info));
+  at loop 1:
+    loop invariant 0 <= i <= uac_ac->entity_num;
+    loop invariant \base_addr(entity) == \base_addr(uac_ac->entity);
+    loop invariant entity == uac_ac->entity + i;
+    loop assigns i, entity, control;
+    loop variant uac_ac->entity_num - i;
+  at loop 2:
+    loop invariant 0 <= j <= entity->control_num;
+    loop invariant \base_addr(control) == \base_addr(entity->control);
+    loop invariant control == entity->control + j;
+    loop assigns j, control;
+    loop variant entity->control_num - j;
+
+function __vk_usbd_uac_ac_request_prepare:
+  contract:
+    requires \valid(dev);
+    requires \valid_read(ifs);
+    requires \valid((vk_usbd_uac_ac_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_uac_ac_t *)ifs->class_param);
+    requires ((vk_usbd_uac_ac_t *)ifs->class_param)->version == VK_USB_UAC1;
+    requires ((vk_usbd_uac_ac_t *)ifs->class_param)->entity_num == 0 ||
+        (\valid_read(((vk_usbd_uac_ac_t *)ifs->class_param)->entity +
+                     (0 .. ((vk_usbd_uac_ac_t *)ifs->class_param)->entity_num - 1)) &&
+         (\forall integer k; 0 <= k < ((vk_usbd_uac_ac_t *)ifs->class_param)->entity_num ==>
+             ((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control_num == 0 ||
+             (\valid(((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control +
+                     (0 .. ((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control_num - 1)) &&
+              (\forall integer m; 0 <= m < ((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control_num ==>
+                  (\valid_read(((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control[m].info) &&
+                   ((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control[m].info->size <= sizeof(vk_av_control_value_t) &&
+                   \separated(dev, ifs, (vk_usbd_uac_ac_t *)ifs->class_param,
+                              &((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control[m],
+                              ((vk_usbd_uac_ac_t *)ifs->class_param)->entity[k].control[m].info))))));
+    requires (dev->ctrl_handler.request.bRequestType & USB_RECIP_MASK) == USB_RECIP_INTERFACE;
+    requires (dev->ctrl_handler.request.bRequestType & USB_TYPE_MASK) == USB_TYPE_CLASS;
+    requires dev->ctrl_handler.request.wLength <= sizeof(((vk_usbd_uac_ac_t *)ifs->class_param)->control_value);
+    assigns dev->ctrl_handler.trans.buffer, dev->ctrl_handler.trans.size;
+    ensures unknown_get_rejected:
+        ((dev->ctrl_handler.request.bRequest & USB_UAC_REQ_GET) != 0 &&
+         (dev->ctrl_handler.request.bRequest & ~USB_UAC_REQ_GET) != USB_UAC_REQ_CUR &&
+         (dev->ctrl_handler.request.bRequest & ~USB_UAC_REQ_GET) != USB_UAC_REQ_MIN &&
+         (dev->ctrl_handler.request.bRequest & ~USB_UAC_REQ_GET) != USB_UAC_REQ_MAX &&
+         (dev->ctrl_handler.request.bRequest & ~USB_UAC_REQ_GET) != USB_UAC_REQ_RES) ==>
+        \result == VSF_ERR_FAIL;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;

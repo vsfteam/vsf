@@ -239,12 +239,13 @@ vsf_err_t __vk_usbd_uac_ac_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
                 if (uac_ac->version == VK_USB_UAC1) {
                     size = control->info->size;
                     value = __vk_usbd_uac_get_value(uac_ac, control, request->bRequest);
+                    if (NULL == value) {
+                        return VSF_ERR_FAIL;
+                    }
                     buffer = size > sizeof(*value) ? value->buffer : (uint8_t *)value;
                     // TODO: code below only support little-endian
 
-                    if (request->bRequest & USB_UAC_REQ_GET) {
-                        VSF_USB_ASSERT(value != NULL);
-                    } else {
+                    if (!(request->bRequest & USB_UAC_REQ_GET)) {
                         if (request->bRequest != (USB_UAC_REQ_SET | USB_UAC_REQ_CUR)) {
                             return VSF_ERR_FAIL;
                         }
