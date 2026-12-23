@@ -1,0 +1,5 @@
+/* Why3 Cbits.mlw omits the order property of bitwise AND on non-negative integers. */
+axiomatic BitwiseAndBounds {
+  axiom land_nonneg_le:
+    \forall integer x, y; 0 <= x ==> 0 <= (x & y) <= x;
+}

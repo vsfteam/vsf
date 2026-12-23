@@ -1,0 +1,9 @@
+function vsf_json_skip_space:
+  at loop 1:
+    loop invariant \base_addr(json) == \base_addr(\at(json, Pre));
+    loop invariant \at(json, Pre) <= json <= \at(json, Pre) + strlen(\at(json, Pre));
+    loop invariant \valid_read(json);
+    loop invariant valid_read_string(json);
+    loop invariant \forall integer i; 0 <= i <= strlen(json) ==> 0 <= json[i] <= 127;
+    loop assigns json;
+    loop variant strlen(\at(json, Pre)) - (json - \at(json, Pre));

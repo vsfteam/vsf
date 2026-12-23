@@ -1,0 +1,124 @@
+function vsf_byte_fifo_init:
+  contract:
+    requires \valid(fifo);
+    assigns fifo->head, fifo->tail;
+    ensures head_reset: fifo->head == 0;
+    ensures tail_reset: fifo->tail == 0;
+    ensures success: \result == VSF_ERR_NONE;
+
+function vsf_byte_fifo_get_buff_length:
+  contract:
+    requires \valid_read(fifo);
+    assigns \nothing;
+    ensures buff_len: \result == fifo->size;
+
+function vsf_byte_fifo_get_data_length:
+  contract:
+    requires \valid_read(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    assigns \nothing;
+    ensures data_len: \result == (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    ensures bounded: \result < fifo->size;
+
+function vsf_byte_fifo_get_avail_length:
+  contract:
+    requires \valid_read(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    assigns \nothing;
+    ensures avail_len: \result == fifo->size - 1 - (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    ensures bounded: \result < fifo->size;
+
+function vsf_byte_fifo_write:
+  contract:
+    requires \valid(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    requires \valid(fifo->buffer + (0 .. fifo->size - 1));
+    requires \separated(fifo, fifo->buffer + (0 .. fifo->size - 1));
+    requires buf == \null || (\object_pointer(buf) && \valid_read(buf + (0 .. size - 1)) &&
+        \separated(fifo, fifo->buffer + (0 .. fifo->size - 1), buf + (0 .. size - 1)));
+    assigns fifo->head, fifo->buffer[0 .. fifo->size - 1];
+    ensures written_bounded_by_req: \result <= size;
+    ensures written_bounded_by_avail: \result <= \old(fifo->size - 1 - (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head)));
+    ensures head_in_bounds: fifo->head < fifo->size;
+    ensures head_wrapped: fifo->head == (\old(fifo->head) + \result < fifo->size
+        ? \old(fifo->head) + \result
+        : \old(fifo->head) + \result - fifo->size);
+    ensures tail_preserved: fifo->tail == \old(fifo->tail);
+
+function vsf_byte_fifo_get_rbuf:
+  contract:
+    requires \valid_read(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    requires \valid_read(fifo->buffer + (0 .. fifo->size - 1));
+    requires buf == \null || (\valid(buf) && \separated(buf, fifo, fifo->buffer + (0 .. fifo->size - 1)));
+    assigns *buf;
+    ensures slice_in_buffer: \result <= fifo->size - fifo->tail;
+    ensures slice_in_data: \result <= (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    ensures ptr_updated: buf != \null ==> *buf == fifo->buffer + fifo->tail;
+
+function vsf_byte_fifo_get_wbuf:
+  contract:
+    requires \valid_read(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    requires \valid_read(fifo->buffer + (0 .. fifo->size - 1));
+    requires buf == \null || (\valid(buf) && \separated(buf, fifo, fifo->buffer + (0 .. fifo->size - 1)));
+    assigns *buf;
+    ensures slice_in_buffer: \result <= fifo->size - fifo->head;
+    ensures slice_in_avail: \result <= fifo->size - 1 - (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    ensures ptr_updated: buf != \null ==> *buf == fifo->buffer + fifo->head;
+
+function vsf_byte_fifo_peek:
+  contract:
+    requires \valid_read(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    requires \valid_read(fifo->buffer + (0 .. fifo->size - 1));
+    requires \separated(fifo, fifo->buffer + (0 .. fifo->size - 1));
+    requires buf == \null || (\object_pointer(buf) && \valid(buf + (0 .. size - 1)) &&
+        \separated(fifo, fifo->buffer + (0 .. fifo->size - 1), buf + (0 .. size - 1)));
+    assigns buf[0 .. size - 1];
+    ensures peeked_bounded_by_req: \result <= size;
+    ensures peeked_bounded_by_data: \result <= (fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    behavior null_buf:
+      assumes buf == \null;
+      assigns \nothing;
+    behavior copy_buf:
+      assumes buf != \null;
+      assigns buf[0 .. size - 1];
+
+function vsf_byte_fifo_read:
+  contract:
+    requires \valid(fifo);
+    requires fifo->size > 0;
+    requires fifo->head < fifo->size && fifo->tail < fifo->size;
+    requires \valid_read(fifo->buffer + (0 .. fifo->size - 1));
+    requires \separated(fifo, fifo->buffer + (0 .. fifo->size - 1));
+    requires buf == \null || (\object_pointer(buf) && \valid(buf + (0 .. size - 1)) &&
+        \separated(fifo, fifo->buffer + (0 .. fifo->size - 1), buf + (0 .. size - 1)));
+    assigns fifo->tail, buf[0 .. size - 1];
+    ensures read_bounded_by_req: \result <= size;
+    ensures read_bounded_by_data: \result <= \old(fifo->head >= fifo->tail
+        ? fifo->head - fifo->tail
+        : fifo->size - (fifo->tail - fifo->head));
+    ensures tail_in_bounds: fifo->tail < fifo->size;
+    ensures tail_wrapped: fifo->tail == (\old(fifo->tail) + \result < fifo->size
+        ? \old(fifo->tail) + \result
+        : \old(fifo->tail) + \result - fifo->size);
+    ensures head_preserved: fifo->head == \old(fifo->head);

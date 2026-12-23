@@ -1183,6 +1183,194 @@
           "new": "    return (0x6996 >> (x & 0xF)) & 3;"
         }
       ]
+    },
+    {
+      "name": "service_fifo_stream",
+      "description": "Service byte FIFO stream ring-buffer bounds and wrap WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/simple_stream/fifo_stream/fifo_stream_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/simple_stream/fifo_stream/fifo_stream_contracts.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "vsf_byte_fifo_init",
+        "vsf_byte_fifo_get_buff_length",
+        "vsf_byte_fifo_get_data_length",
+        "vsf_byte_fifo_get_avail_length",
+        "vsf_byte_fifo_write",
+        "vsf_byte_fifo_get_rbuf",
+        "vsf_byte_fifo_get_wbuf",
+        "vsf_byte_fifo_peek",
+        "vsf_byte_fifo_read"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 20,
+      "mutants": [
+        {
+          "name": "fifo_avail_off_by_one",
+          "file": "source/service/simple_stream/fifo_stream/vsf_fifo_stream.c",
+          "old": "    len = fifo->size - vsf_byte_fifo_get_data_length(fifo);\n    if (len > 0) {\n        len--;\n    }",
+          "new": "    len = fifo->size - vsf_byte_fifo_get_data_length(fifo);"
+        }
+      ]
+    },
+    {
+      "name": "service_mem_stream",
+      "description": "Service memory stream bounds, wrap, alignment, and reset WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/simple_stream/mem_stream/mem_stream_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/simple_stream/mem_stream/mem_stream_axioms.acsl,test/spec/acsl/service/simple_stream/mem_stream/mem_stream_contracts.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "__vsf_mem_stream_init",
+        "__vsf_mem_stream_get_buff_length",
+        "__vsf_mem_stream_get_data_length",
+        "__vsf_mem_stream_get_avail_length",
+        "__vsf_mem_stream_get_wbuf",
+        "__vsf_mem_stream_get_rbuf",
+        "__vsf_mem_stream_write",
+        "__vsf_mem_stream_read"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "mem_stream_omit_empty_reset",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "old": "        } else {\n            mem_stream->rpos = mem_stream->wpos = 0;\n        }",
+          "new": "        } else {\n            mem_stream->rpos = (mem_stream->rpos + rsize) % mem_stream->use_as__vsf_mem_t.size;\n        }"
+        }
+      ]
+    },
+    {
+      "name": "service_fifo",
+      "description": "Service fixed-item FIFO init, zero-copy push/pop, and count WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/fifo/fifo_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/fifo/fifo_contracts.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "vsf_fifo_init",
+        "vsf_fifo_push",
+        "vsf_fifo_pop",
+        "vsf_fifo_get_number"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "fifo_push_no_wrap",
+          "file": "source/service/fifo/vsf_fifo.c",
+          "old": "        if (++fifo->head >= fifo->depth) {\n            fifo->head = 0;\n        }",
+          "new": "        ++fifo->head;"
+        }
+      ]
+    },
+    {
+      "name": "service_json",
+      "description": "Service JSON parser classification and constructor buffer bounds WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/json/json_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/json/json_contracts.acsl,test/spec/acsl/service/json/json_calls.acsl,test/spec/acsl/service/json/json_loops.acsl",
+        "-wp-rte",
+        "-rte-no-pointer-call",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "vsf_json_token_match",
+        "vsf_json_get_type",
+        "vsf_json_skip_space",
+        "vsf_json_isdiv",
+        "vsf_json_get_boolean",
+        "vsf_json_constructor_init",
+        "vsf_json_write_str",
+        "vsf_json_constructor_buffer_write_str"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "json_buf_off_by_one_nul",
+          "file": "source/service/json/vsf_json.c",
+          "old": "    if (mem->size < (len + 1)) {\n        return -1;\n    }",
+          "new": "    if (mem->size < len) {\n        return -1;\n    }"
+        }
+      ]
+    },
+    {
+      "name": "service_pool",
+      "description": "Service memory pool init, count, tag, and region WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/pool/pool_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/pool/pool_contracts.acsl",
+        "-instantiate",
+        "-instantiate-fct",
+        "vsf_pool_init",
+        "-wp-rte",
+        "-wp-model",
+        "Bytes"
+      ],
+      "functions": [
+        "vsf_pool_init",
+        "vsf_pool_get_count",
+        "vsf_pool_get_tag",
+        "vsf_pool_set_tag",
+        "vsf_pool_get_region"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "pool_init_omit_target_ptr",
+          "file": "source/service/pool/vsf_pool.c",
+          "old": "    if (NULL != cfg_ptr) {\n        vsf_this.target_ptr = cfg_ptr->target_ptr;\n    }",
+          "new": ""
+        }
+      ]
     }
   ]
 }

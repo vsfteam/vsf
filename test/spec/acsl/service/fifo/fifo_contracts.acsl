@@ -1,0 +1,65 @@
+function vsf_fifo_init:
+  contract:
+    requires \valid(&fifo->head) && \valid(&fifo->tail) &&
+             \valid(&fifo->number) && \valid(&fifo->depth);
+    assigns fifo->head, fifo->tail, fifo->number, fifo->depth;
+    ensures head_reset: fifo->head == 0;
+    ensures tail_reset: fifo->tail == 0;
+    ensures empty: fifo->number == 0;
+    ensures depth_set: fifo->depth == fifo_depth;
+
+function vsf_fifo_push:
+  contract:
+    requires \valid(&fifo->head) && \valid_read(&fifo->tail) &&
+             \valid(&fifo->number) && \valid_read(&fifo->depth);
+    requires item_size > 0;
+    requires fifo->depth > 0;
+    requires fifo->head < fifo->depth;
+    requires item == 0;
+    behavior full:
+      assumes fifo->number >= fifo->depth;
+      assigns \nothing;
+      ensures rejected: !\result;
+      ensures number_unchanged: fifo->number == \old(fifo->number);
+      ensures head_unchanged: fifo->head == \old(fifo->head);
+    behavior pushed:
+      assumes fifo->number < fifo->depth;
+      assigns fifo->head, fifo->number;
+      ensures accepted: \result;
+      ensures number_inc: fifo->number == \old(fifo->number) + 1;
+      ensures head_in_bounds: fifo->head < fifo->depth;
+      ensures head_next: fifo->head ==
+          (\old(fifo->head) + 1 >= fifo->depth ? 0 : \old(fifo->head) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_fifo_pop:
+  contract:
+    requires \valid_read(&fifo->head) && \valid(&fifo->tail) &&
+             \valid(&fifo->number) && \valid_read(&fifo->depth);
+    requires item_size > 0;
+    requires fifo->depth > 0;
+    requires fifo->tail < fifo->depth;
+    requires item == 0;
+    behavior empty:
+      assumes fifo->number == 0;
+      assigns \nothing;
+      ensures rejected: !\result;
+      ensures number_unchanged: fifo->number == 0;
+      ensures tail_unchanged: fifo->tail == \old(fifo->tail);
+    behavior popped:
+      assumes fifo->number > 0;
+      assigns fifo->tail, fifo->number;
+      ensures accepted: \result;
+      ensures number_dec: fifo->number == \old(fifo->number) - 1;
+      ensures tail_in_bounds: fifo->tail < fifo->depth;
+      ensures tail_next: fifo->tail ==
+          (\old(fifo->tail) + 1 >= fifo->depth ? 0 : \old(fifo->tail) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_fifo_get_number:
+  contract:
+    requires \valid_read(&fifo->number);
+    assigns \nothing;
+    ensures count: \result == fifo->number;

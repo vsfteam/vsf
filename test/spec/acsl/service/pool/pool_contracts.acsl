@@ -1,0 +1,35 @@
+function vsf_pool_init:
+  contract:
+    requires \valid((__vsf_pool_t *)obj_ptr);
+    requires cfg_ptr == \null || (\valid_read(cfg_ptr) && \separated((__vsf_pool_t *)obj_ptr, cfg_ptr));
+    assigns *((__vsf_pool_t *)obj_ptr);
+    ensures free_cnt_zero: ((__vsf_pool_t *)obj_ptr)->free_cnt == 0;
+    ensures used_cnt_zero: ((__vsf_pool_t *)obj_ptr)->used_cnt == 0;
+    ensures empty_list: ((__vsf_pool_t *)obj_ptr)->free_list.head == \null;
+    ensures target_saved: ((__vsf_pool_t *)obj_ptr)->target_ptr ==
+        (cfg_ptr != \null ? cfg_ptr->target_ptr : 0);
+
+function vsf_pool_get_count:
+  contract:
+    requires \valid_read((__vsf_pool_t *)obj_ptr);
+    assigns \nothing;
+    ensures count: \result == ((__vsf_pool_t *)obj_ptr)->free_cnt;
+
+function vsf_pool_get_tag:
+  contract:
+    requires \valid_read((__vsf_pool_t *)obj_ptr);
+    assigns \nothing;
+    ensures tag: \result == ((__vsf_pool_t *)obj_ptr)->target_ptr;
+
+function vsf_pool_set_tag:
+  contract:
+    requires \valid((__vsf_pool_t *)obj_ptr);
+    assigns ((__vsf_pool_t *)obj_ptr)->target_ptr;
+    ensures tag_set: ((__vsf_pool_t *)obj_ptr)->target_ptr == target_ptr;
+    ensures tag_ret: \result == target_ptr;
+
+function vsf_pool_get_region:
+  contract:
+    requires \valid_read((__vsf_pool_t *)obj_ptr);
+    assigns \nothing;
+    ensures region_null: \result == \null;

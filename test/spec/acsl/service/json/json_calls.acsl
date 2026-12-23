@@ -1,0 +1,2 @@
+function vsf_json_write_str:
+  at indirect_call 1: calls vsf_json_constructor_buffer_write_str;
