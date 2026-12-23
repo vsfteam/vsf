@@ -214,6 +214,16 @@ add_test(NAME mreq_i2c_fini_reinit_clean COMMAND test_mrequest_i2c fini_reinit_c
 add_test(NAME mreq_i2c_init_rollback COMMAND test_mrequest_i2c init_rollback)
 add_test(NAME mreq_i2c_enable_disable_fsm_rt COMMAND test_mrequest_i2c enable_disable_fsm_rt)
 
+add_hal_reg_target(test_usart_remap
+    test_usart_remap.c
+    "${VSF_ROOT}/source/hal/utilities/remap/usart/vsf_remapped_usart.c"
+    ${COMMON_SOURCES}
+)
+if(NOT MSVC)
+    target_compile_options(test_usart_remap PRIVATE -Werror=incompatible-pointer-types)
+endif()
+add_test(NAME usart_remap COMMAND test_usart_remap)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
