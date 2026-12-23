@@ -156,6 +156,7 @@ set(VSF_COV_SOURCES_usb
         test_hal_spec_all
         test_spec_runner_unit
         test_kernel_spec_all
+        test_kernel_callback_timer
         stream_mech_host_test
         test_hal_integ_all
         ${VSF_HAL_COMMON_REG_TARGETS}

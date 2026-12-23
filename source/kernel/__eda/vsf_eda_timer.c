@@ -340,7 +340,11 @@ vsf_err_t vsf_callback_timer_remove(vsf_callback_timer_t *timer)
     lock_status = __vsf_callback_timer_protect();
         if (timer->due != 0) {
             timer->due = 0;
-            vsf_callback_timq_remove(&__vsf_eda.timer.callback_timq, timer);
+            if (    (NULL != timer->timer_node.prev)
+                ||  (NULL != timer->timer_node.next)
+                ||  (&timer->timer_node == __vsf_eda.timer.callback_timq.head)) {
+                vsf_callback_timq_remove(&__vsf_eda.timer.callback_timq, timer);
+            }
         }
     __vsf_callback_timer_unprotect(lock_status);
     return VSF_ERR_NONE;
@@ -357,6 +361,7 @@ vsf_err_t vsf_callback_timer_add_due_isr(vsf_callback_timer_t *timer, vsf_systim
     }
 
     timer->due = due;
+    vsf_dlist_init_node(vsf_callback_timer_t, timer_node, timer);
     return vsf_eda_post_evt_msg((vsf_eda_t *)&__vsf_eda.task, VSF_KERNEL_EVT_CALLBACK_TIMER_ADD, timer);
 }
 
