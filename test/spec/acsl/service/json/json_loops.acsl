@@ -7,3 +7,19 @@ function vsf_json_skip_space:
     loop invariant \forall integer i; 0 <= i <= strlen(json) ==> 0 <= json[i] <= 127;
     loop assigns json;
     loop variant strlen(\at(json, Pre)) - (json - \at(json, Pre));
+
+function vsf_json_get_string:
+  at loop 1:
+    loop invariant \base_addr(json) == \base_addr(\at(json, Pre));
+    loop invariant \at(json, Pre) + 1 <= json <= \at(json, Pre) + \at(strlen(json), Pre);
+    loop invariant \valid_read(\at(json, Pre) + (0 .. \at(strlen(json), Pre)));
+    loop invariant \at(json, Pre)[\at(strlen(json), Pre)] == '\0';
+    loop invariant \forall integer k; 0 <= k <= \at(strlen(json), Pre) ==>
+        \at(json, Pre)[k] == \at(json[k], Pre);
+    loop invariant \forall integer k; 0 <= k < (json - \at(json, Pre)) ==>
+        \at(json, Pre)[k] != '\0';
+    loop invariant 0 <= curlen <= (json - \at(json, Pre)) - 1;
+    loop invariant result != \null ==> curlen <= len;
+    loop invariant vsf_acsl_assert_count == \at(vsf_acsl_assert_count, Pre);
+    loop assigns json, curlen, ch, result[0 .. (result == \null ? -1 : len - 1)];
+    loop variant \at(strlen(json), Pre) - (json - \at(json, Pre));

@@ -41,6 +41,26 @@
 #define VSF_USE_POOL                        ENABLED
 #define VSF_USE_SIMPLE_STREAM               ENABLED
 
+#if defined(VSF_CBMC_USE_JSON)
+#include <ctype.h>
+#undef isalnum
+#undef isspace
+#define isalnum(c)                                                             \
+    ((((c) >= '0') && ((c) <= '9')) || (((c) >= 'a') && ((c) <= 'z')) ||       \
+     (((c) >= 'A') && ((c) <= 'Z')))
+#define isspace(c)                                                             \
+    (((c) == ' ') || ((c) == '\t') || ((c) == '\n') || ((c) == '\r') ||        \
+     ((c) == '\v') || ((c) == '\f'))
+#define VSF_USE_JSON ENABLED
+extern void __vsf_cbmc_json_assert_fail(void);
+#define VSF_SERVICE_ASSERT(c)                   \
+    do {                                        \
+        if (!(c)) {                             \
+            __vsf_cbmc_json_assert_fail();      \
+        }                                       \
+    } while (0)
+#endif
+
 #ifndef VSF_CBMC_USE_PREEMPT
 #define VSF_FIFO_CFG_PROTECT_LEVEL          none
 #define VSF_MEM_STREAM_CFG_PROTECT_LEVEL    none

@@ -71,6 +71,10 @@ function vsf_json_write_str:
               \separated(c, (vsf_mem_t *)c->param,
                          ((vsf_mem_t *)c->param)->buffer + (0 .. len),
                          buf + (0 .. len - 1)))));
+    assigns c->len, c->result,
+            ((vsf_mem_t *)c->param)->buffer[0 .. (c->write_str != \null && ((vsf_mem_t *)c->param)->size >= len + 1 ? len : -1)],
+            ((vsf_mem_t *)c->param)[0 .. (c->write_str == \null ? -1 : 0)];
+    ensures write_str_preserved: c->write_str == \old(c->write_str);
     behavior count_only:
       assumes c->write_str == \null;
       assigns c->len;
@@ -79,16 +83,19 @@ function vsf_json_write_str:
     behavior write_buf:
       assumes c->write_str != \null;
       assigns c->result,
-              ((vsf_mem_t *)c->param)->buffer[0 .. len],
-              ((vsf_mem_t *)c->param)->buffer,
-              ((vsf_mem_t *)c->param)->size;
+              ((vsf_mem_t *)c->param)->buffer[0 .. (((vsf_mem_t *)c->param)->size >= len + 1 ? len : -1)],
+              ((vsf_mem_t *)c->param)[0 .. (((vsf_mem_t *)c->param)->size >= len + 1 ? 0 : -1)];
       ensures failed_if_full: \old(((vsf_mem_t *)c->param)->size) < len + 1 ==>
-          (\result == -1 && !c->result);
+          (\result == -1 && !c->result &&
+           ((vsf_mem_t *)c->param)->buffer == \old(((vsf_mem_t *)c->param)->buffer) &&
+           ((vsf_mem_t *)c->param)->size == \old(((vsf_mem_t *)c->param)->size));
       ensures wrote_if_room: \old(((vsf_mem_t *)c->param)->size) >= len + 1 ==>
           (\result == len &&
            \old(((vsf_mem_t *)c->param)->buffer)[len] == '\0' &&
            ((vsf_mem_t *)c->param)->buffer == \old(((vsf_mem_t *)c->param)->buffer) + len &&
            ((vsf_mem_t *)c->param)->size == \old(((vsf_mem_t *)c->param)->size) - len);
+      ensures param_preserved: c->param == \old(c->param);
+      ensures buf_size_nonneg: ((vsf_mem_t *)c->param)->size >= 0;
     complete behaviors;
     disjoint behaviors;
 
@@ -103,6 +110,8 @@ function vsf_json_constructor_buffer_write_str:
          \separated((vsf_mem_t *)param,
                     ((vsf_mem_t *)param)->buffer + (0 .. len),
                     str + (0 .. len - 1)));
+    assigns ((vsf_mem_t *)param)->buffer[0 .. (((vsf_mem_t *)param)->size >= len + 1 ? len : -1)],
+            ((vsf_mem_t *)param)[0 .. (((vsf_mem_t *)param)->size >= len + 1 ? 0 : -1)];
     behavior no_space:
       assumes ((vsf_mem_t *)param)->size < len + 1;
       assigns \nothing;
@@ -118,5 +127,160 @@ function vsf_json_constructor_buffer_write_str:
       ensures nul_terminated: \old(((vsf_mem_t *)param)->buffer)[len] == '\0';
       ensures buffer_advanced: ((vsf_mem_t *)param)->buffer == \old(((vsf_mem_t *)param)->buffer) + len;
       ensures size_reduced: ((vsf_mem_t *)param)->size == \old(((vsf_mem_t *)param)->size) - len;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_json_get_string:
+  contract:
+    requires valid_string_json: valid_read_string(json);
+    requires len_bound: strlen(json) <= 0x7FFFFFFE;
+    requires valid_result_buf:
+        result == \null ||
+        (len >= 0 && \valid(result + (0 .. len - 1)) &&
+         \separated(result + (0 .. len - 1), json + (0 .. strlen(json))));
+    requires assert_room: vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count, result[0 .. (result == \null ? -1 : len - 1)];
+    ensures valid_ret:
+        \result == -1 ||
+        \result == VSF_ERR_NOT_ENOUGH_RESOURCES ||
+        (1 <= \result && \result <= \at(strlen(json), Pre) + 1);
+    ensures null_result_no_oob_err:
+        result == \null ==> \result != VSF_ERR_NOT_ENOUGH_RESOURCES;
+    ensures non_quote_fails:
+        \old(json)[0] != '"' ==> \result == -1;
+    ensures result_nul_terminated:
+        (result != \null && \result > 0) ==>
+        (\result <= len && result[\result - 1] == '\0');
+
+function vsf_json_set_token:
+  contract:
+    requires \valid(c);
+    requires valid_read_string(token);
+    requires strlen(token) < 0x7FFFFFFF;
+    requires c->write_str == \null ==> c->len + strlen(token) <= 0xFFFFFFFF;
+    requires c->write_str != \null ==>
+        (c->write_str == &vsf_json_constructor_buffer_write_str &&
+         \valid((vsf_mem_t *)c->param) &&
+         \separated(c, (vsf_mem_t *)c->param, token + (0 .. strlen(token))) &&
+         ((vsf_mem_t *)c->param)->size >= 0 &&
+         (((vsf_mem_t *)c->param)->size >= (integer)strlen(token) + 1 ==>
+             (\valid(((vsf_mem_t *)c->param)->buffer + (0 .. strlen(token))) &&
+              \separated(c, (vsf_mem_t *)c->param,
+                         ((vsf_mem_t *)c->param)->buffer + (0 .. strlen(token)),
+                         token + (0 .. strlen(token))))));
+    assigns c->len, c->result,
+            ((vsf_mem_t *)c->param)->buffer[0 .. (c->write_str != \null && ((vsf_mem_t *)c->param)->size >= (integer)strlen(token) + 1 ? strlen(token) : -1)],
+            ((vsf_mem_t *)c->param)[0 .. (c->write_str == \null ? -1 : 0)];
+    ensures c->write_str == \old(c->write_str);
+    behavior count_only:
+      assumes c->write_str == \null;
+      ensures \result == 0;
+      ensures c->len == \old(c->len) + strlen(token);
+    behavior write_buf:
+      assumes c->write_str != \null;
+      ensures c->param == \old(c->param);
+      ensures ((vsf_mem_t *)c->param)->size >= 0;
+      ensures \old(((vsf_mem_t *)c->param)->size) < (integer)strlen(token) + 1 ==>
+          (\result == -1 && !c->result &&
+           ((vsf_mem_t *)c->param)->buffer == \old(((vsf_mem_t *)c->param)->buffer) &&
+           ((vsf_mem_t *)c->param)->size == \old(((vsf_mem_t *)c->param)->size));
+      ensures \old(((vsf_mem_t *)c->param)->size) >= (integer)strlen(token) + 1 ==>
+          (\result == (int)strlen(token) &&
+           ((vsf_mem_t *)c->param)->buffer == \old(((vsf_mem_t *)c->param)->buffer) + strlen(token) &&
+           ((vsf_mem_t *)c->param)->size == \old(((vsf_mem_t *)c->param)->size) - strlen(token));
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_json_set_key:
+  contract:
+    requires \valid(c);
+    requires key == \null || (valid_read_string(key) && strlen(key) <= 0x3FFFFFFF);
+    requires c->write_str == \null ==> c->len <= 0x7FFFFFFF;
+    requires c->write_str != \null ==>
+        (c->write_str == &vsf_json_constructor_buffer_write_str &&
+         \valid((vsf_mem_t *)c->param) &&
+         ((vsf_mem_t *)c->param)->size >= 0 &&
+         \valid(((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         \separated(c, (vsf_mem_t *)c->param,
+                    ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         (key != \null ==> \separated(c, (vsf_mem_t *)c->param,
+                                      ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1),
+                                      key + (0 .. strlen(key)))));
+    assigns c->first, c->len, c->result,
+            ((vsf_mem_t *)c->param)->buffer[0 .. (c->write_str == \null ? -1 : \old(((vsf_mem_t *)c->param)->size) - 1)],
+            ((vsf_mem_t *)c->param)[0 .. (c->write_str == \null ? -1 : 0)];
+    ensures c->write_str == \old(c->write_str);
+    behavior count_only:
+      assumes c->write_str == \null;
+      ensures \result == 0;
+      ensures !c->first;
+      ensures c->len <= \old(c->len) + (key == \null ? 1 : 4 + strlen(key));
+    behavior write_buf:
+      assumes c->write_str != \null;
+      ensures c->param == \old(c->param);
+      ensures \result == 0 || (\result == -1 && !c->result);
+      ensures 0 <= ((vsf_mem_t *)c->param)->size <= \old(((vsf_mem_t *)c->param)->size);
+      ensures ((vsf_mem_t *)c->param)->buffer ==
+              \old(((vsf_mem_t *)c->param)->buffer) +
+              (\old(((vsf_mem_t *)c->param)->size) - ((vsf_mem_t *)c->param)->size);
+      ensures \valid(((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1));
+      ensures \separated(c, (vsf_mem_t *)c->param,
+                         ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1));
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_json_set_integer:
+  contract:
+    requires \valid(c);
+    requires key == \null || (valid_read_string(key) && strlen(key) <= 0x3FFFFFFF);
+    requires c->write_str == \null ==> c->len <= 0x7FFFFFFF;
+    requires c->write_str != \null ==>
+        (c->write_str == &vsf_json_constructor_buffer_write_str &&
+         \valid((vsf_mem_t *)c->param) &&
+         ((vsf_mem_t *)c->param)->size >= 0 &&
+         \valid(((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         \separated(c, (vsf_mem_t *)c->param,
+                    ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         (key != \null ==> \separated(c, (vsf_mem_t *)c->param,
+                                      ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1),
+                                      key + (0 .. strlen(key)))));
+    assigns c->first, c->len, c->result,
+            ((vsf_mem_t *)c->param)->buffer[0 .. (c->write_str == \null ? -1 : \old(((vsf_mem_t *)c->param)->size) - 1)],
+            ((vsf_mem_t *)c->param)[0 .. (c->write_str == \null ? -1 : 0)];
+    ensures c->write_str == \old(c->write_str);
+    behavior count_only:
+      assumes c->write_str == \null;
+      ensures \result == 0 || (\result == -1 && !c->result);
+    behavior write_buf:
+      assumes c->write_str != \null;
+      ensures \result == 0 || (\result == -1 && !c->result);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_json_set_double:
+  contract:
+    requires \valid(c);
+    requires key == \null || (valid_read_string(key) && strlen(key) <= 0x3FFFFFFF);
+    requires c->write_str == \null ==> c->len <= 0x7FFFFFFF;
+    requires c->write_str != \null ==>
+        (c->write_str == &vsf_json_constructor_buffer_write_str &&
+         \valid((vsf_mem_t *)c->param) &&
+         ((vsf_mem_t *)c->param)->size >= 0 &&
+         \valid(((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         \separated(c, (vsf_mem_t *)c->param,
+                    ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1)) &&
+         (key != \null ==> \separated(c, (vsf_mem_t *)c->param,
+                                      ((vsf_mem_t *)c->param)->buffer + (0 .. ((vsf_mem_t *)c->param)->size - 1),
+                                      key + (0 .. strlen(key)))));
+    assigns c->first, c->len, c->result,
+            ((vsf_mem_t *)c->param)->buffer[0 .. (c->write_str == \null ? -1 : \old(((vsf_mem_t *)c->param)->size) - 1)],
+            ((vsf_mem_t *)c->param)[0 .. (c->write_str == \null ? -1 : 0)];
+    ensures c->write_str == \old(c->write_str);
+    behavior count_only:
+      assumes c->write_str == \null;
+      ensures \result == 0 || (\result == -1 && !c->result);
+    behavior write_buf:
+      assumes c->write_str != \null;
+      ensures \result == 0 || (\result == -1 && !c->result);
     complete behaviors;
     disjoint behaviors;
