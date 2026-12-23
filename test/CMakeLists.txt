@@ -93,12 +93,16 @@ set(VSF_COV_SOURCES_crypto
 )
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
+    \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_pool>\"
+    \"$<TARGET_FILE:test_stream_writer>\"
     \"$<TARGET_FILE:test_trace_assert>\"
 )
 set(VSF_COV_SOURCES_service
     \"source/service/dynarr/vsf_dynarr.c\"
+    \"source/service/json/vsf_json.c\"
     \"source/service/pool/vsf_pool.c\"
+    \"source/service/stream/vsf_stream_writer.c\"
     \"source/service/trace/vsf_trace.c\"
 )
 set(VSF_COV_OBJECTS_test
@@ -118,9 +122,13 @@ set(VSF_COV_SOURCES_audio
 
     set(_vsf_cov_deps
         test_audio
+        test_bmpevt
         test_crc
         test_dynarr
+        test_evtq_list_no_timer
+        test_json
         test_pool
+        test_stream_writer
         test_trace_assert
         test_vsf_test
         test_hal_unit_all
