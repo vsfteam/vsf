@@ -4016,3 +4016,36 @@ entries:
     backend: tlc
     expect: violation
     source: "PR #363 vsf_remapped_usart_ctrl"
+
+  - id: hal_usart_stream_base
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_stream.qnt
+    main: usart_stream
+    init: init
+    step: step
+    invariants: [invUsartStream]
+    backend: tlc
+    expect: pass
+    source: "PR #370 vsf_usart_stream_init"
+
+  - id: hal_usart_stream_m_skip_init_err
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_stream.qnt
+    main: usart_stream_m_skip_init_err
+    init: init
+    step: step
+    invariants: [invUsartStream]
+    backend: tlc
+    expect: violation
+    source: "PR #370 vsf_usart_stream_init"
+
+  - id: hal_usart_stream_m_single_shot_enable
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_stream.qnt
+    main: usart_stream_m_single_shot_enable
+    init: init
+    step: step
+    invariants: [invUsartStream]
+    backend: tlc
+    expect: violation
+    source: "PR #370 vsf_usart_stream_init"
