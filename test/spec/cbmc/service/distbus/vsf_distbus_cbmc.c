@@ -191,7 +191,7 @@ static const vsf_distbus_service_info_t __svc1_info = {
 int main(void)
 {
     uint8_t mode = __vsf_cbmc_nondet_u8();
-    __CPROVER_assume(mode < 4u);
+    __CPROVER_assume(mode < 5u);
 
     vsf_distbus_t bus = {
         .op = {
@@ -230,6 +230,7 @@ int main(void)
     bool hit_rx_zero_payload = false;
     bool hit_rx_bad_header_hash = false;
     bool hit_rx_bad_data_hash = false;
+    bool hit_rx_oversize_mtu = false;
 
     if (mode == 0u) {
         /* Async TX queueing: send 2 messages while bus busy, complete both -> 0 TX leaks. */
@@ -270,6 +271,9 @@ int main(void)
         p[0] = val;
         vsf_distbus_send_msg(&bus, &svc1, m);
         __CPROVER_assert(__wire_len == sizeof(vsf_distbus_msgheader_t) + 1u, "wire len matches");
+        __CPROVER_assert(__wire_buf[0] == 1u && __wire_buf[1] == 0u && __wire_buf[2] == 0u && __wire_buf[3] == 0u,
+                         "wire datalen encoded as LE32");
+        __CPROVER_assert(__wire_buf[12] == 6u && __wire_buf[13] == 0u, "wire addr encoded as LE16");
 
         /* Feed header then payload into armed RX callback. */
         memcpy(__pending_rx_buf, __wire_buf, sizeof(vsf_distbus_msgheader_t));
@@ -295,7 +299,7 @@ int main(void)
         __CPROVER_assert(__error_cnt == 0u && __svc0_rx_cnt == 1u && __last_svc_addr == 3u,
                          "zero-payload frame dispatched directly to svc0");
         hit_rx_zero_payload = true;
-    } else {
+    } else if (mode == 3u) {
         /* Corrupted header hash OR corrupted data hash triggers on_error and frees msg_rx. */
         bool corrupt_data = (__vsf_cbmc_nondet_u8() & 1u) != 0u;
         uint8_t *p = NULL;
@@ -322,6 +326,34 @@ int main(void)
                              "bad data hash fires on_error, skips handler, frees msg_rx");
             hit_rx_bad_data_hash = true;
         }
+    } else {
+        /* Oversized datalen (> bus.mtu, which includes msg header offset) with valid header hash must be rejected. */
+        uint8_t bad_len = __vsf_cbmc_nondet_u8();
+        __CPROVER_assume(bad_len > 16u);
+        vsf_distbus_msgheader_t bad_hdr = {
+            .datalen = (uint32_t)bad_len,
+            .hash_header = 0u,
+            .hash_data = 0u,
+            .addr = 0u,
+            .flag = 0u,
+        };
+        uint16_t hdr_hash = 0u;
+        const uint8_t *hdr_bytes = (const uint8_t *)&bad_hdr;
+        for (uint32_t i = 0u; i < sizeof(bad_hdr); i++) {
+            hdr_hash = (uint16_t)(hdr_hash + hdr_bytes[i]);
+        }
+        uint8_t hdr_wire[sizeof(bad_hdr)] = { 0 };
+        hdr_wire[0] = (uint8_t)(bad_hdr.datalen & 0xFFu);
+        hdr_wire[1] = (uint8_t)((bad_hdr.datalen >> 8) & 0xFFu);
+        hdr_wire[2] = (uint8_t)((bad_hdr.datalen >> 16) & 0xFFu);
+        hdr_wire[3] = (uint8_t)((bad_hdr.datalen >> 24) & 0xFFu);
+        hdr_wire[4] = (uint8_t)(hdr_hash & 0xFFu);
+        hdr_wire[5] = (uint8_t)((hdr_hash >> 8) & 0xFFu);
+        memcpy(__pending_rx_buf, hdr_wire, sizeof(hdr_wire));
+        __pending_on_recv(__pending_rx_p);
+        __CPROVER_assert(__error_cnt == 1u && __svc0_rx_cnt == 0u && __svc1_rx_cnt == 0u && __live_msgs == 0u,
+                         "oversize datalen > mtu fires on_error, skips handler, frees msg_rx");
+        hit_rx_oversize_mtu = true;
     }
 
 #ifdef VSF_CBMC_COVER
@@ -331,6 +363,7 @@ int main(void)
     __CPROVER_cover(hit_rx_zero_payload);
     __CPROVER_cover(hit_rx_bad_header_hash);
     __CPROVER_cover(hit_rx_bad_data_hash);
+    __CPROVER_cover(hit_rx_oversize_mtu);
 #endif
     return 0;
 }
