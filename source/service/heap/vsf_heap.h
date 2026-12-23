@@ -222,6 +222,7 @@ extern void vsf_heap_statistics(vsf_heap_statistics_t *statistics);
 #endif
 extern uint_fast32_t vsf_heap_size(uint8_t *buffer);
 extern void * vsf_heap_malloc_aligned_imp(uint_fast32_t size, uint_fast32_t alignment);
+extern vsf_dlist_t *vsf_heap_get_freelist(vsf_heap_t *heap, uint_fast32_t size, bool is_alloc);
 extern void * vsf_heap_malloc_imp(uint_fast32_t size);
 extern void * vsf_heap_realloc_aligned_imp(void *buffer, uint_fast32_t size, uint_fast32_t alignment);
 extern void * vsf_heap_realloc_imp(void *buffer, uint_fast32_t size);
