@@ -343,7 +343,7 @@ void vsf_pbuf_ref_increase(vsf_pbuf_t *pbuf)
 {
     class_internal(pbuf, this_ptr, vsf_pbuf_t);
     VSF_SERVICE_ASSERT(NULL != this_ptr);
-    VSF_SERVICE_ASSERT(NULL != this.tFeature.u5REFCount < 32);
+    VSF_SERVICE_ASSERT(this.tFeature.u5REFCount < 31u);
 
     this.tFeature.u5REFCount++;
 }
