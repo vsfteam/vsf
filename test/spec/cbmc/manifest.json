@@ -374,6 +374,21 @@
       "lower_plooc": true
     },
     {
+      "name": "vsf_hal_usart_remap",
+      "group": "hal",
+      "sources": [
+        "test/spec/cbmc/hal/usart/vsf_hal_usart_remap_cbmc.c",
+        "source/hal/driver/common/usart/usart_common.c",
+        "source/hal/utilities/remap/usart/vsf_remapped_usart.c"
+      ],
+      "flags": [
+        "-std=gnu11"
+      ],
+      "unwind": 2,
+      "cfg": "hal",
+      "lower_plooc": true
+    },
+    {
       "name": "vsf_hal_core_dispatch",
       "group": "hal",
       "sources": [

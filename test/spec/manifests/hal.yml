@@ -3972,3 +3972,36 @@ entries:
     backend: tlc
     expect: violation
     source: "source/hal/driver/common/spi/fifo2req_spi.c (priority lattice)"
+
+  - id: hal_usart_remap_base
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_remap.qnt
+    main: usart_remap
+    init: init
+    step: step
+    invariants: [invUsartRemap]
+    backend: tlc
+    expect: pass
+    source: "PR #363 vsf_remapped_usart_ctrl"
+
+  - id: hal_usart_remap_m_ctrl_self_recurse
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_remap.qnt
+    main: usart_remap_m_ctrl_self_recurse
+    init: init
+    step: step
+    invariants: [invUsartRemap]
+    backend: tlc
+    expect: violation
+    source: "PR #363 vsf_remapped_usart_ctrl"
+
+  - id: hal_usart_remap_m_ctrl_drop_forward
+    repo: vsf
+    file: test/spec/quint/hal/usart/usart_remap.qnt
+    main: usart_remap_m_ctrl_drop_forward
+    init: init
+    step: step
+    invariants: [invUsartRemap]
+    backend: tlc
+    expect: violation
+    source: "PR #363 vsf_remapped_usart_ctrl"
