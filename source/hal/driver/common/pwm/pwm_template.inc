@@ -57,9 +57,11 @@
 #if VSF_PWM_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_PWM_CFG_CAPABILITY_MIN_FREQ
 #       define VSF_PWM_CFG_CAPABILITY_MIN_FREQ      (1ul * 1000)
+#       define __VSF_PWM_DEFAULT_CAP_MIN_FREQ       1
 #   endif
 #   ifndef VSF_PWM_CFG_CAPABILITY_MAX_FREQ
 #       define VSF_PWM_CFG_CAPABILITY_MAX_FREQ      (10ul * 1000 * 1000)
+#       define __VSF_PWM_DEFAULT_CAP_MAX_FREQ       1
 #   endif
 #endif
 
@@ -93,6 +95,16 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_PWM_DEFAULT_CAP_MIN_FREQ) \
+    &&  defined(__VSF_PWM_DEFAULT_CAP_MAX_FREQ)
+/*@
+    assigns \nothing;
+    ensures min_freq: \result.min_freq == 1000;
+    ensures max_freq: \result.max_freq == 10000000;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_pwm_capability_t vsf_real_pwm_capability(vsf_real_pwm_t *pwm_ptr)
 {
     vsf_pwm_capability_t pwm_capability = {
@@ -105,6 +117,20 @@ vsf_pwm_capability_t vsf_real_pwm_capability(vsf_real_pwm_t *pwm_ptr)
 #endif
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_CTRL == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires pwm_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_pwm_ctrl(vsf_real_pwm_t *pwm_ptr, vsf_pwm_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != pwm_ptr);
@@ -117,6 +143,21 @@ vsf_err_t vsf_real_pwm_ctrl(vsf_real_pwm_t *pwm_ptr, vsf_pwm_ctrl_t ctrl, void *
 #endif
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires pwm_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_pwm_get_configuration(vsf_real_pwm_t *pwm_ptr, vsf_pwm_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != pwm_ptr);
@@ -127,6 +168,19 @@ vsf_err_t vsf_real_pwm_get_configuration(vsf_real_pwm_t *pwm_ptr, vsf_pwm_cfg_t 
 #endif
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_IRQ_ENABLE == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires pwm_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 void vsf_real_pwm_irq_enable(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != pwm_ptr);
@@ -135,6 +189,19 @@ void vsf_real_pwm_irq_enable(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_mas
 #endif
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_IRQ_DISABLE == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires pwm_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 void vsf_real_pwm_irq_disable(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != pwm_ptr);
@@ -143,6 +210,20 @@ void vsf_real_pwm_irq_disable(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_ma
 #endif
 
 #if VSF_PWM_CFG_REIMPLEMENT_API_IRQ_CLEAR == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires pwm_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_return: \result == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_pwm_irq_mask_t vsf_real_pwm_irq_clear(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != pwm_ptr);
@@ -164,6 +245,8 @@ vsf_pwm_irq_mask_t vsf_real_pwm_irq_clear(vsf_real_pwm_t *pwm_ptr, vsf_pwm_irq_m
 #undef VSF_PWM_CFG_REIMPLEMENT_API_GET_CONFIGURATION
 #undef VSF_PWM_CFG_CAPABILITY_MAX_FREQ
 #undef VSF_PWM_CFG_CAPABILITY_MIN_FREQ
+#undef __VSF_PWM_DEFAULT_CAP_MIN_FREQ
+#undef __VSF_PWM_DEFAULT_CAP_MAX_FREQ
 #undef vsf_real_pwm_t
 #undef vsf_real_pwm_set
 #undef vsf_real_pwm_get_freq

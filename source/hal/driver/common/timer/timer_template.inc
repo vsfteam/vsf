@@ -107,15 +107,18 @@
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_TIMER_CFG_CAPABILITY_IRQ_MASK
 #       define VSF_TIMER_CFG_CAPABILITY_IRQ_MASK        VSF_TIMER_IRQ_ALL_BITS_MASK
+#       define __VSF_TIMER_DEFAULT_CAP_IRQ_MASK         1
 #   endif
 #   ifndef VSF_TIMER_CFG_CAPABILITY_TIMER_BITLEN
 #       define VSF_TIMER_CFG_CAPABILITY_TIMER_BITLEN    32
+#       define __VSF_TIMER_DEFAULT_CAP_BITLEN           1
 #   endif
 #   ifndef VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM
 #       ifdef VSF_TIMER_CHANNEL_MODE_PWM
 #           define VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM     1
 #       else
 #           define VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM     0
+#           define __VSF_TIMER_DEFAULT_CAP_NO_PWM       1
 #       endif
 #   endif
 #   ifndef VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT
@@ -123,6 +126,7 @@
 #           define VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT 32
 #       else
 #           define VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT 0
+#           define __VSF_TIMER_DEFAULT_CAP_PWM_CH0      1
 #       endif
 #   endif
 #endif
@@ -168,6 +172,20 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_TIMER_DEFAULT_CAP_IRQ_MASK) \
+    &&  defined(__VSF_TIMER_DEFAULT_CAP_BITLEN) \
+    &&  defined(__VSF_TIMER_DEFAULT_CAP_NO_PWM) \
+    &&  defined(__VSF_TIMER_DEFAULT_CAP_PWM_CH0)
+/*@
+    assigns \nothing;
+    ensures irq_mask: \result.irq_mask == VSF_TIMER_IRQ_MASK_OVERFLOW;
+    ensures timer_bitlen: \result.timer_bitlen == 32;
+    ensures support_pwm: \result.support_pwm == 0;
+    ensures channel_cnt: \result.channel_cnt == 0;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_timer_capability_t vsf_real_timer_capability(vsf_real_timer_t *timer_ptr)
 {
     vsf_timer_capability_t timer_capability = {
@@ -182,6 +200,11 @@ vsf_timer_capability_t vsf_real_timer_capability(vsf_real_timer_t *timer_ptr)
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CTRL == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_ctrl(vsf_real_timer_t *timer_ptr, vsf_timer_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -191,6 +214,20 @@ vsf_err_t vsf_real_timer_ctrl(vsf_real_timer_t *timer_ptr, vsf_timer_ctrl_t ctrl
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_STATUS == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires timer_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_status: \result.value == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_timer_status_t vsf_real_timer_status(vsf_real_timer_t *timer_ptr)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -203,6 +240,12 @@ vsf_timer_status_t vsf_real_timer_status(vsf_real_timer_t *timer_ptr)
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_CONFIG == DISABLED
+/*@
+    requires timer_ptr != \null;
+    requires cfg_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_config(vsf_real_timer_t *timer_ptr, uint8_t channel, vsf_timer_channel_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -213,6 +256,11 @@ vsf_err_t vsf_real_timer_channel_config(vsf_real_timer_t *timer_ptr, uint8_t cha
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_START == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_start(vsf_real_timer_t *timer_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -222,6 +270,11 @@ vsf_err_t vsf_real_timer_channel_start(vsf_real_timer_t *timer_ptr, uint8_t chan
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_STOP == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_stop(vsf_real_timer_t *timer_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -231,6 +284,12 @@ vsf_err_t vsf_real_timer_channel_stop(vsf_real_timer_t *timer_ptr, uint8_t chann
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_REQUEST_START == DISABLED
+/*@
+    requires timer_ptr != \null;
+    requires request_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_request_start(vsf_real_timer_t *timer_ptr, uint8_t channel, vsf_timer_channel_request_t *request_ptr)
 {
     VSF_HAL_ASSERT((NULL != timer_ptr) && (NULL != request_ptr));
@@ -240,6 +299,11 @@ vsf_err_t vsf_real_timer_channel_request_start(vsf_real_timer_t *timer_ptr, uint
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_REQUEST_STOP == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_request_stop(vsf_real_timer_t *timer_ptr, uint8_t channel)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -249,6 +313,11 @@ vsf_err_t vsf_real_timer_channel_request_stop(vsf_real_timer_t *timer_ptr, uint8
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_CHANNEL_CTRL == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_channel_ctrl(vsf_real_timer_t *timer_ptr, uint8_t channel, vsf_timer_channel_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -258,6 +327,21 @@ vsf_err_t vsf_real_timer_channel_ctrl(vsf_real_timer_t *timer_ptr, uint8_t chann
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires timer_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_timer_get_configuration(vsf_real_timer_t *timer_ptr, vsf_timer_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -271,6 +355,20 @@ vsf_err_t vsf_real_timer_get_configuration(vsf_real_timer_t *timer_ptr, vsf_time
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_IRQ_CLEAR == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires timer_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_return: \result == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_timer_irq_mask_t vsf_real_timer_irq_clear(vsf_real_timer_t *timer_ptr, vsf_timer_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -283,6 +381,20 @@ vsf_timer_irq_mask_t vsf_real_timer_irq_clear(vsf_real_timer_t *timer_ptr, vsf_t
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_GET_COUNTER == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires timer_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_return: \result == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 uint32_t vsf_real_timer_get_counter(vsf_real_timer_t *timer_ptr)
 {
     VSF_HAL_ASSERT(NULL != timer_ptr);
@@ -295,6 +407,11 @@ uint32_t vsf_real_timer_get_counter(vsf_real_timer_t *timer_ptr)
 #endif
 
 #if VSF_TIMER_CFG_REIMPLEMENT_API_SET_COUNTER == DISABLED
+/*@
+    requires timer_ptr != \null;
+    assigns \nothing;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
 vsf_err_t vsf_real_timer_set_counter(vsf_real_timer_t *timer_ptr, uint32_t value,
                                       vsf_timer_set_counter_mode_t mode)
 {
@@ -326,6 +443,10 @@ vsf_err_t vsf_real_timer_set_counter(vsf_real_timer_t *timer_ptr, uint32_t value
 #undef VSF_TIMER_CFG_CAPABILITY_TIMER_BITLEN
 #undef VSF_TIMER_CFG_CAPABILITY_SUPPORT_PWM
 #undef VSF_TIMER_CFG_CAPABILITY_PWM_CHANNEL_CNT
+#undef __VSF_TIMER_DEFAULT_CAP_IRQ_MASK
+#undef __VSF_TIMER_DEFAULT_CAP_BITLEN
+#undef __VSF_TIMER_DEFAULT_CAP_NO_PWM
+#undef __VSF_TIMER_DEFAULT_CAP_PWM_CH0
 #undef vsf_real_timer_t
 #undef vsf_real_timer_capability
 #undef vsf_real_timer_get_configuration

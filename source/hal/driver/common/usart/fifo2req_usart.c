@@ -55,6 +55,9 @@ typedef uint_fast32_t vsf_fifo2req_usart_fifo_fn_t(vsf_usart_t *usart_ptr,
 /*============================ INCLUDES ======================================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@ ghost extern vsf_fifo2req_usart_t * const vsf_acsl_fifo2req_usart_adapter; */
+/*@ ghost extern unsigned int vsf_acsl_fifo2req_usart_hw_irq; */
+
 static bool __vsf_fifo2req_usart_process(vsf_fifo2req_usart_item_t *item, vsf_usart_t *usart_ptr, vsf_fifo2req_usart_fifo_fn_t *fifo_fn)
 {
     if (item->count < item->max_count) {
@@ -119,6 +122,12 @@ static void __vsf_fifo2req_usart_isr_handler(void * target_ptr,
     }
 }
 
+/*@ requires \valid(request_item_ptr);
+    assigns request_item_ptr->buffer, request_item_ptr->max_count, request_item_ptr->count;
+    ensures buffer_saved: request_item_ptr->buffer == buffer;
+    ensures length_saved: request_item_ptr->max_count == (uint32_t)max_count;
+    ensures count_reset: request_item_ptr->count == 0;
+*/
 static void __vsf_fifo2req_usart_isr_init(vsf_fifo2req_usart_item_t *request_item_ptr,
                                           void * buffer,
                                           uint_fast32_t max_count)
@@ -310,6 +319,28 @@ uint_fast32_t vsf_fifo2req_usart_txfifo_write(vsf_fifo2req_usart_t *fifo2req_usa
     return vsf_usart_txfifo_write(fifo2req_usart_ptr->usart, buffer_ptr, count);
 }
 
+/*@ requires \valid(fifo2req_usart_ptr);
+    requires \initialized(&fifo2req_usart_ptr->usart);
+    requires fifo2req_usart_ptr == vsf_acsl_fifo2req_usart_adapter;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(fifo2req_usart_ptr->usart);
+    requires count > 0 && count <= 0xFFFFFFFFU && buffer_ptr != \null;
+    requires \valid((char *)buffer_ptr + (0 .. count - 1));
+    requires \separated(fifo2req_usart_ptr, fifo2req_usart_ptr->usart,
+                        (char *)buffer_ptr + (0 .. count - 1));
+    assigns fifo2req_usart_ptr->rx, fifo2req_usart_ptr->rx_active,
+            vsf_acsl_fifo2req_usart_hw_irq, vsf_acsl_mask_prio;
+    ensures accepted: \result == VSF_ERR_NONE;
+    ensures rx_active: fifo2req_usart_ptr->rx_active;
+    ensures rx_buffer_bound: fifo2req_usart_ptr->rx.buffer == buffer_ptr;
+    ensures rx_length_bound: fifo2req_usart_ptr->rx.max_count == (uint32_t)count;
+    ensures full_length_without_abi_restriction: fifo2req_usart_ptr->rx.max_count == count;
+    ensures rx_count_reset: fifo2req_usart_ptr->rx.count == 0;
+    ensures rx_irq_enabled: vsf_acsl_fifo2req_usart_hw_irq ==
+                            (\old(vsf_acsl_fifo2req_usart_hw_irq) | VSF_USART_IRQ_MASK_RX);
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 vsf_err_t vsf_fifo2req_usart_request_rx(vsf_fifo2req_usart_t *fifo2req_usart_ptr, void *buffer_ptr, uint_fast32_t count)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
@@ -355,6 +386,26 @@ vsf_err_t vsf_fifo2req_usart_request_tx(vsf_fifo2req_usart_t *fifo2req_usart_ptr
     return VSF_ERR_NONE;
 }
 
+/*@ requires \valid(fifo2req_usart_ptr);
+    requires \initialized(&fifo2req_usart_ptr->usart);
+    requires \initialized(&fifo2req_usart_ptr->rx.count);
+    requires fifo2req_usart_ptr == vsf_acsl_fifo2req_usart_adapter;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(fifo2req_usart_ptr->usart);
+    requires \separated(fifo2req_usart_ptr, fifo2req_usart_ptr->usart);
+    assigns fifo2req_usart_ptr->rx.max_count, fifo2req_usart_ptr->rx_active,
+            vsf_acsl_fifo2req_usart_hw_irq, vsf_acsl_mask_prio;
+    ensures canceled: \result == VSF_ERR_NONE;
+    ensures request_inactive: !fifo2req_usart_ptr->rx_active;
+    ensures limit_is_progress: fifo2req_usart_ptr->rx.max_count ==
+                                \old(fifo2req_usart_ptr->rx.count);
+    ensures count_preserved: fifo2req_usart_ptr->rx.count ==
+                             \old(fifo2req_usart_ptr->rx.count);
+    ensures fifo_irq_disabled: vsf_acsl_fifo2req_usart_hw_irq ==
+                               (\old(vsf_acsl_fifo2req_usart_hw_irq) & ~VSF_USART_IRQ_MASK_RX);
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 vsf_err_t vsf_fifo2req_usart_cancel_rx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
@@ -368,6 +419,26 @@ vsf_err_t vsf_fifo2req_usart_cancel_rx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
     return VSF_ERR_NONE;
 }
 
+/*@ requires \valid(fifo2req_usart_ptr);
+    requires \initialized(&fifo2req_usart_ptr->usart);
+    requires \initialized(&fifo2req_usart_ptr->tx.count);
+    requires fifo2req_usart_ptr == vsf_acsl_fifo2req_usart_adapter;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(fifo2req_usart_ptr->usart);
+    requires \separated(fifo2req_usart_ptr, fifo2req_usart_ptr->usart);
+    assigns fifo2req_usart_ptr->tx.max_count, fifo2req_usart_ptr->tx_active,
+            vsf_acsl_fifo2req_usart_hw_irq, vsf_acsl_mask_prio;
+    ensures canceled: \result == VSF_ERR_NONE;
+    ensures request_inactive: !fifo2req_usart_ptr->tx_active;
+    ensures limit_is_progress: fifo2req_usart_ptr->tx.max_count ==
+                                \old(fifo2req_usart_ptr->tx.count);
+    ensures count_preserved: fifo2req_usart_ptr->tx.count ==
+                             \old(fifo2req_usart_ptr->tx.count);
+    ensures fifo_irq_disabled: vsf_acsl_fifo2req_usart_hw_irq ==
+                               (\old(vsf_acsl_fifo2req_usart_hw_irq) & ~VSF_USART_IRQ_MASK_TX);
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 vsf_err_t vsf_fifo2req_usart_cancel_tx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
@@ -381,6 +452,13 @@ vsf_err_t vsf_fifo2req_usart_cancel_tx(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
     return VSF_ERR_NONE;
 }
 
+/*@ requires \valid_read(fifo2req_usart_ptr);
+    requires \initialized(&fifo2req_usart_ptr->usart);
+    requires \initialized(&fifo2req_usart_ptr->rx.count);
+    requires fifo2req_usart_ptr->usart != \null;
+    assigns \nothing;
+    ensures exact_count: \result == fifo2req_usart_ptr->rx.count;
+*/
 int_fast32_t vsf_fifo2req_usart_get_rx_count(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);
@@ -389,6 +467,13 @@ int_fast32_t vsf_fifo2req_usart_get_rx_count(vsf_fifo2req_usart_t *fifo2req_usar
     return fifo2req_usart_ptr->rx.count;
 }
 
+/*@ requires \valid_read(fifo2req_usart_ptr);
+    requires \initialized(&fifo2req_usart_ptr->usart);
+    requires \initialized(&fifo2req_usart_ptr->tx.count);
+    requires fifo2req_usart_ptr->usart != \null;
+    assigns \nothing;
+    ensures exact_count: \result == fifo2req_usart_ptr->tx.count;
+*/
 int_fast32_t vsf_fifo2req_usart_get_tx_count(vsf_fifo2req_usart_t *fifo2req_usart_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_usart_ptr != NULL);

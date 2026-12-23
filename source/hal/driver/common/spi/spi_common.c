@@ -34,6 +34,11 @@
 
 #   if VSF_SPI_CFG_MULTI_CLASS == ENABLED
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->init != \null;
+*/
 vsf_err_t vsf_spi_init(vsf_spi_t *spi_ptr, vsf_spi_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -43,6 +48,11 @@ vsf_err_t vsf_spi_init(vsf_spi_t *spi_ptr, vsf_spi_cfg_t *cfg_ptr)
     return spi_ptr->op->init(spi_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->fini != \null;
+*/
 void vsf_spi_fini(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -52,6 +62,12 @@ void vsf_spi_fini(vsf_spi_t *spi_ptr)
     spi_ptr->op->fini(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_spi_get_configuration(vsf_spi_t *spi_ptr, vsf_spi_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -62,6 +78,11 @@ vsf_err_t vsf_spi_get_configuration(vsf_spi_t *spi_ptr, vsf_spi_cfg_t *cfg_ptr)
     return spi_ptr->op->get_configuration(spi_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->enable != \null;
+*/
 fsm_rt_t vsf_spi_enable(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -71,6 +92,11 @@ fsm_rt_t vsf_spi_enable(vsf_spi_t *spi_ptr)
     return spi_ptr->op->enable(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->disable != \null;
+*/
 fsm_rt_t vsf_spi_disable(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -80,6 +106,11 @@ fsm_rt_t vsf_spi_disable(vsf_spi_t *spi_ptr)
     return spi_ptr->op->disable(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->irq_enable != \null;
+*/
 void vsf_spi_irq_enable(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -89,6 +120,11 @@ void vsf_spi_irq_enable(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
     spi_ptr->op->irq_enable(spi_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->irq_disable != \null;
+*/
 void vsf_spi_irq_disable(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -98,6 +134,11 @@ void vsf_spi_irq_disable(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
     spi_ptr->op->irq_disable(spi_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->irq_clear != \null;
+*/
 vsf_spi_irq_mask_t vsf_spi_irq_clear(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -107,6 +148,11 @@ vsf_spi_irq_mask_t vsf_spi_irq_clear(vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_
     return spi_ptr->op->irq_clear(spi_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->status != \null;
+*/
 vsf_spi_status_t vsf_spi_status(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -116,6 +162,11 @@ vsf_spi_status_t vsf_spi_status(vsf_spi_t *spi_ptr)
     return spi_ptr->op->status(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->cs_active != \null;
+*/
 vsf_err_t vsf_spi_cs_active(vsf_spi_t *spi_ptr, uint_fast8_t index)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -125,6 +176,11 @@ vsf_err_t vsf_spi_cs_active(vsf_spi_t *spi_ptr, uint_fast8_t index)
     return spi_ptr->op->cs_active(spi_ptr, index);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->cs_inactive != \null;
+*/
 vsf_err_t vsf_spi_cs_inactive(vsf_spi_t *spi_ptr, uint_fast8_t index)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -134,6 +190,11 @@ vsf_err_t vsf_spi_cs_inactive(vsf_spi_t *spi_ptr, uint_fast8_t index)
     return spi_ptr->op->cs_inactive(spi_ptr, index);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->fifo_transfer != \null;
+*/
 void vsf_spi_fifo_transfer(vsf_spi_t *spi_ptr, void *out_buffer_ptr,
                            uint_fast32_t *out_offset_ptr, void *in_buffer_ptr,
                            uint_fast32_t *in_offset_ptr, uint_fast32_t cnt)
@@ -146,6 +207,11 @@ void vsf_spi_fifo_transfer(vsf_spi_t *spi_ptr, void *out_buffer_ptr,
                                in_buffer_ptr, in_offset_ptr, cnt);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->request_transfer != \null;
+*/
 vsf_err_t vsf_spi_request_transfer(vsf_spi_t *spi_ptr, void *out_buffer_ptr,
                                    void *in_buffer_ptr, uint_fast32_t count)
 {
@@ -157,6 +223,11 @@ vsf_err_t vsf_spi_request_transfer(vsf_spi_t *spi_ptr, void *out_buffer_ptr,
                                          count);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->cancel_transfer != \null;
+*/
 vsf_err_t vsf_spi_cancel_transfer(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -166,6 +237,11 @@ vsf_err_t vsf_spi_cancel_transfer(vsf_spi_t *spi_ptr)
     return spi_ptr->op->cancel_transfer(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->get_transferred_count != \null;
+*/
 void vsf_spi_get_transferred_count(vsf_spi_t *spi_ptr, uint_fast32_t *tx_count,
                                    uint_fast32_t *rx_count)
 {
@@ -176,6 +252,11 @@ void vsf_spi_get_transferred_count(vsf_spi_t *spi_ptr, uint_fast32_t *tx_count,
     spi_ptr->op->get_transferred_count(spi_ptr, tx_count, rx_count);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->capability != \null;
+*/
 vsf_spi_capability_t vsf_spi_capability(vsf_spi_t *spi_ptr)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);
@@ -185,6 +266,11 @@ vsf_spi_capability_t vsf_spi_capability(vsf_spi_t *spi_ptr)
     return spi_ptr->op->capability(spi_ptr);
 }
 
+/*@
+    requires \valid_read(spi_ptr);
+    requires \valid_read(spi_ptr->op);
+    requires spi_ptr->op->ctrl != \null;
+*/
 vsf_err_t vsf_spi_ctrl(vsf_spi_t *spi_ptr, vsf_spi_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(spi_ptr != NULL);

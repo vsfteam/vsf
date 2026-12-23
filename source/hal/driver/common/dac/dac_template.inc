@@ -65,15 +65,19 @@
 #if VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
 #   ifndef VSF_DAC_CFG_CAPABILITY_IRQ_MASK
 #       define VSF_DAC_CFG_CAPABILITY_IRQ_MASK                  VSF_DAC_IRQ_ALL_BITS_MASK
+#       define __VSF_DAC_DEFAULT_CAP_IRQ_MASK                   1
 #   endif
 #   ifndef VSF_DAC_CFG_CAPABILITY_MAX_RESOLUTION_BITS
 #       define VSF_DAC_CFG_CAPABILITY_MAX_RESOLUTION_BITS       12
+#       define __VSF_DAC_DEFAULT_CAP_MAX_RESOLUTION_BITS        1
 #   endif
 #   ifndef VSF_DAC_CFG_CAPABILITY_MIN_RESOLUTION_BITS
 #       define VSF_DAC_CFG_CAPABILITY_MIN_RESOLUTION_BITS       8
+#       define __VSF_DAC_DEFAULT_CAP_MIN_RESOLUTION_BITS        1
 #   endif
 #   ifndef VSF_DAC_CFG_CAPABILITY_CHANNEL_COUNT
 #       define VSF_DAC_CFG_CAPABILITY_CHANNEL_COUNT             4
+#       define __VSF_DAC_DEFAULT_CAP_CHANNEL_COUNT              1
 #   endif
 #endif
 
@@ -81,6 +85,20 @@
 /*============================ IMPLEMENTATION ================================*/
 
 #if VSF_DAC_CFG_REIMPLEMENT_API_CAPABILITY == DISABLED
+#   if  defined(__VSF_DAC_DEFAULT_CAP_IRQ_MASK) \
+    &&  defined(__VSF_DAC_DEFAULT_CAP_MAX_RESOLUTION_BITS) \
+    &&  defined(__VSF_DAC_DEFAULT_CAP_MIN_RESOLUTION_BITS) \
+    &&  defined(__VSF_DAC_DEFAULT_CAP_CHANNEL_COUNT)
+/*@
+    assigns \nothing;
+    ensures irq_mask: \result.irq_mask == VSF_DAC_IRQ_ALL_BITS_MASK;
+    ensures min_resolution_bits: \result.min_resolution_bits == 8;
+    ensures max_resolution_bits: \result.max_resolution_bits == 12;
+    ensures channel_count: \result.channel_count == 4;
+*/
+#   else
+/*@ assigns \nothing; */
+#   endif
 vsf_dac_capability_t vsf_real_dac_capability(vsf_real_dac_t *dac_ptr)
 {
     vsf_dac_capability_t dac_capability = {
@@ -95,6 +113,20 @@ vsf_dac_capability_t vsf_real_dac_capability(vsf_real_dac_t *dac_ptr)
 #endif
 
 #if VSF_DAC_CFG_REIMPLEMENT_API_CTRL == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dac_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_dac_ctrl(vsf_real_dac_t *dac_ptr, vsf_dac_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
@@ -106,6 +138,21 @@ vsf_err_t vsf_real_dac_ctrl(vsf_real_dac_t *dac_ptr, vsf_dac_ctrl_t ctrl, void *
 #endif
 
 #if VSF_DAC_CFG_REIMPLEMENT_API_GET_CONFIGURATION == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dac_ptr != \null;
+    requires cfg_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures unsupported_return: \result == VSF_ERR_NOT_SUPPORT;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
@@ -118,6 +165,20 @@ vsf_err_t vsf_real_dac_get_configuration(vsf_real_dac_t *dac_ptr, vsf_dac_cfg_t 
 #endif
 
 #if VSF_DAC_CFG_REIMPLEMENT_API_IRQ_CLEAR == DISABLED
+#   ifdef VSF_ACSL_COUNT_ASSERTS
+/*@
+    requires dac_ptr != \null;
+    requires vsf_acsl_assert_count == 0;
+    assigns vsf_acsl_assert_count;
+    ensures unsupported_assert: vsf_acsl_assert_count == 1;
+    ensures zero_return: \result == 0;
+*/
+#   else
+/*@
+    requires \false;
+    assigns \nothing;
+*/
+#   endif
 vsf_dac_irq_mask_t vsf_real_dac_irq_clear(vsf_real_dac_t *dac_ptr, vsf_dac_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(NULL != dac_ptr);
@@ -144,6 +205,10 @@ vsf_dac_irq_mask_t vsf_real_dac_irq_clear(vsf_real_dac_t *dac_ptr, vsf_dac_irq_m
 #undef VSF_DAC_CFG_CAPABILITY_MAX_RESOLUTION_BITS
 #undef VSF_DAC_CFG_CAPABILITY_MIN_RESOLUTION_BITS
 #undef VSF_DAC_CFG_CAPABILITY_CHANNEL_COUNT
+#undef __VSF_DAC_DEFAULT_CAP_IRQ_MASK
+#undef __VSF_DAC_DEFAULT_CAP_MAX_RESOLUTION_BITS
+#undef __VSF_DAC_DEFAULT_CAP_MIN_RESOLUTION_BITS
+#undef __VSF_DAC_DEFAULT_CAP_CHANNEL_COUNT
 
 #undef vsf_real_dac_t
 #undef vsf_real_dac_capability

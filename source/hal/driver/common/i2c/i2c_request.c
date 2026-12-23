@@ -40,6 +40,19 @@
 /*============================ PROTOTYPES ====================================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@ ghost extern vsf_i2c_t * const vsf_acsl_i2c_req_instance; */
+/*@ ghost extern vsf_i2c_request_t * const vsf_acsl_i2c_req_state; */
+/*@ ghost extern const _Bool vsf_acsl_i2c_req_from_irq; */
+/*@ ghost extern const vsf_err_t vsf_acsl_i2c_req_submit_result; */
+/*@ ghost extern const uint32_t vsf_acsl_i2c_req_event; */
+/*@ ghost extern _Bool vsf_acsl_i2c_req_sent; */
+/*@ ghost extern _Bool vsf_acsl_i2c_req_notified; */
+
+/*@
+    predicate vsf_i2c_req_irq_nack(integer mask) =
+      (mask & VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT) != 0;
+*/
+
 /**
  * \~chinese
  * @brief i2c 低级函数，I2C 主机中断回调函数
@@ -50,6 +63,29 @@
  * @param[in] interrupt_mask : 一个或者多个中断的组合
  * @return none
  */
+/*@ requires \valid(i2c_request_ptr);
+    requires \valid_read(i2c_ptr);
+    requires i2c_request_ptr == vsf_acsl_i2c_req_state && i2c_ptr == vsf_acsl_i2c_req_instance;
+    requires i2c_request_ptr->fn != \null;
+    requires \valid_read(i2c_request_ptr->buffer_ptr + (0 .. i2c_request_ptr->count - 1));
+    requires \separated(i2c_request_ptr, i2c_ptr,
+                        i2c_request_ptr->buffer_ptr + (0 .. i2c_request_ptr->count - 1));
+    requires i2c_request_ptr->idx < 65535;
+    requires vsf_acsl_i2c_req_from_irq && !vsf_acsl_i2c_req_sent && !vsf_acsl_i2c_req_notified;
+    requires vsf_acsl_i2c_req_event ==
+             ((interrupt_mask & VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT) != 0 ? VSF_I2C_IRQ_MASK_MASTER_TX_NACK_DETECT
+                                                                              : VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
+    assigns i2c_request_ptr->idx, vsf_acsl_i2c_req_sent, vsf_acsl_i2c_req_notified;
+    ensures nack_keeps_index: vsf_i2c_req_irq_nack(interrupt_mask) ==>
+        i2c_request_ptr->idx == \old(i2c_request_ptr->idx);
+    ensures data_or_completion_advances_index: !vsf_i2c_req_irq_nack(interrupt_mask) ==>
+        i2c_request_ptr->idx == \old(i2c_request_ptr->idx) + 1;
+    ensures sends_only_data_step: vsf_acsl_i2c_req_sent <==>
+        !vsf_i2c_req_irq_nack(interrupt_mask) && \old(i2c_request_ptr->idx) < i2c_request_ptr->count;
+    ensures notifies_terminal_event: vsf_acsl_i2c_req_notified <==>
+        (vsf_i2c_req_irq_nack(interrupt_mask) || \old(i2c_request_ptr->idx) >= i2c_request_ptr->count) &&
+        i2c_request_ptr->cfg.isr.handler_fn != \null;
+*/
 void vsf_i2c_request_irq_handler(vsf_i2c_t *i2c_ptr,
                                  vsf_i2c_request_t *i2c_request_ptr,
                                  uint32_t interrupt_mask,
@@ -84,6 +120,27 @@ void vsf_i2c_request_irq_handler(vsf_i2c_t *i2c_ptr,
     }
 }
 
+/*@ requires \valid(i2c_request_ptr);
+    requires \valid_read(i2c_ptr);
+    requires i2c_request_ptr == vsf_acsl_i2c_req_state && i2c_ptr == vsf_acsl_i2c_req_instance;
+    requires i2c_request_ptr->fn != \null;
+    requires \valid_read(buffer_ptr + (0 .. count - 1));
+    requires \separated(i2c_request_ptr, i2c_ptr, buffer_ptr + (0 .. count - 1));
+    requires !vsf_acsl_i2c_req_from_irq && !vsf_acsl_i2c_req_sent;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns i2c_request_ptr->address, i2c_request_ptr->cmd, i2c_request_ptr->count,
+            i2c_request_ptr->idx, i2c_request_ptr->buffer_ptr, vsf_acsl_i2c_req_sent,
+            vsf_acsl_mask_prio;
+    ensures address_saved: i2c_request_ptr->address == address;
+    ensures command_saved: i2c_request_ptr->cmd == cmd;
+    ensures count_saved: i2c_request_ptr->count == count;
+    ensures index_reset: i2c_request_ptr->idx == 0;
+    ensures buffer_saved: i2c_request_ptr->buffer_ptr == buffer_ptr;
+    ensures address_phase_called: vsf_acsl_i2c_req_sent;
+    ensures backend_status_forwarded: \result == vsf_acsl_i2c_req_submit_result;
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 vsf_err_t vsf_i2c_request_master_request(vsf_i2c_t *i2c_ptr,
                                          vsf_i2c_request_t *i2c_request_ptr,
                                          uint16_t address,

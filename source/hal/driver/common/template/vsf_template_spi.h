@@ -1527,6 +1527,17 @@ static inline uint8_t vsf_spi_mode_to_data_bits(vsf_spi_mode_t mode)
     return bits + VSF_SPI_DATASIZE_VALUE_OFFSET;
 }
 #   else
+#       if !defined(VSF_SPI_DATASIZE_4) && !defined(VSF_SPI_DATASIZE_5) && !defined(VSF_SPI_DATASIZE_6) && !defined(VSF_SPI_DATASIZE_7) \
+        && !defined(VSF_SPI_DATASIZE_9) && !defined(VSF_SPI_DATASIZE_10) && !defined(VSF_SPI_DATASIZE_11) && !defined(VSF_SPI_DATASIZE_12) \
+        && !defined(VSF_SPI_DATASIZE_13) && !defined(VSF_SPI_DATASIZE_14) && !defined(VSF_SPI_DATASIZE_15) && !defined(VSF_SPI_DATASIZE_16) \
+        && !defined(VSF_SPI_DATASIZE_17) && !defined(VSF_SPI_DATASIZE_18) && !defined(VSF_SPI_DATASIZE_19) && !defined(VSF_SPI_DATASIZE_20) \
+        && !defined(VSF_SPI_DATASIZE_21) && !defined(VSF_SPI_DATASIZE_22) && !defined(VSF_SPI_DATASIZE_23) && !defined(VSF_SPI_DATASIZE_24) \
+        && !defined(VSF_SPI_DATASIZE_25) && !defined(VSF_SPI_DATASIZE_26) && !defined(VSF_SPI_DATASIZE_27) && !defined(VSF_SPI_DATASIZE_28) \
+        && !defined(VSF_SPI_DATASIZE_29) && !defined(VSF_SPI_DATASIZE_30) && !defined(VSF_SPI_DATASIZE_31) && !defined(VSF_SPI_DATASIZE_32)
+/*@ assigns \nothing;
+    ensures width: \result == ((mode & VSF_SPI_DATASIZE_MASK) == VSF_SPI_DATASIZE_8 ? 8 : 0);
+*/
+#       endif
 static inline uint8_t vsf_spi_mode_to_data_bits(vsf_spi_mode_t mode)
 {
     uint32_t m = mode & VSF_SPI_DATASIZE_MASK;
@@ -1673,6 +1684,17 @@ static inline vsf_spi_mode_t vsf_spi_data_bits_to_mode(uint8_t data_bits)
     return (vsf_spi_mode_t)((data_bits - VSF_SPI_DATASIZE_VALUE_OFFSET) << VSF_SPI_DATASIZE_BIT_OFFSET);
 }
 #   else
+#       if !defined(VSF_SPI_DATASIZE_4) && !defined(VSF_SPI_DATASIZE_5) && !defined(VSF_SPI_DATASIZE_6) && !defined(VSF_SPI_DATASIZE_7) \
+        && !defined(VSF_SPI_DATASIZE_9) && !defined(VSF_SPI_DATASIZE_10) && !defined(VSF_SPI_DATASIZE_11) && !defined(VSF_SPI_DATASIZE_12) \
+        && !defined(VSF_SPI_DATASIZE_13) && !defined(VSF_SPI_DATASIZE_14) && !defined(VSF_SPI_DATASIZE_15) && !defined(VSF_SPI_DATASIZE_16) \
+        && !defined(VSF_SPI_DATASIZE_17) && !defined(VSF_SPI_DATASIZE_18) && !defined(VSF_SPI_DATASIZE_19) && !defined(VSF_SPI_DATASIZE_20) \
+        && !defined(VSF_SPI_DATASIZE_21) && !defined(VSF_SPI_DATASIZE_22) && !defined(VSF_SPI_DATASIZE_23) && !defined(VSF_SPI_DATASIZE_24) \
+        && !defined(VSF_SPI_DATASIZE_25) && !defined(VSF_SPI_DATASIZE_26) && !defined(VSF_SPI_DATASIZE_27) && !defined(VSF_SPI_DATASIZE_28) \
+        && !defined(VSF_SPI_DATASIZE_29) && !defined(VSF_SPI_DATASIZE_30) && !defined(VSF_SPI_DATASIZE_31) && !defined(VSF_SPI_DATASIZE_32)
+/*@ assigns \nothing;
+    ensures width: \result == (data_bits == 8 ? VSF_SPI_DATASIZE_8 : 0);
+*/
+#       endif
 static inline vsf_spi_mode_t vsf_spi_data_bits_to_mode(uint8_t data_bits)
 {
     switch (data_bits) {
@@ -1812,6 +1834,22 @@ static inline vsf_spi_mode_t vsf_spi_data_bits_to_mode(uint8_t data_bits)
  * @note 缓冲区大小要求：4-8 位 = 1 字节，9-16 位 = 2 字节，17-32 位 = 4 字节
  * @note 用于缓冲区大小计算和内存对齐
  */
+#   if !defined(VSF_SPI_DATASIZE_BIT_OFFSET) && !defined(VSF_SPI_DATASIZE_VALUE_OFFSET) \
+    && !defined(VSF_SPI_DATASIZE_4) && !defined(VSF_SPI_DATASIZE_5) && !defined(VSF_SPI_DATASIZE_6) && !defined(VSF_SPI_DATASIZE_7) \
+    && !defined(VSF_SPI_DATASIZE_9) && !defined(VSF_SPI_DATASIZE_10) && !defined(VSF_SPI_DATASIZE_11) && !defined(VSF_SPI_DATASIZE_12) \
+    && !defined(VSF_SPI_DATASIZE_13) && !defined(VSF_SPI_DATASIZE_14) && !defined(VSF_SPI_DATASIZE_15) && !defined(VSF_SPI_DATASIZE_16) \
+    && !defined(VSF_SPI_DATASIZE_17) && !defined(VSF_SPI_DATASIZE_18) && !defined(VSF_SPI_DATASIZE_19) && !defined(VSF_SPI_DATASIZE_20) \
+    && !defined(VSF_SPI_DATASIZE_21) && !defined(VSF_SPI_DATASIZE_22) && !defined(VSF_SPI_DATASIZE_23) && !defined(VSF_SPI_DATASIZE_24) \
+    && !defined(VSF_SPI_DATASIZE_25) && !defined(VSF_SPI_DATASIZE_26) && !defined(VSF_SPI_DATASIZE_27) && !defined(VSF_SPI_DATASIZE_28) \
+    && !defined(VSF_SPI_DATASIZE_29) && !defined(VSF_SPI_DATASIZE_30) && !defined(VSF_SPI_DATASIZE_31) && !defined(VSF_SPI_DATASIZE_32)
+/*@ assigns \nothing;
+    ensures width: \result == ((mode & VSF_SPI_DATASIZE_MASK) == VSF_SPI_DATASIZE_8 ? 1 : 0);
+*/
+#   else
+/*@ assigns \nothing;
+    ensures valid_bytes: \result == 0 || \result == 1 || \result == 2 || \result == 4;
+*/
+#   endif
 static inline uint8_t vsf_spi_mode_to_data_bytes(vsf_spi_mode_t mode)
 {
     uint8_t bits = vsf_spi_mode_to_data_bits(mode);

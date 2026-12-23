@@ -34,6 +34,11 @@
 
 #   if VSF_I2C_CFG_MULTI_CLASS == ENABLED
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->init != \null;
+*/
 vsf_err_t vsf_i2c_init(vsf_i2c_t *i2c_ptr, vsf_i2c_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -43,6 +48,11 @@ vsf_err_t vsf_i2c_init(vsf_i2c_t *i2c_ptr, vsf_i2c_cfg_t *cfg_ptr)
     return i2c_ptr->op->init(i2c_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->fini != \null;
+*/
 void vsf_i2c_fini(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -52,6 +62,12 @@ void vsf_i2c_fini(vsf_i2c_t *i2c_ptr)
     i2c_ptr->op->fini(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->get_configuration != \null;
+    requires cfg_ptr != \null;
+*/
 vsf_err_t vsf_i2c_get_configuration(vsf_i2c_t *i2c_ptr, vsf_i2c_cfg_t *cfg_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -62,6 +78,11 @@ vsf_err_t vsf_i2c_get_configuration(vsf_i2c_t *i2c_ptr, vsf_i2c_cfg_t *cfg_ptr)
     return i2c_ptr->op->get_configuration(i2c_ptr, cfg_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->enable != \null;
+*/
 fsm_rt_t vsf_i2c_enable(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -71,6 +92,11 @@ fsm_rt_t vsf_i2c_enable(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->enable(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->disable != \null;
+*/
 fsm_rt_t vsf_i2c_disable(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -80,6 +106,11 @@ fsm_rt_t vsf_i2c_disable(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->disable(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->irq_enable != \null;
+*/
 void vsf_i2c_irq_enable(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -89,6 +120,11 @@ void vsf_i2c_irq_enable(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
     i2c_ptr->op->irq_enable(i2c_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->irq_disable != \null;
+*/
 void vsf_i2c_irq_disable(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -98,6 +134,11 @@ void vsf_i2c_irq_disable(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
     i2c_ptr->op->irq_disable(i2c_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->irq_clear != \null;
+*/
 vsf_i2c_irq_mask_t vsf_i2c_irq_clear(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_mask)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -107,6 +148,11 @@ vsf_i2c_irq_mask_t vsf_i2c_irq_clear(vsf_i2c_t *i2c_ptr, vsf_i2c_irq_mask_t irq_
     return i2c_ptr->op->irq_clear(i2c_ptr, irq_mask);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->status != \null;
+*/
 vsf_i2c_status_t vsf_i2c_status(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -116,6 +162,11 @@ vsf_i2c_status_t vsf_i2c_status(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->status(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->capability != \null;
+*/
 vsf_i2c_capability_t vsf_i2c_capability(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -125,6 +176,11 @@ vsf_i2c_capability_t vsf_i2c_capability(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->capability(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->master_fifo_transfer != \null;
+*/
 fsm_rt_t vsf_i2c_master_fifo_transfer(vsf_i2c_t *i2c_ptr, uint16_t address,
                                       vsf_i2c_cmd_t cmd, uint_fast16_t count,
                                       uint8_t       *buffer_ptr,
@@ -139,6 +195,11 @@ fsm_rt_t vsf_i2c_master_fifo_transfer(vsf_i2c_t *i2c_ptr, uint16_t address,
                                              cur_cmd_ptr, offset_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->slave_fifo_transfer != \null;
+*/
 uint_fast16_t vsf_i2c_slave_fifo_transfer(vsf_i2c_t    *i2c_ptr,
                                           bool          transmit_or_receive,
                                           uint_fast16_t count,
@@ -152,6 +213,11 @@ uint_fast16_t vsf_i2c_slave_fifo_transfer(vsf_i2c_t    *i2c_ptr,
                                             buffer_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->master_request != \null;
+*/
 vsf_err_t vsf_i2c_master_request(vsf_i2c_t *i2c_ptr, uint16_t address,
                                  vsf_i2c_cmd_t cmd, uint_fast16_t count,
                                  uint8_t *buffer_ptr)
@@ -164,6 +230,11 @@ vsf_err_t vsf_i2c_master_request(vsf_i2c_t *i2c_ptr, uint16_t address,
                                        buffer_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->slave_request != \null;
+*/
 vsf_err_t vsf_i2c_slave_request(vsf_i2c_t *i2c_ptr, bool transmit_or_receive,
                                 uint_fast16_t count, uint8_t *buffer_ptr)
 {
@@ -175,6 +246,11 @@ vsf_err_t vsf_i2c_slave_request(vsf_i2c_t *i2c_ptr, bool transmit_or_receive,
                                       buffer_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->master_get_transferred_count != \null;
+*/
 uint_fast16_t vsf_i2c_master_get_transferred_count(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -184,6 +260,11 @@ uint_fast16_t vsf_i2c_master_get_transferred_count(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->master_get_transferred_count(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->slave_get_transferred_count != \null;
+*/
 uint_fast16_t vsf_i2c_slave_get_transferred_count(vsf_i2c_t *i2c_ptr)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);
@@ -193,6 +274,11 @@ uint_fast16_t vsf_i2c_slave_get_transferred_count(vsf_i2c_t *i2c_ptr)
     return i2c_ptr->op->slave_get_transferred_count(i2c_ptr);
 }
 
+/*@
+    requires \valid_read(i2c_ptr);
+    requires \valid_read(i2c_ptr->op);
+    requires i2c_ptr->op->ctrl != \null;
+*/
 vsf_err_t vsf_i2c_ctrl(vsf_i2c_t *i2c_ptr, vsf_i2c_ctrl_t ctrl, void *param)
 {
     VSF_HAL_ASSERT(i2c_ptr != NULL);

@@ -60,6 +60,9 @@
 /*============================ INCLUDES ======================================*/
 /*============================ IMPLEMENTATION ================================*/
 
+/*@ ghost extern vsf_fifo2req_spi_t * const vsf_acsl_fifo2req_spi_adapter; */
+/*@ ghost extern unsigned int vsf_acsl_fifo2req_spi_hw_irq; */
+
 static void __vsf_fifo2req_spi_isr_handler(void * target_ptr, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t irq_mask)
 {
     vsf_fifo2req_spi_t * fifo2req_spi_ptr = (vsf_fifo2req_spi_t *)target_ptr;
@@ -337,6 +340,26 @@ vsf_err_t vsf_fifo2req_spi_request_transfer(vsf_fifo2req_spi_t *fifo2req_spi_ptr
     return VSF_ERR_NONE;
 }
 
+/*@ requires \valid(fifo2req_spi_ptr) && fifo2req_spi_ptr == vsf_acsl_fifo2req_spi_adapter;
+    requires \valid(fifo2req_spi_ptr->spi);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns fifo2req_spi_ptr->in, fifo2req_spi_ptr->out,
+            fifo2req_spi_ptr->tx_transferred_count, fifo2req_spi_ptr->rx_transferred_count,
+            vsf_acsl_fifo2req_spi_hw_irq, vsf_acsl_mask_prio;
+    ensures success: \result == VSF_ERR_NONE;
+    ensures rx_released: fifo2req_spi_ptr->in.cnt == 0 && fifo2req_spi_ptr->in.offset == 0
+                      && fifo2req_spi_ptr->in.buffer_ptr == \null;
+    ensures tx_released: fifo2req_spi_ptr->out.cnt == 0 && fifo2req_spi_ptr->out.offset == 0
+                      && fifo2req_spi_ptr->out.buffer_ptr == \null;
+    ensures tx_progress: fifo2req_spi_ptr->tx_transferred_count ==
+        \old(fifo2req_spi_ptr->out.cnt > 0 ? fifo2req_spi_ptr->out.offset : fifo2req_spi_ptr->tx_transferred_count);
+    ensures rx_progress: fifo2req_spi_ptr->rx_transferred_count ==
+        \old(fifo2req_spi_ptr->in.cnt > 0 ? fifo2req_spi_ptr->in.offset : fifo2req_spi_ptr->rx_transferred_count);
+    ensures fifo_irqs_disabled: vsf_acsl_fifo2req_spi_hw_irq ==
+        (\old(vsf_acsl_fifo2req_spi_hw_irq) & ~(VSF_SPI_IRQ_MASK_RX | VSF_SPI_IRQ_MASK_TX));
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 vsf_err_t vsf_fifo2req_spi_cancel_transfer(vsf_fifo2req_spi_t *fifo2req_spi_ptr)
 {
     VSF_HAL_ASSERT(fifo2req_spi_ptr != NULL);
@@ -357,6 +380,18 @@ vsf_err_t vsf_fifo2req_spi_cancel_transfer(vsf_fifo2req_spi_t *fifo2req_spi_ptr)
     return VSF_ERR_NONE;
 }
 
+/*@ requires \valid(fifo2req_spi_ptr) && \valid(fifo2req_spi_ptr->spi);
+    requires tx_count == \null || (\valid(tx_count) && \separated(tx_count, fifo2req_spi_ptr));
+    requires rx_count == \null || (\valid(rx_count) && \separated(rx_count, fifo2req_spi_ptr));
+    requires tx_count == \null || rx_count == \null || tx_count == rx_count || \separated(tx_count, rx_count);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns *tx_count, *rx_count, vsf_acsl_mask_prio;
+    ensures tx_readback: tx_count != \null && tx_count != rx_count ==>
+        *tx_count == \old(fifo2req_spi_ptr->tx_transferred_count);
+    ensures rx_readback: rx_count != \null ==> *rx_count == \old(fifo2req_spi_ptr->rx_transferred_count);
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
 void vsf_fifo2req_spi_get_transferred_count(vsf_fifo2req_spi_t *fifo2req_spi_ptr, uint_fast32_t * tx_count, uint_fast32_t *rx_count)
 {
     VSF_HAL_ASSERT(fifo2req_spi_ptr != NULL);

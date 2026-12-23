@@ -187,6 +187,84 @@ fsm_rt_t vsf_hw_pwm_disable(vsf_hw_pwm_t *hw_pwm_ptr)
     return fsm_rt_cpl;
 }
 
+/*@ ghost extern const vsf_err_t vsf_acsl_pwm_timer_stop_result; */
+/*@ ghost extern const vsf_err_t vsf_acsl_pwm_timer_period_result; */
+/*@ ghost extern const vsf_err_t vsf_acsl_pwm_timer_config_result; */
+/*@ ghost extern const vsf_err_t vsf_acsl_pwm_timer_start_result; */
+/*@ ghost extern unsigned int vsf_acsl_pwm_timer_stage; */
+/*@ ghost extern uint8_t vsf_acsl_pwm_timer_stopped_ch; */
+/*@ ghost extern uint32_t vsf_acsl_pwm_timer_ticks; */
+/*@ ghost extern uint8_t vsf_acsl_pwm_timer_configured_ch; */
+/*@ ghost extern uint32_t vsf_acsl_pwm_timer_pulse; */
+/*@ ghost extern uint8_t vsf_acsl_pwm_timer_started_ch; */
+
+/*@
+  predicate pwm_period_conflict{L}(vsf_hw_pwm_t *pwm, integer channel, integer period) =
+      pwm->period != 0 && pwm->period != period &&
+      (pwm->configured_mask & (uint32_t)~(uint32_t)(1 << channel)) != 0;
+*/
+
+/*@
+  requires pwm_memory: \valid(hw_pwm_ptr);
+  requires timer_reference: \valid(hw_pwm_ptr->timer);
+  requires new_observation: vsf_acsl_pwm_timer_stage == 0;
+  requires channel_range: channel < 32;
+  requires pulse_range: pulse <= period;
+
+  behavior conflict:
+    assumes pwm_period_conflict(hw_pwm_ptr, channel, period);
+    assigns \nothing;
+    ensures rejected: \result == VSF_ERR_NOT_SUPPORT;
+
+  behavior admitted:
+    assumes !pwm_period_conflict(hw_pwm_ptr, channel, period);
+    assigns hw_pwm_ptr->period, hw_pwm_ptr->configured_mask,
+            vsf_acsl_pwm_timer_stage, vsf_acsl_pwm_timer_stopped_ch,
+            vsf_acsl_pwm_timer_ticks, vsf_acsl_pwm_timer_configured_ch,
+            vsf_acsl_pwm_timer_pulse, vsf_acsl_pwm_timer_started_ch;
+    ensures stopped: vsf_acsl_pwm_timer_stopped_ch == channel;
+    ensures stop_failed: \old(vsf_acsl_pwm_timer_stop_result) != VSF_ERR_NONE ==>
+        \result == \old(vsf_acsl_pwm_timer_stop_result) &&
+        vsf_acsl_pwm_timer_stage == 1;
+    ensures period_failed:
+        \old(vsf_acsl_pwm_timer_stop_result) == VSF_ERR_NONE &&
+        \old(hw_pwm_ptr->period) != period &&
+        \old(vsf_acsl_pwm_timer_period_result) != VSF_ERR_NONE ==>
+        \result == \old(vsf_acsl_pwm_timer_period_result) &&
+        vsf_acsl_pwm_timer_stage == 2;
+    ensures period_cached: hw_pwm_ptr->period ==
+        (\old(vsf_acsl_pwm_timer_stop_result) == VSF_ERR_NONE &&
+         \old(vsf_acsl_pwm_timer_period_result) == VSF_ERR_NONE
+            ? period : \old(hw_pwm_ptr->period));
+    ensures period_forwarded:
+        \old(vsf_acsl_pwm_timer_stop_result) == VSF_ERR_NONE &&
+        \old(hw_pwm_ptr->period) != period ==>
+        vsf_acsl_pwm_timer_ticks == period;
+    ensures no_redundant_period_write:
+        \old(hw_pwm_ptr->period) == period ==>
+        vsf_acsl_pwm_timer_ticks == \old(vsf_acsl_pwm_timer_ticks);
+    ensures mask_update: hw_pwm_ptr->configured_mask ==
+        (vsf_acsl_pwm_timer_stage >= 3 &&
+         \old(vsf_acsl_pwm_timer_config_result) == VSF_ERR_NONE
+            ? (\old(hw_pwm_ptr->configured_mask) | (uint32_t)(1 << channel))
+            : \old(hw_pwm_ptr->configured_mask));
+    ensures configured:
+        \old(vsf_acsl_pwm_timer_stop_result) == VSF_ERR_NONE &&
+        (\old(hw_pwm_ptr->period) == period ||
+         \old(vsf_acsl_pwm_timer_period_result) == VSF_ERR_NONE) ==>
+        vsf_acsl_pwm_timer_configured_ch == channel &&
+        vsf_acsl_pwm_timer_pulse == pulse &&
+        ((\old(vsf_acsl_pwm_timer_config_result) != VSF_ERR_NONE ||
+          !\old(hw_pwm_ptr->enabled))
+            ? (vsf_acsl_pwm_timer_stage == 3 &&
+               \result == \old(vsf_acsl_pwm_timer_config_result))
+            : (vsf_acsl_pwm_timer_stage == 4 &&
+               vsf_acsl_pwm_timer_started_ch == channel &&
+               \result == \old(vsf_acsl_pwm_timer_start_result)));
+
+  complete behaviors;
+  disjoint behaviors;
+*/
 vsf_err_t vsf_hw_pwm_set(vsf_hw_pwm_t *hw_pwm_ptr, uint8_t channel,
                          uint32_t period, uint32_t pulse)
 {
