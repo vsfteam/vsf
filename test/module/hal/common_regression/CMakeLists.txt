@@ -24,6 +24,7 @@ set(COMMON_SOURCES
     "${VSF_ROOT}/source/hal/driver/common/flash/flash_common.c"
     "${VSF_ROOT}/source/hal/driver/common/eth/eth_common.c"
     "${VSF_ROOT}/source/hal/driver/common/pwm/pwm_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/rng/rng_common.c"
     "${VSF_ROOT}/source/hal/driver/common/timer/timer_common.c"
     "${VSF_ROOT}/source/hal/driver/common/wdt/wdt_common.c"
 )
@@ -223,6 +224,14 @@ if(NOT MSVC)
     target_compile_options(test_usart_remap PRIVATE -Werror=incompatible-pointer-types)
 endif()
 add_test(NAME usart_remap COMMAND test_usart_remap)
+
+add_hal_reg_target(test_multiplex_rng
+    test_multiplex_rng.c
+    "${VSF_ROOT}/source/hal/driver/common/rng/multiplex_rng.c"
+    ${COMMON_SOURCES}
+)
+add_test(NAME mrng_init_fail_rollback COMMAND test_multiplex_rng init_fail_rollback)
+add_test(NAME mrng_multi_client_queue COMMAND test_multiplex_rng multi_client_queue)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")

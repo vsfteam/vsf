@@ -124,6 +124,11 @@ vsf_err_t vsf_multiplex_rng_init(vsf_multiplex_rng_t *m_rng_ptr)
 
     if (need) {
         result = vsf_rng_init(multiplexer->rng_ptr);
+        if (result != VSF_ERR_NONE) {
+            state = vsf_multiplex_rng_protect();
+                multiplexer->init_mask &= ~(1u << id);
+            vsf_multiplex_rng_unprotect(state);
+        }
     }
 
     return result;
