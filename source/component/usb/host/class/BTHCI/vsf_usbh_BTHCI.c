@@ -185,6 +185,20 @@ void vsf_usbh_bthci_on_packet(void *dev, uint8_t type, uint8_t *packet, uint16_t
 static vk_usbh_bthci_iocb_t * __vk_usbh_bthci_get_iocb(vk_usbh_bthci_t *bthci, vk_usbh_hcd_urb_t *urb_hcd)
 {
     vk_usbh_bthci_iocb_t *iocb = bthci->iocb;
+    /* CMD 方向不走自己的 urb, 走 dev->ep0.urb(见 __vk_usbh_bthci_send_packet), 而槽里
+     * 存的是 probe 时抄的一份副本。__vk_usbh_control_msg_common 在 is_ep0_rdy 为假时会
+     * 给 ep0 重新分配 urb, 副本不跟着走就此过期, 之后每个 CMD 完成消息都查不到槽位。
+     * 故先按 ep0 的当前值认领, 并把副本补回去。 */
+    if (    (bthci->dev != NULL) && (urb_hcd != NULL)
+        &&  (urb_hcd == bthci->dev->ep0.urb.urb_hcd)
+        &&  (urb_hcd != bthci->cmd_ocb.urb.urb_hcd)) {
+        vsf_trace_warning("bthci: cmd slot urb_hcd stale (0x%08X -> 0x%08X)"
+                VSF_TRACE_CFG_LINEEND,
+                (unsigned)(uintptr_t)bthci->cmd_ocb.urb.urb_hcd,
+                (unsigned)(uintptr_t)urb_hcd);
+        bthci->cmd_ocb.urb.urb_hcd = urb_hcd;
+        return &bthci->cmd_ocb;
+    }
     for (int i = 0; i < dimof(bthci->iocb); i++, iocb++) {
         if (iocb->urb.urb_hcd == urb_hcd) {
             return iocb;
@@ -280,9 +294,29 @@ static void __vk_usbh_bthci_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
             vsf_usbh_bthci_on_new(bthci, &bthci->id);
         } else {
-            vk_usbh_bthci_iocb_t *iocb = __vk_usbh_bthci_get_iocb(bthci, (vk_usbh_hcd_urb_t *)vsf_eda_get_cur_msg());
+            vk_usbh_hcd_urb_t *urb_hcd_msg = (vk_usbh_hcd_urb_t *)vsf_eda_get_cur_msg();
+            vk_usbh_bthci_iocb_t *iocb = __vk_usbh_bthci_get_iocb(bthci, urb_hcd_msg);
             vk_usbh_urb_t *urb;
-            VSF_USB_ASSERT(iocb != NULL);
+            if (NULL == iocb) {
+                /* 完成消息不属于任何槽位。原为断言, 实测连 PS5 跑认证时必现, 整个进程
+                 * 当场死掉 —— 而连着主机时急停会把链路悬在主机侧, 代价远大于丢一个包。
+                 * 故改为丢弃该消息并打印现场: 收到的 urb_hcd 与各槽位当前值。 */
+                /* ep0 一并打出来: CMD 方向走的是 dev->ep0.urb, 而槽表里那一格的
+                 * urb_hcd 是 probe 时抄的一份副本(见 __vk_usbh_bthci_probe)。ep0 换过
+                 * urb 而副本没跟着更新时, CMD 的完成消息就查不到槽位。 */
+                vsf_trace_error("bthci: stray urb completion 0x%08X (ep0 now 0x%08X)"
+                        VSF_TRACE_CFG_LINEEND,
+                        (unsigned)(uintptr_t)urb_hcd_msg,
+                        (unsigned)(uintptr_t)dev->ep0.urb.urb_hcd);
+                for (int i = 0; i < dimof(bthci->iocb); i++) {
+                    vsf_trace_error("bthci:   iocb[%d] type=%d icb=%d busy=%d urb_hcd=0x%08X"
+                            VSF_TRACE_CFG_LINEEND,
+                            i, (int)bthci->iocb[i].type, (int)bthci->iocb[i].is_icb,
+                            (int)bthci->iocb[i].is_busy,
+                            (unsigned)(uintptr_t)bthci->iocb[i].urb.urb_hcd);
+                }
+                break;
+            }
             urb = &iocb->urb;
 
             int_fast16_t status = vk_usbh_urb_get_status(urb);
@@ -294,7 +328,13 @@ static void __vk_usbh_bthci_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     vsf_usbh_bthci_on_packet(bthci, iocb->type | BTHCI_PACKET_TYPE_IN,
                         buffer, actual_length);
                 }
+                /* resubmit 失败即该 IN 端点永久少一个在途 urb, 退光后彻底收不到上行
+                 * 数据且无任何报错。status 非 OK 同理: 该次数据已丢, 需要看得见。 */
                 err = vk_usbh_submit_urb(usbh, urb);
+                if ((VSF_ERR_NONE != err) || (URB_OK != status)) {
+                    vsf_trace_error("bthci: in urb type=%d status=%d resubmit=%d"
+                            VSF_TRACE_CFG_LINEEND, (int)iocb->type, (int)status, (int)err);
+                }
             } else {
                 if (iocb->is_ep0_claimed) {
                     iocb->is_ep0_claimed = false;
@@ -381,14 +421,14 @@ static void * __vk_usbh_bthci_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh
 #if VSF_USBH_BTHCI_CFG_ACL_EN == ENABLED
         case USB_ENDPOINT_XFER_BULK:
             if (is_in) {
-                for (int i = 0; i < VSF_USBH_BTHCI_CFG_SCO_IN_NUM; i++) {
+                for (int i = 0; i < VSF_USBH_BTHCI_CFG_ACL_IN_NUM; i++) {
                     vk_usbh_urb_prepare(&bthci->acl_icb[i].urb, dev, desc_ep);
                     bthci->acl_icb[i].type = BTHCI_PACKET_TYPE_ACL;
                     bthci->acl_icb[i].is_supported = true;
                     bthci->acl_icb[i].is_icb = true;
                 }
             } else {
-                for (int i = 0; i < VSF_USBH_BTHCI_CFG_SCO_OUT_NUM; i++) {
+                for (int i = 0; i < VSF_USBH_BTHCI_CFG_ACL_OUT_NUM; i++) {
                     vk_usbh_urb_prepare(&bthci->acl_ocb[i].urb, dev, desc_ep);
                     bthci->acl_ocb[i].type = BTHCI_PACKET_TYPE_ACL;
                     bthci->acl_ocb[i].is_supported = true;
