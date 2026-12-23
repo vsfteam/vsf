@@ -16,3 +16,11 @@ vsf_configure_host_test(test_json
 
 add_test(NAME vsf_json_unit COMMAND test_json)
 set_tests_properties(vsf_json_unit PROPERTIES TIMEOUT 30 LABELS "unit;service")
+
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME vsf_json_diff
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/test_json_diff.py" "$<TARGET_FILE:test_json>"
+    )
+    set_tests_properties(vsf_json_diff PROPERTIES TIMEOUT 30 LABELS "unit;service")
+endif()

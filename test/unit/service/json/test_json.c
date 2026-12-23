@@ -20,8 +20,58 @@
 #include <stdio.h>
 #include <string.h>
 
-int main(void)
+static void __print_hex(const char *s, size_t len)
 {
+    for (size_t i = 0u; i < len; i++) {
+        printf("%02x", (unsigned char)s[i]);
+    }
+}
+
+static int __dump_diff_case(const char *input, size_t input_len)
+{
+    char out[256] = { 0 };
+    vsf_mem_t mem = {
+        .buffer = (uint8_t *)out,
+        .size   = sizeof(out),
+    };
+    vsf_json_constructor_t ctor;
+    vsf_json_constructor_init(&ctor, &mem, vsf_json_constructor_buffer_write_str);
+    if (vsf_json_set_string(&ctor, NULL, (char *)input) != 0 || !ctor.result) {
+        fprintf(stderr, "FAIL: vsf_json_set_string failed during --dump-diff\n");
+        return 1;
+    }
+
+    __print_hex(input, input_len);
+    putchar('\t');
+    __print_hex(out, strlen(out));
+    putchar('\n');
+    return 0;
+}
+
+static int __run_dump_diff(void)
+{
+    if (__dump_diff_case("", 0u) != 0) {
+        return 1;
+    }
+    for (unsigned int ch = 1u; ch <= 0x7fu; ch++) {
+        char buf[2] = { (char)ch, '\0' };
+        if (__dump_diff_case(buf, 1u) != 0) {
+            return 1;
+        }
+    }
+    const char combo[] = "a\fb\bc\nd\re\tf\"g\\h/i\f\b\f";
+    if (__dump_diff_case(combo, sizeof(combo) - 1u) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if ((argc > 1) && (strcmp(argv[1], "--dump-diff") == 0)) {
+        return __run_dump_diff();
+    }
+
     char out[128] = { 0 };
     vsf_mem_t mem = {
         .buffer = (uint8_t *)out,
