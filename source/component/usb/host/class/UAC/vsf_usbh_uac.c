@@ -176,6 +176,11 @@ vsf_err_t vsf_usbh_uac_connect_stream(void *param, uint_fast8_t stream_idx, vsf_
         uac_stream->stream = stream;
         vsf_unprotect_sched(orig);
         return vsf_eda_post_evt((vsf_eda_t *)&uac->task, VSF_USBH_UAC_EVT_CONNECT + stream_idx);
+    } else if (uac_stream->is_to_disconnect) {
+        uac_stream->stream = stream;
+        uac_stream->is_to_reconnect = true;
+        vsf_unprotect_sched(orig);
+        return VSF_ERR_NONE;
     }
     vsf_unprotect_sched(orig);
     return VSF_ERR_FAIL;
@@ -185,6 +190,10 @@ void vsf_usbh_uac_disconnect_stream(void *param, uint_fast8_t stream_idx)
 {
     vk_usbh_uac_t *uac = param;
     VSF_USB_ASSERT(stream_idx < uac->stream_num);
+    vk_usbh_uac_stream_t *uac_stream = &uac->streams[stream_idx];
+    vsf_protect_t orig = vsf_protect_sched();
+    uac_stream->is_to_disconnect = true;
+    vsf_unprotect_sched(orig);
     vsf_eda_post_evt((vsf_eda_t *)&uac->task, VSF_USBH_UAC_EVT_DISCONNECT + stream_idx);
 }
 
@@ -242,7 +251,7 @@ static void __vk_usbh_uac_iso_complete(void *param, vk_usbh_hcd_urb_t *urb_hcd)
     vsf_stream_t *stream = uac_stream->stream;
     uint_fast32_t actual_length = vk_usbh_urb_get_actual_length(&urb);
     // TODO: make sure actual_length is good
-    if (uac_stream->is_in) {
+    if (uac_stream->is_in && (actual_length > 0)) {
 #if VSF_USBH_UAC_CFG_URB_WITH_BUFFER == ENABLED
         vsf_stream_write(stream, vk_usbh_urb_peek_buffer(&urb), actual_length);
 #else
@@ -393,6 +402,7 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         }
                     } else {
                     disconnect_stream:
+                        uac_stream->urb_mask = 0;
                         if (uac_stream->is_in) {
                             vsf_stream_disconnect_tx(stream);
                         } else {
@@ -405,7 +415,10 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                             }
                         }
 
-                        uac_stream->stream = NULL;
+                        if (!uac_stream->is_to_reconnect) {
+                            uac_stream->stream = NULL;
+                        }
+                        uac_stream->is_to_reconnect = false;
                     }
                 } else if (uac_stream->is_to_disconnect) {
                     uac_stream->is_to_disconnect = false;
@@ -468,23 +481,29 @@ static void __vk_usbh_uac_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
     case VSF_EVT_SYNC:
     check_next_ctrl_transfer:
         uac->is_cur_req = false;
-        for (uint_fast8_t i = 0; i < uac->stream_num; i++) {
-            uint_fast8_t alt_setting;
-            uac_stream = &uac->streams[i];
+        for (uint_fast8_t pass = 0; pass < 2; pass++) {
+            for (uint_fast8_t i = 0; i < uac->stream_num; i++) {
+                uint_fast8_t alt_setting;
+                uac_stream = &uac->streams[i];
 
-            // to open a stream, use alt_setting 1 for simplicity, maybe fix this later to use alt_setting from user
-            // to close a stream, use alt_setting 0
-            if ((uac_stream->stream != NULL) && !uac_stream->is_connected) {
-                alt_setting = 1;
-            } else if (uac_stream->is_to_disconnect) {
-                alt_setting = 0;
-            } else {
-                continue;
-            }
+                // to open a stream, use alt_setting 1 for simplicity, maybe fix this later to use alt_setting from user
+                // to close a stream, use alt_setting 0
+                if ((uac_stream->stream != NULL) && !uac_stream->is_connected) {
+                    alt_setting = 1;
+                } else if (uac_stream->is_to_disconnect) {
+                    alt_setting = 0;
+                } else {
+                    continue;
+                }
 
-            uac->stream_cur = i;
-            if (VSF_ERR_NONE == vk_usbh_set_interface(uac->usbh, dev, uac->ac_header.baInterfaceNr[i], alt_setting)) {
-                return;
+                if (((pass == 0) && !uac_stream->is_in) || ((pass == 1) && uac_stream->is_in)) {
+                    continue;
+                }
+
+                uac->stream_cur = i;
+                if (VSF_ERR_NONE == vk_usbh_set_interface(uac->usbh, dev, uac->ac_header.baInterfaceNr[i], alt_setting)) {
+                    return;
+                }
             }
         }
 
@@ -638,6 +657,7 @@ static void __vk_usbh_uac_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *
             }
         }
     }
+    vsf_usbh_uac_on_del(uac);
     vsf_eda_fini((vsf_eda_t *)&uac->task);
 }
 

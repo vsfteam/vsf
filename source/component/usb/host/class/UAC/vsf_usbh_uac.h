@@ -71,6 +71,7 @@ vsf_class(vk_usbh_uac_stream_t) {
         uint8_t idx                         : 6;
         uint8_t is_connected                : 1;
         uint8_t is_to_disconnect            : 1;
+        uint8_t is_to_reconnect             : 1;
         uint8_t urb_mask;
         uint16_t next_frame;
 
