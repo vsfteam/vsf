@@ -58,13 +58,22 @@ static bool __vsf_eda_queue_dequeue(vsf_eda_queue_t *pthis, void **node)
     vsf_protect_t origlevel = __vsf_eda_queue_protect();
 #if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED
     if (pthis->readable_cnt > 0) {
-        pthis->readable_cnt--;
+#elif VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+    if (pthis->cur_union.bits.cur > 0) {
 #else
     if (pthis->cur_union.cur_value > 0) {
 #endif
-        pthis->cur_union.cur_value--;
-        pthis->op.dequeue(pthis, node);
-        is_dequeued = true;
+        if (pthis->op.dequeue(pthis, node)) {
+#if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED
+            pthis->readable_cnt--;
+#endif
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+            pthis->cur_union.bits.cur--;
+#else
+            pthis->cur_union.cur_value--;
+#endif
+            is_dequeued = true;
+        }
     }
     __vsf_eda_queue_unprotect(origlevel);
     return is_dequeued;
@@ -86,15 +95,24 @@ static bool ____vsf_eda_queue_enqueue(vsf_eda_queue_t *pthis, void *node)
 {
     bool is_enqueued = false;
     vsf_protect_t origlevel = __vsf_eda_queue_protect();
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+    if (pthis->cur_union.bits.cur < pthis->max_union.bits.max) {
+#else
     if (pthis->cur_union.cur_value < pthis->max_union.max_value) {
-        pthis->cur_union.cur_value++;
-#if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED
-        if (readable) {
-            pthis->readable_cnt++;
-        }
 #endif
-        pthis->op.enqueue(pthis, node);
-        is_enqueued = true;
+        if (pthis->op.enqueue(pthis, node)) {
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+            pthis->cur_union.bits.cur++;
+#else
+            pthis->cur_union.cur_value++;
+#endif
+#if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED
+            if (readable) {
+                pthis->readable_cnt++;
+            }
+#endif
+            is_enqueued = true;
+        }
     }
     __vsf_eda_queue_unprotect(origlevel);
     return is_enqueued;
@@ -104,19 +122,13 @@ VSF_CAL_SECTION(".text.vsf.kernel.vsf_eda_queue")
 void __vsf_eda_queue_notify(vsf_eda_queue_t *pthis, bool tx, vsf_protect_t orig)
 {
     vsf_eda_t *eda = tx ?
-#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
             __vsf_eda_sync_get_eda_pending(&pthis->use_as__vsf_sync_t)
-#else
-            pthis->eda_tx
-#endif
         :   pthis->eda_rx;
 
     if (eda != NULL) {
         if (tx) {
 #if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
             pthis->tx_processing = true;
-#else
-            pthis->eda_tx = NULL;
 #endif
         } else {
             pthis->eda_rx = NULL;
@@ -200,11 +212,12 @@ vsf_sync_reason_t vsf_eda_queue_send_get_reason(vsf_eda_queue_t *pthis, vsf_evt_
 
 #if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
             origlevel = vsf_protect_sched();
-            if (sync->cur_union.cur_value < sync->max) {
+            if (sync->cur_union.bits.cur < sync->max_union.bits.max) {
                 __vsf_eda_queue_notify(pthis, true, origlevel);
                 return reason;
             } else {
                 pthis->tx_processing = false;
+                vsf_unprotect_sched(origlevel);
             }
 #else
             return reason;
@@ -284,7 +297,11 @@ uint_fast16_t vsf_eda_queue_get_cnt(vsf_eda_queue_t *pthis)
 {
     uint_fast16_t cnt;
     vsf_protect_t origlevel = __vsf_eda_queue_protect();
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+    cnt = pthis->cur_union.bits.cur;
+#else
     cnt = pthis->cur_union.cur_value;
+#endif
     __vsf_eda_queue_unprotect(origlevel);
     return cnt;
 }
@@ -305,12 +322,36 @@ void vsf_eda_queue_cancel(vsf_eda_queue_t *pthis)
 VSF_CAL_SECTION(".text.vsf.kernel.vsf_eda_queue")
 void __vsf_eda_queue_notify_for_isr(vsf_eda_queue_t *pthis, bool tx)
 {
+    bool should_notify = false;
+    vsf_protect_t origlevel = __vsf_eda_queue_protect();
     if (!tx) {
-        vsf_protect_t origlevel = __vsf_eda_queue_protect();
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+        if (pthis->readable_cnt < pthis->cur_union.bits.cur) {
+#else
+        if (pthis->readable_cnt < pthis->cur_union.cur_value) {
+#endif
             pthis->readable_cnt++;
-        __vsf_eda_queue_unprotect(origlevel);
+            should_notify = true;
+        }
+    } else {
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+        should_notify = pthis->cur_union.bits.cur < pthis->max_union.bits.max;
+#else
+        should_notify = pthis->cur_union.cur_value < pthis->max_union.max_value;
+#endif
     }
-    __vsf_eda_queue_notify(pthis, tx, vsf_protect_sched());
+    __vsf_eda_queue_unprotect(origlevel);
+    if (!should_notify) {
+        return;
+    }
+    origlevel = vsf_protect_sched();
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+    if (tx && pthis->tx_processing) {
+        vsf_unprotect_sched(origlevel);
+        return;
+    }
+#endif
+    __vsf_eda_queue_notify(pthis, tx, origlevel);
 }
 
 VSF_CAL_SECTION(".text.vsf.kernel.vsf_eda_queue_send_isr")
@@ -318,11 +359,28 @@ vsf_err_t vsf_eda_queue_send_isr(vsf_eda_queue_t *pthis, void *node)
 {
     VSF_KERNEL_ASSERT((pthis != NULL) && (node != NULL));
 
-    // send non-readable data to queue, will be readable before notification in kernel_task
-    if (!__vsf_eda_queue_enqueue(pthis, node, false)) {
-        return VSF_ERR_NOT_READY;
+    vsf_err_t err = VSF_ERR_NOT_READY;
+    vsf_protect_t origlevel = __vsf_eda_queue_protect();
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+    if (pthis->cur_union.bits.cur < pthis->max_union.bits.max) {
+#else
+    if (pthis->cur_union.cur_value < pthis->max_union.max_value) {
+#endif
+        err = vsf_eda_post_evt_msg((vsf_eda_t *)&__vsf_eda.task, VSF_KERNEL_EVT_QUEUE_SEND_NOTIFY, pthis);
+        if (VSF_ERR_NONE == err) {
+            if (pthis->op.enqueue(pthis, node)) {
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+                pthis->cur_union.bits.cur++;
+#else
+                pthis->cur_union.cur_value++;
+#endif
+            } else {
+                err = VSF_ERR_NOT_READY;
+            }
+        }
     }
-    return vsf_eda_post_evt_msg((vsf_eda_t *)&__vsf_eda.task, VSF_KERNEL_EVT_QUEUE_SEND_NOTIFY, pthis);
+    __vsf_eda_queue_unprotect(origlevel);
+    return err;
 }
 
 VSF_CAL_SECTION(".text.vsf.kernel.vsf_eda_queue_recv_isr")
@@ -330,10 +388,25 @@ vsf_err_t vsf_eda_queue_recv_isr(vsf_eda_queue_t *pthis, void **node)
 {
     VSF_KERNEL_ASSERT((pthis != NULL) && (node != NULL));
 
-    if (!__vsf_eda_queue_dequeue(pthis, node)) {
-        return VSF_ERR_NOT_READY;
+    vsf_err_t err = VSF_ERR_NOT_READY;
+    vsf_protect_t origlevel = __vsf_eda_queue_protect();
+    if (pthis->readable_cnt > 0) {
+        err = vsf_eda_post_evt_msg((vsf_eda_t *)&__vsf_eda.task, VSF_KERNEL_EVT_QUEUE_RECV_NOTIFY, pthis);
+        if (VSF_ERR_NONE == err) {
+            if (pthis->op.dequeue(pthis, node)) {
+                pthis->readable_cnt--;
+#if VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN == ENABLED
+                pthis->cur_union.bits.cur--;
+#else
+                pthis->cur_union.cur_value--;
+#endif
+            } else {
+                err = VSF_ERR_NOT_READY;
+            }
+        }
     }
-    return vsf_eda_post_evt_msg((vsf_eda_t *)&__vsf_eda.task, VSF_KERNEL_EVT_QUEUE_RECV_NOTIFY, pthis);
+    __vsf_eda_queue_unprotect(origlevel);
+    return err;
 }
 #endif
 
