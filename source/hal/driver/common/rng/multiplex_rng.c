@@ -93,7 +93,7 @@ static vsf_err_t __m_rng_start_or_drain(vsf_multiplexer_rng_t *multiplexer,
     while (err != VSF_ERR_NONE) {
         vsf_multiplex_rng_t *next_m_rng = NULL;
         vsf_protect_t state = vsf_multiplex_rng_protect();
-            if (multiplexer->req_m_rng == cur_m_rng) {
+            if ((multiplexer->req_m_rng == cur_m_rng) || (multiplexer->req_m_rng == NULL)) {
                 vsf_slist_queue_dequeue(vsf_multiplex_rng_t, slist_node,
                                         &multiplexer->waiting_queue, next_m_rng);
                 multiplexer->req_m_rng = next_m_rng;
@@ -174,8 +174,8 @@ vsf_err_t vsf_multiplex_rng_init(vsf_multiplex_rng_t *m_rng_ptr)
             return VSF_ERR_NOT_ENOUGH_RESOURCES;
         }
 
-        multiplexer->init_mask |= (1 << id);
-        m_rng_ptr->id = id;
+        multiplexer->init_mask |= (vsf_rng_multiplex_mask_t)(1u << id);
+        m_rng_ptr->id = (uint8_t)id;
     vsf_multiplex_rng_unprotect(state);
 
     if (need) {
@@ -195,7 +195,7 @@ void vsf_multiplex_rng_fini(vsf_multiplex_rng_t *m_rng_ptr)
     VSF_HAL_ASSERT(NULL != m_rng_ptr);
     vsf_multiplexer_rng_t * const multiplexer = m_rng_ptr->multiplexer;
     VSF_HAL_ASSERT(NULL != multiplexer);
-    VSF_HAL_ASSERT(multiplexer->init_mask & (1 << m_rng_ptr->id));
+    VSF_HAL_ASSERT(multiplexer->init_mask & (1u << m_rng_ptr->id));
 
     bool need = false;
     vsf_protect_t state = vsf_multiplex_rng_protect();
@@ -203,7 +203,7 @@ void vsf_multiplex_rng_fini(vsf_multiplex_rng_t *m_rng_ptr)
         if (multiplexer->req_m_rng == m_rng_ptr) {
             multiplexer->req_m_rng = NULL;
         }
-        multiplexer->init_mask &= ~(1 << m_rng_ptr->id);
+        multiplexer->init_mask &= (vsf_rng_multiplex_mask_t)~(1u << m_rng_ptr->id);
         need = (multiplexer->init_mask == 0);
         if (need) {
             multiplexer->is_busy = false;
@@ -232,7 +232,7 @@ vsf_err_t vsf_multiplex_rng_generate_request(vsf_multiplex_rng_t *m_rng_ptr,
     VSF_HAL_ASSERT(NULL != m_rng_ptr);
     vsf_multiplexer_rng_t * const multiplexer = m_rng_ptr->multiplexer;
     VSF_HAL_ASSERT(NULL != multiplexer);
-    VSF_HAL_ASSERT(multiplexer->init_mask & (1 << m_rng_ptr->id));
+    VSF_HAL_ASSERT(multiplexer->init_mask & (1u << m_rng_ptr->id));
 
     bool need_start = false;
     vsf_protect_t state = vsf_multiplex_rng_protect();

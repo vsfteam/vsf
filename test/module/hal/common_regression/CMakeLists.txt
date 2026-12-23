@@ -243,6 +243,9 @@ add_hal_reg_target(test_multiplex_rng
 )
 add_test(NAME mrng_init_fail_rollback COMMAND test_multiplex_rng init_fail_rollback)
 add_test(NAME mrng_multi_client_queue COMMAND test_multiplex_rng multi_client_queue)
+add_test(NAME mrng_start_fail_release COMMAND test_multiplex_rng start_fail_release)
+add_test(NAME mrng_fini_detach COMMAND test_multiplex_rng fini_detach)
+add_test(NAME mrng_cb_resubmit COMMAND test_multiplex_rng cb_resubmit)
 
 add_hal_reg_target(test_i2c_util
     test_i2c_util.c
@@ -268,6 +271,19 @@ target_compile_definitions(test_usart_stream PRIVATE
 )
 add_test(NAME usart_stream_poll_cfg COMMAND test_usart_stream poll_cfg)
 add_test(NAME usart_stream_rollback COMMAND test_usart_stream rollback)
+
+add_hal_reg_target(test_sdio_probe
+    test_sdio_probe.c
+    "${VSF_ROOT}/source/hal/driver/common/sdio/sdio_common.c"
+    "${VSF_ROOT}/source/hal/driver/common/sdio/sdio_probe.c"
+    ${COMMON_SOURCES}
+)
+if(NOT MSVC)
+    target_compile_options(test_sdio_probe PRIVATE -Werror=incompatible-pointer-types)
+endif()
+add_test(NAME sdio_probe_sd_v2 COMMAND test_sdio_probe sd_v2)
+add_test(NAME sdio_probe_mmc_fallback COMMAND test_sdio_probe mmc_fallback)
+add_test(NAME sdio_template_remap COMMAND test_sdio_probe remap)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
