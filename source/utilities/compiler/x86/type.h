@@ -104,7 +104,7 @@ extern "C" {
 #endif
 
 #ifdef __WIN__
-#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_STDIO == ENABLED)
+#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_STDIO == ENABLED) && !defined(__MINGW32__) && !defined(__MINGW64__)
 // __WIN__ has no 64-bit stdio APIs, if simple_stdio in simple_libc is not used,
 //  implement 64-but stdio APIs here
 
@@ -165,7 +165,7 @@ extern long int random(void);
 #   endif
 
 #include <time.h>
-#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_TIME == ENABLED)
+#   if !(VSF_USE_LINUX == ENABLED && VSF_LINUX_USE_SIMPLE_LIBC == ENABLED && VSF_LINUX_USE_SIMPLE_TIME == ENABLED) && !defined(__MINGW32__) && !defined(__MINGW64__)
 #       ifndef __VSF_COMPILER_TIME_H__
 #       define __VSF_COMPILER_TIME_H__
 typedef enum {
