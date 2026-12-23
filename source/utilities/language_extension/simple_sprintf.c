@@ -58,10 +58,7 @@
 #define __EMIT_SUB(__RADIX, __REMAIN)                                           \
     do {                                                                        \
         if ((__RADIX) > 0) {                                                    \
-            if ((__REMAIN) > 1) {                                               \
-                size_t __avail = (__REMAIN) - 1;                                \
-                curpos += ((size_t)(__RADIX) < __avail) ? (size_t)(__RADIX) : __avail;\
-            }                                                                   \
+            curpos += __vsf_sprintf_sub_advance((__RADIX), (__REMAIN));         \
             realsize += (__RADIX);                                              \
         }                                                                       \
     } while (0)
@@ -83,6 +80,37 @@ int snprintf(char *str, size_t size, const char *format, ...);
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ IMPLEMENTATION ================================*/
+
+static size_t __vsf_sprintf_remain_size(const char *curpos, size_t size, int realsize)
+{
+    return ((curpos != NULL) && (realsize >= 0) && ((size_t)realsize < size))
+           ? (size - (size_t)realsize + 1u)
+           : 0u;
+}
+
+static size_t __vsf_sprintf_sub_advance(int radix, size_t remain_size)
+{
+    if ((radix > 0) && (remain_size > 1u)) {
+        size_t avail = remain_size - 1u;
+        return ((size_t)radix < avail) ? (size_t)radix : avail;
+    }
+    return 0u;
+}
+
+static int __vsf_sprintf_neg_width(int width, bool *align_left)
+{
+    if (width < 0) {
+        unsigned int uw = 0U - (unsigned int)width;
+        *align_left = true;
+        return (int)(uw > 0x7FFFFFFFU ? 0x7FFFFFFFU : uw);
+    }
+    return width;
+}
+
+static unsigned long long __vsf_sprintf_abs_s64(unsigned long long val)
+{
+    return ((signed long long)val < 0) ? (0ULL - val) : val;
+}
 
 #if __IS_COMPILER_GCC__
 #   pragma GCC diagnostic push
@@ -169,9 +197,9 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
             if ('*' == *format) {
                 width = va_arg(ap, int);
                 if (width < 0) {
-                    unsigned int uw = 0U - (unsigned int)width;
-                    flags.align_left = 1;
-                    width = (int)(uw > 0x7FFFFFFFU ? 0x7FFFFFFFU : uw);
+                    bool is_left = false;
+                    width = __vsf_sprintf_neg_width(width, &is_left);
+                    flags.align_left = is_left ? 1u : 0u;
                 }
                 format++;
             } else {
@@ -240,7 +268,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                 flags.is_upper = 1;
             case 'p':
                 arg.val = (unsigned long long)va_arg(ap, void *);
-                size_t remain_size = ((curpos != NULL) && ((size_t)realsize < size)) ? (size - (size_t)realsize + 1) : 0;
+                size_t remain_size = __vsf_sprintf_remain_size(curpos, size, realsize);
                 char *sub_curpos = (remain_size > 0) ? curpos : NULL;
                 VSF_UNUSED_PARAM(remain_size);
                 VSF_UNUSED_PARAM(sub_curpos);
@@ -329,7 +357,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     }
 
                     for (int i = 0; i < width; i++) {
-                        remain_size = ((curpos != NULL) && ((size_t)realsize < size)) ? (size - (size_t)realsize + 1) : 0;
+                        remain_size = __vsf_sprintf_remain_size(curpos, size, realsize);
                         sub_curpos = (remain_size > 0) ? curpos : NULL;
                         radix = snprintf(sub_curpos, remain_size, "%02X", arg.pu8[i]);
                         __EMIT_SUB(radix, remain_size);
@@ -416,7 +444,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap)
                     bool is_zero_val = (arg.val == 0);
 
                     if (flags.is_signed && ((signed long long)arg.val < 0)) {
-                        arg.val = 0ULL - arg.val;
+                        arg.val = __vsf_sprintf_abs_s64(arg.val);
                     } else {
                         flags.is_plus = 1;
                     }
