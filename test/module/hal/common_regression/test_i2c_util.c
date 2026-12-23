@@ -41,6 +41,15 @@ static const vsf_i2c_op_t s_mock_i2c_op = {
     .master_request = mock_i2c_master_req,
 };
 
+static int check_cond(bool cond, const char *case_name, const char *step)
+{
+    if (!cond) {
+        fprintf(stderr, "FAIL %s[%s]\n", case_name, step);
+        return 1;
+    }
+    return 0;
+}
+
 static int test_nack_resets_busy_and_regaddr(void)
 {
     mock_util_i2c_t hw;
@@ -54,14 +63,15 @@ static int test_nack_resets_busy_and_regaddr(void)
     };
     uint8_t data[2] = { 0x11, 0x22 };
 
-    if (vsf_i2c_regacc(&regacc, 0x42, true, data, sizeof(data)) != VSF_ERR_NONE ||
-        !regacc.is_busy || !regacc.is_regaddr || hw.req_cnt != 1) {
-        fprintf(stderr, "FAIL i2c_util_nack[start]\n");
+    if (check_cond(vsf_i2c_regacc(&regacc, 0x42, true, data, sizeof(data)) == VSF_ERR_NONE &&
+                   regacc.is_busy && regacc.is_regaddr && hw.req_cnt == 1,
+                   "i2c_util_nack", "start")) {
         return 1;
     }
 
     vsf_err_t err = vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_ADDRESS_NACK);
-    if (err != VSF_ERR_FAIL || regacc.is_busy || regacc.is_regaddr) {
+    if (check_cond(err == VSF_ERR_FAIL && !regacc.is_busy && !regacc.is_regaddr,
+                   "i2c_util_nack", "nack")) {
         fprintf(stderr, "FAIL i2c_util_nack[nack]: err=%d busy=%u regaddr=%u\n",
                 (int)err, (unsigned)regacc.is_busy, (unsigned)regacc.is_regaddr);
         return 1;
@@ -69,7 +79,8 @@ static int test_nack_resets_busy_and_regaddr(void)
 
     /* A stale completion event after NACK must not trigger a data-phase master_request */
     err = vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
-    if (err != VSF_ERR_NONE || hw.req_cnt != 1) {
+    if (check_cond(err == VSF_ERR_NONE && hw.req_cnt == 1,
+                   "i2c_util_nack", "stale_cpl")) {
         fprintf(stderr, "FAIL i2c_util_nack[stale_cpl]: err=%d req_cnt=%d\n",
                 (int)err, hw.req_cnt);
         return 1;
@@ -82,7 +93,8 @@ static int test_nack_resets_busy_and_regaddr(void)
         err = vsf_i2c_regacc(&regacc, 0x43, true, data, 1);
     }
     g_vsf_test_catch_assert = false;
-    if (g_vsf_test_assert_count != 0 || err != VSF_ERR_NONE || hw.req_cnt != 2) {
+    if (check_cond(g_vsf_test_assert_count == 0 && err == VSF_ERR_NONE && hw.req_cnt == 2,
+                   "i2c_util_nack", "retry")) {
         fprintf(stderr, "FAIL i2c_util_nack[retry]: asserts=%d err=%d req_cnt=%d\n",
                 g_vsf_test_assert_count, (int)err, hw.req_cnt);
         return 1;
@@ -107,7 +119,8 @@ static int test_regaddr_request_fail_resets(void)
     uint8_t val = 0xAA;
 
     vsf_err_t err = vsf_i2c_regacc(&regacc, 0x10, false, &val, 1);
-    if (err != VSF_ERR_BUSY || regacc.is_busy || regacc.is_regaddr || hw.req_cnt != 0) {
+    if (check_cond(err == VSF_ERR_BUSY && !regacc.is_busy && !regacc.is_regaddr && hw.req_cnt == 0,
+                   "i2c_util_regaddr_fail", "first")) {
         fprintf(stderr, "FAIL i2c_util_regaddr_fail[first]: err=%d busy=%u regaddr=%u req=%d\n",
                 (int)err, (unsigned)regacc.is_busy, (unsigned)regacc.is_regaddr, hw.req_cnt);
         return 1;
@@ -119,7 +132,8 @@ static int test_regaddr_request_fail_resets(void)
         err = vsf_i2c_regacc(&regacc, 0x10, false, &val, 1);
     }
     g_vsf_test_catch_assert = false;
-    if (g_vsf_test_assert_count != 0 || err != VSF_ERR_NONE || hw.req_cnt != 1) {
+    if (check_cond(g_vsf_test_assert_count == 0 && err == VSF_ERR_NONE && hw.req_cnt == 1,
+                   "i2c_util_regaddr_fail", "retry")) {
         fprintf(stderr, "FAIL i2c_util_regaddr_fail[retry]: asserts=%d err=%d req=%d\n",
                 g_vsf_test_assert_count, (int)err, hw.req_cnt);
         return 1;
@@ -143,14 +157,15 @@ static int test_data_request_fail_resets(void)
     uint8_t buf[2] = { 0x55, 0x66 };
 
     /* Read path: regaddr phase succeeds, data phase master_request fails */
-    if (vsf_i2c_regacc(&regacc, 0x1234, true, buf, sizeof(buf)) != VSF_ERR_NONE ||
-        hw.last_cnt != 2 || hw.last_bytes[0] != 0x12 || hw.last_bytes[1] != 0x34) {
-        fprintf(stderr, "FAIL i2c_util_data_fail[read_start]\n");
+    if (check_cond(vsf_i2c_regacc(&regacc, 0x1234, true, buf, sizeof(buf)) == VSF_ERR_NONE &&
+                   hw.last_cnt == 2 && hw.last_bytes[0] == 0x12 && hw.last_bytes[1] == 0x34,
+                   "i2c_util_data_fail", "read_start")) {
         return 1;
     }
     hw.next_req_err = VSF_ERR_FAIL;
     vsf_err_t err = vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
-    if (err != VSF_ERR_FAIL || regacc.is_busy || regacc.is_regaddr) {
+    if (check_cond(err == VSF_ERR_FAIL && !regacc.is_busy && !regacc.is_regaddr,
+                   "i2c_util_data_fail", "read_data_err")) {
         fprintf(stderr, "FAIL i2c_util_data_fail[read_data_err]: err=%d busy=%u regaddr=%u\n",
                 (int)err, (unsigned)regacc.is_busy, (unsigned)regacc.is_regaddr);
         return 1;
@@ -163,25 +178,27 @@ static int test_data_request_fail_resets(void)
         err = vsf_i2c_regacc(&regacc, 0xABCD, false, buf, sizeof(buf));
     }
     g_vsf_test_catch_assert = false;
-    if (g_vsf_test_assert_count != 0 || err != VSF_ERR_NONE) {
+    if (check_cond(g_vsf_test_assert_count == 0 && err == VSF_ERR_NONE,
+                   "i2c_util_data_fail", "write_start")) {
         fprintf(stderr, "FAIL i2c_util_data_fail[write_start]: asserts=%d err=%d\n",
                 g_vsf_test_assert_count, (int)err);
         return 1;
     }
     hw.next_req_err = VSF_ERR_BUSY;
     err = vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE);
-    if (err != VSF_ERR_BUSY || regacc.is_busy || regacc.is_regaddr) {
+    if (check_cond(err == VSF_ERR_BUSY && !regacc.is_busy && !regacc.is_regaddr,
+                   "i2c_util_data_fail", "write_data_err")) {
         fprintf(stderr, "FAIL i2c_util_data_fail[write_data_err]: err=%d busy=%u regaddr=%u\n",
                 (int)err, (unsigned)regacc.is_busy, (unsigned)regacc.is_regaddr);
         return 1;
     }
 
     /* Final complete cycle succeeds */
-    if (vsf_i2c_regacc(&regacc, 0x0001, true, buf, 1) != VSF_ERR_NONE ||
-        vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE) != VSF_ERR_NOT_READY ||
-        vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE) != VSF_ERR_NONE ||
-        regacc.is_busy) {
-        fprintf(stderr, "FAIL i2c_util_data_fail[recover]\n");
+    if (check_cond(vsf_i2c_regacc(&regacc, 0x0001, true, buf, 1) == VSF_ERR_NONE &&
+                   vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE) == VSF_ERR_NOT_READY &&
+                   vsf_i2c_regacc_irqhandler(&regacc, VSF_I2C_IRQ_MASK_MASTER_TRANSFER_COMPLETE) == VSF_ERR_NONE &&
+                   !regacc.is_busy,
+                   "i2c_util_data_fail", "recover")) {
         return 1;
     }
 
