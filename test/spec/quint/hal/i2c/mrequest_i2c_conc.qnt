@@ -194,3 +194,234 @@ module mrequest_i2c_conc_current {
 module mrequest_i2c_conc_fixed {
   import mrequest_i2c_conc_core(MODE = "fixed").*
 }
+
+// Unified priority-lattice concurrency module:
+// Replaces ad-hoc canLowRun/canHighRun booleans with canPreempt(p, curPrio, maskPrio),
+// explicitly distinguishing PROTECT_MODE = "sched" (fails under HW ISR!) vs "int" (passes!).
+module mrequest_i2c_conc_prio_core {
+  import vsf_prio_lattice.* from "../../common/vsf_prio_lattice"
+
+  const PROTECT_MODE: str
+
+  var curPrio: int
+  var maskPrio: int
+  var lowPc: str
+  var highPc: str
+  var isrPc: str
+  var lowSavedMask: int
+  var highSavedPrio: int
+  var highSavedMask: int
+  var isrSavedPrio: int
+  var isrSavedMask: int
+
+  var bufCnt: int
+  var bufIsRead: bool
+  var wCnt: int
+  var wRead: bool
+  var hwState: str
+  var userIrqCpl: bool
+  var userIrqTx: bool
+
+  var tornSubmit: bool
+  var irqMaskLost: bool
+  var irqPending: bool
+  var enDuringDis: bool
+  var witIsrPreemptSched: bool
+
+  pure def enterProtect(m: int): int =
+    if (PROTECT_MODE == "int") raiseIntMask(m)
+    else raiseSchedMask(m)
+
+  def canEnter(p: int, pc: str): bool =
+    pc == "idle" and canPreempt(p, curPrio, maskPrio)
+
+  def canCont(p: int, pc: str): bool =
+    pc != "idle" and curPrio == p
+
+  action init = all {
+    curPrio' = PRIO_IDLE, maskPrio' = PRIO_IDLE,
+    lowPc' = "idle", highPc' = "idle", isrPc' = "idle",
+    lowSavedMask' = PRIO_IDLE,
+    highSavedPrio' = PRIO_IDLE, highSavedMask' = PRIO_IDLE,
+    isrSavedPrio' = PRIO_IDLE, isrSavedMask' = PRIO_IDLE,
+    bufCnt' = 2, bufIsRead' = false, wCnt' = 0, wRead' = false,
+    hwState' = "first", userIrqCpl' = true, userIrqTx' = false,
+    tornSubmit' = false, irqMaskLost' = false, irqPending' = false, enDuringDis' = false,
+    witIsrPreemptSched' = false,
+  }
+
+  // EDA_LOW request_transfer phase 1: enter protect & write request.count
+  action lowR2a = {
+    nondet c = oneOf(1.to(3))
+    all {
+      canEnter(PRIO_EDA_LOW, lowPc), bufCnt != 0,
+      curPrio' = PRIO_EDA_LOW,
+      maskPrio' = enterProtect(maskPrio),
+      lowSavedMask' = maskPrio,
+      lowPc' = "r2b",
+      wCnt' = c,
+      highPc' = highPc, isrPc' = isrPc,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      irqPending' = irqPending, enDuringDis' = enDuringDis,
+      bufCnt' = bufCnt, bufIsRead' = bufIsRead, wRead' = wRead,
+      hwState' = hwState, userIrqCpl' = userIrqCpl, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit, irqMaskLost' = irqMaskLost,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // EDA_LOW request_transfer phase 2: write request.cmd & exit protect
+  action lowR2b = {
+    nondet rd = oneOf(Set(false, true))
+    all {
+      canCont(PRIO_EDA_LOW, lowPc), lowPc == "r2b",
+      curPrio' = PRIO_IDLE,
+      maskPrio' = lowSavedMask,
+      lowPc' = "idle",
+      wRead' = rd,
+      bufIsRead' = rd,
+      bufCnt' = wCnt,
+      lowSavedMask' = lowSavedMask,
+      highPc' = highPc, isrPc' = isrPc,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      irqPending' = irqPending, enDuringDis' = enDuringDis,
+      wCnt' = wCnt,
+      hwState' = hwState, userIrqCpl' = userIrqCpl, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit, irqMaskLost' = irqMaskLost,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // EDA_HIGH irq_disable phase 1: enter protect & read irq mask
+  action highIrqDis = {
+    val maskWas = userIrqCpl
+    all {
+      canEnter(PRIO_EDA_HIGH, highPc),
+      curPrio' = PRIO_EDA_HIGH,
+      maskPrio' = enterProtect(maskPrio),
+      highSavedPrio' = curPrio,
+      highSavedMask' = maskPrio,
+      highPc' = "dis2",
+      irqPending' = maskWas, enDuringDis' = enDuringDis,
+      userIrqCpl' = userIrqCpl,
+      lowPc' = lowPc, isrPc' = isrPc, lowSavedMask' = lowSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      bufCnt' = bufCnt, bufIsRead' = bufIsRead, wCnt' = wCnt, wRead' = wRead,
+      hwState' = hwState, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit, irqMaskLost' = irqMaskLost,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // EDA_HIGH irq_disable phase 2: write cleared mask & exit protect
+  action highIrqDis2 = {
+    val lostEnable = (irqPending and not(userIrqCpl))
+    all {
+      canCont(PRIO_EDA_HIGH, highPc), highPc == "dis2",
+      curPrio' = highSavedPrio,
+      maskPrio' = highSavedMask,
+      highPc' = "idle",
+      userIrqCpl' = false,
+      irqPending' = false, enDuringDis' = enDuringDis,
+      lowPc' = lowPc, isrPc' = isrPc, lowSavedMask' = lowSavedMask,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      bufCnt' = bufCnt, bufIsRead' = bufIsRead, wCnt' = wCnt, wRead' = wRead,
+      hwState' = hwState, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit,
+      irqMaskLost' = (irqMaskLost or lostEnable or enDuringDis),
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  // HW ISR (PRIO_HW_ISR = 3 > PRIO_SCHED_MAX = 2) irq_enable:
+  // Preempts highIrqDis under PROTECT_SCHED, blocked under PROTECT_INT!
+  action actIsrIrqEn = {
+    all {
+      canEnter(PRIO_HW_ISR, isrPc),
+      userIrqCpl' = true,
+      enDuringDis' = (enDuringDis or highPc == "dis2"),
+      witIsrPreemptSched' = (witIsrPreemptSched or highPc == "dis2"),
+      curPrio' = curPrio, maskPrio' = maskPrio,
+      irqPending' = irqPending,
+      lowPc' = lowPc, highPc' = highPc, isrPc' = isrPc,
+      lowSavedMask' = lowSavedMask,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      bufCnt' = bufCnt, bufIsRead' = bufIsRead, wCnt' = wCnt, wRead' = wRead,
+      hwState' = hwState, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit, irqMaskLost' = irqMaskLost,
+    }
+  }
+
+  // HW ISR next_handler phase 1 (PRIO_HW_ISR = 3):
+  // Preempts lowR2a..lowR2b under PROTECT_SCHED -> tornSubmit! Blocked under PROTECT_INT!
+  action isrN1 = {
+    val tear = (lowPc == "r2b")
+    all {
+      canEnter(PRIO_HW_ISR, isrPc), hwState == "first",
+      curPrio' = PRIO_HW_ISR,
+      maskPrio' = maskPrio,
+      isrSavedPrio' = curPrio,
+      isrSavedMask' = maskPrio,
+      isrPc' = "n2",
+      tornSubmit' = (tornSubmit or tear),
+      witIsrPreemptSched' = (witIsrPreemptSched or tear),
+      irqPending' = irqPending, enDuringDis' = enDuringDis,
+      lowPc' = lowPc, highPc' = highPc, lowSavedMask' = lowSavedMask,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      bufCnt' = bufCnt, bufIsRead' = bufIsRead, wCnt' = wCnt, wRead' = wRead,
+      hwState' = hwState, userIrqCpl' = userIrqCpl, userIrqTx' = userIrqTx,
+      irqMaskLost' = irqMaskLost,
+    }
+  }
+
+  // HW ISR next_handler phase 2: commit second segment & return from interrupt
+  action isrN2 = {
+    all {
+      canCont(PRIO_HW_ISR, isrPc), isrPc == "n2",
+      curPrio' = isrSavedPrio,
+      maskPrio' = isrSavedMask,
+      isrPc' = "idle",
+      hwState' = "second",
+      bufCnt' = 0,
+      bufIsRead' = bufIsRead,
+      irqPending' = irqPending, enDuringDis' = enDuringDis,
+      lowPc' = lowPc, highPc' = highPc, lowSavedMask' = lowSavedMask,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      isrSavedPrio' = isrSavedPrio, isrSavedMask' = isrSavedMask,
+      wCnt' = wCnt, wRead' = wRead,
+      userIrqCpl' = userIrqCpl, userIrqTx' = userIrqTx,
+      tornSubmit' = tornSubmit, irqMaskLost' = irqMaskLost,
+      witIsrPreemptSched' = witIsrPreemptSched,
+    }
+  }
+
+  action step = any {
+    lowR2a, lowR2b,
+    highIrqDis, highIrqDis2, actIsrIrqEn,
+    isrN1, isrN2,
+  }
+
+  invariant invNoTornSubmit = not(tornSubmit)
+  invariant invNoIrqMaskLost = not(irqMaskLost)
+  invariant invPrioDiscipline =
+    (curPrio == PRIO_IDLE) implies (lowPc == "idle" and highPc == "idle" and isrPc == "idle" and maskPrio == PRIO_IDLE)
+
+  invariant invAllConc =
+    invNoTornSubmit and invNoIrqMaskLost and invPrioDiscipline
+
+  val witnessIsrPreemptSched = witIsrPreemptSched
+}
+
+// PROTECT_SCHED: fails under HW ISR (PRIO_HW_ISR > PRIO_SCHED_MAX)!
+module mrequest_i2c_conc_prio_sched {
+  import mrequest_i2c_conc_prio_core(PROTECT_MODE = "sched").*
+}
+
+// PROTECT_INT: passes against HW ISR (PRIO_INT_MAX blocks PRIO_HW_ISR)!
+module mrequest_i2c_conc_prio_int {
+  import mrequest_i2c_conc_prio_core(PROTECT_MODE = "int").*
+}
