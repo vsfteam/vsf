@@ -410,7 +410,7 @@ int vsf_json_set_string(vsf_json_constructor_t *c, char *key, char *value)
         case '\\':  buf[1] = '\\';  goto set_esc;
         case '/':   buf[1] = '/';   goto set_esc;
         case '\b':  buf[1] = 'b';   goto set_esc;
-        case '\f':  buf[1] = 'b';   goto set_esc;
+        case '\f':  buf[1] = 'f';   goto set_esc;
         case '\n':  buf[1] = 'n';   goto set_esc;
         case '\r':  buf[1] = 'r';   goto set_esc;
         case '\t':  buf[1] = 't';
