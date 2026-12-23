@@ -76,15 +76,13 @@ void * __vsf_slist_get_item_by_index_imp(
     void *item = NULL;
     VSF_ASSERT(NULL != this_ptr);
 
-    do {
-        if (NULL == this_ptr->head) {
-            break;
-        }
+    while (NULL != this_ptr->head) {
         if (0 == index--) {
             item = this_ptr->head;
+            break;
         }
         this_ptr = __vsf_get_slist_address(this_ptr->head, list_offset);
-    } while (index);
+    }
 
     return item;
 }
