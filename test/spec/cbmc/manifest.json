@@ -140,11 +140,26 @@
       ],
       "flags": [
         "-DVSF_CBMC_USE_EDA_QUEUE=1",
+        "-DVSF_CBMC_USE_PREEMPT=1",
         "-std=gnu11"
       ],
       "unwind": 6,
       "cfg": "edge",
-      "lower_plooc": true
+      "lower_plooc": true,
+      "mutants": [
+        {
+          "name": "protect_sched_instead_of_int",
+          "file": "source/kernel/__eda/vsf_eda_queue.c",
+          "find": "#       define __vsf_eda_queue_protect              vsf_protect(interrupt)\n#       define __vsf_eda_queue_unprotect            vsf_unprotect(interrupt)",
+          "replace": "#       define __vsf_eda_queue_protect              vsf_protect(scheduler)\n#       define __vsf_eda_queue_unprotect            vsf_unprotect(scheduler)"
+        },
+        {
+          "name": "bypass_readable_cnt_guard",
+          "file": "source/kernel/__eda/vsf_eda_queue.c",
+          "find": "#if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED\n    if (pthis->readable_cnt > 0) {",
+          "replace": "#if VSF_EDA_QUEUE_CFG_SUPPORT_ISR == ENABLED\n    if (pthis->cur_union.cur_value > 0) {"
+        }
+      ]
     },
     {
       "name": "vsf_delegate",
@@ -226,9 +241,31 @@
       "sources": [
         "test/spec/cbmc/service/simple_stream/vsf_mem_stream_cbmc.c"
       ],
-      "flags": [],
+      "flags": [
+        "-DVSF_CBMC_USE_PREEMPT=1"
+      ],
       "unwind": 10,
-      "cfg": "core"
+      "cfg": "core",
+      "mutants": [
+        {
+          "name": "protect_sched",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "find": "#   define VSF_MEM_STREAM_CFG_PROTECT_LEVEL     interrupt",
+          "replace": "#   define VSF_MEM_STREAM_CFG_PROTECT_LEVEL     scheduler"
+        },
+        {
+          "name": "protect_none",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "find": "#   define VSF_MEM_STREAM_CFG_PROTECT_LEVEL     interrupt",
+          "replace": "#   define VSF_MEM_STREAM_CFG_PROTECT_LEVEL     none"
+        },
+        {
+          "name": "drop_is_writing_guard",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "find": "if ((size < data_len) || mem_stream->is_writing) {",
+          "replace": "if (size < data_len) {"
+        }
+      ]
     },
     {
       "name": "vsf_block_stream",

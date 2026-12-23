@@ -41,9 +41,11 @@
 #define VSF_USE_POOL                        ENABLED
 #define VSF_USE_SIMPLE_STREAM               ENABLED
 
+#ifndef VSF_CBMC_USE_PREEMPT
 #define VSF_FIFO_CFG_PROTECT_LEVEL          none
 #define VSF_MEM_STREAM_CFG_PROTECT_LEVEL    none
 #define VSF_BLOCK_STREAM_CFG_PROTECT_LEVEL  none
+#endif
 
 #define VSF_POOL_CFG_FEED_ON_HEAP           DISABLED
 #define VSF_POOL_CFG_STATISTIC_MODE         ENABLED
