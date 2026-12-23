@@ -513,6 +513,18 @@ void vk_usbh_urb_set_complete(vk_usbh_urb_t *urb, vsf_usbh_urb_complete_t comple
     urb->urb_hcd->complete = complete;
 }
 
+void vk_usbh_urb_clear_eda_caller(vk_usbh_urb_t *urb, const vsf_eda_t *eda)
+{
+    VSF_USB_ASSERT(urb != NULL);
+    vsf_protect_t orig = vsf_protect_int();
+        if (    vk_usbh_urb_is_alloced(urb)
+            &&  (NULL == urb->urb_hcd->complete)
+            &&  (urb->urb_hcd->eda_caller == eda)) {
+            urb->urb_hcd->eda_caller = NULL;
+        }
+    vsf_unprotect_int(orig);
+}
+
 void vk_usbh_remove_interface(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
             vk_usbh_ifs_t *ifs)
 {
@@ -589,7 +601,9 @@ void vk_usbh_disconnect_device(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
 
     if (usbh->dev_new == dev) {
         usbh->dev_new = NULL;
-        vsf_eda_post_evt(&usbh->teda.use_as__vsf_eda_t, VSF_EVT_USER);
+        if (usbh->is_inited) {
+            vsf_eda_post_evt(&usbh->teda.use_as__vsf_eda_t, VSF_EVT_USER);
+        }
     }
     vsf_usbh_free(dev);
 }
@@ -1158,6 +1172,9 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
 static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
     vk_usbh_t *usbh = vsf_container_of(eda, vk_usbh_t, teda);
+    if (!usbh->is_inited) {
+        return;
+    }
     vk_usbh_dev_parser_t *parser = NULL;
     vk_usbh_dev_t *dev;
     vk_usbh_urb_t *urb;
@@ -1317,6 +1334,9 @@ parse_ok:
 static void __vk_usbh_init_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
     vk_usbh_t *usbh = vsf_container_of(eda, vk_usbh_t, teda);
+    if (!usbh->is_inited || usbh->is_teda_exiting) {
+        return;
+    }
     vsf_err_t err = usbh->drv->init_evthandler(eda, evt, &usbh->use_as__vk_usbh_hcd_t);
 
     VSF_USB_ASSERT(err >= 0);
@@ -1326,6 +1346,7 @@ static void __vk_usbh_init_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         VSF_USB_ASSERT(!eda->flag.feature.is_use_frame);
 #endif
         eda->fn.evthandler = __vk_usbh_probe_evthandler;
+        usbh->is_ready = true;
 
 #if VSF_USBH_CFG_ENABLE_ROOT_HUB == ENABLED
         if (usbh->drv->rh_control != NULL) {
@@ -1336,31 +1357,113 @@ static void __vk_usbh_init_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
     }
 }
 
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+static void __vk_usbh_on_eda_terminate(vsf_eda_t *eda);
+#endif
+
+static vsf_err_t __vk_usbh_start_teda(vk_usbh_t *usbh)
+{
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+    usbh->teda.on_terminate = __vk_usbh_on_eda_terminate;
+#endif
+    usbh->teda.fn.evthandler = __vk_usbh_init_evthandler;
+    usbh->is_teda_running = true;
+    usbh->is_teda_exiting = false;
+    vsf_err_t err = vsf_teda_init(&usbh->teda, VSF_USBH_CFG_EDA_PRIORITY);
+    if (err != VSF_ERR_NONE) {
+        usbh->is_teda_running = false;
+        usbh->is_inited = false;
+    }
+
+#if VSF_KERNEL_CFG_TRACE == ENABLED
+    if (VSF_ERR_NONE == err) {
+        vsf_kernel_trace_eda_info(&usbh->teda.use_as__vsf_eda_t, "usbh_task", NULL, 0);
+    }
+#endif
+    return err;
+}
+
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
+static void __vk_usbh_on_eda_terminate(vsf_eda_t *eda)
+{
+    vk_usbh_t *usbh = vsf_container_of(eda, vk_usbh_t, teda);
+    usbh->is_teda_running = false;
+    usbh->is_teda_exiting = false;
+    if (usbh->is_inited && usbh->is_reinit_pending) {
+        usbh->is_reinit_pending = false;
+        __vk_usbh_start_teda(usbh);
+    }
+}
+#endif
+
+bool vk_usbh_is_ready(const vk_usbh_t *usbh)
+{
+    return usbh->is_ready;
+}
+
 vsf_err_t vk_usbh_init(vk_usbh_t *usbh)
 {
     VSF_USB_ASSERT((usbh != NULL) && (usbh->drv != NULL));
 
+    if (usbh->is_inited) {
+        vk_usbh_fini(usbh);
+    }
+
     vsf_slist_init(&usbh->class_list);
     vsf_bitmap_reset(&usbh->device_bitmap, VSF_USBH_CFG_MAX_DEVICE);
     vsf_bitmap_set(&usbh->device_bitmap, 0);
-
-#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE == ENABLED
-    usbh->teda.on_terminate = NULL;
+    usbh->dev_new = NULL;
+    usbh->parser = NULL;
+#if VSF_USBH_CFG_ENABLE_ROOT_HUB == ENABLED
+    usbh->dev_rh = NULL;
 #endif
-    usbh->teda.fn.evthandler = __vk_usbh_init_evthandler;
-    vsf_err_t err = vsf_teda_init(&usbh->teda, VSF_USBH_CFG_EDA_PRIORITY);
+    usbh->is_ready = false;
+    usbh->is_inited = true;
 
-#if VSF_KERNEL_CFG_TRACE == ENABLED
-    vsf_kernel_trace_eda_info(&usbh->teda.use_as__vsf_eda_t, "usbh_task", NULL, 0);
-#endif
+    if (usbh->is_teda_running) {
+        usbh->is_reinit_pending = true;
+        return VSF_ERR_NONE;
+    }
 
-    return err;
+    usbh->is_reinit_pending = false;
+    return __vk_usbh_start_teda(usbh);
 }
 
 vsf_err_t vk_usbh_fini(vk_usbh_t *usbh)
 {
-    // TODO
-    return VSF_ERR_NONE;
+    VSF_USB_ASSERT((usbh != NULL) && (usbh->drv != NULL));
+    vsf_err_t err = VSF_ERR_NONE;
+    bool should_fini_teda = usbh->is_teda_running && !usbh->is_teda_exiting;
+    usbh->is_ready = false;
+    usbh->is_inited = false;
+    usbh->is_reinit_pending = false;
+
+#if VSF_USBH_CFG_ENABLE_ROOT_HUB == ENABLED
+    if (usbh->dev_rh != NULL) {
+        vk_usbh_disconnect_device(usbh, usbh->dev_rh);
+        usbh->dev_rh = NULL;
+    }
+#endif
+    if (usbh->drv->fini != NULL) {
+        err = usbh->drv->fini(&usbh->use_as__vk_usbh_hcd_t);
+    }
+    if (usbh->dev_new != NULL) {
+        __vk_usbh_clean_device(usbh, usbh->dev_new);
+        usbh->dev_new = NULL;
+    }
+    __vk_usbh_free_parser(usbh);
+    if (should_fini_teda) {
+        usbh->is_teda_exiting = true;
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+        __vsf_teda_cancel_timer(&usbh->teda);
+#endif
+        vsf_eda_fini(&usbh->teda.use_as__vsf_eda_t);
+#if VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE != ENABLED
+        usbh->is_teda_running = false;
+        usbh->is_teda_exiting = false;
+#endif
+    }
+    return err;
 }
 
 void vk_usbh_unregister_class(vk_usbh_t *usbh, vk_usbh_class_t *c)

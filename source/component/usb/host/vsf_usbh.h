@@ -532,6 +532,11 @@ vsf_class(vk_usbh_t) {
         vk_usbh_dev_t *dev_rh;
 #endif
         vsf_slist_t class_list;
+        bool is_inited;
+        bool is_teda_running;
+        bool is_teda_exiting;
+        bool is_reinit_pending;
+        bool is_ready;
     )
 
     protected_member(
@@ -547,6 +552,7 @@ vsf_class(vk_usbh_t) {
 /*============================ PROTOTYPES ====================================*/
 
 // APIs to be called by user
+extern bool vk_usbh_is_ready(const vk_usbh_t *usbh);
 extern vsf_err_t vk_usbh_init(vk_usbh_t *usbh);
 extern vsf_err_t vk_usbh_fini(vk_usbh_t *usbh);
 // NOTE: class drivers are probed in REVERSE registration order - the core
@@ -600,6 +606,7 @@ extern void vk_usbh_urb_set_buffer(vk_usbh_urb_t *urb, void *buffer,
 extern int_fast16_t vk_usbh_urb_get_status(vk_usbh_urb_t *urb);
 extern uint_fast32_t vk_usbh_urb_get_actual_length(vk_usbh_urb_t *urb);
 extern void vk_usbh_urb_set_complete(vk_usbh_urb_t *urb, vsf_usbh_urb_complete_t complete, void *param);
+extern void vk_usbh_urb_clear_eda_caller(vk_usbh_urb_t *urb, const vsf_eda_t *eda);
 
 extern enum usb_device_speed_t vk_usbh_get_dev_speed(vk_usbh_dev_t *dev);
 extern void vk_usbh_reset_dev(vk_usbh_t *usbh, vk_usbh_dev_t *dev);
