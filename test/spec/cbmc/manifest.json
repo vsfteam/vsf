@@ -429,6 +429,22 @@
       "unwind": 2,
       "cfg": "usb_ext",
       "lower_plooc": true
+    },
+    {
+      "name": "vsf_usbd_dfu",
+      "group": "component",
+      "sources": [
+        "test/spec/cbmc/component/usb/device/class/DFU/vsf_usbd_dfu_cbmc.c",
+        "source/component/usb/device/class/DFU/vsf_usbd_DFU.c"
+      ],
+      "flags": [
+        "-DVSF_CBMC_USE_USBD=1",
+        "-DVSF_CBMC_USE_USBD_DFU=1",
+        "-std=gnu11"
+      ],
+      "unwind": 4,
+      "cfg": "usb_ext",
+      "lower_plooc": true
     }
   ]
 }
