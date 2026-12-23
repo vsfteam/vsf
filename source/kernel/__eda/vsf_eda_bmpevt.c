@@ -413,7 +413,7 @@ vsf_sync_reason_t vsf_eda_bmpevt_poll(  vsf_bmpevt_t *this_ptr,
     } else
 #endif
     if (evt == VSF_EVT_SYNC_CANCEL) {
-        if (this_ptr->cancelled_value && pender->mask) {
+        if (this_ptr->cancelled_value & pender->mask) {
             __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
             reason = VSF_SYNC_CANCEL;
         } else {
