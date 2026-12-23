@@ -50,7 +50,7 @@
 #include "vsf_cbmc_prio_preempt.h"
 #endif
 
-#if defined(VSF_CBMC_USE_BMPEVT) || defined(VSF_CBMC_USE_EDA_QUEUE)
+#if defined(VSF_CBMC_USE_BMPEVT) || defined(VSF_CBMC_USE_EDA_QUEUE) || defined(VSF_CBMC_USE_SIMPLE_SHELL)
 #undef VSF_USE_KERNEL
 #define VSF_USE_KERNEL              ENABLED
 #define VSF_OS_CFG_PRIORITY_NUM     1
@@ -60,6 +60,15 @@
 #define VSF_SYNC_CFG_SUPPORT_ISR            DISABLED
 #define VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT ENABLED
 #define VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE    DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER    DISABLED
+#elif defined(VSF_CBMC_USE_SIMPLE_SHELL)
+#define VSF_KERNEL_USE_SIMPLE_SHELL           ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT   ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE      DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER      ENABLED
+#define VSF_KERNEL_CFG_TIMER_MODE             VSF_KERNEL_CFG_TIMER_MODE_TICK
+#define VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TASK       DISABLED
 #else
 #define VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT  DISABLED
 #define VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE     ENABLED
@@ -74,9 +83,9 @@
 #define VSF_EDA_QUEUE_CFG_REGION             DISABLED
 #define VSF_KERNEL_CFG_QUEUE_MULTI_TX_EN     DISABLED
 #define VSF_KERNEL_CFG_QUEUE_HAS_RX_NOTIFIED ENABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER     DISABLED
 #endif
 #define VSF_KERNEL_CFG_SUPPORT_SLIST_QUEUE          DISABLED
-#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER            DISABLED
 #define VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL         DISABLED
 #define VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE     ENABLED
 #define VSF_KERNEL_CFG_SUPPORT_THREAD               DISABLED
@@ -91,6 +100,11 @@
 
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
+
+#if defined(VSF_CBMC_USE_SIMPLE_SHELL)
+extern bool vsf_systimer_is_due(vsf_systimer_tick_t due);
+extern vsf_systimer_tick_t vsf_systimer_get(void);
+#endif
 
 #define VSF_ASSERT(c)       __CPROVER_assert((c), #c)
 #define VSF_LINUX_ASSERT(c) __CPROVER_assert((c), #c)
