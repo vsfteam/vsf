@@ -1,0 +1,193 @@
+function vsf_evtq_on_eda_init:
+  contract:
+    requires \valid(pthis);
+    assigns pthis->evt_cnt;
+    ensures pthis->evt_cnt == 0;
+
+function __vsf_eda_terminate:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures \result <==> (\old(pthis->evt_cnt) == 0);
+
+function vsf_evtq_on_eda_fini:
+  contract:
+    requires \valid(pthis);
+    assigns pthis->flag;
+    ensures pthis->evt_cnt != 0 ==> pthis->flag.state.is_to_exit;
+    ensures pthis->evt_cnt == 0 ==> pthis->flag == \old(pthis->flag);
+
+function vsf_evtq_init:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns pthis->cur, pthis->head, pthis->tail;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->cur.eda == \null;
+    ensures pthis->cur.evt == VSF_EVT_INVALID;
+    ensures pthis->cur.msg == 0;
+    ensures pthis->head == 0 && pthis->tail == 0;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function __vsf_evtq_post:
+  contract:
+    requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)eda->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)eda->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)eda->priority)->head < (1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)eda->priority)->tail < (1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)eda->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize) - 1));
+    requires \separated(eda,
+                        vsf_os_evtq_lookup((integer)eda->priority),
+                        vsf_os_evtq_lookup((integer)eda->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize) - 1));
+    requires eda->evt_cnt < 255;
+    requires !(eda->evt_cnt != 0 && eda->flag.state.is_limitted && !force)
+         ==> (((vsf_os_evtq_lookup((integer)eda->priority)->tail + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize) - 1))
+              != vsf_os_evtq_lookup((integer)eda->priority)->head);
+    ensures (eda->evt_cnt == \old(eda->evt_cnt) && \result == VSF_ERR_FAIL)
+         || (eda->evt_cnt == \old(eda->evt_cnt) + 1 && \result == VSF_ERR_NONE);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior limited_rejected:
+      assumes eda->evt_cnt != 0 && eda->flag.state.is_limitted && !force;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == VSF_ERR_FAIL;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior enqueued:
+      assumes !(eda->evt_cnt != 0 && eda->flag.state.is_limitted && !force);
+      assigns vsf_acsl_mask_prio,
+              eda->evt_cnt,
+              vsf_os_evtq_lookup((integer)eda->priority)->tail,
+              vsf_os_evtq_lookup((integer)eda->priority)->node[\old(vsf_os_evtq_lookup((integer)eda->priority)->tail)];
+      ensures \result == VSF_ERR_NONE;
+      ensures eda->evt_cnt == \old(eda->evt_cnt) + 1;
+      ensures vsf_os_evtq_lookup((integer)eda->priority)->tail
+           == ((\old(vsf_os_evtq_lookup((integer)eda->priority)->tail) + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)eda->priority)->bitsize) - 1));
+      ensures vsf_os_evtq_lookup((integer)eda->priority)->node[\old(vsf_os_evtq_lookup((integer)eda->priority)->tail)].eda == eda;
+      ensures vsf_os_evtq_lookup((integer)eda->priority)->node[\old(vsf_os_evtq_lookup((integer)eda->priority)->tail)].evt == evt;
+      ensures vsf_os_evtq_lookup((integer)eda->priority)->node[\old(vsf_os_evtq_lookup((integer)eda->priority)->tail)].msg == msg;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_evtq_post_evt_ex:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)pthis->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->head < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->tail < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->priority),
+                        vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires pthis->evt_cnt < 255;
+    requires !(pthis->evt_cnt != 0 && pthis->flag.state.is_limitted && !force)
+         ==> (((vsf_os_evtq_lookup((integer)pthis->priority)->tail + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1))
+              != vsf_os_evtq_lookup((integer)pthis->priority)->head);
+    assigns vsf_acsl_mask_prio,
+            pthis->evt_cnt,
+            vsf_os_evtq_lookup((integer)pthis->priority)->tail,
+            vsf_os_evtq_lookup((integer)pthis->priority)->node[\old(vsf_os_evtq_lookup((integer)pthis->priority)->tail)];
+    ensures (pthis->evt_cnt == \old(pthis->evt_cnt) && \result == VSF_ERR_FAIL)
+         || (pthis->evt_cnt == \old(pthis->evt_cnt) + 1 && \result == VSF_ERR_NONE);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_evt:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)pthis->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->head < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->tail < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->priority),
+                        vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires pthis->evt_cnt < 255;
+    requires !(pthis->evt_cnt != 0 && pthis->flag.state.is_limitted)
+         ==> (((vsf_os_evtq_lookup((integer)pthis->priority)->tail + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1))
+              != vsf_os_evtq_lookup((integer)pthis->priority)->head);
+    assigns vsf_acsl_mask_prio,
+            pthis->evt_cnt,
+            vsf_os_evtq_lookup((integer)pthis->priority)->tail,
+            vsf_os_evtq_lookup((integer)pthis->priority)->node[\old(vsf_os_evtq_lookup((integer)pthis->priority)->tail)];
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_msg:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)pthis->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->head < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->tail < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->priority),
+                        vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires pthis->evt_cnt < 255;
+    requires !(pthis->evt_cnt != 0 && pthis->flag.state.is_limitted)
+         ==> (((vsf_os_evtq_lookup((integer)pthis->priority)->tail + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1))
+              != vsf_os_evtq_lookup((integer)pthis->priority)->head);
+    assigns vsf_acsl_mask_prio,
+            pthis->evt_cnt,
+            vsf_os_evtq_lookup((integer)pthis->priority)->tail,
+            vsf_os_evtq_lookup((integer)pthis->priority)->node[\old(vsf_os_evtq_lookup((integer)pthis->priority)->tail)];
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_evt_msg:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)pthis->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->head < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)pthis->priority)->tail < (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->priority),
+                        vsf_os_evtq_lookup((integer)pthis->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1));
+    requires pthis->evt_cnt < 255;
+    requires !(pthis->evt_cnt != 0 && pthis->flag.state.is_limitted)
+         ==> (((vsf_os_evtq_lookup((integer)pthis->priority)->tail + 1)
+               & ((1 << vsf_os_evtq_lookup((integer)pthis->priority)->bitsize) - 1))
+              != vsf_os_evtq_lookup((integer)pthis->priority)->head);
+    assigns vsf_acsl_mask_prio,
+            pthis->evt_cnt,
+            vsf_os_evtq_lookup((integer)pthis->priority)->tail,
+            vsf_os_evtq_lookup((integer)pthis->priority)->node[\old(vsf_os_evtq_lookup((integer)pthis->priority)->tail)];
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_is_empty:
+  contract:
+    requires \valid_read(pthis);
+    assigns \nothing;
+    ensures \result <==> (pthis->head == pthis->tail);

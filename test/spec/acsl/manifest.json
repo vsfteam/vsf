@@ -1371,6 +1371,242 @@
           "new": ""
         }
       ]
+    },
+    {
+      "name": "kernel_eda_slist_queue",
+      "description": "Kernel EDA singly-linked message queue WP/RTE + mutant",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/kernel/vsf_eda_slist_queue_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/kernel"
+      ],
+      "wp_args": [
+        "-acsl-import-keep-unused-symbols",
+        "-acsl-import",
+        "test/spec/acsl/kernel/vsf_eda_slist_queue.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "__vsf_eda_slist_queue_enqueue",
+        "__vsf_eda_slist_queue_dequeue",
+        "vsf_eda_slist_queue_init"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "slist_queue_drop_dequeue_op",
+          "file": "source/kernel/vsf_eda_slist_queue.c",
+          "old": "    pthis->use_as__vsf_eda_queue_t.op.dequeue = __vsf_eda_slist_queue_dequeue;",
+          "new": "    pthis->use_as__vsf_eda_queue_t.op.dequeue = NULL;"
+        },
+        {
+          "name": "slist_queue_corrupt_tail",
+          "file": "source/kernel/vsf_eda_slist_queue.c",
+          "old": "    vsf_slist_queue_enqueue(__vsf_eda_slist_node_wrapper, node,\n                            &((vsf_eda_slist_queue_t *)pthis)->queue,\n                            (__vsf_eda_slist_node_wrapper *)node);",
+          "new": "    ((vsf_eda_slist_queue_t *)pthis)->queue.head.next = node;"
+        }
+      ]
+    },
+    {
+      "name": "kernel_evtq_array",
+      "description": "Kernel ring-buffer event queue WP/RTE + priority-lattice mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/kernel/vsf_evtq_array_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/kernel"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/kernel/vsf_evtq_array.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "vsf_evtq_on_eda_init",
+        "__vsf_eda_terminate",
+        "vsf_evtq_on_eda_fini",
+        "vsf_evtq_init",
+        "__vsf_evtq_post",
+        "vsf_evtq_post_evt_ex",
+        "vsf_evtq_post_evt",
+        "vsf_evtq_post_msg",
+        "vsf_evtq_post_evt_msg",
+        "vsf_evtq_is_empty"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "evtq_array_leak_int_mask",
+          "file": "source/kernel/vsf_evtq_array.c",
+          "old": "    if (eda->evt_cnt && eda->flag.state.is_limitted && !force) {\n        vsf_unprotect_int(orig);\n        return VSF_ERR_FAIL;\n    }",
+          "new": "    if (eda->evt_cnt && eda->flag.state.is_limitted && !force) {\n        return VSF_ERR_FAIL;\n    }"
+        },
+        {
+          "name": "evtq_array_corrupt_tail",
+          "file": "source/kernel/vsf_evtq_array.c",
+          "old": "    evtq->tail = tail_next;",
+          "new": "    evtq->tail = tail;"
+        }
+      ]
+    },
+    {
+      "name": "kernel_evtq_list",
+      "description": "Kernel dynamic-priority list event queue WP/RTE + priority-lattice mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/kernel/vsf_evtq_list_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/kernel"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/kernel/vsf_evtq_list.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "__vsf_eda_update_priotiry",
+        "__vsf_eda_get_cur_priority",
+        "__vsf_eda_set_priority_ex",
+        "__vsf_eda_set_priority",
+        "__vsf_eda_set_base_priority",
+        "vsf_evtq_on_eda_init",
+        "vsf_evtq_init",
+        "__vsf_evtq_post",
+        "vsf_evtq_post_evt_ex",
+        "vsf_evtq_post_evt",
+        "vsf_evtq_post_msg",
+        "vsf_evtq_post_evt_msg",
+        "vsf_evtq_is_empty"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "evtq_list_leak_int_mask",
+          "file": "source/kernel/vsf_evtq_list.c",
+          "old": "    if (eda->flag.state.is_limitted && eda->is_ready && !force) {\n        vsf_unprotect_int(orig);\n        __vsf_os_free_evt_node(node);\n        return VSF_ERR_FAIL;\n    }",
+          "new": "    if (eda->flag.state.is_limitted && eda->is_ready && !force) {\n        __vsf_os_free_evt_node(node);\n        return VSF_ERR_FAIL;\n    }"
+        },
+        {
+          "name": "evtq_list_drop_is_ready",
+          "file": "source/kernel/vsf_evtq_list.c",
+          "old": "    if (!eda->is_ready) {\n        eda->is_ready = true;\n        vsf_dlist_queue_enqueue(vsf_eda_t, rdy_node,\n                    &evtq->rdy_list,\n                    eda);",
+          "new": "    if (!eda->is_ready) {\n        vsf_dlist_queue_enqueue(vsf_eda_t, rdy_node,\n                    &evtq->rdy_list,\n                    eda);"
+        }
+      ]
+    },
+    {
+      "name": "kernel_eda_bmpevt",
+      "description": "Kernel bitmap event group WP/RTE + bitmask/sched-lock mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/kernel/__eda/vsf_eda_bmpevt_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/kernel"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/kernel/__eda/vsf_eda_bmpevt.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed"
+      ],
+      "functions": [
+        "__vsf_eda_bmpevt_remove_pender",
+        "__vsf_eda_bmpevt_poll",
+        "__vsf_eda_bmpevt_post_evt",
+        "__vsf_eda_bmpevt_cancel_start",
+        "__vsf_eda_bmpevt_poll_start",
+        "vsf_eda_bmpevt_init",
+        "vsf_eda_bmpevt_reset",
+        "vsf_eda_bmpevt_cancel",
+        "vsf_eda_bmpevt_set",
+        "vsf_eda_bmpevt_pend"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "bmpevt_drop_pending_bits",
+          "file": "source/kernel/__eda/vsf_eda_bmpevt.c",
+          "old": "    vsf_protect_t lock_status = vsf_protect_sched();\n        this_ptr->value |= mask;\n    vsf_unprotect_sched(lock_status);",
+          "new": "    vsf_protect_t lock_status = vsf_protect_sched();\n        this_ptr->value = mask;\n    vsf_unprotect_sched(lock_status);"
+        },
+        {
+          "name": "bmpevt_pend_leak_sched_lock",
+          "file": "source/kernel/__eda/vsf_eda_bmpevt.c",
+          "old": "    if (pender->mask & this_ptr->cancelled_value) {\n        vsf_unprotect_sched(orig);\n        return VSF_ERR_FAIL;\n    }",
+          "new": "    if (pender->mask & this_ptr->cancelled_value) {\n        return VSF_ERR_FAIL;\n    }"
+        }
+      ]
+    },
+    {
+      "name": "kernel_eda_core",
+      "description": "Kernel EDA, sync (sem/crit/mutex), and callback timer WP/RTE + nested priority-lattice mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/kernel/vsf_eda_wp.c"
+      ],
+      "cpp_args": [
+        "-Itest/spec/acsl/kernel"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/kernel/vsf_eda.acsl,test/spec/acsl/kernel/__eda/vsf_eda_sync.acsl,test/spec/acsl/kernel/__eda/vsf_eda_timer.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "vsf_irq_enter",
+        "vsf_irq_leave",
+        "__vsf_eda_get_valid_eda",
+        "vsf_eda_get_cur",
+        "vsf_eda_polling_state_get",
+        "vsf_eda_polling_state_set",
+        "vsf_eda_post_evt",
+        "__vsf_eda_post_evt_ex",
+        "vsf_eda_post_msg",
+        "vsf_eda_sync_init",
+        "vsf_eda_sync_force_reset",
+        "__vsf_eda_sync_decrease_ex",
+        "vsf_systimer_get_duration",
+        "vsf_systimer_get_elapsed",
+        "vsf_callback_timer_init",
+        "vsf_callback_timer_add_due",
+        "vsf_callback_timer_remove",
+        "vsf_teda_set_due_ex",
+        "__vsf_teda_cancel_timer"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 10,
+      "mutants": [
+        {
+          "name": "callback_timer_leak_sched_lock",
+          "file": "source/kernel/__eda/vsf_eda_timer.c",
+          "old": "    if (is_to_update) {\n        __vsf_teda_cancel_timer((vsf_teda_t *)&__vsf_eda.task);\n        __vsf_teda_set_timer_imp((vsf_teda_t *)&__vsf_eda.task, timer->due);\n    }\n    vsf_unprotect_sched(origlevel);",
+          "new": "    if (is_to_update) {\n        __vsf_teda_cancel_timer((vsf_teda_t *)&__vsf_eda.task);\n        __vsf_teda_set_timer_imp((vsf_teda_t *)&__vsf_eda.task, timer->due);\n    }"
+        },
+        {
+          "name": "sync_force_reset_skip_zero",
+          "file": "source/kernel/__eda/vsf_eda_sync.c",
+          "old": "    vsf_protect_t origlevel = vsf_protect_sched();\n        pthis->cur_union.bits.cur = 0;\n    vsf_unprotect_sched(origlevel);",
+          "new": "    vsf_protect_t origlevel = vsf_protect_sched();\n    vsf_unprotect_sched(origlevel);"
+        }
+      ]
     }
   ]
 }

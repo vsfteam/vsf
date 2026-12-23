@@ -1,0 +1,58 @@
+function __vsf_eda_sync_set_timeout:
+  contract:
+    requires \valid(eda);
+    requires timeout <= 0;
+    assigns \nothing;
+    ensures \result == eda;
+
+function __vsf_eda_sync_pend:
+  contract:
+    requires \valid(sync);
+    requires \valid(eda);
+    requires \separated(sync, eda);
+    requires timeout <= 0;
+    requires sync->pending_list.head == \null && sync->pending_list.tail == \null;
+    assigns sync->pending_list, eda->pending_node;
+    ensures sync->pending_list.tail == &eda->pending_node;
+
+function vsf_eda_sync_init:
+  contract:
+    requires \valid((vsf_sync_owner_t *)pthis);
+    assigns ((vsf_sync_owner_t *)pthis)->use_as__vsf_sync_t,
+            ((vsf_sync_owner_t *)pthis)->eda_owner;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->cur_union.cur_value == (uint16_t)cur;
+    ensures pthis->max_union.max_value == (uint16_t)max;
+    ensures pthis->pending_list.head == \null && pthis->pending_list.tail == \null;
+
+function vsf_eda_sync_force_reset:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio, pthis->cur_union;
+    ensures pthis->cur_union.bits.cur == 0;
+    ensures pthis->cur_union.bits.has_owner == \old(pthis->cur_union.bits.has_owner);
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+
+function __vsf_eda_sync_decrease_ex:
+  contract:
+    requires \valid(pthis);
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires eda != \null || (__vsf_eda_evtq_cur != \null && __vsf_eda_evtq_cur->cur.eda != \null);
+    requires eda != \null ==> (\valid(eda) && \separated(pthis, eda));
+    requires eda == \null ==> (\valid(__vsf_eda_evtq_cur->cur.eda) && \separated(pthis, __vsf_eda_evtq_cur->cur.eda));
+    requires timeout <= 0;
+    requires pthis->pending_list.head == \null && pthis->pending_list.tail == \null;
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_NOT_READY;
+    behavior explicit_eda:
+      assumes eda != \null;
+      assigns vsf_acsl_sched_prio, pthis->cur_union, pthis->pending_list, eda->pending_node;
+    behavior current_eda:
+      assumes eda == \null;
+      assigns vsf_acsl_sched_prio, pthis->cur_union, pthis->pending_list, __vsf_eda_evtq_cur->cur.eda->pending_node;
+    complete behaviors;
+    disjoint behaviors;
