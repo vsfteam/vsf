@@ -337,6 +337,24 @@
       "lower_plooc": true
     },
     {
+      "name": "vsf_hal_usart_stream",
+      "group": "hal",
+      "sources": [
+        "test/spec/cbmc/hal/usart/vsf_hal_usart_stream_cbmc.c",
+        "source/hal/utilities/stream/usart/vsf_usart_stream.c"
+      ],
+      "flags": [
+        "-DVSF_USE_SIMPLE_STREAM=ENABLED",
+        "-DVSF_USART_CFG_PREFIX=mock",
+        "-DVSF_USART_CFG_MULTI_CLASS=0",
+        "-DVSF_FIFO2REQ_USART_CFG_MULTI_CLASS=0",
+        "-std=gnu11"
+      ],
+      "unwind": 3,
+      "cfg": "hal",
+      "lower_plooc": true
+    },
+    {
       "name": "vsf_hal_core_dispatch",
       "group": "hal",
       "sources": [

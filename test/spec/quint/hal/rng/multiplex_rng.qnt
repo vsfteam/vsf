@@ -66,26 +66,31 @@ module multiplex_rng_core {
     violatedMutex' = false,
   }
 
-  // [C:multiplex_rng.c:99-130] vsf_multiplex_rng_init
+  // [C:multiplex_rng.c:154-191] vsf_multiplex_rng_init
   action actInit(i: int): bool = {
+    nondet hwInitFail = oneOf(Set(false, true))
     val vi = getInst(i, v0, v1)
     val firstInit = (not(v0.inited) and not(v1.inited))
-    val nextVi = { ...vi, inited: true }
+    val failAllowed = (firstInit and MODE == "fixed" and (MUT_ID == 0 or MUT_ID == 5))
+    val rollbackFail = (failAllowed and hwInitFail and MUT_ID != 5)
+    val leakedFail = (failAllowed and hwInitFail and MUT_ID == 5)
+    val nextVi = if (rollbackFail) vi else { ...vi, inited: true }
     val nextV0 = if (i == 0) nextVi else v0
     val nextV1 = if (i == 1) nextVi else v1
     all {
       not(vi.inited),
+      if (failAllowed) true else not(hwInitFail),
       v0' = nextV0,
       v1' = nextV1,
       reqHolder' = reqHolder,
       waiter' = waiter,
-      hwInited' = (hwInited or firstInit),
+      hwInited' = (hwInited or (firstInit and not(rollbackFail) and not(leakedFail))),
       hwStarted' = hwStarted,
       hwReadyPending' = hwReadyPending,
       hwFillGen' = hwFillGen,
       startFailed' = startFailed,
       stalled' = stalled,
-      lastReject' = false,
+      lastReject' = (rollbackFail or leakedFail),
       violatedOverwrite' = violatedOverwrite,
       violatedUseAfterFini' = violatedUseAfterFini,
       violatedCbMatch' = violatedCbMatch,
@@ -377,4 +382,8 @@ module rng_mut3_silent_start_fail {
 
 module rng_mut4_fini_no_guard {
   import multiplex_rng_core(MODE = "fixed", MUT_ID = 4).*
+}
+
+module rng_mut5_init_no_rollback {
+  import multiplex_rng_core(MODE = "fixed", MUT_ID = 5).*
 }

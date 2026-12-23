@@ -3659,6 +3659,17 @@ entries:
     expect: violation
     source: "verification_records.md VSF spec"
 
+  - id: hal_mux_rng_mut5_init_no_rollback
+    repo: vsf
+    file: test/spec/quint/hal/rng/multiplex_rng.qnt
+    main: rng_mut5_init_no_rollback
+    init: init
+    step: step
+    invariants: [invInitMask]
+    backend: tlc
+    expect: violation
+    source: "source/hal/driver/common/rng/multiplex_rng.c"
+
   - id: hal_mux_rng_conc_fixed
     repo: vsf
     file: test/spec/quint/hal/rng/multiplex_rng_conc.qnt
@@ -3924,6 +3935,17 @@ entries:
     invariants: [nextRequestOwnsData]
     backend: tlc
     expect: violation
+    source: "source/hal/driver/common/spi/fifo2req_spi.c"
+
+  - id: fifo2req_spi_cancel_drain_safety
+    repo: vsf
+    file: test/spec/quint/hal/spi/fifo2req_spi_cancel_fifo.qnt
+    main: cancel_drain
+    init: init
+    step: step
+    invariants: [nextRequestOwnsData]
+    backend: tlc
+    expect: pass
     source: "source/hal/driver/common/spi/fifo2req_spi.c"
 
   # =========================================================================

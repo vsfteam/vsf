@@ -16,7 +16,9 @@
 #define VSF_USE_FIFO                   DISABLED
 #define VSF_USE_POOL                   DISABLED
 #define VSF_USE_STREAM                 DISABLED
+#ifndef VSF_USE_SIMPLE_STREAM
 #define VSF_USE_SIMPLE_STREAM          DISABLED
+#endif
 #define VSF_USE_USB_DEVICE             DISABLED
 #define VSF_USE_USB_HOST               DISABLED
 
@@ -80,6 +82,7 @@
 #define VSF_FIFO2REQ_SPI_CFG_ISR_PROTECT_EN DISABLED
 #define VSF_FIFO2REQ_USART_PROTECT_LEVEL    none
 #define VSF_I2C_REQUEST_CFG_PROTECT_LEVEL   none
+#define VSF_MEM_STREAM_CFG_PROTECT_LEVEL    none
 
 #define VSF_GPIO_CFG_PIN_COUNT              8
 
