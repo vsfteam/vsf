@@ -167,7 +167,8 @@ int_fast32_t vsf_remapped_usart_get_tx_count(vsf_remapped_usart_t *usart)
 
 vsf_err_t vsf_remapped_usart_ctrl(vsf_remapped_usart_t *usart_ptr, vsf_usart_ctrl_t ctrl, void *param)
 {
-    return vsf_usart_ctrl(usart_ptr, ctrl, param);
+    VSF_HAL_ASSERT((usart_ptr != NULL) && (usart_ptr->target != NULL));
+    return vsf_usart_ctrl(usart_ptr->target, ctrl, param);
 }
 
 
