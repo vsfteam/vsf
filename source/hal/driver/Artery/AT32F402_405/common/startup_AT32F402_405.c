@@ -130,6 +130,8 @@ void Reset_Handler(void)
 
     SystemInit();
 
+    SCB->VTOR = (uint32_t)__VECTOR_TABLE;
+
     //! trap unaligned access
     //SCB->CCR |= SCB_CCR_UNALIGN_TRP_Msk;
 
