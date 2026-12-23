@@ -1,0 +1,62 @@
+function vsf_usart_init:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_init;
+
+function vsf_usart_fini:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_fini;
+
+function vsf_usart_get_configuration:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_get_configuration;
+
+function vsf_usart_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_enable;
+
+function vsf_usart_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_disable;
+
+function vsf_usart_irq_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_irq_enable;
+
+function vsf_usart_irq_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_irq_disable;
+
+function vsf_usart_irq_clear:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_irq_clear;
+
+function vsf_usart_status:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_status;
+
+function vsf_usart_capability:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_capability;
+
+function vsf_usart_rxfifo_get_data_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_rxfifo_get_data_count;
+
+function vsf_usart_rxfifo_read:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_rxfifo_read;
+
+function vsf_usart_txfifo_get_free_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_txfifo_get_free_count;
+
+function vsf_usart_txfifo_write:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_txfifo_write;
+
+function vsf_usart_request_rx:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_request_rx;
+
+function vsf_usart_request_tx:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_request_tx;
+
+function vsf_usart_cancel_rx:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_cancel_rx;
+
+function vsf_usart_cancel_tx:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_cancel_tx;
+
+function vsf_usart_get_rx_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_get_rx_count;
+
+function vsf_usart_get_tx_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_get_tx_count;
+
+function vsf_usart_ctrl:
+  at indirect_call 1: calls bus_proof_backend_vsf_usart_ctrl;

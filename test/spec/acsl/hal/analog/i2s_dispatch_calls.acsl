@@ -1,0 +1,47 @@
+function vsf_i2s_init:
+  at indirect_call 1: calls vsf_i2s_init_proof_target;
+
+function vsf_i2s_fini:
+  at indirect_call 1: calls vsf_i2s_fini_proof_target;
+
+function vsf_i2s_tx_init:
+  at indirect_call 1: calls vsf_i2s_tx_init_proof_target;
+
+function vsf_i2s_tx_fini:
+  at indirect_call 1: calls vsf_i2s_tx_fini_proof_target;
+
+function vsf_i2s_tx_get_configuration:
+  at indirect_call 1: calls vsf_i2s_tx_get_configuration_proof_target;
+
+function vsf_i2s_tx_start:
+  at indirect_call 1: calls vsf_i2s_tx_start_proof_target;
+
+function vsf_i2s_rx_init:
+  at indirect_call 1: calls vsf_i2s_rx_init_proof_target;
+
+function vsf_i2s_rx_fini:
+  at indirect_call 1: calls vsf_i2s_rx_fini_proof_target;
+
+function vsf_i2s_rx_get_configuration:
+  at indirect_call 1: calls vsf_i2s_rx_get_configuration_proof_target;
+
+function vsf_i2s_rx_start:
+  at indirect_call 1: calls vsf_i2s_rx_start_proof_target;
+
+function vsf_i2s_enable:
+  at indirect_call 1: calls vsf_i2s_enable_proof_target;
+
+function vsf_i2s_disable:
+  at indirect_call 1: calls vsf_i2s_disable_proof_target;
+
+function vsf_i2s_status:
+  at indirect_call 1: calls vsf_i2s_status_proof_target;
+
+function vsf_i2s_capability:
+  at indirect_call 1: calls vsf_i2s_capability_proof_target;
+
+function vsf_i2s_get_configuration:
+  at indirect_call 1: calls vsf_i2s_get_configuration_proof_target;
+
+function vsf_i2s_ctrl:
+  at indirect_call 1: calls vsf_i2s_ctrl_proof_target;
