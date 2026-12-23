@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_uac_safety", "main": "vsf_usbd_uac", "expect": "pass", "invariants": ["invAll"]}, {"id": "vsf_usbd_uac_inductive", "main": "vsf_usbd_uac", "expect": "pass", "init": "initInductive", "invariants": ["invAll"]}, {"id": "vsf_usbd_uac_liveness_ctrl", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propCtrlTerminates"}, {"id": "vsf_usbd_uac_liveness_iso", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propIsoTransferProgress"}, {"id": "vsf_usbd_uac_liveness_in_stream", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propInStreamDataProgress"}, {"id": "vsf_usbd_uac_liveness_out_stream", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propOutStreamDataProgress"}, {"id": "vsf_usbd_uac_mut_uac2_onset_invert", "main": "vsf_usbd_uac_mut_uac2_onset_invert", "expect": "violation", "invariants": ["invCtrlOnSet"]}, {"id": "vsf_usbd_uac_mut_uac2_set_range", "main": "vsf_usbd_uac_mut_uac2_set_range", "expect": "violation", "invariants": ["invCtrlConstRange"]}, {"id": "vsf_usbd_uac_mut_disconnect_inflight", "main": "vsf_usbd_uac_mut_disconnect_inflight", "expect": "violation", "invariants": ["invStreamSafety"]}, {"id": "vsf_usbd_uac_mut_reset_dirty", "main": "vsf_usbd_uac_mut_reset_dirty", "expect": "violation", "invariants": ["invResetClean"]}, {"id": "vsf_usbd_uac_mut_ep_submit_leak", "main": "vsf_usbd_uac_mut_ep_submit_leak", "expect": "violation", "invariants": ["invSubmitConsistency"]}, {"id": "vsf_usbd_uac_mut_partial_publish_full", "main": "vsf_usbd_uac_mut_partial_publish_full", "expect": "violation", "invariants": ["invIsoActualCommit"], "source": "VSF spec vsf_usbd_uac"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_uac_safety", "main": "vsf_usbd_uac", "expect": "pass", "invariants": ["invAll"]}, {"id": "vsf_usbd_uac_inductive", "main": "vsf_usbd_uac", "expect": "pass", "init": "initInductive", "invariants": ["invAll"]}, {"id": "vsf_usbd_uac_liveness_ctrl", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propCtrlTerminates"}, {"id": "vsf_usbd_uac_liveness_iso", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propIsoTransferProgress"}, {"id": "vsf_usbd_uac_liveness_in_stream", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propInStreamDataProgress"}, {"id": "vsf_usbd_uac_liveness_out_stream", "main": "vsf_usbd_uac", "expect": "pass", "temporal": "propOutStreamDataProgress"}, {"id": "vsf_usbd_uac_mut_uac2_onset_invert", "main": "vsf_usbd_uac_mut_uac2_onset_invert", "expect": "violation", "invariants": ["invCtrlOnSet"]}, {"id": "vsf_usbd_uac_mut_uac2_set_range", "main": "vsf_usbd_uac_mut_uac2_set_range", "expect": "violation", "invariants": ["invCtrlConstRange"]}, {"id": "vsf_usbd_uac_mut_disconnect_inflight", "main": "vsf_usbd_uac_mut_disconnect_inflight", "expect": "violation", "invariants": ["invStreamSafety"]}, {"id": "vsf_usbd_uac_mut_reset_dirty", "main": "vsf_usbd_uac_mut_reset_dirty", "expect": "violation", "invariants": ["invResetClean"]}, {"id": "vsf_usbd_uac_mut_ep_submit_leak", "main": "vsf_usbd_uac_mut_ep_submit_leak", "expect": "violation", "invariants": ["invSubmitConsistency"]}, {"id": "vsf_usbd_uac_mut_partial_publish_full", "main": "vsf_usbd_uac_mut_partial_publish_full", "expect": "violation", "invariants": ["invIsoActualCommit"], "source": "VSF spec vsf_usbd_uac"}, {"id": "vsf_usbd_uac_mut_uac1_unknown_get", "main": "vsf_usbd_uac_mut_uac1_unknown_get", "expect": "violation", "invariants": ["invCtrlUnknownGetRejected"], "source": "test/spec/quint/component/usb/device/class/UAC/vsf_usbd_uac.qnt"}]}
 module vsf_usbd_uac_core {
   const MODE: str
 
@@ -36,6 +36,7 @@ module vsf_usbd_uac_core {
     streamNullError: bool,
     resetDirtyError: bool,
     submitLeakError: bool,
+    unknownGetError: bool,
     lastOp: str,
   }
 
@@ -90,6 +91,7 @@ module vsf_usbd_uac_core {
       streamNullError: false,
       resetDirtyError: false,
       submitLeakError: false,
+      unknownGetError: false,
       lastOp: "none",
     }
   }
@@ -222,6 +224,24 @@ module vsf_usbd_uac_core {
         }
       },
     }
+  }
+
+  action ctrlPrepareUnknownGet = all {
+    uac.active,
+    uac.ver == "uac1",
+    uac.ctrlState == "idle",
+    if (MODE == "uac1_unknown_get_assert") {
+      uac' = {
+        ...uac,
+        unknownGetError: true,
+        lastOp: "ctrl_unknown_get_assert",
+      }
+    } else {
+      uac' = {
+        ...uac,
+        lastOp: "ctrl_reject",
+      }
+    },
   }
 
   action ctrlProcess = all {
@@ -401,6 +421,7 @@ module vsf_usbd_uac_core {
     ctrlPrepareGetAttr,
     ctrlPrepareSetCur,
     ctrlPrepareSetRange,
+    ctrlPrepareUnknownGet,
     ctrlProcess,
     asSetInterfaceStart,
     asSetInterfaceStop,
@@ -435,6 +456,7 @@ module vsf_usbd_uac_core {
 
   val invCtrlOnSet = not(uac.onSetError)
   val invCtrlConstRange = not(uac.constRangeError)
+  val invCtrlUnknownGetRejected = not(uac.unknownGetError)
 
   val invStreamSafety = all {
     uac.streamConnected implies (uac.active and uac.asAlt == 1),
@@ -518,6 +540,7 @@ module vsf_usbd_uac_core {
     invCtrlConsistency,
     invCtrlOnSet,
     invCtrlConstRange,
+    invCtrlUnknownGetRejected,
     invStreamSafety,
     invSubmitConsistency,
     invIsoActualCommit,
@@ -566,6 +589,7 @@ module vsf_usbd_uac_core {
       streamNullError: false,
       resetDirtyError: false,
       submitLeakError: false,
+      unknownGetError: false,
       lastOp: "none",
     }
     all {
@@ -662,4 +686,8 @@ module vsf_usbd_uac_mut_ep_submit_leak {
 
 module vsf_usbd_uac_mut_partial_publish_full {
   import vsf_usbd_uac_core(MODE = "partial_publish_full").*
+}
+
+module vsf_usbd_uac_mut_uac1_unknown_get {
+  import vsf_usbd_uac_core(MODE = "uac1_unknown_get_assert").*
 }

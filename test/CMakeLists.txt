@@ -140,6 +140,7 @@ set(VSF_COV_SOURCES_audio
 set(VSF_COV_OBJECTS_usb
     \"$<TARGET_FILE:test_usbd_hid_qa_unit>\"
     \"$<TARGET_FILE:test_usbd_dfu_unit>\"
+    \"$<TARGET_FILE:test_usbd_uac_unit>\"
     \"$<TARGET_FILE:test_usbip_dcd_unit>\"
 )
 set(VSF_COV_SOURCES_usb
@@ -161,6 +162,7 @@ set(VSF_COV_SOURCES_usb
         test_vsf_test
         test_usbd_hid_qa_unit
         test_usbd_dfu_unit
+        test_usbd_uac_unit
         test_usbip_dcd_unit
         test_hal_unit_all
         test_hal_spec_all
