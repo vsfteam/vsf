@@ -33,6 +33,7 @@ add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
 add_subdirectory(unit/service/trace)
+add_subdirectory(unit/service/trace_fini)
 add_subdirectory(unit/utilities/compiler)
 add_subdirectory(utilities/sim_clock)
 if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
@@ -121,6 +122,7 @@ set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_pool>\"
     \"$<TARGET_FILE:test_stream_writer>\"
     \"$<TARGET_FILE:test_trace_assert>\"
+    \"$<TARGET_FILE:test_trace_fini_unit>\"
 )
 set(VSF_COV_SOURCES_service
     \"source/service/dynarr/vsf_dynarr.c\"
@@ -165,6 +167,7 @@ set(VSF_COV_SOURCES_usb
         test_pool
         test_stream_writer
         test_trace_assert
+        test_trace_fini_unit
         test_vsf_test
         test_usbd_hid_qa_unit
         test_usbd_dfu_unit
