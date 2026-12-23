@@ -837,14 +837,14 @@ static void __vk_winusb_hcd_urb_thread(void *arg)
         __vsf_arch_irq_start(irq_thread);
             if (is_to_free) {
                 winusb_urb->is_irq_enabled = false;
+                __vsf_arch_irq_request_fini(irq_request);
+                __vsf_arch_irq_fini(irq_thread);
             }
             winusb_urb->is_msg_processed = false;
             vsf_eda_post_msg(&__vk_winusb_hcd.eda, urb);
-        __vsf_arch_irq_end(irq_thread, false);
+        __vsf_arch_irq_end(irq_thread, is_to_free);
 
         if (is_to_free) {
-            __vsf_arch_irq_fini(irq_thread);
-            __vsf_arch_irq_request_fini(irq_request);
             return;
         }
     }

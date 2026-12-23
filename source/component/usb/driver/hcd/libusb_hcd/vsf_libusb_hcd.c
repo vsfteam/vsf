@@ -1106,14 +1106,14 @@ static void __vk_libusb_hcd_urb_thread(void *arg)
 #if VSF_LIBUSB_HCD_CFG_TRACE_IRQ_EN == ENABLED
                 __vk_libusb_hcd_trace_urb_irq(urb, "fini");
 #endif
+                __vsf_arch_irq_request_fini(irq_request);
+                __vsf_arch_irq_fini(irq_thread);
             }
             libusb_urb->is_msg_processed = false;
             vsf_eda_post_msg(&__vk_libusb_hcd.teda.use_as__vsf_eda_t, urb);
-        __vsf_arch_irq_end(irq_thread, false);
+        __vsf_arch_irq_end(irq_thread, is_to_free);
 
         if (is_to_free) {
-            __vsf_arch_irq_fini(irq_thread);
-            __vsf_arch_irq_request_fini(irq_request);
             return;
         }
     }
