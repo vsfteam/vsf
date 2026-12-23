@@ -1,0 +1,59 @@
+function __vk_usbh_msc_free_urb:
+  contract:
+    requires \valid(msc);
+    requires (vsf_acsl_alloc_urb_0 == \null ||
+              vsf_acsl_alloc_urb_0 == &msc->urb_in ||
+              vsf_acsl_alloc_urb_0 == &msc->urb_out);
+    requires (vsf_acsl_alloc_urb_1 == \null ||
+              vsf_acsl_alloc_urb_1 == &msc->urb_in ||
+              vsf_acsl_alloc_urb_1 == &msc->urb_out);
+    assigns msc->urb_in.urb_hcd, msc->urb_out.urb_hcd,
+            vsf_acsl_alloc_urb_0, vsf_acsl_alloc_urb_1;
+    ensures &msc->urb_in != vsf_acsl_alloc_urb_0 && &msc->urb_in != vsf_acsl_alloc_urb_1;
+    ensures &msc->urb_out != vsf_acsl_alloc_urb_0 && &msc->urb_out != vsf_acsl_alloc_urb_1;
+    ensures vsf_acsl_alloc_urb_0 == \null && vsf_acsl_alloc_urb_1 == \null;
+
+function __vk_usbh_msc_probe:
+  contract:
+    requires vsf_acsl_msc_live == 0;
+    requires vsf_acsl_alloc_urb_0 == \null && vsf_acsl_alloc_urb_1 == \null;
+    requires \valid(usbh);
+    requires \valid(dev);
+    requires \valid_read(parser_ifs);
+    requires \valid_read(parser_ifs->ifs);
+    requires \valid_read(parser_ifs->parser_alt + parser_ifs->ifs->cur_alt);
+    requires \valid_read(parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs);
+    requires parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ep == \null ||
+             \valid_read(parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ep);
+    requires \separated(usbh, dev, parser_ifs, parser_ifs->ifs,
+                        parser_ifs->parser_alt + parser_ifs->ifs->cur_alt,
+                        parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs,
+                        parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ep,
+                        (char *)__acsl_msc_buf + (0 .. 511));
+    assigns vsf_acsl_msc_live, vsf_acsl_alloc_urb_0, vsf_acsl_alloc_urb_1,
+            *((vk_usbh_msc_t *)__acsl_msc_buf);
+    ensures ret_null: \result == \null ==>
+        (vsf_acsl_alloc_urb_0 == \null && vsf_acsl_alloc_urb_1 == \null);
+    ensures ret_nonnull: \result != \null ==>
+        (vsf_acsl_msc_live == 1 &&
+         vsf_acsl_alloc_urb_0 != \null &&
+         vsf_acsl_alloc_urb_1 != \null &&
+         vsf_acsl_alloc_urb_0 != vsf_acsl_alloc_urb_1);
+  at loop 1:
+    loop invariant 0 <= i <= 2;
+    loop invariant desc_ifs->bNumEndpoints == 2;
+    loop invariant desc_ep == \null || \valid_read(desc_ep);
+    loop invariant (vsf_acsl_alloc_urb_0 == \null ||
+                    vsf_acsl_alloc_urb_0 == &msc->urb_in ||
+                    vsf_acsl_alloc_urb_0 == &msc->urb_out);
+    loop invariant (vsf_acsl_alloc_urb_1 == \null ||
+                    vsf_acsl_alloc_urb_1 == &msc->urb_in ||
+                    vsf_acsl_alloc_urb_1 == &msc->urb_out);
+    loop invariant vsf_acsl_alloc_urb_0 != \null && vsf_acsl_alloc_urb_1 != \null ==>
+        vsf_acsl_alloc_urb_0 != vsf_acsl_alloc_urb_1;
+    loop invariant i == 0 ==> (vsf_acsl_alloc_urb_0 == \null && vsf_acsl_alloc_urb_1 == \null);
+    loop invariant i == 1 ==> (vsf_acsl_alloc_urb_0 != \null && vsf_acsl_alloc_urb_1 == \null);
+    loop invariant i == 2 ==> (vsf_acsl_alloc_urb_0 != \null && vsf_acsl_alloc_urb_1 != \null);
+    loop assigns i, desc_ep, epaddr, msc->urb_in, msc->urb_out,
+                 vsf_acsl_alloc_urb_0, vsf_acsl_alloc_urb_1;
+    loop variant desc_ifs->bNumEndpoints - i;
