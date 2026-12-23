@@ -107,11 +107,11 @@ uint_fast32_t __vsf_trace_output(const char *buff, uint_fast32_t size)
 {
     uint32_t ret = 0;
 
-    if (__vsf_trace.stream != NULL) {
-        vsf_protect_t origlevel = vsf_trace_protect();
+    vsf_protect_t origlevel = vsf_trace_protect();
+        if (__vsf_trace.stream != NULL) {
             ret = vsf_stream_write(__vsf_trace.stream, (uint8_t *)buff, size);
-        vsf_trace_unprotect(origlevel);
-    }
+        }
+    vsf_trace_unprotect(origlevel);
     return ret;
 }
 
@@ -135,10 +135,13 @@ static bool __vsf_trace_is_inited(void)
 
 void vsf_trace_fini(void)
 {
-    if (__vsf_trace.stream) {
-        vsf_stream_disconnect_tx(__vsf_trace.stream);
+    vsf_protect_t origlevel = vsf_trace_protect();
+        vsf_stream_t *stream = __vsf_trace.stream;
+        __vsf_trace.stream = NULL;
+    vsf_trace_unprotect(origlevel);
+    if (stream != NULL) {
+        vsf_stream_disconnect_tx(stream);
     }
-    __vsf_trace.stream = NULL;
 }
 
 static void __vsf_trace_arg(const char *format, va_list arg)
