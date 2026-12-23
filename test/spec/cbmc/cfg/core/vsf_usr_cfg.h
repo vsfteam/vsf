@@ -36,6 +36,13 @@
 #define VSF_SIMPLE_SPRINTF_SUPPORT_UUID  DISABLED
 #endif
 
+#if defined(VSF_CBMC_USE_SSCANF)
+#include <ctype.h>
+#undef isspace
+#undef isxdigit
+#define VSF_USE_SIMPLE_SSCANF            ENABLED
+#endif
+
 #define VSF_USE_TRACE                       DISABLED
 #define VSF_USE_FIFO                        ENABLED
 #define VSF_USE_POOL                        ENABLED
