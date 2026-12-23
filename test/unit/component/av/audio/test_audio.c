@@ -571,6 +571,8 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(void)
     CHECK(__g_i2s_hw.tx_started);
     CHECK(__g_i2s_hw.tx_cfg.buffer == dma_pingpong);
     CHECK(__g_i2s_hw.tx_cfg.buffer_size == 32);
+    CHECK(__g_i2s_hw.tx_cfg.data_sample_rate == 48000u);
+    CHECK(__g_i2s_hw.tx_cfg.hw_sample_rate == 48000u);
     CHECK((__g_i2s_hw.tx_cfg.mode & VSF_I2S_MODE_MASTER) == VSF_I2S_MODE_MASTER);
     CHECK(vsf_stream_get_data_size(&pstream.use_as__vsf_stream_t) == 0);
 
@@ -615,6 +617,59 @@ static void __test_i2s_pingpong_underrun_silence_and_stop(void)
     CHECK(__expect_assert_fired(__call_i2s_isr, &bogus_isr));
 
     printf("[PASS] i2s_pingpong_underrun_silence_and_stop\n");
+}
+
+static void __test_i2s_sample_rate_100hz_to_hz(void)
+{
+    __peda_env_reset();
+
+    vsf_i2s_t hw_i2s = { .id = 2 };
+    uint8_t dma_pingpong[32] = { 0 };
+    vk_audio_i2s_dev_t idev = {
+        .drv = &vk_audio_i2s_drv,
+        .i2s = &hw_i2s,
+        .i2s_mode = VSF_I2S_MODE_MASTER | VSF_I2S_STANDARD_PHILIPS,
+        .playback_buffer = dma_pingpong,
+        .playback_buffer_size = sizeof(dma_pingpong),
+    };
+    CHECK(vk_audio_init(&idev.use_as__vk_audio_dev_t) == VSF_ERR_NONE);
+    CHECK(idev.stream_num == 2);
+
+    uint8_t pbuf[64], cbuf[64];
+    vsf_mem_stream_t pstream = { .op = &vsf_mem_stream_op, .buffer = pbuf, .size = sizeof(pbuf) };
+    vsf_mem_stream_t cstream = { .op = &vsf_mem_stream_op, .buffer = cbuf, .size = sizeof(cbuf) };
+    vsf_stream_init(&pstream.use_as__vsf_stream_t);
+    vsf_stream_init(&cstream.use_as__vsf_stream_t);
+    vsf_stream_connect_tx(&pstream.use_as__vsf_stream_t);
+    vsf_stream_connect_rx(&cstream.use_as__vsf_stream_t);
+
+    vk_audio_format_t pfmt = {
+        .datatype.value = VSF_AUDIO_DATA_TYPE_LES16,
+        .channel_num = 2,
+        .sample_rate = 480,
+    };
+    idev.playback.hw_sample_rate = 960;
+    CHECK(vk_audio_start(&idev.use_as__vk_audio_dev_t, 0, &pstream.use_as__vsf_stream_t, &pfmt) == VSF_ERR_NONE);
+    uint8_t zeros[32] = { 0 };
+    CHECK(vsf_stream_write(&pstream.use_as__vsf_stream_t, zeros, sizeof(zeros)) == sizeof(zeros));
+    CHECK(__g_i2s_hw.tx_started);
+    CHECK(__g_i2s_hw.tx_cfg.data_sample_rate == 48000u);
+    CHECK(__g_i2s_hw.tx_cfg.hw_sample_rate == 96000u);
+    CHECK(vk_audio_stop(&idev.use_as__vk_audio_dev_t, 0) == VSF_ERR_NONE);
+
+    vk_audio_format_t cfmt = {
+        .datatype.value = VSF_AUDIO_DATA_TYPE_LES16,
+        .channel_num = 2,
+        .sample_rate = 441,
+    };
+    idev.capture.hw_sample_rate = 0;
+    CHECK(vk_audio_start(&idev.use_as__vk_audio_dev_t, 1, &cstream.use_as__vsf_stream_t, &cfmt) == VSF_ERR_NONE);
+    CHECK(__g_i2s_hw.rx_started);
+    CHECK(__g_i2s_hw.rx_cfg.data_sample_rate == 44100u);
+    CHECK(__g_i2s_hw.rx_cfg.hw_sample_rate == 44100u);
+    CHECK(vk_audio_stop(&idev.use_as__vk_audio_dev_t, 1) == VSF_ERR_NONE);
+
+    printf("[PASS] i2s_sample_rate_100hz_to_hz\n");
 }
 
 static void __write_le16(uint8_t *p, uint16_t v)
@@ -718,6 +773,7 @@ int main(void)
     __test_ticktock_ring_wrap_zerofill_and_fini();
     __test_dummy_rearm_stop_unbind_and_capture();
     __test_i2s_pingpong_underrun_silence_and_stop();
+    __test_i2s_sample_rate_100hz_to_hz();
     __test_wav_pcm_8bit_unsigned_and_16bit_signed();
     printf("ALL VSF AUDIO UNIT TESTS PASSED\n");
     return 0;
