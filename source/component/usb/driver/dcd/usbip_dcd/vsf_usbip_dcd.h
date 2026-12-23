@@ -57,8 +57,25 @@ extern "C" {
 #   endif
 #endif
 
+#if VSF_USBIP_DCD_CFG_BACKEND == VSF_USBIP_DCD_CFG_BACKEND_WIN
+#   define __VSF_USBIP_DCD_HAS_SESSION_BARRIER  ENABLED
+#else
+#   define __VSF_USBIP_DCD_HAS_SESSION_BARRIER  DISABLED
+#endif
+
 #ifndef VSF_USBIP_DCD_CFG_PATH
 #   define VSF_USBIP_DCD_CFG_PATH           "/vsf/usbd/0"
+#endif
+
+/* 报给客户端的设备速度, 必须与描述符里 bInterval 的编码口径一致: 全速下 bInterval 是
+ * 帧数(1 = 1ms), 高速下是微帧指数(1ms 要写 4)。客户端只在本值低于 USB_SPEED_HIGH 时才
+ * 代做这一换算。见 docs/host-runtime/usbip-transport.md */
+#ifndef VSF_USBIP_DCD_CFG_SPEED
+#   define VSF_USBIP_DCD_CFG_SPEED          USB_SPEED_FULL
+#endif
+
+#ifndef VSF_USBIP_SERVER_CFG_REP_BUFFER_SIZE
+#   define VSF_USBIP_SERVER_CFG_REP_BUFFER_SIZE 512
 #endif
 
 /*============================ MACROFIED FUNCTIONS ===========================*/
@@ -154,6 +171,13 @@ typedef struct vk_usbip_dcd_ep_t {
         bool zlp;
         bool pending;
     } transfer;
+
+    /* 提交时锁存的 IN 数据快照, DCD 私有: 类缓冲区在提交后即可被生产端改写,
+     * 复制必须发生在提交时而不是主机请求到达时。 */
+    struct {
+        uint8_t *buffer;
+        uint_fast32_t size;
+    } snap;
 } vk_usbip_dcd_ep_t;
 
 vsf_class(vk_usbip_dcd_t) {
@@ -188,14 +212,17 @@ vsf_class(vk_usbip_dcd_t) {
 #   undef __VSF_USBIP_DCD_CLASS_IMPLEMENT_BACKEND__
 
 enum {
-    VSF_USBIP_SERVER_EVT                        = VSF_EVT_USER + 0,
-    VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE      = VSF_USBIP_SERVER_EVT + 0,
-    VSF_USBIP_SERVER_EVT_BACKEND_CONNECTED      = VSF_USBIP_SERVER_EVT + 1,
-    VSF_USBIP_SERVER_EVT_BACKEND_DISCONNECTED   = VSF_USBIP_SERVER_EVT + 2,
-    VSF_USBIP_SERVER_EVT_BACKEND_RECV_DONE      = VSF_USBIP_SERVER_EVT + 3,
-    VSF_USBIP_SERVER_EVT_BACKEND_SEND_DONE      = VSF_USBIP_SERVER_EVT + 4,
+    VSF_USBIP_SERVER_EVT = VSF_EVT_USER + 0,
+    VSF_USBIP_SERVER_EVT_BACKEND_INIT_DONE = VSF_USBIP_SERVER_EVT + 0,
+    VSF_USBIP_SERVER_EVT_BACKEND_CONNECTED = VSF_USBIP_SERVER_EVT + 1,
+    VSF_USBIP_SERVER_EVT_BACKEND_DISCONNECTED = VSF_USBIP_SERVER_EVT + 2,
+    VSF_USBIP_SERVER_EVT_BACKEND_RECV_DONE = VSF_USBIP_SERVER_EVT + 3,
+    VSF_USBIP_SERVER_EVT_BACKEND_SEND_DONE = VSF_USBIP_SERVER_EVT + 4,
+    VSF_USBIP_SERVER_EVT_SESSION_CLOSED = VSF_USBIP_SERVER_EVT + 5,
+    VSF_USBIP_SERVER_EVT_SESSION_READY = VSF_USBIP_SERVER_EVT + 6,
+    VSF_USBIP_SERVER_EVT_SESSION_ABORT = VSF_USBIP_SERVER_EVT + 7,
 
-    VSF_USBIP_USBD_EVT                          = VSF_EVT_USER + 0x10,
+    VSF_USBIP_USBD_EVT = VSF_EVT_USER + 0x10,
 };
 
 typedef struct vk_usbip_rep_ifs_t {
@@ -325,6 +352,21 @@ typedef struct vk_usbip_rep_unlink_t {
     uint32_t    zero[6];
 } VSF_CAL_PACKED vk_usbip_rep_unlink_t;
 
+/* usbip 线协议的等时包描述符(Linux usbip_common.h 的 usbip_iso_packet_descriptor), 网络序。
+ * CMD_SUBMIT 布局 = 头(48) + [OUT 载荷] + 本结构 x number_of_packets;
+ * RET_SUBMIT 布局 = 头(48) + [IN 载荷, 包间空洞不上线] + 本结构 x number_of_packets。 */
+typedef struct vk_usbip_iso_packet_desc_t {
+    uint32_t    offset;
+    uint32_t    length;
+    uint32_t    actual_length;
+    uint32_t    status;
+} VSF_CAL_PACKED vk_usbip_iso_packet_desc_t;
+
+/* 非等时传输在 number_of_packets 里填 -1; 0 是合法的等时包数, 不能拿它当"非等时"。 */
+#define VSF_USBIP_NUMBER_OF_PACKETS_NON_ISO     ((int32_t)-1)
+/* 与对端上限同值(usbip-win2 的 max_iso_packets); 超出即判报文损坏。 */
+#define VSF_USBIP_MAX_ISO_PACKETS               1024
+
 typedef struct vk_usbip_urb_t {
     vsf_dlist_node_t urb_node;
     vsf_dlist_node_t urb_node_ep;
@@ -335,6 +377,10 @@ typedef struct vk_usbip_urb_t {
     };
     vsf_mem_t mem;
     vsf_mem_t dynmem;
+
+    /* 等时包描述符数组, iso_num 个; 非等时传输 iso_num 为 0 且 iso 为 NULL。 */
+    uint32_t iso_num;
+    vk_usbip_iso_packet_desc_t *iso;
 
     bool is_unlinked;
     enum {
@@ -355,6 +401,7 @@ typedef struct vk_usbip_server_t {
         VSF_USBIP_SERVER_REQ_COMMAND,
         VSF_USBIP_SERVER_REQ_PARAM,
         VSF_USBIP_SERVER_REQ_DATA,
+        VSF_USBIP_SERVER_REQ_ISO,
     } req_state;
     vk_usbip_cmd_t command;
 
@@ -378,6 +425,10 @@ typedef struct vk_usbip_server_t {
     vk_usbip_cmd_t reply;
 
     bool is_connected;
+    bool is_closing;
+    bool close_by_device;
+    bool is_starting;
+    bool is_device_ready;
     union {
         uint32_t cmd32;
         struct {
@@ -395,13 +446,17 @@ typedef struct vk_usbip_server_t {
         vk_usbip_rep_devlist_t devlist;
         vk_usbip_rep_import_t import;
         vk_usbip_rep_unlink_t unlink;
-        uint8_t buffer[256];        // for path
+        uint8_t buffer[VSF_USBIP_SERVER_CFG_REP_BUFFER_SIZE];
     } rep;
 
     vk_usbip_rep_dev_t dev;
     vsf_dlist_t urb_list;
     vk_usbip_urb_t *cur_urb;
 } vk_usbip_server_t;
+
+extern vsf_err_t __vk_usbip_server_done_urb(vk_usbip_server_t *server, vk_usbip_urb_t *urb);
+extern void __vk_usbip_server_free_urb(vk_usbip_urb_t *urb);
+VSF_STATIC_ASSERT(VSF_USBIP_SERVER_CFG_REP_BUFFER_SIZE >= 256, rep_buffer_smaller_than_usbip_path);
 #endif
 
 /*============================ GLOBAL VARIABLES ==============================*/
