@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,61 @@ from typing import Any
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 CPP_WRAPPER = SCRIPTS_DIR / "vsf_cpp_plooc.py"
+SOURCE_SCAN_SUFFIXES = frozenset({".c", ".h", ".inc"})
+EXCLUDED_DIR_PARTS = frozenset({"vendor", "3rd-party", "third_party", "raw"})
+NO_INLINE_C_PREFIXES = (
+    "source/utilities/",
+    "source/service/",
+    "source/kernel/",
+    "source/component/",
+)
+MAX_HEADER_ACSL_LINES = 6
+RE_ACSL_BLOCK = re.compile(r"/\*@.*?\*/", re.DOTALL)
+HYGIENE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("axiomatic block", re.compile(r"\baxiomatic\b")),
+    ("inductive predicate", re.compile(r"\binductive\b")),
+    ("axiom/lemma", re.compile(r"\b(axiom|lemma)\b")),
+    ("loop annotation", re.compile(r"\bloop\s+(invariant|assigns|variant)\b")),
+    ("in-body assert", re.compile(r"(?:/\*@|;|\n)\s*assert\b")),
+)
+RE_GHOST = re.compile(r"\bghost\b")
+
+
+def _check_source_hygiene(repo_root: Path) -> list[str]:
+    """Enforce Plan 2 ACSL hygiene: zero /*@ in non-HAL .c/.inc, concise contracts only in .h."""
+    source_dir = repo_root / "source"
+    if not source_dir.is_dir():
+        return []
+    violations: list[str] = []
+    for path in sorted(source_dir.rglob("*")):
+        if path.suffix not in SOURCE_SCAN_SUFFIXES or not path.is_file():
+            continue
+        if any(part in EXCLUDED_DIR_PARTS for part in path.relative_to(source_dir).parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "/*@" not in text:
+            continue
+        rel = path.relative_to(repo_root).as_posix()
+        in_hal = rel.startswith("source/hal/")
+        for match in RE_ACSL_BLOCK.finditer(text):
+            block = match.group(0)
+            line = text.count("\n", 0, match.start()) + 1
+            if path.suffix in {".c", ".inc"} and rel.startswith(NO_INLINE_C_PREFIXES):
+                violations.append(
+                    f"{rel}:{line}: forbidden inline /*@ annotation in non-HAL {path.suffix} file"
+                )
+                continue
+            for label, pattern in HYGIENE_RULES:
+                if pattern.search(block):
+                    violations.append(f"{rel}:{line}: forbidden {label} in source/")
+            if not in_hal and RE_GHOST.search(block):
+                violations.append(f"{rel}:{line}: forbidden ghost annotation in source/")
+            if not in_hal and path.suffix == ".h" and len(block.splitlines()) > MAX_HEADER_ACSL_LINES:
+                violations.append(
+                    f"{rel}:{line}: /*@ contract in .h exceeds {MAX_HEADER_ACSL_LINES} lines "
+                    "(keep headers concise; put full specs in .acsl)"
+                )
+    return violations
 
 
 def _resolve_repo_path(repo_root: Path, rel: str) -> Path:
@@ -213,7 +269,9 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, default=default_manifest, help="Path to ACSL manifest JSON")
     parser.add_argument("--repo-root", type=Path, default=default_repo, help="Repository root directory")
     parser.add_argument("--unit", action="append", default=[], help="Unit name to run (repeatable or comma-separated)")
+    parser.add_argument("--filter", action="append", default=[], help="Substring filter on unit name or files (repeatable or comma-separated)")
     parser.add_argument("--list", action="store_true", help="List manifest units and exit")
+    parser.add_argument("--hygiene-only", action="store_true", help="Run only the source/ ACSL hygiene check and exit")
     parser.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 1)), help="Parallel workers")
     args = parser.parse_args()
 
@@ -231,6 +289,7 @@ def main() -> int:
         parser.error("--jobs must be >= 1")
 
     requested = [part.strip() for item in args.unit for part in item.split(",") if part.strip()]
+    filters = [part.strip().lower() for item in args.filter for part in item.split(",") if part.strip()]
     if requested:
         unknown = [n for n in requested if n not in by_name]
         if unknown:
@@ -238,8 +297,34 @@ def main() -> int:
         selected = [by_name[n] for n in dict.fromkeys(requested)]
     else:
         selected = list(units)
+    if filters:
+        selected = [
+            u for u in selected
+            if any(
+                flt in u["name"].lower() or any(flt in f.lower() for f in u.get("files", []))
+                for flt in filters
+            )
+        ]
+        if not selected:
+            parser.error(f"no unit matched --filter: {', '.join(filters)}")
 
     repo_root = args.repo_root.resolve()
+    violations = _check_source_hygiene(repo_root)
+    if violations:
+        print("[FAIL] source-hygiene - forbidden ACSL proof plumbing found in source/:", file=sys.stderr)
+        for item in violations:
+            print(f"  {item}", file=sys.stderr)
+        print(
+            "Hint: Keep only function-level API contracts (requires/assigns/ensures/behaviors) in source/. "
+            "Move axiomatic/inductive/axiom/lemma blocks, loop annotations, in-body asserts, and ghost plumbing "
+            "to external .acsl files under test/spec/acsl/ loaded via -acsl-import.",
+            file=sys.stderr,
+        )
+        return 1
+    if (repo_root / "source").is_dir():
+        print("[PASS] source-hygiene - source/ contains only clean function-level ACSL contracts", flush=True)
+    if args.hygiene_only:
+        return 0
     t_all = time.monotonic()
     results: dict[str, tuple[bool, float, str]] = {}
     with tempfile.TemporaryDirectory(prefix="vsf-acsl-wp-") as tmp:
