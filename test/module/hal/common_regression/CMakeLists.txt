@@ -232,6 +232,9 @@ add_hal_reg_target(test_multiplex_rng
 )
 add_test(NAME mrng_init_fail_rollback COMMAND test_multiplex_rng init_fail_rollback)
 add_test(NAME mrng_multi_client_queue COMMAND test_multiplex_rng multi_client_queue)
+add_test(NAME mrng_start_fail_release COMMAND test_multiplex_rng start_fail_release)
+add_test(NAME mrng_fini_detach COMMAND test_multiplex_rng fini_detach)
+add_test(NAME mrng_cb_resubmit COMMAND test_multiplex_rng cb_resubmit)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")

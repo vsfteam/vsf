@@ -7,6 +7,7 @@
 typedef struct mock_hw_rng_t {
     vsf_rng_t use_as__vsf_rng_t;
     bool fail_next_init;
+    bool fail_next_req;
     int init_cnt;
     int fini_cnt;
     int req_cnt;
@@ -45,6 +46,10 @@ static vsf_err_t hw_rng_gen_req(vsf_rng_t *rng_ptr, uint32_t *buffer, uint32_t n
 {
     mock_hw_rng_t *m = (mock_hw_rng_t *)rng_ptr;
     m->req_cnt++;
+    if (m->fail_next_req) {
+        m->fail_next_req = false;
+        return VSF_ERR_FAIL;
+    }
     m->last_buf = buffer;
     m->last_num = num;
     m->last_param = param;
@@ -201,16 +206,206 @@ static int test_multi_client_queue(void)
     return 0;
 }
 
+static int test_start_fail_release(void)
+{
+    mock_hw_rng_t hw;
+    memset(&hw, 0, sizeof(hw));
+    hw.use_as__vsf_rng_t.op = &s_hw_rng_op;
+    hw.fail_next_req = true;
+
+    vsf_multiplexer_rng_t mux = {
+        .rng_ptr = &hw.use_as__vsf_rng_t,
+    };
+    vsf_multiplex_rng_t c0 = {
+        .use_as__vsf_rng_t.op = &vsf_multiplex_rng_op,
+        .multiplexer = &mux,
+    };
+
+    if (vsf_rng_init(&c0.use_as__vsf_rng_t) != VSF_ERR_NONE) {
+        return 1;
+    }
+
+    uint32_t buf[2] = { 0 };
+    rng_cb_ctx_t ctx = { 0 };
+    vsf_err_t err = vsf_rng_generate_request(&c0.use_as__vsf_rng_t, buf, 2, &ctx, on_rng_ready);
+    if (err != VSF_ERR_FAIL || mux.is_busy || mux.req_m_rng != NULL) {
+        fprintf(stderr, "FAIL mrng_start_fail_release[fail]: err=%d busy=%u req=%p\n",
+                (int)err, (unsigned)mux.is_busy, (void *)mux.req_m_rng);
+        return 1;
+    }
+
+    err = vsf_rng_generate_request(&c0.use_as__vsf_rng_t, buf, 2, &ctx, on_rng_ready);
+    if (err != VSF_ERR_NONE || !mux.is_busy || mux.req_m_rng != &c0) {
+        fprintf(stderr, "FAIL mrng_start_fail_release[retry]: err=%d busy=%u\n",
+                (int)err, (unsigned)mux.is_busy);
+        return 1;
+    }
+    hw.last_cb(hw.last_param, hw.last_buf, hw.last_num);
+    if (ctx.count != 1 || mux.is_busy || mux.req_m_rng != NULL) {
+        fprintf(stderr, "FAIL mrng_start_fail_release[cpl]: count=%d busy=%u\n",
+                ctx.count, (unsigned)mux.is_busy);
+        return 1;
+    }
+
+    vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    printf("PASS mrng_start_fail_release\n");
+    return 0;
+}
+
+static int test_fini_detach(void)
+{
+    mock_hw_rng_t hw;
+    memset(&hw, 0, sizeof(hw));
+    hw.use_as__vsf_rng_t.op = &s_hw_rng_op;
+
+    vsf_multiplexer_rng_t mux = {
+        .rng_ptr = &hw.use_as__vsf_rng_t,
+    };
+    vsf_multiplex_rng_t c0 = {
+        .use_as__vsf_rng_t.op = &vsf_multiplex_rng_op,
+        .multiplexer = &mux,
+    };
+    vsf_multiplex_rng_t c1 = {
+        .use_as__vsf_rng_t.op = &vsf_multiplex_rng_op,
+        .multiplexer = &mux,
+    };
+    vsf_multiplex_rng_t c2 = {
+        .use_as__vsf_rng_t.op = &vsf_multiplex_rng_op,
+        .multiplexer = &mux,
+    };
+
+    if (vsf_rng_init(&c0.use_as__vsf_rng_t) != VSF_ERR_NONE ||
+        vsf_rng_init(&c1.use_as__vsf_rng_t) != VSF_ERR_NONE ||
+        vsf_rng_init(&c2.use_as__vsf_rng_t) != VSF_ERR_NONE) {
+        return 1;
+    }
+
+    uint32_t b0[1] = { 0 }, b1[1] = { 0 }, b2[1] = { 0 };
+    rng_cb_ctx_t ctx0 = { 0 }, ctx1 = { 0 }, ctx2 = { 0 };
+    if (vsf_rng_generate_request(&c0.use_as__vsf_rng_t, b0, 1, &ctx0, on_rng_ready) != VSF_ERR_NONE ||
+        vsf_rng_generate_request(&c1.use_as__vsf_rng_t, b1, 1, &ctx1, on_rng_ready) != VSF_ERR_NONE ||
+        vsf_rng_generate_request(&c2.use_as__vsf_rng_t, b2, 1, &ctx2, on_rng_ready) != VSF_ERR_NONE) {
+        return 1;
+    }
+
+    /* Detach active c0 and queued c1 while c2 stays queued */
+    vsf_rng_fini(&c1.use_as__vsf_rng_t);
+    vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    if (mux.req_m_rng != NULL || !mux.is_busy || hw.fini_cnt != 0) {
+        fprintf(stderr, "FAIL mrng_fini_detach[after_fini]: req=%p busy=%u fini=%d\n",
+                (void *)mux.req_m_rng, (unsigned)mux.is_busy, hw.fini_cnt);
+        return 1;
+    }
+
+    /* Completing the in-flight hw transfer must not call c0 or c1, and must advance to c2 */
+    hw.last_cb(hw.last_param, hw.last_buf, hw.last_num);
+    if (ctx0.count != 0 || ctx1.count != 0 || mux.req_m_rng != &c2 || hw.last_buf != b2) {
+        fprintf(stderr, "FAIL mrng_fini_detach[advance]: c0=%d c1=%d req=%p\n",
+                ctx0.count, ctx1.count, (void *)mux.req_m_rng);
+        return 1;
+    }
+
+    hw.last_cb(hw.last_param, hw.last_buf, hw.last_num);
+    if (ctx2.count != 1 || mux.is_busy || mux.req_m_rng != NULL) {
+        fprintf(stderr, "FAIL mrng_fini_detach[c2]: c2=%d busy=%u\n",
+                ctx2.count, (unsigned)mux.is_busy);
+        return 1;
+    }
+
+    vsf_rng_fini(&c2.use_as__vsf_rng_t);
+    if (hw.fini_cnt != 1 || mux.init_mask != 0) {
+        return 1;
+    }
+
+    printf("PASS mrng_fini_detach\n");
+    return 0;
+}
+
+typedef struct rng_resubmit_ctx_t {
+    vsf_rng_t *rng;
+    uint32_t *next_buf;
+    uint32_t next_num;
+    int count;
+    vsf_err_t resubmit_err;
+} rng_resubmit_ctx_t;
+
+static void on_rng_resubmit(void *param, uint32_t *buffer, uint32_t num)
+{
+    (void)buffer;
+    (void)num;
+    rng_resubmit_ctx_t *ctx = (rng_resubmit_ctx_t *)param;
+    ctx->count++;
+    if (ctx->count == 1) {
+        ctx->resubmit_err = vsf_rng_generate_request(ctx->rng, ctx->next_buf, ctx->next_num,
+                                                     ctx, on_rng_resubmit);
+    }
+}
+
+static int test_cb_resubmit(void)
+{
+    mock_hw_rng_t hw;
+    memset(&hw, 0, sizeof(hw));
+    hw.use_as__vsf_rng_t.op = &s_hw_rng_op;
+
+    vsf_multiplexer_rng_t mux = {
+        .rng_ptr = &hw.use_as__vsf_rng_t,
+    };
+    vsf_multiplex_rng_t c0 = {
+        .use_as__vsf_rng_t.op = &vsf_multiplex_rng_op,
+        .multiplexer = &mux,
+    };
+    if (vsf_rng_init(&c0.use_as__vsf_rng_t) != VSF_ERR_NONE) {
+        return 1;
+    }
+
+    uint32_t b0[2] = { 0 }, b1[2] = { 0 };
+    rng_resubmit_ctx_t ctx = {
+        .rng = &c0.use_as__vsf_rng_t,
+        .next_buf = b1,
+        .next_num = 2,
+        .resubmit_err = VSF_ERR_FAIL,
+    };
+    if (vsf_rng_generate_request(&c0.use_as__vsf_rng_t, b0, 2, &ctx, on_rng_resubmit) != VSF_ERR_NONE) {
+        return 1;
+    }
+    hw.last_cb(hw.last_param, hw.last_buf, hw.last_num);
+    if (ctx.count != 1 || ctx.resubmit_err != VSF_ERR_NONE || hw.req_cnt != 2 || hw.last_buf != b1) {
+        fprintf(stderr, "FAIL mrng_cb_resubmit[first]: count=%d err=%d req=%d\n",
+                ctx.count, (int)ctx.resubmit_err, hw.req_cnt);
+        return 1;
+    }
+    hw.last_cb(hw.last_param, hw.last_buf, hw.last_num);
+    if (ctx.count != 2 || mux.is_busy) {
+        fprintf(stderr, "FAIL mrng_cb_resubmit[second]: count=%d busy=%u\n",
+                ctx.count, (unsigned)mux.is_busy);
+        return 1;
+    }
+
+    vsf_rng_fini(&c0.use_as__vsf_rng_t);
+    printf("PASS mrng_cb_resubmit\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        return test_init_fail_rollback() | test_multi_client_queue();
+        return test_init_fail_rollback() | test_multi_client_queue()
+             | test_start_fail_release() | test_fini_detach() | test_cb_resubmit();
     }
     if (strcmp(argv[1], "init_fail_rollback") == 0) {
         return test_init_fail_rollback();
     }
     if (strcmp(argv[1], "multi_client_queue") == 0) {
         return test_multi_client_queue();
+    }
+    if (strcmp(argv[1], "start_fail_release") == 0) {
+        return test_start_fail_release();
+    }
+    if (strcmp(argv[1], "fini_detach") == 0) {
+        return test_fini_detach();
+    }
+    if (strcmp(argv[1], "cb_resubmit") == 0) {
+        return test_cb_resubmit();
     }
     return 2;
 }
