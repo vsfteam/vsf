@@ -47,6 +47,7 @@ add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
     add_subdirectory(module/hal/arch/x86/win)
+    add_subdirectory(module/hal/driver/x86/win/rtc)
     add_subdirectory(module/hal/driver/x86/win/uart)
 
     set(VSF_USBIP_AUDIO_VARIANT thread)

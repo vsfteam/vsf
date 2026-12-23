@@ -214,6 +214,51 @@ add_test(NAME mreq_i2c_write_cpl_tx_no_leak COMMAND test_mrequest_i2c write_cpl_
 add_test(NAME mreq_i2c_irq_disable_cpl_busy COMMAND test_mrequest_i2c irq_disable_cpl_busy)
 add_test(NAME mreq_i2c_fini_reinit_clean COMMAND test_mrequest_i2c fini_reinit_clean)
 add_test(NAME mreq_i2c_init_rollback COMMAND test_mrequest_i2c init_rollback)
+add_test(NAME mreq_i2c_enable_disable_fsm_rt COMMAND test_mrequest_i2c enable_disable_fsm_rt)
+
+add_hal_reg_target(test_timer_gpio_pwm
+    test_timer_gpio_pwm.c
+    "${VSF_ROOT}/source/hal/driver/vsf/pwm/timer_gpio/vsf_timer_gpio_pwm.c"
+    ${COMMON_SOURCES}
+)
+target_compile_definitions(test_timer_gpio_pwm PRIVATE VSF_HAL_USE_TIMER_GPIO_PWM=ENABLED)
+add_test(NAME timer_gpio_pwm_single COMMAND test_timer_gpio_pwm single)
+add_test(NAME timer_gpio_pwm_multi COMMAND test_timer_gpio_pwm multi)
+
+add_hal_reg_target(test_i2c_util
+    test_i2c_util.c
+    "${VSF_ROOT}/source/hal/utilities/i2c_util/vsf_i2c_util.c"
+    ${COMMON_SOURCES}
+)
+add_test(NAME i2c_util_nack COMMAND test_i2c_util nack)
+add_test(NAME i2c_util_regaddr_fail COMMAND test_i2c_util regaddr_fail)
+add_test(NAME i2c_util_data_fail COMMAND test_i2c_util data_fail)
+
+add_hal_reg_target(test_usart_remap
+    test_usart_remap.c
+    "${VSF_ROOT}/source/hal/utilities/remap/usart/vsf_remapped_usart.c"
+    ${COMMON_SOURCES}
+)
+if(NOT MSVC)
+    target_compile_options(test_usart_remap PRIVATE -Werror=incompatible-pointer-types)
+endif()
+add_test(NAME usart_remap COMMAND test_usart_remap)
+
+add_hal_reg_target(test_usart_stream
+    test_usart_stream.c
+    "${VSF_ROOT}/source/hal/utilities/stream/usart/vsf_usart_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/vsf_simple_stream.c"
+    "${VSF_ROOT}/source/service/simple_stream/mem_stream/vsf_mem_stream.c"
+    ${COMMON_SOURCES}
+)
+target_compile_definitions(test_usart_stream PRIVATE
+    VSF_USE_KERNEL=DISABLED
+    VSF_USE_SIMPLE_STREAM=ENABLED
+    VSF_USE_HEAP=DISABLED
+    VSF_USE_POOL=DISABLED
+)
+add_test(NAME usart_stream_poll_cfg COMMAND test_usart_stream poll_cfg)
+add_test(NAME usart_stream_rollback COMMAND test_usart_stream rollback)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
