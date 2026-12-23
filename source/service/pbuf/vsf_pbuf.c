@@ -141,6 +141,7 @@ vsf_pbuf_t *vsf_pbuf_init(vsf_pbuf_t *pbuf, vsf_pbuf_cfg_t *pcfg)
     do {
         if (    (pcfg->u24_block_size < sizeof(this)) 
             &&  (NULL == pcfg->buffer_ptr)) {
+            pbuf = NULL;
             break;
         }
 
