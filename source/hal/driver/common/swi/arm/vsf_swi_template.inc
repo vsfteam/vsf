@@ -34,12 +34,8 @@ Please read the "vsf_swi_template.h" header file for usage
 #define __MCU_SWI(__N, __VALUE)                                                 \
     VSF_CAL_ROOT VSF_CAL_ISR(SWI##__N##_IRQHandler)                             \
     {                                                                           \
-        vsf_protect_t orig = vsf_protect_int();                                 \
-        vsf_swi_handler_t *handler = __mcu_common.swi[__N].handler;             \
-        void *param = __mcu_common.swi[__N].param;                              \
-        vsf_unprotect_int(orig);                                                \
-        if (handler != NULL) {                                                  \
-            handler(param);                                                     \
+        if (__mcu_common.swi[__N].handler != NULL) {                            \
+            __mcu_common.swi[__N].handler(__mcu_common.swi[__N].param);         \
         }                                                                       \
     }
 
