@@ -178,6 +178,9 @@ extern void vsf_trace_assert(const char *expr, const char *file, int line, const
 #   endif
 #endif
 
+/*@ assigns \nothing;
+    ensures \result == (x > 0 ? 1 : (x < 0 ? -1 : 0));
+*/
 static inline int vsf_sign(int x)
 {
     return ((int)((int)((int)(x) > 0) - (int)((int)(x) < 0)));
