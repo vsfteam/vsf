@@ -1,0 +1,95 @@
+function __sync_pend:
+  contract:
+    requires \valid(sem);
+    requires acsl_sync_reason == VSF_SYNC_GET || acsl_sync_reason == VSF_SYNC_TIMEOUT || acsl_sync_reason == VSF_SYNC_CANCEL;
+    assigns acsl_errno;
+    behavior got:
+      assumes acsl_sync_reason == VSF_SYNC_GET;
+      ensures acsl_errno == \old(acsl_errno);
+      ensures \result == 0;
+    behavior timedout:
+      assumes acsl_sync_reason == VSF_SYNC_TIMEOUT;
+      assigns acsl_errno;
+      ensures acsl_errno == ETIMEDOUT;
+      ensures \result == -1;
+    behavior cancelled:
+      assumes acsl_sync_reason == VSF_SYNC_CANCEL;
+      assigns acsl_errno;
+      ensures acsl_errno == EAGAIN;
+      ensures \result == -1;
+    complete behaviors;
+    disjoint behaviors;
+
+function sem_trywait:
+  contract:
+    requires \valid(sem);
+    behavior acquired:
+      assumes acsl_pend_rc == 0;
+      assigns \nothing;
+      ensures \result == 0;
+    behavior busy:
+      assumes acsl_pend_rc != 0;
+      assigns acsl_errno;
+      ensures acsl_errno == EAGAIN;
+      ensures \result == -1;
+    complete behaviors;
+    disjoint behaviors;
+
+function sem_wait:
+  contract:
+    requires \valid(sem);
+    requires acsl_sync_reason == VSF_SYNC_GET || acsl_sync_reason == VSF_SYNC_TIMEOUT || acsl_sync_reason == VSF_SYNC_CANCEL;
+    behavior fast_get:
+      assumes acsl_pend_rc == 0;
+      assigns \nothing;
+      ensures \result == 0;
+    behavior wait_get:
+      assumes acsl_pend_rc != 0 && acsl_sync_reason == VSF_SYNC_GET;
+      assigns acsl_errno;
+      ensures acsl_errno == \old(acsl_errno);
+      ensures \result == 0;
+    behavior wait_timeout:
+      assumes acsl_pend_rc != 0 && acsl_sync_reason == VSF_SYNC_TIMEOUT;
+      assigns acsl_errno;
+      ensures acsl_errno == ETIMEDOUT;
+      ensures \result == -1;
+    behavior wait_cancel:
+      assumes acsl_pend_rc != 0 && acsl_sync_reason == VSF_SYNC_CANCEL;
+      assigns acsl_errno;
+      ensures acsl_errno == EAGAIN;
+      ensures \result == -1;
+    complete behaviors;
+    disjoint behaviors;
+
+function sem_timedwait:
+  contract:
+    requires \valid(sem) && \valid_read(abs_timeout);
+    requires 0 <= acsl_now_sec <= 1000000 && 0 <= acsl_now_nsec < 1000000000;
+    requires 0 <= abs_timeout->tv_sec <= 1000000 && 0 <= abs_timeout->tv_nsec < 1000000000;
+    requires acsl_sync_reason == VSF_SYNC_GET || acsl_sync_reason == VSF_SYNC_TIMEOUT || acsl_sync_reason == VSF_SYNC_CANCEL;
+    behavior fast_get:
+      assumes acsl_pend_rc == 0;
+      assigns \nothing;
+      ensures \result == 0;
+    behavior expired:
+      assumes acsl_pend_rc != 0 && (acsl_now_sec * 1000000 + acsl_now_nsec / 1000) >= (abs_timeout->tv_sec * 1000000 + abs_timeout->tv_nsec / 1000);
+      assigns acsl_errno;
+      ensures acsl_errno == ETIMEDOUT;
+      ensures \result == -1;
+    behavior future_timeout:
+      assumes acsl_pend_rc != 0 && (acsl_now_sec * 1000000 + acsl_now_nsec / 1000) < (abs_timeout->tv_sec * 1000000 + abs_timeout->tv_nsec / 1000) && acsl_sync_reason == VSF_SYNC_TIMEOUT;
+      assigns acsl_errno;
+      ensures acsl_errno == ETIMEDOUT;
+      ensures \result == -1;
+    behavior future_get:
+      assumes acsl_pend_rc != 0 && (acsl_now_sec * 1000000 + acsl_now_nsec / 1000) < (abs_timeout->tv_sec * 1000000 + abs_timeout->tv_nsec / 1000) && acsl_sync_reason == VSF_SYNC_GET;
+      assigns acsl_errno;
+      ensures acsl_errno == \old(acsl_errno);
+      ensures \result == 0;
+    behavior future_cancel:
+      assumes acsl_pend_rc != 0 && (acsl_now_sec * 1000000 + acsl_now_nsec / 1000) < (abs_timeout->tv_sec * 1000000 + abs_timeout->tv_nsec / 1000) && acsl_sync_reason == VSF_SYNC_CANCEL;
+      assigns acsl_errno;
+      ensures acsl_errno == EAGAIN;
+      ensures \result == -1;
+    complete behaviors;
+    disjoint behaviors;
