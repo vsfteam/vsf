@@ -33,3 +33,13 @@ vsf_dwcotg_prio
 vsf_dwcotg_prio_mut_unprotected_rmw
 vsf_usbh_prio
 vsf_usbh_prio_mut_free_inflight_urb
+
+# USB-IF Standard Wire-Level Models (Ch9, CDC-ACM, UAC, UVC)
+usb_if_ch9
+usb_if_ch9_mut_get_cfg_unconfigured
+usb_if_cdc_acm
+usb_if_cdc_acm_mut_dir_unchecked
+usb_if_uac
+usb_if_uac_mut_unknown_get_crash
+usb_if_uvc
+usb_if_uvc_mut_unknown_get_ack

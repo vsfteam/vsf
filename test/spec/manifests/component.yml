@@ -3739,3 +3739,149 @@ source: "vsf_menusys"
     backend: tlc
     expect: violation
     source: "source/component/usb/host/vsf_usbh.c (priority lattice)"
+
+  # =========================================================================
+  # USB-IF Standard Wire-Level Models (Live ITF -> Real USB/IP Replay)
+  # =========================================================================
+  - id: usb_if_ch9
+    repo: vsf
+    file: test/spec/quint/component/usb/device/usb_if_ch9.qnt
+    main: usb_if_ch9
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "USB 2.0 Ch9 / source/component/usb/device/vsf_usbd.c"
+
+  - id: usb_if_ch9_mut_get_cfg_unconfigured
+    repo: vsf
+    file: test/spec/quint/component/usb/device/usb_if_ch9.qnt
+    main: usb_if_ch9_mut_get_cfg_unconfigured
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB 2.0 Ch9 / source/component/usb/device/vsf_usbd.c"
+
+  - id: usb_if_ch9_mut_ep_halt_unsupported
+    repo: vsf
+    file: test/spec/quint/component/usb/device/usb_if_ch9.qnt
+    main: usb_if_ch9_mut_ep_halt_unsupported
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB 2.0 Ch9 / source/component/usb/device/vsf_usbd.c"
+
+  - id: usb_if_ch9_mut_no_desc_truncate
+    repo: vsf
+    file: test/spec/quint/component/usb/device/usb_if_ch9.qnt
+    main: usb_if_ch9_mut_no_desc_truncate
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB 2.0 Ch9 / source/component/usb/device/vsf_usbd.c"
+
+  - id: usb_if_cdc_acm
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/CDC/usb_if_cdc_acm.qnt
+    main: usb_if_cdc_acm
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c"
+
+  - id: usb_if_cdc_acm_mut_dir_unchecked
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/CDC/usb_if_cdc_acm.qnt
+    main: usb_if_cdc_acm_mut_dir_unchecked
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c"
+
+  - id: usb_if_cdc_acm_mut_drop_loopback
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/CDC/usb_if_cdc_acm.qnt
+    main: usb_if_cdc_acm_mut_drop_loopback
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c"
+
+  - id: usb_if_uac
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UAC/usb_if_uac.qnt
+    main: usb_if_uac
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c"
+
+  - id: usb_if_uac_mut_unknown_get_crash
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UAC/usb_if_uac.qnt
+    main: usb_if_uac_mut_unknown_get_crash
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c"
+
+  - id: usb_if_uac_mut_invalid_alt_ack
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UAC/usb_if_uac.qnt
+    main: usb_if_uac_mut_invalid_alt_ack
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c"
+
+  - id: usb_if_uvc
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UVC/usb_if_uvc.qnt
+    main: usb_if_uvc
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c"
+
+  - id: usb_if_uvc_mut_unknown_get_ack
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UVC/usb_if_uvc.qnt
+    main: usb_if_uvc_mut_unknown_get_ack
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c"
+
+  - id: usb_if_uvc_mut_size4_ptr_crash
+    repo: vsf
+    file: test/spec/quint/component/usb/device/class/UVC/usb_if_uvc.qnt
+    main: usb_if_uvc_mut_size4_ptr_crash
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c"
