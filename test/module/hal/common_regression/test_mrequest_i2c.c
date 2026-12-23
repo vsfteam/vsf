@@ -522,6 +522,30 @@ static int test_init_rollback(void)
     return 0;
 }
 
+static int check_fsm_rt(const char *tag, fsm_rt_t actual, fsm_rt_t expected)
+{
+    if (actual != expected) {
+        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[%s]: rt=%d\n",
+                tag, (int)actual);
+        return 1;
+    }
+    return 0;
+}
+
+static int check_enable_fsm_rt(mock_hw_i2c_t *hw, vsf_mrequest_i2c_t *mreq,
+                               const char *tag, fsm_rt_t expected)
+{
+    hw->next_enable_rt = expected;
+    return check_fsm_rt(tag, vsf_i2c_enable(&mreq->use_as__vsf_i2c_t), expected);
+}
+
+static int check_disable_fsm_rt(mock_hw_i2c_t *hw, vsf_mrequest_i2c_t *mreq,
+                                const char *tag, fsm_rt_t expected)
+{
+    hw->next_disable_rt = expected;
+    return check_fsm_rt(tag, vsf_i2c_disable(&mreq->use_as__vsf_i2c_t), expected);
+}
+
 static int test_enable_disable_fsm_rt(void)
 {
     mock_hw_i2c_t hw;
@@ -529,45 +553,12 @@ static int test_enable_disable_fsm_rt(void)
     mreq_cb_ctx_t ctx;
     setup_mreq(&hw, &mreq, &ctx);
 
-    hw.next_enable_rt = fsm_rt_on_going;
-    fsm_rt_t rt = vsf_i2c_enable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_on_going) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[enable_ongoing]: rt=%d\n", (int)rt);
-        return 1;
-    }
-
-    hw.next_enable_rt = fsm_rt_cpl;
-    rt = vsf_i2c_enable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_cpl) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[enable_cpl]: rt=%d\n", (int)rt);
-        return 1;
-    }
-
-    hw.next_enable_rt = fsm_rt_err;
-    rt = vsf_i2c_enable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_err) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[enable_err]: rt=%d\n", (int)rt);
-        return 1;
-    }
-
-    hw.next_disable_rt = fsm_rt_on_going;
-    rt = vsf_i2c_disable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_on_going) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[disable_ongoing]: rt=%d\n", (int)rt);
-        return 1;
-    }
-
-    hw.next_disable_rt = fsm_rt_err;
-    rt = vsf_i2c_disable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_err) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[disable_err]: rt=%d\n", (int)rt);
-        return 1;
-    }
-
-    hw.next_disable_rt = fsm_rt_cpl;
-    rt = vsf_i2c_disable(&mreq.use_as__vsf_i2c_t);
-    if (rt != fsm_rt_cpl) {
-        fprintf(stderr, "FAIL mreq_i2c_enable_disable_fsm_rt[disable_cpl]: rt=%d\n", (int)rt);
+    if (check_enable_fsm_rt(&hw, &mreq, "enable_ongoing", fsm_rt_on_going) != 0
+     || check_enable_fsm_rt(&hw, &mreq, "enable_cpl", fsm_rt_cpl) != 0
+     || check_enable_fsm_rt(&hw, &mreq, "enable_err", fsm_rt_err) != 0
+     || check_disable_fsm_rt(&hw, &mreq, "disable_ongoing", fsm_rt_on_going) != 0
+     || check_disable_fsm_rt(&hw, &mreq, "disable_err", fsm_rt_err) != 0
+     || check_disable_fsm_rt(&hw, &mreq, "disable_cpl", fsm_rt_cpl) != 0) {
         return 1;
     }
 
