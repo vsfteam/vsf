@@ -83,7 +83,7 @@ vsf_err_t vsf_hostos_rtc_get(vsf_hostos_rtc_t *rtc_ptr, vsf_rtc_tm_t *rtc_tm)
         rtc_tm->tm_min = system_time.wMinute;
         rtc_tm->tm_hour = system_time.wHour;
         rtc_tm->tm_mday = system_time.wDay;
-        rtc_tm->tm_wday = system_time.wDayOfWeek == 0 ? 7 : system_time.wDayOfWeek;
+        rtc_tm->tm_wday = (uint8_t)(system_time.wDayOfWeek + 1);
         rtc_tm->tm_mon = system_time.wMonth;
         rtc_tm->tm_year = system_time.wYear;
         rtc_tm->tm_ms = system_time.wMilliseconds;
