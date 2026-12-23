@@ -1,4 +1,5 @@
 import binascii
+import re
 import subprocess
 import sys
 
@@ -23,6 +24,11 @@ def polynomial_remainder(data, width, polynomial):
     return dividend
 
 
+METRIC_RE = re.compile(
+    r"^@VT METRIC suite=crc_unit case=(\d+) key=([a-z0-9_]+) val=([0-9a-fA-F]+)_([0-9a-fA-F]+)$"
+)
+
+
 def main(executable):
     if crc32_mpeg2(b"123456789") != 0x0376E6E7:
         raise AssertionError("Python CRC-32/MPEG-2 check vector mismatch")
@@ -36,25 +42,35 @@ def main(executable):
         ("all byte values", bytes(range(256))),
     )
 
-    for case, data in cases:
-        references = (
-            ("CRC-8/SMBUS", polynomial_remainder(data, 8, 0x07)),
-            ("CRC-16/XMODEM", binascii.crc_hqx(data, 0)),
-            ("CRC-16/UMTS", polynomial_remainder(data, 16, 0x8005)),
-            ("CRC-32/MPEG-2", crc32_mpeg2(data)),
-        )
-        result = subprocess.run(
-            [executable, data.hex()], stdout=subprocess.PIPE, text=True, check=True,
-        )
-        rows = result.stdout.splitlines()
-        if len(rows) != len(references):
-            raise AssertionError(f"{case}: unexpected output {result.stdout!r}")
+    result = subprocess.run(
+        [executable, "--run", "crc_unit"], stdout=subprocess.PIPE, text=True, check=True,
+    )
 
-        for (algorithm, expected), row in zip(references, rows):
-            full, continued = (int(value, 16) for value in row.split())
+    observed = {}
+    for line in result.stdout.splitlines():
+        m = METRIC_RE.match(line.strip())
+        if m:
+            case_idx = int(m.group(1))
+            alg_key = m.group(2)
+            full = int(m.group(3), 16)
+            continued = int(m.group(4), 16)
+            observed[(case_idx, alg_key)] = (full, continued)
+
+    for case_idx, (case, data) in enumerate(cases):
+        references = (
+            ("crc8_ccitt", "CRC-8/SMBUS", polynomial_remainder(data, 8, 0x07)),
+            ("crc16_ccitt", "CRC-16/XMODEM", binascii.crc_hqx(data, 0)),
+            ("crc16_ibm", "CRC-16/UMTS", polynomial_remainder(data, 16, 0x8005)),
+            ("crc32_mpeg2", "CRC-32/MPEG-2", crc32_mpeg2(data)),
+        )
+        for alg_key, alg_label, expected in references:
+            pair = observed.get((case_idx, alg_key))
+            if pair is None:
+                raise AssertionError(f"{alg_label}, {case}: missing @VT METRIC output\n{result.stdout}")
+            full, continued = pair
             if (full, continued) != (expected, expected):
                 raise AssertionError(
-                    f"{algorithm}, {case}: expected 0x{expected:08x}, "
+                    f"{alg_label}, {case}: expected 0x{expected:08x}, "
                     f"one-shot 0x{full:08x}, split 0x{continued:08x}"
                 )
 

@@ -1,0 +1,81 @@
+id: test-zero-assertion-case
+language: C
+severity: error
+message: "0-assertion test function: test_* / *_case_* function contains no assertion, check, or expect call"
+files:
+  - "test/**/*.c"
+ignores:
+  - "**/.git/**"
+  - "**/.scratch/**"
+  - "**/build/**"
+  - "**/cmake-build/**"
+  - "**/.cmake_build*/**"
+  - "**/__pycache__/**"
+utils:
+  fn-is-case:
+    any:
+      - kind: function_declarator
+        all:
+          - has:
+              field: declarator
+              kind: identifier
+              regex: '^(?:.*_case_|__case_)'
+          - not:
+              has:
+                field: declarator
+                kind: identifier
+                regex: '(?:_case_run|_case_selected)'
+      - kind: function_declarator
+        all:
+          - has:
+              field: declarator
+              kind: identifier
+              regex: '^test_'
+          - has:
+              field: parameters
+              kind: parameter_list
+              regex: '^\(\s*(?:void\s*)?\)$|vsf_test_ctx_t|vsf_test_case_t'
+rule:
+  kind: function_definition
+  all:
+    - has:
+        field: declarator
+        any:
+          - matches: fn-is-case
+          - has:
+              stopBy:
+                not:
+                  any:
+                    - kind: pointer_declarator
+                    - kind: function_declarator
+              matches: fn-is-case
+    - has:
+        field: declarator
+        any:
+          - kind: function_declarator
+            has:
+              field: declarator
+              kind: identifier
+              pattern: $FN
+          - has:
+              stopBy:
+                not:
+                  any:
+                    - kind: pointer_declarator
+                    - kind: function_declarator
+              kind: function_declarator
+              has:
+                field: declarator
+                kind: identifier
+                pattern: $FN
+    - has:
+        field: body
+        kind: compound_statement
+        not:
+          has:
+            stopBy: end
+            kind: call_expression
+            has:
+              field: function
+              kind: identifier
+              regex: '(?i)(?:assert|expect|check|require|fail|abort|vsf_test_table_run|vsf_test_skip)'
