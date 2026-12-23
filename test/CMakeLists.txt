@@ -34,6 +34,7 @@ add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
 add_subdirectory(unit/service/trace)
 add_subdirectory(unit/utilities/compiler)
+add_subdirectory(unit/utilities/slist)
 add_subdirectory(utilities/sim_clock)
 if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
     add_subdirectory(module/component/coremark)
@@ -170,6 +171,7 @@ set(VSF_COV_SOURCES_usb
         test_usbd_dfu_unit
         test_usbd_uac_unit
         test_usbip_dcd_unit
+        test_utilities_slist
         test_hal_unit_all
         test_hal_spec_all
         test_spec_runner_unit
