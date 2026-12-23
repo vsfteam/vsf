@@ -10,6 +10,7 @@ module vsf_evtq_array_prio_core {
 
   pure val CAP = 4
   pure val MAX_SIZE = CAP - 1
+  pure val MAX_POSTS = 4
   pure val EDAS = 0.to(1)
   pure val NONE_EDA = -1
 
@@ -139,6 +140,7 @@ module vsf_evtq_array_prio_core {
     all {
       EDAS.contains(e),
       canEnter(PRIO_EDA_LOW, lowPc),
+      nextTicket <= MAX_POSTS,
       ctxStack' = ctxStack.append(curPrio),
       curPrio' = PRIO_EDA_LOW,
       protStack' = protStack.append({ owner: PRIO_EDA_LOW, savedMask: maskPrio }),
@@ -187,7 +189,7 @@ module vsf_evtq_array_prio_core {
         refQ' = refQ,
         nextTicket' = nextTicket,
         posted' = posted,
-        fullRejects' = fullRejects + 1,
+        fullRejects' = if (fullRejects < 2) fullRejects + 1 else fullRejects,
         overwrittenSlots' = overwrittenSlots,
         droppedSlots' = droppedSlots,
       } else all {
@@ -251,6 +253,7 @@ module vsf_evtq_array_prio_core {
       EDAS.contains(e),
       canCont(PRIO_EDA_LOW, lowPc),
       lowPc == "poll_dispatch",
+      nextTicket <= MAX_POSTS,
       protStack' = protStack.append({ owner: PRIO_EDA_LOW, savedMask: maskPrio }),
       maskPrio' = enterProtect(maskPrio),
       lowPc' = "poll_post_crit",
@@ -292,7 +295,7 @@ module vsf_evtq_array_prio_core {
         refQ' = refQ,
         nextTicket' = nextTicket,
         posted' = posted,
-        fullRejects' = fullRejects + 1,
+        fullRejects' = if (fullRejects < 2) fullRejects + 1 else fullRejects,
         overwrittenSlots' = overwrittenSlots,
         droppedSlots' = droppedSlots,
       } else all {
@@ -352,6 +355,7 @@ module vsf_evtq_array_prio_core {
     all {
       EDAS.contains(e),
       canEnter(PRIO_EDA_HIGH, highPc),
+      nextTicket <= MAX_POSTS,
       ctxStack' = ctxStack.append(curPrio),
       curPrio' = PRIO_EDA_HIGH,
       protStack' = protStack.append({ owner: PRIO_EDA_HIGH, savedMask: maskPrio }),
@@ -401,7 +405,7 @@ module vsf_evtq_array_prio_core {
         refQ' = refQ,
         nextTicket' = nextTicket,
         posted' = posted,
-        fullRejects' = fullRejects + 1,
+        fullRejects' = if (fullRejects < 2) fullRejects + 1 else fullRejects,
         overwrittenSlots' = overwrittenSlots,
         droppedSlots' = droppedSlots,
       } else all {
@@ -438,12 +442,13 @@ module vsf_evtq_array_prio_core {
     all {
       EDAS.contains(e),
       canPreempt(PRIO_HW_ISR, curPrio, maskPrio),
+      nextTicket <= MAX_POSTS,
       if (isFull) all {
         evtq' = evtq,
         refQ' = refQ,
         nextTicket' = nextTicket,
         posted' = posted,
-        fullRejects' = fullRejects + 1,
+        fullRejects' = if (fullRejects < 2) fullRejects + 1 else fullRejects,
       } else all {
         evtq' = { ...evtq,
           ring: evtq.ring.set(t, sl),

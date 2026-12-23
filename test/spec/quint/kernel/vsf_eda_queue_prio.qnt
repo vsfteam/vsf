@@ -9,6 +9,7 @@ module vsf_eda_queue_prio_core {
   const PROTECT_MODE: str
 
   pure val MAX_CAP = 2
+  pure val MAX_ITEMS = 4
   pure val NONE_EDA = -1
   pure val EDA_SET = Set(PRIO_EDA_LOW, PRIO_EDA_HIGH)
 
@@ -122,6 +123,7 @@ module vsf_eda_queue_prio_core {
   // [C:vsf_eda_queue.c:88-101,165-182] PRIO_EDA_LOW vsf_eda_queue_send phase 1: enter protect & inspect queue
   action lowSendEnter = all {
     canEnter(PRIO_EDA_LOW, lowPc),
+    nextItem <= MAX_ITEMS,
     ctxStack' = ctxStack.append(curPrio),
     curPrio' = PRIO_EDA_LOW,
     protStack' = protStack.append({ owner: PRIO_EDA_LOW, savedMask: maskPrio }),
@@ -320,6 +322,7 @@ module vsf_eda_queue_prio_core {
   // [C:vsf_eda_queue.c:88-101,165-182] PRIO_EDA_HIGH vsf_eda_queue_send phase 1 & 2
   action highSendEnter = all {
     canEnter(PRIO_EDA_HIGH, highPc),
+    nextItem <= MAX_ITEMS,
     ctxStack' = ctxStack.append(curPrio),
     curPrio' = PRIO_EDA_HIGH,
     protStack' = protStack.append({ owner: PRIO_EDA_HIGH, savedMask: maskPrio }),
@@ -614,6 +617,7 @@ module vsf_eda_queue_prio_core {
     all {
       canPreempt(PRIO_HW_ISR, curPrio, maskPrio),
       cur_value < max_size,
+      nextItem <= MAX_ITEMS,
       cur_value' = cur_value + 1,
       items' = items.append(nextItem),
       refItems' = refItems.append(nextItem),
@@ -641,6 +645,7 @@ module vsf_eda_queue_prio_core {
     all {
       canPreempt(PRIO_HW_ISR, curPrio, maskPrio),
       readable_cnt > 0,
+      pendingTxNotify < 3,
       cur_value' = cur_value - 1,
       readable_cnt' = readable_cnt - 1,
       items' = if (items.length() > 0) dropHead(items) else [],

@@ -14,6 +14,7 @@ module vsf_usbd_prio_core {
   const PROTECT_CANCEL_MODE: str
 
   pure val MAX_PROTECT_DEPTH = 4
+  pure val MAX_TRANS = 3
 
   var curPrio: int
   var maskPrio: int
@@ -78,6 +79,7 @@ module vsf_usbd_prio_core {
   // [C:vsf_usbd.c:295-369] vk_usbd_ep_send/recv phase 1: enter outer protect & insert trans on trans_list
   action edaSubmitEnter = all {
     canEnter(PRIO_EDA_LOW, edaPc, curPrio, maskPrio),
+    transGen < MAX_TRANS,
     connected,
     not(busSuspended),
     epState == "IDLE",
