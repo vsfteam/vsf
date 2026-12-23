@@ -1,0 +1,148 @@
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER        ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER   ENABLED
+#define VSF_CALLBACK_TIMER_CFG_SUPPORT_ISR      ENABLED
+#define VSF_KERNEL_CFG_TIMER_MODE               VSF_KERNEL_CFG_TIMER_MODE_TICK
+#include "kernel_wp_common.h"
+
+/*@ assigns \nothing;
+    ensures \result == vsf_os_evtq_lookup((integer)priority);
+*/
+extern vsf_evtq_t *__vsf_os_evtq_get(vsf_prio_t priority);
+
+/*@ requires \valid(pthis);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+*/
+extern vsf_err_t __vsf_os_evtq_set_priority(vsf_evtq_t *pthis, vsf_prio_t priority);
+
+/*@ requires \valid(pthis);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+*/
+extern vsf_err_t __vsf_os_evtq_activate(vsf_evtq_t *pthis);
+
+/*@ requires \valid(pthis);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+*/
+extern vsf_err_t __vsf_os_evtq_init(vsf_evtq_t *pthis);
+
+/*@ requires \valid_read(pthis);
+    assigns \nothing;
+*/
+extern vsf_prio_t __vsf_os_evtq_get_priority(vsf_evtq_t *pthis);
+
+/*@ requires \valid(eda);
+    assigns \nothing;
+*/
+extern void vsf_evtq_on_eda_init(vsf_eda_t *eda);
+
+/*@ requires \valid(eda);
+    assigns \nothing;
+*/
+extern void vsf_evtq_on_eda_fini(vsf_eda_t *eda);
+
+/*@ requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
+extern vsf_err_t vsf_evtq_post_evt_ex(vsf_eda_t *eda, vsf_evt_t evt, bool force);
+
+/*@ requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
+extern vsf_err_t vsf_evtq_post_evt(vsf_eda_t *eda, vsf_evt_t evt);
+
+/*@ requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
+extern vsf_err_t vsf_evtq_post_msg(vsf_eda_t *eda, void *msg);
+
+/*@ requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+*/
+extern vsf_err_t vsf_evtq_post_evt_msg(vsf_eda_t *eda, vsf_evt_t evt, void *msg);
+
+/*@ assigns \nothing; */
+extern void vsf_evtq_clean_evt(vsf_evt_t evt);
+
+/*@ assigns \nothing; */
+extern bool vsf_systimer_is_due(vsf_systimer_tick_t due);
+
+/*@ assigns \nothing; */
+extern vsf_systimer_tick_t vsf_systimer_get(void);
+
+/*@ assigns \nothing; */
+extern void vsf_kernel_err_report(enum vsf_kernel_error_t err);
+
+/*@ requires \valid(this_ptr);
+    requires \valid(node);
+    requires \separated(this_ptr, node);
+    assigns this_ptr->head, this_ptr->tail, node->prev, node->next;
+    ensures node->next == \null;
+    ensures this_ptr->tail == node;
+    ensures \old(this_ptr->head) == \null ==> (this_ptr->head == node && node->prev == \null);
+*/
+extern void __vsf_dlist_add_to_tail_imp(vsf_dlist_t *this_ptr, vsf_dlist_node_t *node);
+
+/*@ requires \valid(this_ptr);
+    requires \valid(node_nxt);
+    requires \valid(node);
+    requires \separated(this_ptr, node_nxt, node);
+    assigns this_ptr->head, node_nxt->prev, node->prev, node->next;
+    ensures node->next == node_nxt;
+    ensures node_nxt->prev == node;
+*/
+extern void __vsf_dlist_insert_before_imp(vsf_dlist_t *this_ptr, vsf_dlist_node_t *node_nxt, vsf_dlist_node_t *node);
+
+/*@ requires \valid(this_ptr);
+    requires \valid(node);
+    requires \separated(this_ptr, node);
+    assigns this_ptr->head, this_ptr->tail, node->prev, node->next;
+    ensures node->prev == \null && node->next == \null;
+    ensures (\old(this_ptr->head) == \null && \old(this_ptr->tail) == \null)
+        ==> (this_ptr->head == \null && this_ptr->tail == \null);
+    ensures (\old(this_ptr->head) == node && \old(this_ptr->tail) == node)
+        ==> (this_ptr->head == \null && this_ptr->tail == \null);
+*/
+extern void __vsf_dlist_remove_imp(vsf_dlist_t *this_ptr, vsf_dlist_node_t *node);
+
+/*@ requires \valid(this_ptr);
+    assigns this_ptr->head, this_ptr->tail;
+    ensures \result == \null || \valid(\result);
+*/
+extern vsf_dlist_node_t *__vsf_dlist_remove_head_imp(vsf_dlist_t *this_ptr);
+
+/* Stub macro-based vsf_callback_timq_insert so vsf_callback_timer_add_due proves unmodified source/kernel/ */
+#include "kernel/vsf_timq.h"
+#ifdef vsf_callback_timq_insert
+#   undef vsf_callback_timq_insert
+#endif
+/*@ requires \valid(queue);
+    requires \valid(timer);
+    requires \separated(queue, timer);
+    requires queue->head == \null && queue->tail == \null;
+    assigns *queue, timer->timer_node;
+    ensures queue->head == &timer->timer_node && queue->tail == &timer->timer_node;
+    ensures timer->timer_node.prev == \null && timer->timer_node.next == \null;
+*/
+extern void __vsf_acsl_callback_timq_insert_stub(vsf_timer_queue_t *queue, vsf_callback_timer_t *timer);
+#define vsf_callback_timq_insert(__queue, __timer) \
+    __vsf_acsl_callback_timq_insert_stub((__queue), (__timer))
+
+#include "kernel/vsf_eda.c"

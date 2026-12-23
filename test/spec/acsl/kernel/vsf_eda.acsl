@@ -1,0 +1,75 @@
+function vsf_irq_enter:
+  contract:
+    assigns __vsf_eda_evtq_cur;
+    ensures \result == (uintptr_t)\old(__vsf_eda_evtq_cur);
+    ensures __vsf_eda_evtq_cur == \null;
+
+function vsf_irq_leave:
+  contract:
+    assigns __vsf_eda_evtq_cur;
+    ensures __vsf_eda_evtq_cur == (vsf_evtq_t *)ctx;
+
+function __vsf_eda_get_valid_eda:
+  contract:
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    assigns \nothing;
+    ensures pthis != \null ==> \result == pthis;
+    ensures pthis == \null ==> \result == (__vsf_eda_evtq_cur == \null ? (vsf_eda_t *)\null : __vsf_eda_evtq_cur->cur.eda);
+
+function __vsf_get_cur_evtq:
+  contract:
+    assigns \nothing;
+    ensures \result == __vsf_eda_evtq_cur;
+
+function __vsf_evtq_get_cur_ctx:
+  contract:
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    assigns \nothing;
+    ensures \result == (__vsf_eda_evtq_cur == \null ? (vsf_evtq_ctx_t *)\null : &__vsf_eda_evtq_cur->cur);
+
+function vsf_eda_get_cur:
+  contract:
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    assigns \nothing;
+    ensures \result == (__vsf_eda_evtq_cur == \null ? (vsf_eda_t *)\null : __vsf_eda_evtq_cur->cur.eda);
+
+function vsf_eda_polling_state_get:
+  contract:
+    requires \valid_read(pthis);
+    assigns \nothing;
+    ensures \result <==> (pthis->flag.feature.user_bits != 0);
+
+function vsf_eda_polling_state_set:
+  contract:
+    requires \valid(pthis);
+    assigns pthis->flag.feature;
+    ensures state ==> (pthis->flag.feature.user_bits == 1);
+    ensures !state ==> (pthis->flag.feature.user_bits == 0);
+
+function vsf_eda_post_evt:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function __vsf_eda_post_evt_ex:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_eda_post_msg:
+  contract:
+    requires \valid(pthis);
+    requires ((uintptr_t)msg & 1) == 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);

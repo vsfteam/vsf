@@ -1,0 +1,85 @@
+function __vsf_eda_slist_queue_enqueue:
+  contract:
+    requires \valid((vsf_eda_slist_queue_t *)pthis);
+    requires \valid((__vsf_eda_slist_node_wrapper *)node);
+    requires \separated((vsf_eda_slist_queue_t *)pthis, (__vsf_eda_slist_node_wrapper *)node);
+    requires (((vsf_eda_slist_queue_t *)pthis)->queue.head.next == \null)
+         <==> (((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \null);
+    requires ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \null
+          || (\valid((__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.tail.next)
+              && \separated((vsf_eda_slist_queue_t *)pthis,
+                            (__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.tail.next)
+              && \separated((__vsf_eda_slist_node_wrapper *)node,
+                            (__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.tail.next));
+    behavior empty_queue:
+      assumes ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \null;
+      assigns ((vsf_eda_slist_queue_t *)pthis)->queue.head.next,
+              ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next,
+              ((__vsf_eda_slist_node_wrapper *)node)->node.next;
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.head.next == node;
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == node;
+      ensures ((__vsf_eda_slist_node_wrapper *)node)->node.next == \null;
+      ensures \result == \true;
+    behavior nonempty_queue:
+      assumes ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next != \null;
+      assigns ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next,
+              ((__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.tail.next)->node.next,
+              ((__vsf_eda_slist_node_wrapper *)node)->node.next;
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.head.next
+           == \old(((vsf_eda_slist_queue_t *)pthis)->queue.head.next);
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == node;
+      ensures ((__vsf_eda_slist_node_wrapper *)\old(((vsf_eda_slist_queue_t *)pthis)->queue.tail.next))->node.next == node;
+      ensures ((__vsf_eda_slist_node_wrapper *)node)->node.next == \null;
+      ensures \result == \true;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_eda_slist_queue_dequeue:
+  contract:
+    requires \valid((vsf_eda_slist_queue_t *)pthis);
+    requires \valid(node);
+    requires \separated((vsf_eda_slist_queue_t *)pthis, node);
+    requires (((vsf_eda_slist_queue_t *)pthis)->queue.head.next == \null)
+         <==> (((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \null);
+    requires ((vsf_eda_slist_queue_t *)pthis)->queue.head.next == \null
+          || (\valid((__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.head.next)
+              && \separated((vsf_eda_slist_queue_t *)pthis,
+                            (__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.head.next)
+              && \separated(node,
+                            (__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.head.next));
+    behavior empty_queue:
+      assumes ((vsf_eda_slist_queue_t *)pthis)->queue.head.next == \null;
+      assigns *node;
+      ensures *node == \null;
+      ensures \result == \false;
+    behavior nonempty_queue:
+      assumes ((vsf_eda_slist_queue_t *)pthis)->queue.head.next != \null;
+      assigns *node,
+              ((vsf_eda_slist_queue_t *)pthis)->queue.head.next,
+              ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next,
+              ((__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.head.next)->node.next;
+      ensures *node == \old(((vsf_eda_slist_queue_t *)pthis)->queue.head.next);
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.head.next
+           == \old(((__vsf_eda_slist_node_wrapper *)((vsf_eda_slist_queue_t *)pthis)->queue.head.next)->node.next);
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.head.next == \null
+          ==> ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \null;
+      ensures ((vsf_eda_slist_queue_t *)pthis)->queue.head.next != \null
+          ==> ((vsf_eda_slist_queue_t *)pthis)->queue.tail.next == \old(((vsf_eda_slist_queue_t *)pthis)->queue.tail.next);
+      ensures ((__vsf_eda_slist_node_wrapper *)*node)->node.next == \null;
+      ensures \result == \true;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_eda_slist_queue_init:
+  contract:
+    requires \valid(pthis);
+    requires max > 0;
+    requires vsf_acsl_mask_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns pthis->use_as__vsf_eda_queue_t, pthis->queue;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->use_as__vsf_eda_queue_t.op.enqueue == &__vsf_eda_slist_queue_enqueue;
+    ensures pthis->use_as__vsf_eda_queue_t.op.dequeue == &__vsf_eda_slist_queue_dequeue;
+    ensures pthis->queue.head.next == \null && pthis->queue.tail.next == \null;
+    ensures pthis->use_as__vsf_eda_queue_t.use_as__vsf_sync_t.cur_union.cur_value == 0;
+    ensures pthis->use_as__vsf_eda_queue_t.use_as__vsf_sync_t.max_union.max_value == (uint16_t)max;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);

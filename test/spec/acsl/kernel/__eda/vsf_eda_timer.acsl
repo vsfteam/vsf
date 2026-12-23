@@ -1,0 +1,133 @@
+function __vsf_teda_timer_enqueue:
+  contract:
+    requires \valid(this_ptr);
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires !this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    requires __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    requires \separated(this_ptr, &__vsf_eda.timer.timq);
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns this_ptr->due, this_ptr->timer_node, __vsf_eda.timer.timq,
+            this_ptr->use_as__vsf_eda_t.flag;
+    ensures this_ptr->due == due;
+    ensures this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+
+function __vsf_teda_cancel_timer:
+  contract:
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires \valid(this_ptr);
+    requires \separated(this_ptr, &__vsf_eda.timer.timq);
+    requires __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio,
+            __vsf_eda.timer.timq,
+            this_ptr->timer_node,
+            this_ptr->use_as__vsf_eda_t.flag;
+    ensures \result == VSF_ERR_NONE;
+    ensures !this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    ensures __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+
+function __vsf_teda_set_timer_imp:
+  contract:
+    requires \valid(this_ptr);
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires !this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    requires __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    requires \separated(this_ptr, &__vsf_eda.timer.timq);
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns this_ptr->due, this_ptr->timer_node, __vsf_eda.timer.timq,
+            this_ptr->use_as__vsf_eda_t.flag;
+    ensures \result == VSF_ERR_NONE;
+    ensures this_ptr->due == due;
+    ensures this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+
+function vsf_systimer_get_tick:
+  contract:
+    assigns \nothing;
+
+function vsf_callback_timer_init:
+  contract:
+    requires \valid(timer);
+    assigns timer->due;
+    ensures timer->due == 0;
+
+function vsf_callback_timer_add_due:
+  contract:
+    requires \valid(timer);
+    requires due != 0;
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires \separated(timer, &__vsf_eda);
+    requires __vsf_eda.timer.callback_timq.head == \null && __vsf_eda.timer.callback_timq.tail == \null;
+    requires __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior already_armed:
+      assumes timer->due != 0;
+      assigns \nothing;
+      ensures \result == VSF_ERR_FAIL;
+      ensures timer->due == \old(timer->due);
+      ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior armed:
+      assumes timer->due == 0;
+      assigns vsf_acsl_sched_prio, vsf_acsl_mask_prio, timer->due, timer->timer_node, __vsf_eda;
+      ensures \result == VSF_ERR_NONE;
+      ensures timer->due == due;
+      ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_callback_timer_remove:
+  contract:
+    requires \valid(timer);
+    requires \separated(timer, &__vsf_eda);
+    requires timer->due == 0 || (timer->timer_node.prev == \null && timer->timer_node.next == \null);
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio, vsf_acsl_mask_prio, timer->due, timer->timer_node, __vsf_eda.timer.callback_timq;
+    ensures \result == VSF_ERR_NONE;
+    ensures timer->due == 0;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_systimer_get_duration:
+  contract:
+    assigns \nothing;
+    ensures \result == (vsf_systimer_tick_t)(to_time - from_time);
+
+function vsf_systimer_get_elapsed:
+  contract:
+    assigns \nothing;
+
+function vsf_teda_start:
+  contract:
+    requires \valid(this_ptr);
+    requires \valid(cfg);
+    requires cfg->fn.func != 0;
+    assigns \nothing;
+
+function vsf_teda_set_due_ex:
+  contract:
+    requires \valid(this_ptr);
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    requires !this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    requires __vsf_eda.timer.timq.head == \null && __vsf_eda.timer.timq.tail == \null;
+    requires \separated(this_ptr, &__vsf_eda.timer.timq);
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio, this_ptr->due, this_ptr->timer_node,
+            __vsf_eda.timer.timq, this_ptr->use_as__vsf_eda_t.flag;
+    ensures \result == VSF_ERR_NONE;
+    ensures this_ptr->due == due;
+    ensures this_ptr->use_as__vsf_eda_t.flag.state.is_timed;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);

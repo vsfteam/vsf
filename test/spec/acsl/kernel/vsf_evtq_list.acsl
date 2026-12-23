@@ -1,0 +1,268 @@
+function __vsf_eda_update_priotiry:
+  contract:
+    requires \valid(pthis);
+    requires 0 <= (integer)priority;
+    requires !pthis->is_ready
+          || (\valid(vsf_os_evtq_lookup((integer)pthis->cur_priority))
+              && \valid(vsf_os_evtq_lookup((integer)priority))
+              && \separated(pthis,
+                            vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                            vsf_os_evtq_lookup((integer)priority)));
+    assigns pthis->cur_priority,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.tail,
+            pthis->rdy_node;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->cur_priority == (uint8_t)priority;
+
+function __vsf_eda_get_cur_priority:
+  contract:
+    requires \valid_read(pthis);
+    assigns \nothing;
+    ensures \result == (vsf_prio_t)(pthis->flag.state.is_new_prio ? pthis->new_priority : pthis->cur_priority);
+
+function __vsf_eda_set_priority_ex:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires 0 <= (integer)priority <= 255;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \valid(vsf_os_evtq_lookup((integer)priority));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                        vsf_os_evtq_lookup((integer)priority));
+    assigns vsf_acsl_mask_prio,
+            pthis->priority, pthis->cur_priority, pthis->new_priority,
+            pthis->flag, pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.tail;
+    ensures \result == VSF_ERR_NONE;
+    ensures set_base ==> pthis->priority == (uint8_t)priority;
+    ensures !set_base ==> pthis->priority == \old(pthis->priority);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function __vsf_eda_set_priority:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires 0 <= (integer)priority <= 255;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \valid(vsf_os_evtq_lookup((integer)priority));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                        vsf_os_evtq_lookup((integer)priority));
+    assigns vsf_acsl_mask_prio,
+            pthis->priority, pthis->cur_priority, pthis->new_priority,
+            pthis->flag, pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.tail;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->priority == \old(pthis->priority);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function __vsf_eda_set_base_priority:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires 0 <= (integer)priority <= 255;
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \valid(vsf_os_evtq_lookup((integer)priority));
+    requires \separated(pthis,
+                        vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                        vsf_os_evtq_lookup((integer)priority));
+    assigns vsf_acsl_mask_prio,
+            pthis->priority, pthis->cur_priority, pthis->new_priority,
+            pthis->flag, pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)priority)->rdy_list.tail;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->priority == (uint8_t)priority;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_on_eda_init:
+  contract:
+    requires \valid(pthis);
+    assigns pthis->cur_priority, pthis->evt_list, pthis->is_ready;
+    ensures pthis->cur_priority == pthis->priority;
+    ensures pthis->evt_list.head.next == \null && pthis->evt_list.tail.next == \null;
+    ensures !pthis->is_ready;
+
+function vsf_evtq_init:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns pthis->cur, pthis->rdy_list;
+    ensures \result == VSF_ERR_NONE;
+    ensures pthis->cur.eda == \null;
+    ensures pthis->cur.evt == VSF_EVT_INVALID;
+    ensures pthis->cur.msg == 0;
+    ensures pthis->rdy_list.head == \null && pthis->rdy_list.tail == \null;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function __vsf_evtq_post:
+  contract:
+    requires \valid(eda);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_evt_node_alloc_ref);
+    requires \valid(vsf_os_evtq_lookup((integer)eda->cur_priority));
+    requires \separated(eda, vsf_evt_node_alloc_ref, vsf_os_evtq_lookup((integer)eda->cur_priority));
+    requires eda->evt_list.tail.next == \null
+          || (\valid((vsf_evt_node_t *)eda->evt_list.tail.next)
+              && \separated(eda,
+                            vsf_evt_node_alloc_ref,
+                            vsf_os_evtq_lookup((integer)eda->cur_priority),
+                            (vsf_evt_node_t *)eda->evt_list.tail.next));
+    behavior limited_rejected:
+      assumes eda->flag.state.is_limitted && eda->is_ready && !force;
+      assigns vsf_acsl_mask_prio,
+              vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+              vsf_evt_node_alloc_ref->evt,
+              vsf_evt_node_alloc_ref->msg;
+      ensures \result == VSF_ERR_FAIL;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior enqueued:
+      assumes !(eda->flag.state.is_limitted && eda->is_ready && !force);
+      assigns vsf_acsl_mask_prio,
+              vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+              vsf_evt_node_alloc_ref->evt,
+              vsf_evt_node_alloc_ref->msg,
+              eda->evt_list,
+              eda->is_ready,
+              eda->rdy_node,
+              vsf_os_evtq_lookup((integer)eda->cur_priority)->rdy_list.head,
+              vsf_os_evtq_lookup((integer)eda->cur_priority)->rdy_list.tail,
+              ((vsf_evt_node_t *)eda->evt_list.tail.next)->use_as__vsf_slist_node_t.next;
+      ensures \result == VSF_ERR_NONE;
+      ensures eda->is_ready;
+      ensures eda->evt_list.tail.next == vsf_evt_node_alloc_ref;
+      ensures vsf_evt_node_alloc_ref->evt == evt;
+      ensures vsf_evt_node_alloc_ref->msg == msg;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_evtq_post_evt_ex:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_evt_node_alloc_ref);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \separated(pthis, vsf_evt_node_alloc_ref, vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires pthis->evt_list.tail.next == \null
+          || (\valid((vsf_evt_node_t *)pthis->evt_list.tail.next)
+              && \separated(pthis,
+                            vsf_evt_node_alloc_ref,
+                            vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                            (vsf_evt_node_t *)pthis->evt_list.tail.next));
+    assigns vsf_acsl_mask_prio,
+            vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+            vsf_evt_node_alloc_ref->evt,
+            vsf_evt_node_alloc_ref->msg,
+            pthis->evt_list,
+            pthis->is_ready,
+            pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            ((vsf_evt_node_t *)pthis->evt_list.tail.next)->use_as__vsf_slist_node_t.next;
+    ensures \result == VSF_ERR_FAIL || (\result == VSF_ERR_NONE && pthis->is_ready);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_evt:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_evt_node_alloc_ref);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \separated(pthis, vsf_evt_node_alloc_ref, vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires pthis->evt_list.tail.next == \null
+          || (\valid((vsf_evt_node_t *)pthis->evt_list.tail.next)
+              && \separated(pthis,
+                            vsf_evt_node_alloc_ref,
+                            vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                            (vsf_evt_node_t *)pthis->evt_list.tail.next));
+    assigns vsf_acsl_mask_prio,
+            vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+            vsf_evt_node_alloc_ref->evt,
+            vsf_evt_node_alloc_ref->msg,
+            pthis->evt_list,
+            pthis->is_ready,
+            pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            ((vsf_evt_node_t *)pthis->evt_list.tail.next)->use_as__vsf_slist_node_t.next;
+    ensures \result == VSF_ERR_FAIL || (\result == VSF_ERR_NONE && pthis->is_ready);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_msg:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_evt_node_alloc_ref);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \separated(pthis, vsf_evt_node_alloc_ref, vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires pthis->evt_list.tail.next == \null
+          || (\valid((vsf_evt_node_t *)pthis->evt_list.tail.next)
+              && \separated(pthis,
+                            vsf_evt_node_alloc_ref,
+                            vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                            (vsf_evt_node_t *)pthis->evt_list.tail.next));
+    assigns vsf_acsl_mask_prio,
+            vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+            vsf_evt_node_alloc_ref->evt,
+            vsf_evt_node_alloc_ref->msg,
+            pthis->evt_list,
+            pthis->is_ready,
+            pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            ((vsf_evt_node_t *)pthis->evt_list.tail.next)->use_as__vsf_slist_node_t.next;
+    ensures \result == VSF_ERR_FAIL || (\result == VSF_ERR_NONE && pthis->is_ready);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_post_evt_msg:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_evt_node_alloc_ref);
+    requires \valid(vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires \separated(pthis, vsf_evt_node_alloc_ref, vsf_os_evtq_lookup((integer)pthis->cur_priority));
+    requires pthis->evt_list.tail.next == \null
+          || (\valid((vsf_evt_node_t *)pthis->evt_list.tail.next)
+              && \separated(pthis,
+                            vsf_evt_node_alloc_ref,
+                            vsf_os_evtq_lookup((integer)pthis->cur_priority),
+                            (vsf_evt_node_t *)pthis->evt_list.tail.next));
+    assigns vsf_acsl_mask_prio,
+            vsf_evt_node_alloc_ref->use_as__vsf_slist_node_t,
+            vsf_evt_node_alloc_ref->evt,
+            vsf_evt_node_alloc_ref->msg,
+            pthis->evt_list,
+            pthis->is_ready,
+            pthis->rdy_node,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.head,
+            vsf_os_evtq_lookup((integer)pthis->cur_priority)->rdy_list.tail,
+            ((vsf_evt_node_t *)pthis->evt_list.tail.next)->use_as__vsf_slist_node_t.next;
+    ensures \result == VSF_ERR_FAIL || (\result == VSF_ERR_NONE && pthis->is_ready);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_evtq_is_empty:
+  contract:
+    requires \valid_read(pthis);
+    assigns \nothing;
+    ensures \result <==> (pthis->rdy_list.head == \null);
