@@ -1,0 +1,11 @@
+function __vk_usbh_msc_evthandler:
+  at loop 1:
+    loop invariant 0 <= i <= msc->scsi_dev_num;
+    loop assigns i;
+    loop variant msc->scsi_dev_num - i;
+
+function __vk_usbh_msc_disconnect:
+  at loop 1:
+    loop invariant 0 <= i <= msc->scsi_dev_num;
+    loop assigns i;
+    loop variant msc->scsi_dev_num - i;
