@@ -1,6 +1,7 @@
 // SWI 并发：已使能槽位重装 handler/param 与 ISR 交错（保护区拆分）
-// C 事实基线：arm/vsf_swi_template.inc:91-92 先写 handler 再写 param，无任何 vsf_protect；
-// 槽位已使能（NVIC_EnableIRQ 已执行）时重装可被 ISR 抢占 → 新 handler + 旧 param 撕裂。
+// C 事实基线（对比）：早期 arm/vsf_swi_template.inc 先写 handler 再写 param 且无保护；
+// 修复实现：__vsf_drv_swi_init 冷路径持有 vsf_protect_int() + NVIC_DisableIRQ 原子重装/清除，
+// SWI##__N##_IRQHandler 热路径直接读取（无需每次进入中断再开关全局中断）。
 module swi_conc_core {
   const DEFER: bool
 
@@ -55,7 +56,7 @@ module swi_conc_core {
     }
   }
 
-  // 修复建议：重装整体原子且仅在 ISR 空闲时执行
+  // 修复实现：__vsf_drv_swi_init 冷路径以 vsf_protect_int() + NVIC_DisableIRQ 与 ISR 互斥原子重装
   action lowReinitAtomic: bool = {
     nondet pv = oneOf(0.to(1))
     all {

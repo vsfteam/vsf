@@ -357,6 +357,16 @@
       "lower_plooc": true
     },
     {
+      "name": "vsf_hal_swi_template",
+      "group": "hal",
+      "sources": [
+        "test/spec/cbmc/hal/swi/run.py"
+      ],
+      "flags": [],
+      "unwind": 2,
+      "is_script": true
+    },
+    {
       "name": "vsf_usbh_desc",
       "group": "component",
       "sources": [
