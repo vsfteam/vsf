@@ -125,12 +125,99 @@ static void __vsf_cbmc_teda_handler(vsf_eda_t *eda, vsf_evt_t evt)
     }
 }
 
+static void __vsf_cbmc_test_tick_firing(bool *hit_fire_all, bool *hit_fire_partial)
+{
+    /* 3. End-to-end tick firing via vsf_systimer_on_tick + vsf_evtq_poll with partial vs full due. */
+    __mock_tick = 1000u;
+    vsf_kernel_cfg_t kcfg = { 0 };
+    vsf_kernel_init(&kcfg);
+
+    __evtq.bitsize = VSF_CBMC_EVTQ_BITS;
+    __evtq.node = __evtq_nodes;
+    __CPROVER_assert(vsf_evtq_init(&__evtq) == VSF_ERR_NONE, "evtq_init succeeds");
+    __CPROVER_assert(vsf_kernel_start() == VSF_ERR_NONE, "vsf_kernel_start succeeds");
+
+    vsf_cbmc_teda_node_t tasks[2] = { 0 };
+    tasks[0].id = 0u;
+    tasks[1].id = 1u;
+    tasks[0].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
+    tasks[1].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
+    tasks[0].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
+    tasks[1].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
+
+    /* Enqueue later timer first (due=1005), earlier timer second (due=1002). */
+    __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[0].teda, 5u) == VSF_ERR_NONE, "set_timer 0 (due=1005)");
+    __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[1].teda, 2u) == VSF_ERR_NONE, "set_timer 1 (due=1002)");
+
+    /* Clear kernel task's VSF_EVT_INIT slot so vsf_systimer_on_tick posts VSF_EVT_TIMER cleanly. */
+    __evtq.head = __evtq.tail;
+    __evtq.node[0].eda->evt_cnt = 0u;
+
+    bool advance_all = (__vsf_cbmc_nondet_u8() & 1u) != 0u;
+    __mock_tick = advance_all ? 1006u : 1003u;
+    vsf_systimer_on_tick();
+    __CPROVER_assert(__vsf_cbmc_poll_evtq() == VSF_ERR_NONE, "poll dispatches due timers");
+
+    if (advance_all) {
+        __CPROVER_assert(__fire_cnt == 2u, "both timers fire when tick >= 1005");
+        __CPROVER_assert(__fire_order[0] == 1u && __fire_order[1] == 0u,
+                         "earlier due timer (id=1) fires before later due timer (id=0)");
+        __CPROVER_assert(__fired_due[0] == 1002u && __fired_due[1] == 1005u, "fired due values are sorted");
+        *hit_fire_all = true;
+    } else {
+        __CPROVER_assert(__fire_cnt == 1u && __fired_mask == 0x02u,
+                         "only earlier due timer (id=1) fires at tick 1003");
+        __CPROVER_assert(tasks[0].teda.use_as__vsf_eda_t.flag.state.is_timed,
+                         "unexpired timer (id=0) remains armed");
+        *hit_fire_partial = true;
+    }
+}
+
+static bool __vsf_cbmc_test_timq_wrap(void)
+{
+    /* 4. Wrap-around timq_insert ordering across UINT64_MAX boundary. */
+    uint8_t pre_wrap_offset = __vsf_cbmc_nondet_u8();
+    uint8_t d_pre = __vsf_cbmc_nondet_u8();
+    uint8_t d_post = __vsf_cbmc_nondet_u8();
+    __CPROVER_assume(pre_wrap_offset >= 2u && pre_wrap_offset <= 20u);
+    __CPROVER_assume(d_pre >= 1u && d_pre < pre_wrap_offset);
+    __CPROVER_assume(d_post >= pre_wrap_offset + 1u && d_post <= pre_wrap_offset + 20u);
+
+    __mock_tick = UINT64_MAX - pre_wrap_offset + 1u;
+    vsf_kernel_cfg_t kcfg = { 0 };
+    vsf_kernel_init(&kcfg);
+
+    __evtq.bitsize = VSF_CBMC_EVTQ_BITS;
+    __evtq.node = __evtq_nodes;
+    __CPROVER_assert(vsf_evtq_init(&__evtq) == VSF_ERR_NONE, "evtq_init succeeds");
+    __CPROVER_assert(vsf_kernel_start() == VSF_ERR_NONE, "vsf_kernel_start succeeds");
+
+    vsf_cbmc_teda_node_t tasks[2] = { 0 };
+    tasks[0].id = 0u;
+    tasks[1].id = 1u;
+    tasks[0].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
+    tasks[1].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
+    tasks[0].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
+    tasks[1].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
+
+    /* Insert post-wrap timer (id=0, small due) first, pre-wrap timer (id=1, near UINT64_MAX) second. */
+    __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[0].teda, d_post) == VSF_ERR_NONE, "set post-wrap timer");
+    __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[1].teda, d_pre) == VSF_ERR_NONE, "set pre-wrap timer");
+    __CPROVER_assert(tasks[1].teda.due > tasks[0].teda.due, "raw due values straddle UINT64_MAX");
+    __CPROVER_assert(tasks[1].teda.timer_node.next == &tasks[0].teda.timer_node,
+                     "pre-wrap timer ordered ahead of post-wrap timer");
+    __CPROVER_assert(__vsf_teda_cancel_timer(&tasks[1].teda) == VSF_ERR_NONE, "cancel pre-wrap timer");
+    __CPROVER_assert(__vsf_teda_cancel_timer(&tasks[0].teda) == VSF_ERR_NONE, "cancel post-wrap timer");
+    return true;
+}
+
 int main(void)
 {
     uint8_t scenario = __vsf_cbmc_nondet_u8();
-    __CPROVER_assume(scenario < 3u);
+    __CPROVER_assume(scenario < 4u);
 
     bool hit_wrap = false;
+    bool hit_timq_wrap = false;
     bool hit_order_rev = false;
     bool hit_order_asc = false;
     bool hit_cancel = false;
@@ -201,55 +288,15 @@ int main(void)
         hit_order_rev = (d0 > d1 && d1 > d2);
         hit_order_asc = (d0 < d1 && d1 < d2);
         hit_cancel = (cancel_idx == 1u);
+    } else if (scenario == 2u) {
+        __vsf_cbmc_test_tick_firing(&hit_fire_all, &hit_fire_partial);
     } else {
-        /* 3. End-to-end tick firing via vsf_systimer_on_tick + vsf_evtq_poll with partial vs full due. */
-        __mock_tick = 1000u;
-        vsf_kernel_cfg_t kcfg = { 0 };
-        vsf_kernel_init(&kcfg);
-
-        __evtq.bitsize = VSF_CBMC_EVTQ_BITS;
-        __evtq.node = __evtq_nodes;
-        __CPROVER_assert(vsf_evtq_init(&__evtq) == VSF_ERR_NONE, "evtq_init succeeds");
-        __CPROVER_assert(vsf_kernel_start() == VSF_ERR_NONE, "vsf_kernel_start succeeds");
-
-        vsf_cbmc_teda_node_t tasks[2] = { 0 };
-        tasks[0].id = 0u;
-        tasks[1].id = 1u;
-        tasks[0].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
-        tasks[1].teda.use_as__vsf_eda_t.fn.evthandler = __vsf_cbmc_teda_handler;
-        tasks[0].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
-        tasks[1].teda.use_as__vsf_eda_t.priority = vsf_prio_0;
-
-        /* Enqueue later timer first (due=1005), earlier timer second (due=1002). */
-        __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[0].teda, 5u) == VSF_ERR_NONE, "set_timer 0 (due=1005)");
-        __CPROVER_assert(vsf_teda_set_timer_ex(&tasks[1].teda, 2u) == VSF_ERR_NONE, "set_timer 1 (due=1002)");
-
-        /* Clear kernel task's VSF_EVT_INIT slot so vsf_systimer_on_tick posts VSF_EVT_TIMER cleanly. */
-        __evtq.head = __evtq.tail;
-        __evtq.node[0].eda->evt_cnt = 0u;
-
-        bool advance_all = (__vsf_cbmc_nondet_u8() & 1u) != 0u;
-        __mock_tick = advance_all ? 1006u : 1003u;
-        vsf_systimer_on_tick();
-        __CPROVER_assert(__vsf_cbmc_poll_evtq() == VSF_ERR_NONE, "poll dispatches due timers");
-
-        if (advance_all) {
-            __CPROVER_assert(__fire_cnt == 2u, "both timers fire when tick >= 1005");
-            __CPROVER_assert(__fire_order[0] == 1u && __fire_order[1] == 0u,
-                             "earlier due timer (id=1) fires before later due timer (id=0)");
-            __CPROVER_assert(__fired_due[0] == 1002u && __fired_due[1] == 1005u, "fired due values are sorted");
-            hit_fire_all = true;
-        } else {
-            __CPROVER_assert(__fire_cnt == 1u && __fired_mask == 0x02u,
-                             "only earlier due timer (id=1) fires at tick 1003");
-            __CPROVER_assert(tasks[0].teda.use_as__vsf_eda_t.flag.state.is_timed,
-                             "unexpired timer (id=0) remains armed");
-            hit_fire_partial = true;
-        }
+        hit_timq_wrap = __vsf_cbmc_test_timq_wrap();
     }
 
 #ifdef VSF_CBMC_COVER
     __CPROVER_cover(hit_wrap);
+    __CPROVER_cover(hit_timq_wrap);
     __CPROVER_cover(hit_order_rev);
     __CPROVER_cover(hit_order_asc);
     __CPROVER_cover(hit_cancel);
