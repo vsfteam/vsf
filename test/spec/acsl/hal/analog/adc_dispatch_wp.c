@@ -19,8 +19,6 @@ extern vsf_err_t vsf_adc_init_backend_result;
 extern vsf_err_t vsf_adc_init_proof_target(vsf_adc_t * adc_ptr, vsf_adc_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->init == &vsf_adc_init_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_init_expected_adc_ptr;
     requires forwarded_cfg_ptr: cfg_ptr == vsf_adc_init_expected_cfg_ptr;
@@ -42,8 +40,6 @@ extern unsigned char vsf_adc_fini_observed;
 extern void vsf_adc_fini_proof_target(vsf_adc_t * adc_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->fini == &vsf_adc_fini_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_fini_expected_adc_ptr;
     requires vsf_adc_fini_observed == 0;
@@ -68,8 +64,6 @@ extern vsf_err_t vsf_adc_get_configuration_backend_result;
 extern vsf_err_t vsf_adc_get_configuration_proof_target(vsf_adc_t * adc_ptr, vsf_adc_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->get_configuration == &vsf_adc_get_configuration_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_get_configuration_expected_adc_ptr;
     requires forwarded_cfg_ptr: cfg_ptr == vsf_adc_get_configuration_expected_cfg_ptr;
@@ -94,8 +88,6 @@ extern fsm_rt_t vsf_adc_enable_backend_result;
 extern fsm_rt_t vsf_adc_enable_proof_target(vsf_adc_t * adc_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->enable == &vsf_adc_enable_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_enable_expected_adc_ptr;
     requires vsf_adc_enable_observed == 0;
@@ -118,8 +110,6 @@ extern fsm_rt_t vsf_adc_disable_backend_result;
 extern fsm_rt_t vsf_adc_disable_proof_target(vsf_adc_t * adc_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->disable == &vsf_adc_disable_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_disable_expected_adc_ptr;
     requires vsf_adc_disable_observed == 0;
@@ -142,8 +132,6 @@ extern unsigned char vsf_adc_irq_enable_observed;
 extern void vsf_adc_irq_enable_proof_target(vsf_adc_t * adc_ptr, vsf_adc_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->irq_enable == &vsf_adc_irq_enable_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_irq_enable_expected_adc_ptr;
     requires forwarded_irq_mask: irq_mask == vsf_adc_irq_enable_expected_irq_mask;
@@ -166,8 +154,6 @@ extern unsigned char vsf_adc_irq_disable_observed;
 extern void vsf_adc_irq_disable_proof_target(vsf_adc_t * adc_ptr, vsf_adc_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->irq_disable == &vsf_adc_irq_disable_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_irq_disable_expected_adc_ptr;
     requires forwarded_irq_mask: irq_mask == vsf_adc_irq_disable_expected_irq_mask;
@@ -192,8 +178,6 @@ extern vsf_adc_irq_mask_t vsf_adc_irq_clear_backend_result;
 extern vsf_adc_irq_mask_t vsf_adc_irq_clear_proof_target(vsf_adc_t * adc_ptr, vsf_adc_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->irq_clear == &vsf_adc_irq_clear_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_irq_clear_expected_adc_ptr;
     requires forwarded_irq_mask: irq_mask == vsf_adc_irq_clear_expected_irq_mask;
@@ -217,8 +201,6 @@ extern vsf_adc_status_t vsf_adc_status_backend_result;
 extern vsf_adc_status_t vsf_adc_status_proof_target(vsf_adc_t * adc_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->status == &vsf_adc_status_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_status_expected_adc_ptr;
     requires vsf_adc_status_observed == 0;
@@ -241,8 +223,6 @@ extern vsf_adc_capability_t vsf_adc_capability_backend_result;
 extern vsf_adc_capability_t vsf_adc_capability_proof_target(vsf_adc_t * adc_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->capability == &vsf_adc_capability_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_capability_expected_adc_ptr;
     requires vsf_adc_capability_observed == 0;
@@ -269,8 +249,6 @@ extern vsf_err_t vsf_adc_channel_request_once_backend_result;
 extern vsf_err_t vsf_adc_channel_request_once_proof_target(vsf_adc_t * adc_ptr, vsf_adc_channel_cfg_t * channel_cfg, void * buffer_ptr);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->channel_request_once == &vsf_adc_channel_request_once_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_channel_request_once_expected_adc_ptr;
     requires forwarded_channel_cfg: channel_cfg == vsf_adc_channel_request_once_expected_channel_cfg;
@@ -299,8 +277,6 @@ extern vsf_err_t vsf_adc_channel_config_backend_result;
 extern vsf_err_t vsf_adc_channel_config_proof_target(vsf_adc_t * adc_ptr, vsf_adc_channel_cfg_t * channel_cfgs_ptr, uint32_t channel_cfgs_cnt);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->channel_config == &vsf_adc_channel_config_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_channel_config_expected_adc_ptr;
     requires forwarded_channel_cfgs_ptr: channel_cfgs_ptr == vsf_adc_channel_config_expected_channel_cfgs_ptr;
@@ -329,8 +305,6 @@ extern vsf_err_t vsf_adc_channel_request_backend_result;
 extern vsf_err_t vsf_adc_channel_request_proof_target(vsf_adc_t * adc_ptr, void * buffer_ptr, uint_fast32_t count);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->channel_request == &vsf_adc_channel_request_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_channel_request_expected_adc_ptr;
     requires forwarded_buffer_ptr: buffer_ptr == vsf_adc_channel_request_expected_buffer_ptr;
@@ -359,8 +333,6 @@ extern vsf_err_t vsf_adc_ctrl_backend_result;
 extern vsf_err_t vsf_adc_ctrl_proof_target(vsf_adc_t * adc_ptr, vsf_adc_ctrl_t ctrl, void * param);
 
 /*@
-    requires \valid_read(adc_ptr);
-    requires \valid_read(adc_ptr->op);
     requires adc_ptr->op->ctrl == &vsf_adc_ctrl_proof_target;
     requires forwarded_adc_ptr: adc_ptr == vsf_adc_ctrl_expected_adc_ptr;
     requires forwarded_ctrl: ctrl == vsf_adc_ctrl_expected_ctrl;

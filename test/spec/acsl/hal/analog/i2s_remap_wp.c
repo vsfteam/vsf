@@ -22,8 +22,6 @@ extern vsf_err_t vsf_remapped_i2s_init_backend_result;
 extern vsf_err_t (vsf_i2s_init)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_init_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_init_expected_i2s_cfg;
     requires vsf_remapped_i2s_init_observed == 0;
@@ -44,8 +42,6 @@ extern unsigned char vsf_remapped_i2s_fini_observed;
 extern void (vsf_i2s_fini)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_fini_expected_i2s;
     requires vsf_remapped_i2s_fini_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_fini_observed;
@@ -69,8 +65,6 @@ extern vsf_err_t vsf_remapped_i2s_get_configuration_backend_result;
 extern vsf_err_t (vsf_i2s_get_configuration)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_get_configuration_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_get_configuration_expected_i2s_cfg;
     requires vsf_remapped_i2s_get_configuration_observed == 0;
@@ -96,8 +90,6 @@ extern vsf_err_t vsf_remapped_i2s_tx_init_backend_result;
 extern vsf_err_t (vsf_i2s_tx_init)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_tx_init_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_tx_init_expected_i2s_cfg;
     requires vsf_remapped_i2s_tx_init_observed == 0;
@@ -118,8 +110,6 @@ extern unsigned char vsf_remapped_i2s_tx_fini_observed;
 extern void (vsf_i2s_tx_fini)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_tx_fini_expected_i2s;
     requires vsf_remapped_i2s_tx_fini_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_tx_fini_observed;
@@ -143,8 +133,6 @@ extern vsf_err_t vsf_remapped_i2s_tx_get_configuration_backend_result;
 extern vsf_err_t (vsf_i2s_tx_get_configuration)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_tx_get_configuration_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_tx_get_configuration_expected_i2s_cfg;
     requires vsf_remapped_i2s_tx_get_configuration_observed == 0;
@@ -168,8 +156,6 @@ extern vsf_err_t vsf_remapped_i2s_tx_start_backend_result;
 extern vsf_err_t (vsf_i2s_tx_start)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_tx_start_expected_i2s;
     requires vsf_remapped_i2s_tx_start_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_tx_start_observed;
@@ -193,8 +179,6 @@ extern vsf_err_t vsf_remapped_i2s_rx_init_backend_result;
 extern vsf_err_t (vsf_i2s_rx_init)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_rx_init_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_rx_init_expected_i2s_cfg;
     requires vsf_remapped_i2s_rx_init_observed == 0;
@@ -215,8 +199,6 @@ extern unsigned char vsf_remapped_i2s_rx_fini_observed;
 extern void (vsf_i2s_rx_fini)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_rx_fini_expected_i2s;
     requires vsf_remapped_i2s_rx_fini_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_rx_fini_observed;
@@ -240,8 +222,6 @@ extern vsf_err_t vsf_remapped_i2s_rx_get_configuration_backend_result;
 extern vsf_err_t (vsf_i2s_rx_get_configuration)(vsf_i2s_t * i2s, vsf_i2s_cfg_t * i2s_cfg);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_rx_get_configuration_expected_i2s;
     requires forwarded_i2s_cfg: i2s_cfg == vsf_remapped_i2s_rx_get_configuration_expected_i2s_cfg;
     requires vsf_remapped_i2s_rx_get_configuration_observed == 0;
@@ -265,8 +245,6 @@ extern vsf_err_t vsf_remapped_i2s_rx_start_backend_result;
 extern vsf_err_t (vsf_i2s_rx_start)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_rx_start_expected_i2s;
     requires vsf_remapped_i2s_rx_start_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_rx_start_observed;
@@ -288,8 +266,6 @@ extern fsm_rt_t vsf_remapped_i2s_enable_backend_result;
 extern fsm_rt_t (vsf_i2s_enable)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_enable_expected_i2s;
     requires vsf_remapped_i2s_enable_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_enable_observed;
@@ -311,8 +287,6 @@ extern fsm_rt_t vsf_remapped_i2s_disable_backend_result;
 extern fsm_rt_t (vsf_i2s_disable)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_disable_expected_i2s;
     requires vsf_remapped_i2s_disable_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_disable_observed;
@@ -334,8 +308,6 @@ extern vsf_i2s_status_t vsf_remapped_i2s_status_backend_result;
 extern vsf_i2s_status_t (vsf_i2s_status)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_status_expected_i2s;
     requires vsf_remapped_i2s_status_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_status_observed;
@@ -357,8 +329,6 @@ extern vsf_i2s_capability_t vsf_remapped_i2s_capability_backend_result;
 extern vsf_i2s_capability_t (vsf_i2s_capability)(vsf_i2s_t * i2s);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_capability_expected_i2s;
     requires vsf_remapped_i2s_capability_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_i2s_capability_observed;
@@ -384,8 +354,6 @@ extern vsf_err_t vsf_remapped_i2s_ctrl_backend_result;
 extern vsf_err_t (vsf_i2s_ctrl)(vsf_i2s_t * i2s, vsf_i2s_ctrl_t ctrl, void * param);
 
 /*@
-    requires \valid_read(i2s);
-    requires \valid_read(i2s->target);
     requires i2s->target == vsf_remapped_i2s_ctrl_expected_i2s;
     requires forwarded_ctrl: ctrl == vsf_remapped_i2s_ctrl_expected_ctrl;
     requires forwarded_param: param == vsf_remapped_i2s_ctrl_expected_param;

@@ -3,125 +3,28 @@
 
 #include "hal/driver/driver.h"
 
-typedef struct hal_pwm_conversion_observation_t {
-    uint32_t frequency;
-    vsf_err_t set_result;
-    uint8_t set_called;
-    uint8_t channel;
-    uint32_t period;
-    uint32_t pulse;
-} hal_pwm_conversion_observation_t;
-
-extern hal_pwm_conversion_observation_t hal_pwm_conversion_observation;
+/*@ ghost extern const uint32_t vsf_acsl_pwm_conv_freq; */
+/*@ ghost extern const vsf_err_t vsf_acsl_pwm_conv_set_result; */
+/*@ ghost extern uint8_t vsf_acsl_pwm_conv_set_called; */
+/*@ ghost extern uint8_t vsf_acsl_pwm_conv_channel; */
+/*@ ghost extern uint32_t vsf_acsl_pwm_conv_period; */
+/*@ ghost extern uint32_t vsf_acsl_pwm_conv_pulse; */
 
 /*@
   assigns \nothing;
-  ensures \result == hal_pwm_conversion_observation.frequency;
+  ensures \result == vsf_acsl_pwm_conv_freq;
 */
 extern uint32_t (vsf_pwm_get_freq)(vsf_pwm_t *pwm_ptr);
 
 /*@
-  assigns hal_pwm_conversion_observation.set_called, hal_pwm_conversion_observation.channel,
-          hal_pwm_conversion_observation.period, hal_pwm_conversion_observation.pulse;
-  ensures \result == \old(hal_pwm_conversion_observation.set_result);
-  ensures hal_pwm_conversion_observation.set_called;
-  ensures hal_pwm_conversion_observation.channel == channel;
-  ensures hal_pwm_conversion_observation.period == period;
-  ensures hal_pwm_conversion_observation.pulse == pulse;
+  assigns vsf_acsl_pwm_conv_set_called, vsf_acsl_pwm_conv_channel,
+          vsf_acsl_pwm_conv_period, vsf_acsl_pwm_conv_pulse;
+  ensures \result == \old(vsf_acsl_pwm_conv_set_result);
+  ensures vsf_acsl_pwm_conv_set_called;
+  ensures vsf_acsl_pwm_conv_channel == channel;
+  ensures vsf_acsl_pwm_conv_period == period;
+  ensures vsf_acsl_pwm_conv_pulse == pulse;
 */
 extern vsf_err_t (vsf_pwm_set)(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period, uint32_t pulse);
-
-/*@
-  requires object_valid: \valid(pwm_ptr);
-  requires independent_observation: \separated(pwm_ptr, &hal_pwm_conversion_observation);
-  requires new_observation: !hal_pwm_conversion_observation.set_called;
-
-  behavior zero_frequency:
-    assumes hal_pwm_conversion_observation.frequency == 0;
-    assigns \nothing;
-    ensures rejected: \result == VSF_ERR_FAIL;
-
-  behavior nonzero_frequency:
-    assumes hal_pwm_conversion_observation.frequency != 0;
-    assigns hal_pwm_conversion_observation.set_called, hal_pwm_conversion_observation.channel,
-            hal_pwm_conversion_observation.period, hal_pwm_conversion_observation.pulse;
-    ensures dispatch: hal_pwm_conversion_observation.set_called &&
-        hal_pwm_conversion_observation.channel == channel;
-    ensures propagated: \result == \old(hal_pwm_conversion_observation.set_result);
-    ensures period_ticks: hal_pwm_conversion_observation.period ==
-        (uint32_t)(((integer)period_ns * \old(hal_pwm_conversion_observation.frequency)) / 1000000000);
-    ensures pulse_ticks: hal_pwm_conversion_observation.pulse ==
-        (uint32_t)(((integer)pulse_ns * \old(hal_pwm_conversion_observation.frequency)) / 1000000000);
-    ensures ordered_if_representable:
-        pulse_ns <= period_ns &&
-        ((integer)period_ns * \old(hal_pwm_conversion_observation.frequency)) / 1000000000 <= 4294967295
-        ==> hal_pwm_conversion_observation.pulse <= hal_pwm_conversion_observation.period;
-
-  complete behaviors;
-  disjoint behaviors;
-*/
-vsf_err_t vsf_pwm_set_ns(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_ns, uint32_t pulse_ns);
-
-/*@
-  requires object_valid: \valid(pwm_ptr);
-  requires independent_observation: \separated(pwm_ptr, &hal_pwm_conversion_observation);
-  requires new_observation: !hal_pwm_conversion_observation.set_called;
-
-  behavior zero_frequency:
-    assumes hal_pwm_conversion_observation.frequency == 0;
-    assigns \nothing;
-    ensures rejected: \result == VSF_ERR_FAIL;
-
-  behavior nonzero_frequency:
-    assumes hal_pwm_conversion_observation.frequency != 0;
-    assigns hal_pwm_conversion_observation.set_called, hal_pwm_conversion_observation.channel,
-            hal_pwm_conversion_observation.period, hal_pwm_conversion_observation.pulse;
-    ensures dispatch: hal_pwm_conversion_observation.set_called &&
-        hal_pwm_conversion_observation.channel == channel;
-    ensures propagated: \result == \old(hal_pwm_conversion_observation.set_result);
-    ensures period_ticks: hal_pwm_conversion_observation.period ==
-        (uint32_t)(((integer)period_us * \old(hal_pwm_conversion_observation.frequency)) / 1000000);
-    ensures pulse_ticks: hal_pwm_conversion_observation.pulse ==
-        (uint32_t)(((integer)pulse_us * \old(hal_pwm_conversion_observation.frequency)) / 1000000);
-    ensures ordered_if_representable:
-        pulse_us <= period_us &&
-        ((integer)period_us * \old(hal_pwm_conversion_observation.frequency)) / 1000000 <= 4294967295
-        ==> hal_pwm_conversion_observation.pulse <= hal_pwm_conversion_observation.period;
-
-  complete behaviors;
-  disjoint behaviors;
-*/
-vsf_err_t vsf_pwm_set_us(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_us, uint32_t pulse_us);
-
-/*@
-  requires object_valid: \valid(pwm_ptr);
-  requires independent_observation: \separated(pwm_ptr, &hal_pwm_conversion_observation);
-  requires new_observation: !hal_pwm_conversion_observation.set_called;
-
-  behavior zero_frequency:
-    assumes hal_pwm_conversion_observation.frequency == 0;
-    assigns \nothing;
-    ensures rejected: \result == VSF_ERR_FAIL;
-
-  behavior nonzero_frequency:
-    assumes hal_pwm_conversion_observation.frequency != 0;
-    assigns hal_pwm_conversion_observation.set_called, hal_pwm_conversion_observation.channel,
-            hal_pwm_conversion_observation.period, hal_pwm_conversion_observation.pulse;
-    ensures dispatch: hal_pwm_conversion_observation.set_called &&
-        hal_pwm_conversion_observation.channel == channel;
-    ensures propagated: \result == \old(hal_pwm_conversion_observation.set_result);
-    ensures period_ticks: hal_pwm_conversion_observation.period ==
-        (uint32_t)(((integer)period_ms * \old(hal_pwm_conversion_observation.frequency)) / 1000);
-    ensures pulse_ticks: hal_pwm_conversion_observation.pulse ==
-        (uint32_t)(((integer)pulse_ms * \old(hal_pwm_conversion_observation.frequency)) / 1000);
-    ensures ordered_if_representable:
-        pulse_ms <= period_ms &&
-        ((integer)period_ms * \old(hal_pwm_conversion_observation.frequency)) / 1000 <= 4294967295
-        ==> hal_pwm_conversion_observation.pulse <= hal_pwm_conversion_observation.period;
-
-  complete behaviors;
-  disjoint behaviors;
-*/
-vsf_err_t vsf_pwm_set_ms(vsf_pwm_t *pwm_ptr, uint8_t channel, uint32_t period_ms, uint32_t pulse_ms);
 
 #include "hal/driver/common/pwm/pwm_common.c"

@@ -22,8 +22,6 @@ extern vsf_err_t vsf_remapped_pwm_init_backend_result;
 extern vsf_err_t (vsf_pwm_init)(vsf_pwm_t * pwm, vsf_pwm_cfg_t * cfg);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_init_expected_pwm;
     requires forwarded_cfg: cfg == vsf_remapped_pwm_init_expected_cfg;
     requires vsf_remapped_pwm_init_observed == 0;
@@ -44,8 +42,6 @@ extern unsigned char vsf_remapped_pwm_fini_observed;
 extern void (vsf_pwm_fini)(vsf_pwm_t * pwm);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_fini_expected_pwm;
     requires vsf_remapped_pwm_fini_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_pwm_fini_observed;
@@ -69,8 +65,6 @@ extern vsf_err_t vsf_remapped_pwm_get_configuration_backend_result;
 extern vsf_err_t (vsf_pwm_get_configuration)(vsf_pwm_t * pwm, vsf_pwm_cfg_t * cfg);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_get_configuration_expected_pwm;
     requires forwarded_cfg: cfg == vsf_remapped_pwm_get_configuration_expected_cfg;
     requires vsf_remapped_pwm_get_configuration_observed == 0;
@@ -94,8 +88,6 @@ extern fsm_rt_t vsf_remapped_pwm_enable_backend_result;
 extern fsm_rt_t (vsf_pwm_enable)(vsf_pwm_t * pwm);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_enable_expected_pwm;
     requires vsf_remapped_pwm_enable_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_pwm_enable_observed;
@@ -117,8 +109,6 @@ extern fsm_rt_t vsf_remapped_pwm_disable_backend_result;
 extern fsm_rt_t (vsf_pwm_disable)(vsf_pwm_t * pwm);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_disable_expected_pwm;
     requires vsf_remapped_pwm_disable_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_pwm_disable_observed;
@@ -140,8 +130,6 @@ extern vsf_pwm_capability_t vsf_remapped_pwm_capability_backend_result;
 extern vsf_pwm_capability_t (vsf_pwm_capability)(vsf_pwm_t * pwm);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_capability_expected_pwm;
     requires vsf_remapped_pwm_capability_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_pwm_capability_observed;
@@ -169,8 +157,6 @@ extern vsf_err_t vsf_remapped_pwm_set_backend_result;
 extern vsf_err_t (vsf_pwm_set)(vsf_pwm_t * pwm, uint8_t channel, uint32_t period, uint32_t pulse);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_set_expected_pwm;
     requires forwarded_channel: channel == vsf_remapped_pwm_set_expected_channel;
     requires forwarded_period: period == vsf_remapped_pwm_set_expected_period;
@@ -201,8 +187,6 @@ extern vsf_err_t vsf_remapped_pwm_set_ms_backend_result;
 extern vsf_err_t (vsf_pwm_set_ms)(vsf_pwm_t * pwm, uint8_t channel, uint32_t period, uint32_t pulse);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_set_ms_expected_pwm;
     requires forwarded_channel: channel == vsf_remapped_pwm_set_ms_expected_channel;
     requires forwarded_period: period == vsf_remapped_pwm_set_ms_expected_period;
@@ -233,8 +217,6 @@ extern vsf_err_t vsf_remapped_pwm_set_us_backend_result;
 extern vsf_err_t (vsf_pwm_set_us)(vsf_pwm_t * pwm, uint8_t channel, uint32_t period, uint32_t pulse);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_set_us_expected_pwm;
     requires forwarded_channel: channel == vsf_remapped_pwm_set_us_expected_channel;
     requires forwarded_period: period == vsf_remapped_pwm_set_us_expected_period;
@@ -265,8 +247,6 @@ extern vsf_err_t vsf_remapped_pwm_set_ns_backend_result;
 extern vsf_err_t (vsf_pwm_set_ns)(vsf_pwm_t * pwm, uint8_t channel, uint32_t period, uint32_t pulse);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_set_ns_expected_pwm;
     requires forwarded_channel: channel == vsf_remapped_pwm_set_ns_expected_channel;
     requires forwarded_period: period == vsf_remapped_pwm_set_ns_expected_period;
@@ -291,8 +271,6 @@ extern uint32_t vsf_remapped_pwm_get_freq_backend_result;
 extern uint32_t (vsf_pwm_get_freq)(vsf_pwm_t * pwm);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_get_freq_expected_pwm;
     requires vsf_remapped_pwm_get_freq_observed == 0;
     assigns analog_dispatch_backend_state, vsf_remapped_pwm_get_freq_observed;
@@ -318,8 +296,6 @@ extern vsf_err_t vsf_remapped_pwm_ctrl_backend_result;
 extern vsf_err_t (vsf_pwm_ctrl)(vsf_pwm_t * pwm, vsf_pwm_ctrl_t ctrl, void * param);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_ctrl_expected_pwm;
     requires forwarded_ctrl: ctrl == vsf_remapped_pwm_ctrl_expected_ctrl;
     requires forwarded_param: param == vsf_remapped_pwm_ctrl_expected_param;
@@ -343,8 +319,6 @@ extern unsigned char vsf_remapped_pwm_irq_enable_observed;
 extern void (vsf_pwm_irq_enable)(vsf_pwm_t * pwm, vsf_pwm_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_irq_enable_expected_pwm;
     requires forwarded_irq_mask: irq_mask == vsf_remapped_pwm_irq_enable_expected_irq_mask;
     requires vsf_remapped_pwm_irq_enable_observed == 0;
@@ -366,8 +340,6 @@ extern unsigned char vsf_remapped_pwm_irq_disable_observed;
 extern void (vsf_pwm_irq_disable)(vsf_pwm_t * pwm, vsf_pwm_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_irq_disable_expected_pwm;
     requires forwarded_irq_mask: irq_mask == vsf_remapped_pwm_irq_disable_expected_irq_mask;
     requires vsf_remapped_pwm_irq_disable_observed == 0;
@@ -391,8 +363,6 @@ extern vsf_pwm_irq_mask_t vsf_remapped_pwm_irq_clear_backend_result;
 extern vsf_pwm_irq_mask_t (vsf_pwm_irq_clear)(vsf_pwm_t * pwm, vsf_pwm_irq_mask_t irq_mask);
 
 /*@
-    requires \valid_read(pwm);
-    requires \valid_read(pwm->target);
     requires pwm->target == vsf_remapped_pwm_irq_clear_expected_pwm;
     requires forwarded_irq_mask: irq_mask == vsf_remapped_pwm_irq_clear_expected_irq_mask;
     requires vsf_remapped_pwm_irq_clear_observed == 0;

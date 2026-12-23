@@ -19,8 +19,6 @@ extern vsf_err_t vsf_dma_init_backend_result;
 extern vsf_err_t vsf_dma_init_proof_target(vsf_dma_t * dma_ptr, vsf_dma_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->init == &vsf_dma_init_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_init_expected_dma_ptr;
     requires forwarded_cfg_ptr: cfg_ptr == vsf_dma_init_expected_cfg_ptr;
@@ -42,8 +40,6 @@ extern unsigned char vsf_dma_fini_observed;
 extern void vsf_dma_fini_proof_target(vsf_dma_t * dma_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->fini == &vsf_dma_fini_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_fini_expected_dma_ptr;
     requires vsf_dma_fini_observed == 0;
@@ -68,8 +64,6 @@ extern vsf_err_t vsf_dma_get_configuration_backend_result;
 extern vsf_err_t vsf_dma_get_configuration_proof_target(vsf_dma_t * dma_ptr, vsf_dma_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->get_configuration == &vsf_dma_get_configuration_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_get_configuration_expected_dma_ptr;
     requires forwarded_cfg_ptr: cfg_ptr == vsf_dma_get_configuration_expected_cfg_ptr;
@@ -94,8 +88,6 @@ extern vsf_dma_capability_t vsf_dma_capability_backend_result;
 extern vsf_dma_capability_t vsf_dma_capability_proof_target(vsf_dma_t * dma_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->capability == &vsf_dma_capability_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_capability_expected_dma_ptr;
     requires vsf_dma_capability_observed == 0;
@@ -121,8 +113,6 @@ extern vsf_err_t vsf_dma_channel_acquire_backend_result;
 extern vsf_err_t vsf_dma_channel_acquire_proof_target(vsf_dma_t * dma_ptr, vsf_dma_channel_hint_t * channel_hint_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_acquire == &vsf_dma_channel_acquire_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_acquire_expected_dma_ptr;
     requires forwarded_channel_hint_ptr: channel_hint_ptr == vsf_dma_channel_acquire_expected_channel_hint_ptr;
@@ -147,8 +137,6 @@ extern unsigned char vsf_dma_channel_release_observed;
 extern void vsf_dma_channel_release_proof_target(vsf_dma_t * dma_ptr, uint8_t channel);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_release == &vsf_dma_channel_release_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_release_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_release_expected_channel;
@@ -175,8 +163,6 @@ extern vsf_err_t vsf_dma_channel_config_backend_result;
 extern vsf_err_t vsf_dma_channel_config_proof_target(vsf_dma_t * dma_ptr, uint8_t channel, vsf_dma_channel_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_config == &vsf_dma_channel_config_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_config_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_config_expected_channel;
@@ -206,8 +192,6 @@ extern vsf_err_t vsf_dma_channel_get_configuration_backend_result;
 extern vsf_err_t vsf_dma_channel_get_configuration_proof_target(vsf_dma_t * dma_ptr, uint8_t channel, vsf_dma_channel_cfg_t * cfg_ptr);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_get_configuration == &vsf_dma_channel_get_configuration_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_get_configuration_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_get_configuration_expected_channel;
@@ -241,8 +225,6 @@ extern vsf_err_t vsf_dma_channel_start_backend_result;
 extern vsf_err_t vsf_dma_channel_start_proof_target(vsf_dma_t * dma_ptr, uint8_t channel, vsf_dma_addr_t src_address, vsf_dma_addr_t dst_address, uint32_t count);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_start == &vsf_dma_channel_start_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_start_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_start_expected_channel;
@@ -277,8 +259,6 @@ extern vsf_err_t vsf_dma_channel_sg_config_desc_backend_result;
 extern vsf_err_t vsf_dma_channel_sg_config_desc_proof_target(vsf_dma_t * dma_ptr, uint8_t channel, vsf_dma_isr_t isr, vsf_dma_channel_sg_desc_t * sg_desc_ptr, uint32_t sg_count);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_sg_config_desc == &vsf_dma_channel_sg_config_desc_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_sg_config_desc_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_sg_config_desc_expected_channel;
@@ -307,8 +287,6 @@ extern vsf_err_t vsf_dma_channel_sg_start_backend_result;
 extern vsf_err_t vsf_dma_channel_sg_start_proof_target(vsf_dma_t * dma_ptr, uint8_t channel);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_sg_start == &vsf_dma_channel_sg_start_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_sg_start_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_sg_start_expected_channel;
@@ -334,8 +312,6 @@ extern vsf_err_t vsf_dma_channel_cancel_backend_result;
 extern vsf_err_t vsf_dma_channel_cancel_proof_target(vsf_dma_t * dma_ptr, uint8_t channel);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_cancel == &vsf_dma_channel_cancel_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_cancel_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_cancel_expected_channel;
@@ -361,8 +337,6 @@ extern uint32_t vsf_dma_channel_get_transferred_count_backend_result;
 extern uint32_t vsf_dma_channel_get_transferred_count_proof_target(vsf_dma_t * dma_ptr, uint8_t channel);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_get_transferred_count == &vsf_dma_channel_get_transferred_count_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_get_transferred_count_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_get_transferred_count_expected_channel;
@@ -388,8 +362,6 @@ extern vsf_dma_channel_status_t vsf_dma_channel_status_backend_result;
 extern vsf_dma_channel_status_t vsf_dma_channel_status_proof_target(vsf_dma_t * dma_ptr, uint8_t channel);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->channel_status == &vsf_dma_channel_status_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_channel_status_expected_dma_ptr;
     requires forwarded_channel: channel == vsf_dma_channel_status_expected_channel;
@@ -417,8 +389,6 @@ extern vsf_err_t vsf_dma_ctrl_backend_result;
 extern vsf_err_t vsf_dma_ctrl_proof_target(vsf_dma_t * dma_ptr, vsf_dma_ctrl_t ctrl, void * param);
 
 /*@
-    requires \valid_read(dma_ptr);
-    requires \valid_read(dma_ptr->op);
     requires dma_ptr->op->ctrl == &vsf_dma_ctrl_proof_target;
     requires forwarded_dma_ptr: dma_ptr == vsf_dma_ctrl_expected_dma_ptr;
     requires forwarded_ctrl: ctrl == vsf_dma_ctrl_expected_ctrl;

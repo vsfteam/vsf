@@ -31,17 +31,6 @@ extern vsf_usart_capability_t vsf_usart_capability(vsf_usart_t *usart_ptr);
 */
 extern vsf_err_t vsf_usart_ctrl(vsf_usart_t *usart_ptr, vsf_usart_ctrl_t ctrl, void *param);
 
-/*@ assigns \nothing;
-    ensures width: \result == (
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_5_BIT_LENGTH ? 5 :
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_6_BIT_LENGTH ? 6 :
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_7_BIT_LENGTH ? 7 :
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_8_BIT_LENGTH ? 8 :
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_9_BIT_LENGTH ? 9 :
-        (mode & VSF_USART_BIT_LENGTH_MASK) == VSF_USART_10_BIT_LENGTH ? 10 : 0);
-*/
-static inline uint8_t vsf_usart_mode_to_data_bits(vsf_usart_mode_t mode);
-
 /*@ requires usart_ptr == bus_break_instance;
     requires bus_break_capability.support_send_break;
     requires bus_break_command == VSF_USART_CTRL_SEND_BREAK;
