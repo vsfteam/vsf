@@ -1,0 +1,50 @@
+function vsf_spi_init:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_init;
+
+function vsf_spi_fini:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_fini;
+
+function vsf_spi_get_configuration:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_get_configuration;
+
+function vsf_spi_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_enable;
+
+function vsf_spi_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_disable;
+
+function vsf_spi_irq_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_irq_enable;
+
+function vsf_spi_irq_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_irq_disable;
+
+function vsf_spi_irq_clear:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_irq_clear;
+
+function vsf_spi_status:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_status;
+
+function vsf_spi_cs_active:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_cs_active;
+
+function vsf_spi_cs_inactive:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_cs_inactive;
+
+function vsf_spi_fifo_transfer:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_fifo_transfer;
+
+function vsf_spi_request_transfer:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_request_transfer;
+
+function vsf_spi_cancel_transfer:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_cancel_transfer;
+
+function vsf_spi_get_transferred_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_get_transferred_count;
+
+function vsf_spi_capability:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_capability;
+
+function vsf_spi_ctrl:
+  at indirect_call 1: calls bus_proof_backend_vsf_spi_ctrl;

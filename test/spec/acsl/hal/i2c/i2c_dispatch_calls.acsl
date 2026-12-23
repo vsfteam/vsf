@@ -1,0 +1,50 @@
+function vsf_i2c_init:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_init;
+
+function vsf_i2c_fini:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_fini;
+
+function vsf_i2c_get_configuration:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_get_configuration;
+
+function vsf_i2c_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_enable;
+
+function vsf_i2c_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_disable;
+
+function vsf_i2c_irq_enable:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_irq_enable;
+
+function vsf_i2c_irq_disable:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_irq_disable;
+
+function vsf_i2c_irq_clear:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_irq_clear;
+
+function vsf_i2c_status:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_status;
+
+function vsf_i2c_capability:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_capability;
+
+function vsf_i2c_master_fifo_transfer:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_master_fifo_transfer;
+
+function vsf_i2c_slave_fifo_transfer:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_slave_fifo_transfer;
+
+function vsf_i2c_master_request:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_master_request;
+
+function vsf_i2c_slave_request:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_slave_request;
+
+function vsf_i2c_master_get_transferred_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_master_get_transferred_count;
+
+function vsf_i2c_slave_get_transferred_count:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_slave_get_transferred_count;
+
+function vsf_i2c_ctrl:
+  at indirect_call 1: calls bus_proof_backend_vsf_i2c_ctrl;

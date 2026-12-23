@@ -1,0 +1,41 @@
+function vsf_dac_init:
+  at indirect_call 1: calls vsf_dac_init_proof_target;
+
+function vsf_dac_fini:
+  at indirect_call 1: calls vsf_dac_fini_proof_target;
+
+function vsf_dac_get_configuration:
+  at indirect_call 1: calls vsf_dac_get_configuration_proof_target;
+
+function vsf_dac_enable:
+  at indirect_call 1: calls vsf_dac_enable_proof_target;
+
+function vsf_dac_disable:
+  at indirect_call 1: calls vsf_dac_disable_proof_target;
+
+function vsf_dac_irq_enable:
+  at indirect_call 1: calls vsf_dac_irq_enable_proof_target;
+
+function vsf_dac_irq_disable:
+  at indirect_call 1: calls vsf_dac_irq_disable_proof_target;
+
+function vsf_dac_irq_clear:
+  at indirect_call 1: calls vsf_dac_irq_clear_proof_target;
+
+function vsf_dac_status:
+  at indirect_call 1: calls vsf_dac_status_proof_target;
+
+function vsf_dac_capability:
+  at indirect_call 1: calls vsf_dac_capability_proof_target;
+
+function vsf_dac_channel_request_once:
+  at indirect_call 1: calls vsf_dac_channel_request_once_proof_target;
+
+function vsf_dac_channel_config:
+  at indirect_call 1: calls vsf_dac_channel_config_proof_target;
+
+function vsf_dac_channel_request:
+  at indirect_call 1: calls vsf_dac_channel_request_proof_target;
+
+function vsf_dac_ctrl:
+  at indirect_call 1: calls vsf_dac_ctrl_proof_target;
