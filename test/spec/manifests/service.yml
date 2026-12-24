@@ -1057,3 +1057,36 @@ entries:
     backend: tlc
     expect: violation
     source: "source/service/simple_stream/vsf_simple_stream.c (priority lattice)"
+
+  - id: vsf_stream_prio_zcp_wbuf
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_zcp_wbuf
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: pass
+    source: "source/service/simple_stream/mem_stream/vsf_mem_stream.c (get_wbuf is_writing)"
+
+  - id: vsf_stream_prio_mut_read_stale_reset
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_mut_read_stale_reset
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/service/simple_stream/mem_stream/vsf_mem_stream.c (read data_size reset race)"
+
+  - id: vsf_stream_prio_mut_get_wbuf_nonatomic
+    repo: vsf
+    file: test/spec/quint/service/simple_stream/vsf_stream_prio.qnt
+    main: vsf_stream_prio_mut_get_wbuf_nonatomic
+    init: init
+    step: step
+    invariants: [invAll]
+    backend: tlc
+    expect: violation
+    source: "source/service/simple_stream/mem_stream/vsf_mem_stream.c (get_wbuf non-atomic is_writing race)"
