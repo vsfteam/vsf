@@ -91,15 +91,16 @@ vsf_sync_reason_t __vsf_bmpevt_wait_for(  vsf_bmpevt_t *bmpevt_ptr,
         VSF_KERNEL_ASSERT(peda != NULL);
         if (vsf_eda_polling_state_get(peda)) {
             /* VSF_APP_STATE_POLL */
+            vsf_evt_t evt = vsf_eda_get_cur_evt();
             if (time_out < 0) {
-                if (vsf_eda_get_cur_evt() != VSF_EVT_SYNC_POLL) {
+                if (evt != VSF_EVT_SYNC_POLL) {
                     break;
                 }
             }
             result = vsf_eda_bmpevt_poll(   bmpevt_ptr,
                                         (vsf_bmpevt_pender_t *)pender_ptr,
-                                        VSF_EVT_SYNC_POLL);
-            if (VSF_SYNC_GET == result) {
+                                        evt);
+            if (VSF_SYNC_PENDING != result) {
                 vsf_eda_polling_state_set(peda, (bool)VSF_APP_STATE_PEND);
             }
         } else {
