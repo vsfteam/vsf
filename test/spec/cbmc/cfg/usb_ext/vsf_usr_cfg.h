@@ -70,6 +70,18 @@
 #define VSF_MUSB_FDRC_DCD_CFG_BGTRACE_SIZE 0
 #endif
 
+#if defined(VSF_CBMC_USE_MUSB_HCD)
+#define VSF_USE_USB_HOST                   ENABLED
+#define VSF_USBH_USE_HCD_MUSB_FDRC         ENABLED
+#define VSF_USBH_CFG_ENABLE_ROOT_HUB       DISABLED
+#define VSF_USBH_CFG_ISO_EN                DISABLED
+#define VSF_MUSB_FDRC_DYNAMIC_FIFO         1
+#define VSF_MUSB_FDRC_HCD_RESET_RETRY_MAX  2
+#define vsf_usbh_malloc                    __vsf_cbmc_usbh_malloc
+#define vsf_usbh_malloc_aligned            __vsf_cbmc_usbh_malloc_aligned
+#define vsf_usbh_free                      __vsf_cbmc_usbh_free
+#endif
+
 #if defined(VSF_CBMC_USE_USBH_HUB)
 #define VSF_USE_USB_HOST             ENABLED
 #define VSF_USBH_USE_HUB             ENABLED
@@ -108,7 +120,11 @@
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
+#ifndef VSF_ASSERT
 #define VSF_ASSERT(c)     __CPROVER_assert((c), #c)
+#endif
+#ifndef VSF_USB_ASSERT
 #define VSF_USB_ASSERT(c) __CPROVER_assert((c), #c)
+#endif
 
 #endif

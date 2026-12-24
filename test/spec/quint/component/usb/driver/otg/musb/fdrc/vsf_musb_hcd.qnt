@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_musb_hcd_base", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propSubmittedUrbResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 检查"}, {"id": "vsf_musb_hcd_reset_liveness", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propResetResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 检查"}, {"id": "vsf_musb_hcd_m1_uaf_on_cancel", "main": "vsf_musb_hcd_m1_uaf_on_cancel", "expect": "violation", "invariants": ["invNoDanglingUrb"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m2_ep_mask_leak", "main": "vsf_musb_hcd_m2_ep_mask_leak", "expect": "violation", "invariants": ["invEpMaskExact"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m3_wrong_fifo_dir", "main": "vsf_musb_hcd_m3_wrong_fifo_dir", "expect": "violation", "invariants": ["invFifoDirMatchesHostMode"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m4_double_free_disconn", "main": "vsf_musb_hcd_m4_double_free_disconn", "expect": "violation", "invariants": ["invNoDoubleFree"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m5_rx_overflow", "main": "vsf_musb_hcd_m5_rx_overflow", "expect": "violation", "invariants": ["invActualLenBounded"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m6_reset_hang", "main": "vsf_musb_hcd_m6_reset_hang", "expect": "violation", "temporal": "propResetResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m7_ep0_ignore_short_in", "main": "vsf_musb_hcd_m7_ep0_ignore_short_in", "expect": "violation", "invariants": ["invEp0ShortTerminatesData"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m8_cancel_msg_drop_inv", "main": "vsf_musb_hcd_m8_cancel_msg_drop", "expect": "violation", "invariants": ["invPendingFreeTracked"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m8_cancel_msg_drop_liveness", "main": "vsf_musb_hcd_m8_cancel_msg_drop", "expect": "violation", "temporal": "propSubmittedUrbResolves", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_connected_progress", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propConnectedUrbProgress", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_wit_ep0_normal_complete", "main": "vsf_musb_hcd", "expect": "violation", "invariants": ["noWitnessConnectedEp0NormalComplete"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_wit_epn_normal_complete", "main": "vsf_musb_hcd", "expect": "violation", "invariants": ["noWitnessConnectedEpNNormalComplete"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_safety", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_submitted", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "violation", "temporal": "propSubmittedUrbResolves", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_connected", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "violation", "temporal": "propConnectedUrbProgress", "source": "VSF spec vsf_musb_hcd"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_musb_hcd_base", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propSubmittedUrbResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 检查"}, {"id": "vsf_musb_hcd_reset_liveness", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propResetResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 检查"}, {"id": "vsf_musb_hcd_m1_uaf_on_cancel", "main": "vsf_musb_hcd_m1_uaf_on_cancel", "expect": "violation", "invariants": ["invNoDanglingUrb"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m2_ep_mask_leak", "main": "vsf_musb_hcd_m2_ep_mask_leak", "expect": "violation", "invariants": ["invEpMaskExact"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m3_wrong_fifo_dir", "main": "vsf_musb_hcd_m3_wrong_fifo_dir", "expect": "violation", "invariants": ["invFifoDirMatchesHostMode"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m4_double_free_disconn", "main": "vsf_musb_hcd_m4_double_free_disconn", "expect": "violation", "invariants": ["invNoDoubleFree"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m5_rx_overflow", "main": "vsf_musb_hcd_m5_rx_overflow", "expect": "violation", "invariants": ["invActualLenBounded"], "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m6_reset_hang", "main": "vsf_musb_hcd_m6_reset_hang", "expect": "violation", "temporal": "propResetResolves", "source": "test/spec/quint/README.md §MUSB FDRC HCD 反例"}, {"id": "vsf_musb_hcd_m7_ep0_ignore_short_in", "main": "vsf_musb_hcd_m7_ep0_ignore_short_in", "expect": "violation", "invariants": ["invEp0ShortTerminatesData"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m8_cancel_msg_drop_inv", "main": "vsf_musb_hcd_m8_cancel_msg_drop", "expect": "violation", "invariants": ["invPendingFreeTracked"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m8_cancel_msg_drop_liveness", "main": "vsf_musb_hcd_m8_cancel_msg_drop", "expect": "violation", "temporal": "propSubmittedUrbResolves", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_connected_progress", "main": "vsf_musb_hcd", "expect": "pass", "invariants": ["invAll"], "temporal": "propConnectedUrbProgress", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_wit_ep0_normal_complete", "main": "vsf_musb_hcd", "expect": "violation", "invariants": ["noWitnessConnectedEp0NormalComplete"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_wit_epn_normal_complete", "main": "vsf_musb_hcd", "expect": "violation", "invariants": ["noWitnessConnectedEpNNormalComplete"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_safety", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_submitted", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "violation", "temporal": "propSubmittedUrbResolves", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m9_urb_data_stall_connected", "main": "vsf_musb_hcd_m9_urb_data_stall", "expect": "violation", "temporal": "propConnectedUrbProgress", "source": "VSF spec vsf_musb_hcd"}, {"id": "vsf_musb_hcd_m10_init_null_deref", "main": "vsf_musb_hcd_m10_init_null_deref", "expect": "violation", "invariants": ["invAll"], "source": "VSF spec vsf_musb_hcd"}]}
 module vsf_musb_hcd_core {
   const MODE: str
 
@@ -47,6 +47,8 @@ module vsf_musb_hcd_core {
     uafDetected: bool,
     doubleFreeDetected: bool,
     rxOverflowDetected: bool,
+    privReady: bool,
+    nullDerefDetected: bool,
   }
 
   var hcd: HcdState
@@ -93,6 +95,8 @@ module vsf_musb_hcd_core {
       uafDetected: false,
       doubleFreeDetected: false,
       rxOverflowDetected: false,
+      privReady: false,
+      nullDerefDetected: false,
     }
   }
 
@@ -144,8 +148,25 @@ module vsf_musb_hcd_core {
     }
   }
 
+  action initAllocPriv = all {
+    hcd.hcdState == "wait_hostmode",
+    not(hcd.privReady),
+    hcd' = { ...hcd, privReady: true },
+  }
+
+  action initTimerNullGuard = all {
+    hcd.hcdState == "wait_hostmode",
+    not(hcd.privReady),
+    if (MODE == "m10_init_null_deref") {
+      hcd' = { ...hcd, nullDerefDetected: true }
+    } else {
+      hcd' = hcd
+    },
+  }
+
   action enterHostMode = all {
     hcd.hcdState == "wait_hostmode",
+    hcd.privReady,
     hcd' = { ...hcd, hcdState: "wait_connect" },
   }
 
@@ -514,6 +535,8 @@ module vsf_musb_hcd_core {
   }
 
   action step = any {
+    initAllocPriv,
+    initTimerNullGuard,
     enterHostMode,
     plugDevice,
     unplugDevice,
@@ -610,7 +633,10 @@ module vsf_musb_hcd_core {
     not(hcd.intrConnEn and hcd.intrDisconEn),
   }
 
+  val invNoNullDeref = not(hcd.nullDerefDetected)
+
   invariant invAll = all {
+    invNoNullDeref,
     invNoDanglingUrb,
     invNoDoubleFree,
     invActualLenBounded,
@@ -728,4 +754,8 @@ module vsf_musb_hcd_m8_cancel_msg_drop {
 
 module vsf_musb_hcd_m9_urb_data_stall {
   import vsf_musb_hcd_core(MODE = "m9_urb_data_stall").*
+}
+
+module vsf_musb_hcd_m10_init_null_deref {
+  import vsf_musb_hcd_core(MODE = "m10_init_null_deref").*
 }
