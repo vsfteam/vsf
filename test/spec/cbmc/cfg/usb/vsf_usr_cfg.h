@@ -13,7 +13,7 @@
 #define VSF_USE_HEAP               DISABLED
 #define VSF_USE_TRACE              DISABLED
 #define VSF_TRACE_CFG_LINEEND      "\n"
-#if !defined(VSF_CBMC_USE_KERNEL)
+#if !defined(VSF_CBMC_USE_KERNEL) && !defined(VSF_CBMC_USE_USBD_STREAM)
 #define vsf_trace_info(...)    ((void)0)
 #define vsf_trace_warning(...) ((void)0)
 #define vsf_trace_debug(...)   ((void)0)
@@ -21,8 +21,14 @@
 #define VSF_USE_FIFO          DISABLED
 #define VSF_USE_POOL          DISABLED
 #define VSF_USE_STREAM        DISABLED
-#define VSF_USE_SIMPLE_STREAM DISABLED
-#define VSF_USE_INPUT         DISABLED
+#if defined(VSF_CBMC_USE_USBD_STREAM)
+#define VSF_USE_SIMPLE_STREAM     ENABLED
+#define VSF_STREAM_CFG_TICKTOCK   DISABLED
+#define VSF_STREAM_CFG_THRESHOLD  DISABLED
+#else
+#define VSF_USE_SIMPLE_STREAM     DISABLED
+#endif
+#define VSF_USE_INPUT             DISABLED
 
 #define VSF_HAL_USE_USBD      ENABLED
 #define VSF_HAL_USE_USBH      ENABLED
@@ -34,9 +40,18 @@
 
 #if defined(VSF_CBMC_USE_USBD)
 #define VSF_USE_USB_DEVICE         ENABLED
+#if defined(VSF_CBMC_USE_USBD_STREAM)
+#define VSF_USBD_CFG_RAW_MODE      ENABLED
+#define VSF_USBD_CFG_AUTOSETUP     DISABLED
+#define VSF_USBD_CFG_STREAM_EN     ENABLED
+#define VSF_USBD_CFG_DRV_LV0_OO
+#define VSF_USBD_CFG_DRV_LV0_OO_PREFIX cbmc_dcd
+#define VSF_USBD_CFG_DRV_LV0_OO_OBJ    g_cbmc_dcd_obj
+#else
 #define VSF_USBD_CFG_RAW_MODE      DISABLED
 #define VSF_USBD_CFG_AUTOSETUP     ENABLED
 #define VSF_USBD_CFG_STREAM_EN     DISABLED
+#endif
 #define VSF_USBD_CFG_USE_EDA       DISABLED
 #define VSF_USBD_CFG_PROTECT_LEVEL none
 #define VSF_USBD_CFG_TRACE         DISABLED
@@ -88,7 +103,8 @@
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
-#define VSF_ASSERT(c)     __CPROVER_assert((c), #c)
-#define VSF_USB_ASSERT(c) __CPROVER_assert((c), #c)
+#define VSF_ASSERT(c)         __CPROVER_assert((c), #c)
+#define VSF_USB_ASSERT(c)     __CPROVER_assert((c), #c)
+#define VSF_SERVICE_ASSERT(c) __CPROVER_assert((c), #c)
 
 #endif

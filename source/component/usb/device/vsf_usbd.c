@@ -1239,6 +1239,7 @@ static void __vk_usbd_stream_rx_on_trans_finish(void *param)
         stream_ep->size = vsf_stream_get_rbuf(stream, &stream_ep->buffer);
         if (stream_ep->size > 0) {
             stream_ep->cur_size = stream_ep->size;
+            stream_ep->use_as__vk_usbd_trans_t.zlp = stream_ep->zlp_save;
             vk_usbd_ep_send(stream_ep->dev, &stream_ep->use_as__vk_usbd_trans_t);
         } else {
             stream_ep->on_finish = NULL;
