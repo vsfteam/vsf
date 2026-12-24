@@ -103,7 +103,15 @@ extern "C" {
 #define __declare_vsf_fifo(__name)                                              \
             vsf_dcl_class(vsf_fifo(__name))
 
+#define __VSF_FIFO_DEPTH_VALID(__DEPTH)                                         \
+            (((size_t)(__DEPTH) > 0) &&                                         \
+             ((size_t)(__DEPTH) <= (size_t)((vsf_fifo_index_t)-1)) &&           \
+             ((size_t)(__DEPTH) <= (size_t)((vsf_fifo_fast_index_t)-1)))
+
 #define __define_vsf_fifo(__name, __item_type, __depth)                         \
+            VSF_STATIC_ASSERT(                                                  \
+                __VSF_FIFO_DEPTH_VALID(__depth),                                \
+                VSF_FIFO_DEPTH_MUST_FIT_INDEX_TYPE);                            \
             vsf_class(vsf_fifo(__name)) {                                       \
                 private_member(                                                 \
                     implement(vsf_fifo_base_t)                                  \
@@ -136,21 +144,26 @@ extern "C" {
 
 // upper-case for simplified user interface
 #define VSF_FIFO_INIT(__FIFO)           /* the address of the fifo */           \
-            vsf_fifo_init((vsf_fifo_t *)(__FIFO), dimof((__FIFO)->__mem));
+            do {                                                                \
+                VSF_STATIC_ASSERT(                                              \
+                    __VSF_FIFO_DEPTH_VALID(dimof((__FIFO)->__mem)),             \
+                    VSF_FIFO_DEPTH_MUST_FIT_INDEX_TYPE);                        \
+                vsf_fifo_init((vsf_fifo_t *)(__FIFO), dimof((__FIFO)->__mem));  \
+            } while (0)
 
 #define VSF_FIFO_GET_HEAD(__FIFO)       /* the address of the fifo */           \
-            vsf_fifo_get_head((vsf_fifo_t *)(__FIFO), sizeof((__FIFO)->__mem[0]))
+            __vsf_fifo_get_head((vsf_fifo_t *)(__FIFO), (__FIFO)->__mem, sizeof((__FIFO)->__mem[0]))
 
 #define VSF_FIFO_GET_TAIL(__FIFO)       /* the address of the fifo */           \
-            vsf_fifo_get_tail((vsf_fifo_t *)(__FIFO), sizeof((__FIFO)->__mem[0]))
+            __vsf_fifo_get_tail((vsf_fifo_t *)(__FIFO), (__FIFO)->__mem, sizeof((__FIFO)->__mem[0]))
 
 #define VSF_FIFO_PUSH(  __FIFO,         /* the address of the fifo */           \
                         __ITEM)         /* the address of the item to push */   \
-            vsf_fifo_push((vsf_fifo_t *)(__FIFO), (uintptr_t)(__ITEM), sizeof((__FIFO)->__mem[0]))
+            __vsf_fifo_push((vsf_fifo_t *)(__FIFO), (__FIFO)->__mem, (uintptr_t)(__ITEM), sizeof((__FIFO)->__mem[0]))
 
 #define VSF_FIFO_POP(   __FIFO,         /* the address of the fifo */           \
                         __ITEM)         /* the address of the item to pop */    \
-            vsf_fifo_pop((vsf_fifo_t *)(__FIFO), (uintptr_t)(__ITEM), sizeof((__FIFO)->__mem[0]))
+            __vsf_fifo_pop((vsf_fifo_t *)(__FIFO), (__FIFO)->__mem, (uintptr_t)(__ITEM), sizeof((__FIFO)->__mem[0]))
 
 #define VSF_FIFO_GET_NUMBER(__FIFO)     /* the address of the fifo */           \
             vsf_fifo_get_number((vsf_fifo_t *)(__FIFO))
@@ -169,6 +182,9 @@ extern "C" {
 #ifndef vsf_fifo_fast_item_size_t
 #   define vsf_fifo_fast_item_size_t    uint_fast16_t
 #endif
+
+VSF_STATIC_ASSERT(sizeof(vsf_fifo_fast_index_t) >= sizeof(vsf_fifo_index_t),
+                  VSF_FIFO_FAST_INDEX_TOO_NARROW);
 
 /*============================ TYPES =========================================*/
 
@@ -206,6 +222,52 @@ extern uintptr_t vsf_fifo_get_tail(vsf_fifo_t *fifo, vsf_fifo_fast_item_size_t i
 
 VSF_CAL_SECTION(".text.vsf.utilities.vsf_fifo_get_number")
 extern vsf_fifo_index_t vsf_fifo_get_number(vsf_fifo_t *fifo);
+
+static inline uintptr_t __vsf_fifo_get_head(vsf_fifo_t *fifo, void *nodes, vsf_fifo_fast_item_size_t item_size)
+{
+    uintptr_t slot = vsf_fifo_get_head(fifo, item_size);
+    if ((slot != (uintptr_t)NULL) && ((uintptr_t)nodes != ((uintptr_t)fifo + sizeof(vsf_fifo_t)))) {
+        slot = (uintptr_t)((uint8_t *)nodes + (slot - ((uintptr_t)fifo + sizeof(vsf_fifo_t))));
+    }
+    return slot;
+}
+
+static inline uintptr_t __vsf_fifo_get_tail(vsf_fifo_t *fifo, void *nodes, vsf_fifo_fast_item_size_t item_size)
+{
+    uintptr_t slot = vsf_fifo_get_tail(fifo, item_size);
+    if ((slot != (uintptr_t)NULL) && ((uintptr_t)nodes != ((uintptr_t)fifo + sizeof(vsf_fifo_t)))) {
+        slot = (uintptr_t)((uint8_t *)nodes + (slot - ((uintptr_t)fifo + sizeof(vsf_fifo_t))));
+    }
+    return slot;
+}
+
+static inline bool __vsf_fifo_push(vsf_fifo_t *fifo, void *nodes, uintptr_t item, vsf_fifo_fast_item_size_t item_size)
+{
+    if ((item == (uintptr_t)NULL) || ((uintptr_t)nodes == ((uintptr_t)fifo + sizeof(vsf_fifo_t)))) {
+        return vsf_fifo_push(fifo, item, item_size);
+    }
+
+    uintptr_t slot = __vsf_fifo_get_head(fifo, nodes, item_size);
+    if (slot == (uintptr_t)NULL) {
+        return false;
+    }
+    memcpy((void *)slot, (const void *)item, item_size);
+    return vsf_fifo_push(fifo, (uintptr_t)NULL, item_size);
+}
+
+static inline bool __vsf_fifo_pop(vsf_fifo_t *fifo, void *nodes, uintptr_t item, vsf_fifo_fast_item_size_t item_size)
+{
+    if ((item == (uintptr_t)NULL) || ((uintptr_t)nodes == ((uintptr_t)fifo + sizeof(vsf_fifo_t)))) {
+        return vsf_fifo_pop(fifo, item, item_size);
+    }
+
+    uintptr_t slot = __vsf_fifo_get_tail(fifo, nodes, item_size);
+    if (slot == (uintptr_t)NULL) {
+        return false;
+    }
+    memcpy((void *)item, (const void *)slot, item_size);
+    return vsf_fifo_pop(fifo, (uintptr_t)NULL, item_size);
+}
 
 #ifdef __cplusplus
 }

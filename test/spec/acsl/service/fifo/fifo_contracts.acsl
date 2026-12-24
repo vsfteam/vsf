@@ -2,17 +2,27 @@ function vsf_fifo_init:
   contract:
     requires \valid(&fifo->head) && \valid(&fifo->tail) &&
              \valid(&fifo->number) && \valid(&fifo->depth);
-    assigns fifo->head, fifo->tail, fifo->number, fifo->depth;
-    ensures head_reset: fifo->head == 0;
-    ensures tail_reset: fifo->tail == 0;
-    ensures empty: fifo->number == 0;
-    ensures depth_set: fifo->depth == fifo_depth;
+    requires vsf_acsl_assert_count < 255;
+    behavior valid_depth:
+      assumes 0 < fifo_depth <= 255;
+      assigns fifo->head, fifo->tail, fifo->number, fifo->depth;
+      ensures head_reset: fifo->head == 0;
+      ensures tail_reset: fifo->tail == 0;
+      ensures empty: fifo->number == 0;
+      ensures depth_set: fifo->depth == fifo_depth;
+      ensures no_assert: vsf_acsl_assert_count == \old(vsf_acsl_assert_count);
+    behavior invalid_depth:
+      assumes fifo_depth == 0 || fifo_depth > 255;
+      assigns fifo->head, fifo->tail, fifo->number, fifo->depth, vsf_acsl_assert_count;
+      ensures assert_fired: vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+    complete behaviors;
+    disjoint behaviors;
 
 function vsf_fifo_push:
   contract:
     requires \valid(&fifo->head) && \valid_read(&fifo->tail) &&
              \valid(&fifo->number) && \valid_read(&fifo->depth);
-    requires item_size > 0;
+    requires 0 < item_size <= 65535;
     requires fifo->depth > 0;
     requires fifo->head < fifo->depth;
     requires item == 0;
@@ -37,7 +47,7 @@ function vsf_fifo_pop:
   contract:
     requires \valid_read(&fifo->head) && \valid(&fifo->tail) &&
              \valid(&fifo->number) && \valid_read(&fifo->depth);
-    requires item_size > 0;
+    requires 0 < item_size <= 65535;
     requires fifo->depth > 0;
     requires fifo->tail < fifo->depth;
     requires item == 0;
@@ -55,6 +65,80 @@ function vsf_fifo_pop:
       ensures tail_in_bounds: fifo->tail < fifo->depth;
       ensures tail_next: fifo->tail ==
           (\old(fifo->tail) + 1 >= fifo->depth ? 0 : \old(fifo->tail) + 1);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_fifo_get_head:
+  contract:
+    requires \valid_read(&fifo->head) && \valid_read(&fifo->number) && \valid_read(&fifo->depth);
+    requires 0 < item_size <= 256;
+    requires 0 < fifo->depth <= 255;
+    requires fifo->head < fifo->depth;
+    assigns \nothing;
+    behavior available:
+      assumes fifo->number < fifo->depth;
+      ensures \result == (uintptr_t)((uint8_t *)fifo->nodes + item_size * fifo->head);
+    behavior full:
+      assumes fifo->number >= fifo->depth;
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_fifo_get_tail:
+  contract:
+    requires \valid_read(&fifo->tail) && \valid_read(&fifo->number) && \valid_read(&fifo->depth);
+    requires 0 < item_size <= 256;
+    requires 0 < fifo->depth <= 255;
+    requires fifo->tail < fifo->depth;
+    assigns \nothing;
+    behavior available:
+      assumes fifo->number > 0;
+      ensures \result == (uintptr_t)((uint8_t *)fifo->nodes + item_size * fifo->tail);
+    behavior empty:
+      assumes fifo->number == 0;
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_fifo_get_head:
+  contract:
+    requires \valid_read(&fifo->head) && \valid_read(&fifo->number) && \valid_read(&fifo->depth);
+    requires nodes != \null;
+    requires 0 < item_size <= 256;
+    requires 0 < fifo->depth <= 255;
+    requires fifo->head < fifo->depth;
+    assigns \nothing;
+    behavior available:
+      assumes fifo->number < fifo->depth;
+      ensures \let slot = (uintptr_t)((uint8_t *)fifo->nodes + item_size * fifo->head);
+          \let base_end = (uintptr_t)((uintptr_t)fifo + sizeof(vsf_fifo_t));
+          \result == ((slot != 0 && (uintptr_t)nodes != base_end)
+            ? (uintptr_t)((uint8_t *)nodes + (uintptr_t)(slot - base_end))
+            : slot);
+    behavior full:
+      assumes fifo->number >= fifo->depth;
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_fifo_get_tail:
+  contract:
+    requires \valid_read(&fifo->tail) && \valid_read(&fifo->number) && \valid_read(&fifo->depth);
+    requires nodes != \null;
+    requires 0 < item_size <= 256;
+    requires 0 < fifo->depth <= 255;
+    requires fifo->tail < fifo->depth;
+    assigns \nothing;
+    behavior available:
+      assumes fifo->number > 0;
+      ensures \let slot = (uintptr_t)((uint8_t *)fifo->nodes + item_size * fifo->tail);
+          \let base_end = (uintptr_t)((uintptr_t)fifo + sizeof(vsf_fifo_t));
+          \result == ((slot != 0 && (uintptr_t)nodes != base_end)
+            ? (uintptr_t)((uint8_t *)nodes + (uintptr_t)(slot - base_end))
+            : slot);
+    behavior empty:
+      assumes fifo->number == 0;
+      ensures \result == 0;
     complete behaviors;
     disjoint behaviors;
 

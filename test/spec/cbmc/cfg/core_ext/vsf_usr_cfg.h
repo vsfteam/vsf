@@ -91,6 +91,11 @@ extern vsf_systimer_tick_t vsf_systimer_get(void);
 extern void vsf_arch_wakeup(void);
 #endif
 
+#if defined(VSF_CBMC_USE_FIFO_ASSERT_HOOK)
+extern bool vsf_cbmc_fifo_allow_assert(void);
+#define VSF_ASSERT(c) do { if (!(c)) { __CPROVER_assert(vsf_cbmc_fifo_allow_assert(), #c); } } while (0)
+#else
 #define VSF_ASSERT(c) __CPROVER_assert((c), #c)
+#endif
 
 #endif

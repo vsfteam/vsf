@@ -24,6 +24,7 @@ add_subdirectory(unit/component/usb/device)
 add_subdirectory(unit/hal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
+add_subdirectory(unit/service/fifo)
 add_subdirectory(unit/service/json)
 add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
@@ -106,6 +107,7 @@ set(VSF_COV_SOURCES_crypto
 )
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
+    \"$<TARGET_FILE:test_fifo_unit>\"
     \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_mem_stream_unit>\"
     \"$<TARGET_FILE:test_pool>\"
@@ -113,6 +115,7 @@ set(VSF_COV_OBJECTS_service
 )
 set(VSF_COV_SOURCES_service
     \"source/service/dynarr/vsf_dynarr.c\"
+    \"source/service/fifo/vsf_fifo.c\"
     \"source/service/json/vsf_json.c\"
     \"source/service/simple_stream/mem_stream/vsf_mem_stream.c\"
     \"source/service/pool/vsf_pool.c\"
@@ -145,6 +148,7 @@ set(VSF_COV_SOURCES_usb
         test_crc
         test_dynarr
         test_evtq_list_no_timer
+        test_fifo_unit
         test_json
         test_mem_stream_unit
         test_pool

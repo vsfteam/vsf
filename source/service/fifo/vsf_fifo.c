@@ -61,6 +61,8 @@
 void vsf_fifo_init(vsf_fifo_t *fifo, vsf_fifo_fast_index_t fifo_depth)
 {
     VSF_SERVICE_ASSERT(fifo != NULL);
+    VSF_SERVICE_ASSERT((fifo_depth > 0) &&
+                       ((vsf_fifo_fast_index_t)(vsf_fifo_index_t)fifo_depth == fifo_depth));
     fifo->head = fifo->tail = fifo->number = 0;
     fifo->depth = fifo_depth;
 }
