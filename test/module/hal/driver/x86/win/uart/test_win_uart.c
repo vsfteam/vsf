@@ -8,10 +8,21 @@
 static bool s_use_mock_comm = false;
 static bool s_fail_set_comm_state = false;
 static bool s_force_pending_read = false;
+static bool s_fail_create_event = false;
 static HANDLE s_mock_comm_handle = INVALID_HANDLE_VALUE;
 static DCB s_last_dcb;
 static COMMTIMEOUTS s_last_timeouts;
 static DWORD s_last_comm_mask = 0;
+
+static HANDLE WINAPI mock_create_event(LPSECURITY_ATTRIBUTES lpEventAttributes, BOOL bManualReset,
+                                       BOOL bInitialState, LPCSTR lpName)
+{
+    if (s_fail_create_event) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return NULL;
+    }
+    return CreateEventA(lpEventAttributes, bManualReset, bInitialState, lpName);
+}
 
 static HANDLE WINAPI mock_create_file_a(LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
                                         LPSECURITY_ATTRIBUTES lpSecurityAttributes,
@@ -125,6 +136,8 @@ static BOOL WINAPI mock_wait_comm_event(HANDLE hFile, LPDWORD lpEvtMask, LPOVERL
 }
 
 #define CreateFileA     mock_create_file_a
+#undef CreateEvent
+#define CreateEvent     mock_create_event
 #define GetCommState    mock_get_comm_state
 #define SetCommState    mock_set_comm_state
 #define SetCommTimeouts mock_set_comm_timeouts
@@ -134,6 +147,8 @@ static BOOL WINAPI mock_wait_comm_event(HANDLE hFile, LPDWORD lpEvtMask, LPOVERL
 #define WaitCommEvent   mock_wait_comm_event
 #include "hal/driver/x86/win/uart/uart.c"
 #undef CreateFileA
+#undef CreateEvent
+#define CreateEvent     CreateEventA
 #undef GetCommState
 #undef SetCommState
 #undef SetCommTimeouts
@@ -367,11 +382,11 @@ static int test_init_fini_error_paths(void)
     return 0;
 }
 
-static int test_pipe_overlapped_io_and_cancel(void)
+static int create_overlapped_pipe_pair(const char *suffix, HANDLE *out_server, HANDLE *out_client)
 {
-    char pipe_name[96];
-    snprintf(pipe_name, sizeof(pipe_name), "\\\\.\\pipe\\vsf_win_uart_test_%lu",
-             (unsigned long)GetCurrentProcessId());
+    char pipe_name[128];
+    snprintf(pipe_name, sizeof(pipe_name), "\\\\.\\pipe\\vsf_win_uart_test_%lu_%s",
+             (unsigned long)GetCurrentProcessId(), suffix);
 
     HANDLE hServer = CreateNamedPipeA(
         pipe_name,
@@ -381,7 +396,7 @@ static int test_pipe_overlapped_io_and_cancel(void)
     CHECK(hServer != INVALID_HANDLE_VALUE);
 
     OVERLAPPED conn_ov = { 0 };
-    conn_ov.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+    conn_ov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
     CHECK(conn_ov.hEvent != NULL);
     BOOL conn_ok = ConnectNamedPipe(hServer, &conn_ov);
     DWORD conn_err = GetLastError();
@@ -399,6 +414,30 @@ static int test_pipe_overlapped_io_and_cancel(void)
         CHECK(GetOverlappedResult(hServer, &conn_ov, &dummy, TRUE));
     }
     CloseHandle(conn_ov.hEvent);
+    *out_server = hServer;
+    *out_client = hClient;
+    return 0;
+}
+
+static fsm_rt_t disable_usart_with_poll(vsf_hostos_usart_t *u, int max_polls)
+{
+    int polls = 0;
+    fsm_rt_t rt;
+    do {
+        rt = vsf_hostos_usart_disable(u);
+        if (fsm_rt_on_going == rt) {
+            Sleep(2);
+        }
+        polls++;
+    } while ((fsm_rt_on_going == rt) && (polls < max_polls));
+    return rt;
+}
+
+static int test_pipe_init_and_overlapped_io(void)
+{
+    HANDLE hServer = INVALID_HANDLE_VALUE;
+    HANDLE hClient = INVALID_HANDLE_VALUE;
+    CHECK(create_overlapped_pipe_pair("io", &hServer, &hClient) == 0);
 
     vsf_hostos_usart_t *u = (*__vsf_hostos_usart_port.ports)[1];
     u->port_idx = 202;
@@ -443,16 +482,14 @@ static int test_pipe_overlapped_io_and_cancel(void)
 
     /* Real overlapped WriteFile -> server ReadFile */
     const char tx_msg[] = "HELLO_UART";
-    uint_fast32_t tx_written = vsf_hostos_usart_txfifo_write(u, (void *)tx_msg, sizeof(tx_msg) - 1);
-    CHECK(tx_written == sizeof(tx_msg) - 1);
+    CHECK(vsf_hostos_usart_txfifo_write(u, (void *)tx_msg, sizeof(tx_msg) - 1) == sizeof(tx_msg) - 1);
 
     char srv_rx[32] = { 0 };
     DWORD srv_got = 0;
     OVERLAPPED srv_ov = { 0 };
-    srv_ov.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+    srv_ov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
     CHECK(srv_ov.hEvent != NULL);
-    BOOL r_ok = ReadFile(hServer, srv_rx, sizeof(tx_msg) - 1, &srv_got, &srv_ov);
-    if (!r_ok) {
+    if (!ReadFile(hServer, srv_rx, sizeof(tx_msg) - 1, &srv_got, &srv_ov)) {
         CHECK(GetLastError() == ERROR_IO_PENDING);
         CHECK(GetOverlappedResult(hServer, &srv_ov, &srv_got, TRUE));
     }
@@ -467,8 +504,7 @@ static int test_pipe_overlapped_io_and_cancel(void)
     const char rx_msg[] = "REPLY_42";
     DWORD srv_sent = 0;
     ResetEvent(srv_ov.hEvent);
-    BOOL w_ok = WriteFile(hServer, rx_msg, sizeof(rx_msg) - 1, &srv_sent, &srv_ov);
-    if (!w_ok) {
+    if (!WriteFile(hServer, rx_msg, sizeof(rx_msg) - 1, &srv_sent, &srv_ov)) {
         CHECK(GetLastError() == ERROR_IO_PENDING);
         CHECK(GetOverlappedResult(hServer, &srv_ov, &srv_sent, TRUE));
     }
@@ -484,20 +520,45 @@ static int test_pipe_overlapped_io_and_cancel(void)
     CHECK(memcmp(cli_rx, rx_msg, sizeof(rx_msg) - 1) == 0);
     CHECK(irq_ctx.rx_cnt > 0);
 
-    /* Force rx_thread into a real blocking overlapped ReadFile (ERROR_IO_PENDING), then CancelIoEx via disable */
-    s_force_pending_read = true;
-    Sleep(30);
+    CHECK(fsm_rt_cpl == disable_usart_with_poll(u, 500));
+    vsf_hostos_usart_fini(u);
+    CHECK(u->handle == INVALID_HANDLE_VALUE);
 
-    int polls = 0;
-    fsm_rt_t rt;
-    do {
-        rt = vsf_hostos_usart_disable(u);
-        if (fsm_rt_on_going == rt) {
-            Sleep(2);
-        }
-        polls++;
-    } while ((fsm_rt_on_going == rt) && (polls < 500));
-    CHECK(fsm_rt_cpl == rt);
+    s_use_mock_comm = false;
+    s_mock_comm_handle = INVALID_HANDLE_VALUE;
+    u->port_idx = 0;
+    CloseHandle(hClient);
+    CloseHandle(hServer);
+    return 0;
+}
+
+static int test_pipe_pending_read_cancel_and_fini(void)
+{
+    HANDLE hServer = INVALID_HANDLE_VALUE;
+    HANDLE hClient = INVALID_HANDLE_VALUE;
+    CHECK(create_overlapped_pipe_pair("cancel", &hServer, &hClient) == 0);
+
+    vsf_hostos_usart_t *u = (*__vsf_hostos_usart_port.ports)[1];
+    u->port_idx = 203;
+    u->handle = INVALID_HANDLE_VALUE;
+    vsf_usart_cfg_t cfg = {
+        .mode = VSF_USART_8_BIT_LENGTH | VSF_USART_NO_PARITY | VSF_USART_1_STOPBIT
+                | VSF_USART_NO_HWCONTROL | VSF_USART_TX_ENABLE | VSF_USART_RX_ENABLE,
+        .baudrate = 115200,
+        .isr = { .prio = vsf_arch_prio_0 },
+    };
+
+    s_use_mock_comm = true;
+    s_mock_comm_handle = hClient;
+    s_fail_set_comm_state = false;
+    s_force_pending_read = true;
+
+    CHECK(vsf_hostos_usart_init(u, &cfg) == VSF_ERR_NONE);
+    CHECK(fsm_rt_cpl == vsf_hostos_usart_enable(u));
+
+    /* Let rx_thread enter real blocking overlapped ReadFile (ERROR_IO_PENDING), then CancelIoEx via disable */
+    Sleep(30);
+    CHECK(fsm_rt_cpl == disable_usart_with_poll(u, 500));
     CHECK(!u->irq_started);
     CHECK(u->tx.exited);
     CHECK(u->rx.exited);
@@ -513,6 +574,36 @@ static int test_pipe_overlapped_io_and_cancel(void)
     u->port_idx = 0;
     CloseHandle(hClient);
     CloseHandle(hServer);
+    return 0;
+}
+
+static int test_create_event_failure_clean_exit(void)
+{
+    vsf_hostos_usart_t *u = (*__vsf_hostos_usart_port.ports)[1];
+    u->port_idx = 204;
+    u->handle = INVALID_HANDLE_VALUE;
+    u->prio = vsf_arch_prio_0;
+    u->irq_mask = 0;
+    u->irq.isrhandler = NULL;
+    u->irq.param = NULL;
+    u->irq_started = false;
+    u->is_to_exit = false;
+
+    s_fail_create_event = true;
+    CHECK(fsm_rt_cpl == vsf_hostos_usart_enable(u));
+    for (int i = 0; i < 200 && (!u->rx.exited || !u->tx.exited); i++) {
+        Sleep(2);
+    }
+    CHECK(u->rx.exited);
+    CHECK(u->tx.exited);
+    CHECK(!u->is_to_exit);
+
+    CHECK(fsm_rt_cpl == disable_usart_with_poll(u, 500));
+    CHECK(!u->irq_started);
+
+    s_fail_create_event = false;
+    vsf_hostos_usart_fini(u);
+    u->port_idx = 0;
     return 0;
 }
 
@@ -537,7 +628,13 @@ int main(void)
     if (test_init_fini_error_paths() != 0) {
         return EXIT_FAILURE;
     }
-    if (test_pipe_overlapped_io_and_cancel() != 0) {
+    if (test_pipe_init_and_overlapped_io() != 0) {
+        return EXIT_FAILURE;
+    }
+    if (test_pipe_pending_read_cancel_and_fini() != 0) {
+        return EXIT_FAILURE;
+    }
+    if (test_create_event_failure_clean_exit() != 0) {
         return EXIT_FAILURE;
     }
     printf("PASS win_uart_locate\n");

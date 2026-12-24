@@ -1,0 +1,320 @@
+function __acsl_snprintf4:
+  contract:
+    requires sz > 0;
+    requires \valid(buf + (0 .. sz - 1));
+    assigns buf[0 .. sz - 1];
+    ensures \result >= 0;
+
+function CreateFileA:
+  contract:
+    assigns \nothing;
+    ensures \result == acsl_create_file_ret;
+
+function CloseHandle:
+  contract:
+    requires hObject != (void *)((intptr_t)(-1));
+    requires acsl_close_handle_calls < 1000;
+    assigns acsl_close_handle_calls;
+    ensures acsl_close_handle_calls == \old(acsl_close_handle_calls) + 1;
+    ensures \result == 1;
+
+function GetCommState:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    requires \valid(lpDCB);
+    requires lpDCB->DCBlength == sizeof(DCB);
+    assigns *lpDCB;
+    ensures \result == acsl_get_comm_state_ret;
+
+function SetCommState:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    requires \valid_read(lpDCB);
+    assigns \nothing;
+    ensures \result == acsl_set_comm_state_ret;
+
+function SetCommTimeouts:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    requires \valid_read(lpCommTimeouts);
+    requires acsl_set_timeouts_calls < 1000;
+    assigns acsl_set_timeouts_calls, acsl_last_read_interval_timeout;
+    ensures acsl_set_timeouts_calls == \old(acsl_set_timeouts_calls) + 1;
+    ensures acsl_last_read_interval_timeout == lpCommTimeouts->ReadIntervalTimeout;
+    ensures \result == 1;
+
+function PurgeComm:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    assigns \nothing;
+    ensures \result == 1;
+
+function ClearCommError:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    assigns \nothing;
+    ensures \result == 1;
+
+function SetCommMask:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    requires acsl_set_comm_mask_calls < 1000;
+    assigns acsl_set_comm_mask_calls, acsl_last_comm_mask;
+    ensures acsl_set_comm_mask_calls == \old(acsl_set_comm_mask_calls) + 1;
+    ensures acsl_last_comm_mask == dwEvtMask;
+    ensures \result == 1;
+
+function CancelIoEx:
+  contract:
+    requires hFile != (void *)((intptr_t)(-1));
+    requires acsl_cancel_io_calls < 1000;
+    assigns acsl_cancel_io_calls;
+    ensures acsl_cancel_io_calls == \old(acsl_cancel_io_calls) + 1;
+    ensures \result == 1;
+
+function SwitchToThread:
+  contract:
+    requires acsl_switch_to_thread_calls < 1000;
+    assigns acsl_switch_to_thread_calls;
+    ensures acsl_switch_to_thread_calls == \old(acsl_switch_to_thread_calls) + 1;
+    ensures \result == 1;
+
+function __vsf_arch_irq_request_send:
+  contract:
+    requires \valid(request);
+    requires acsl_req_send_calls < 1000;
+    assigns acsl_req_send_calls, acsl_last_req_sent;
+    ensures acsl_req_send_calls == \old(acsl_req_send_calls) + 1;
+    ensures acsl_last_req_sent == request;
+
+function __vsf_arch_irq_request_fini:
+  contract:
+    requires \valid(request);
+    requires acsl_req_fini_calls < 1000;
+    assigns acsl_req_fini_calls;
+    ensures acsl_req_fini_calls == \old(acsl_req_fini_calls) + 1;
+
+function vsf_stream_fini:
+  contract:
+    requires \valid(stream);
+    requires acsl_stream_fini_calls < 1000;
+    assigns acsl_stream_fini_calls;
+    ensures acsl_stream_fini_calls == \old(acsl_stream_fini_calls) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function __vsf_hostos_usart_fill_dcb:
+  contract:
+    requires \valid(dcb);
+    requires \valid_read(cfg);
+    requires \separated(dcb, cfg);
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_BIT_LENGTH_MASK) == (uint32_t)VSF_USART_8_BIT_LENGTH ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_BIT_LENGTH_MASK) == (uint32_t)VSF_USART_9_BIT_LENGTH;
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_NO_PARITY ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_EVEN_PARITY ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_ODD_PARITY;
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_1_STOPBIT ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_1_5_STOPBIT ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_2_STOPBIT;
+    assigns *dcb;
+    ensures \result == 1;
+    ensures dcb->fAbortOnError == 0 && dcb->fBinary == 1 &&
+            dcb->fOutxDsrFlow == 0 && dcb->fDsrSensitivity == 0 &&
+            dcb->fOutX == 0 && dcb->fInX == 0 &&
+            dcb->fErrorChar == 0 && dcb->fNull == 0 &&
+            dcb->fDtrControl == 0 && dcb->BaudRate == cfg->baudrate;
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_NO_PARITY ==>
+            (dcb->Parity == 0 && dcb->fParity == 0);
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_EVEN_PARITY ==>
+            (dcb->Parity == 2 && dcb->fParity == 1);
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_ODD_PARITY ==>
+            (dcb->Parity == 1 && dcb->fParity == 1);
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_RTS_HWCONTROL) != 0 ==> dcb->fRtsControl == 2;
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_RTS_HWCONTROL) == 0 ==> dcb->fRtsControl == 0;
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_CTS_HWCONTROL) != 0 ==> dcb->fOutxCtsFlow == 1;
+    ensures ((uint32_t)cfg->mode & (uint32_t)VSF_USART_CTS_HWCONTROL) == 0 ==> dcb->fOutxCtsFlow == 0;
+
+function vsf_hostos_usart_init:
+  contract:
+    requires \valid(hostos_usart);
+    requires \valid_read(cfg);
+    requires \separated(hostos_usart, cfg);
+    requires acsl_close_handle_calls < 500;
+    requires acsl_set_timeouts_calls < 500;
+    requires acsl_set_comm_mask_calls < 500;
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_BIT_LENGTH_MASK) == (uint32_t)VSF_USART_8_BIT_LENGTH ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_BIT_LENGTH_MASK) == (uint32_t)VSF_USART_9_BIT_LENGTH;
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_NO_PARITY ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_EVEN_PARITY ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_PARITY_MASK) == (uint32_t)VSF_USART_ODD_PARITY;
+    requires ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_1_STOPBIT ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_1_5_STOPBIT ||
+             ((uint32_t)cfg->mode & (uint32_t)VSF_USART_STOPBIT_MASK) == (uint32_t)VSF_USART_2_STOPBIT;
+    behavior port_zero:
+      assumes hostos_usart->port_idx == 0;
+      assigns \nothing;
+      ensures \result == VSF_ERR_NOT_AVAILABLE;
+    behavior open_fail:
+      assumes hostos_usart->port_idx != 0;
+      assumes acsl_create_file_ret == (void *)((intptr_t)(-1));
+      assigns hostos_usart->handle, acsl_close_handle_calls;
+      ensures \result == VSF_ERR_NOT_ACCESSIBLE;
+      ensures hostos_usart->handle == (void *)((intptr_t)(-1));
+    behavior comm_fail:
+      assumes hostos_usart->port_idx != 0;
+      assumes acsl_create_file_ret != (void *)((intptr_t)(-1));
+      assumes acsl_get_comm_state_ret == 0 || acsl_set_comm_state_ret == 0;
+      assigns hostos_usart->handle, hostos_usart->prio,
+              hostos_usart->irq.param, hostos_usart->irq.isrhandler,
+              hostos_usart->irq_mask, acsl_close_handle_calls;
+      ensures \result == VSF_ERR_FAIL;
+      ensures hostos_usart->handle == (void *)((intptr_t)(-1));
+      ensures acsl_close_handle_calls >= \old(acsl_close_handle_calls) + 1;
+    behavior init_ok:
+      assumes hostos_usart->port_idx != 0;
+      assumes acsl_create_file_ret != (void *)((intptr_t)(-1));
+      assumes acsl_get_comm_state_ret != 0 && acsl_set_comm_state_ret != 0;
+      assigns hostos_usart->handle, hostos_usart->prio,
+              hostos_usart->irq.param, hostos_usart->irq.isrhandler,
+              hostos_usart->irq_mask, acsl_close_handle_calls,
+              acsl_set_timeouts_calls, acsl_last_read_interval_timeout,
+              acsl_set_comm_mask_calls, acsl_last_comm_mask;
+      ensures \result == VSF_ERR_NONE;
+      ensures hostos_usart->handle == acsl_create_file_ret;
+      ensures acsl_set_timeouts_calls == \old(acsl_set_timeouts_calls) + 1;
+      ensures acsl_last_read_interval_timeout == 0xFFFFFFFFu;
+      ensures acsl_set_comm_mask_calls == \old(acsl_set_comm_mask_calls) + 1;
+      ensures acsl_last_comm_mask == 1u;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_hostos_usart_fini:
+  contract:
+    requires \valid(hostos_usart);
+    requires acsl_close_handle_calls < 500;
+    behavior handle_invalid:
+      assumes hostos_usart->handle == (void *)((intptr_t)(-1));
+      assigns \nothing;
+      ensures hostos_usart->handle == (void *)((intptr_t)(-1));
+      ensures acsl_close_handle_calls == \old(acsl_close_handle_calls);
+    behavior handle_valid:
+      assumes hostos_usart->handle != (void *)((intptr_t)(-1));
+      assigns hostos_usart->handle, acsl_close_handle_calls;
+      ensures hostos_usart->handle == (void *)((intptr_t)(-1));
+      ensures acsl_close_handle_calls == \old(acsl_close_handle_calls) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_hostos_usart_disable:
+  contract:
+    requires \valid(hostos_usart);
+    requires acsl_cancel_io_calls < 500;
+    requires acsl_req_send_calls < 500;
+    requires acsl_req_fini_calls < 500;
+    requires acsl_stream_fini_calls < 500;
+    requires acsl_switch_to_thread_calls < 500;
+    behavior invalid_state:
+      assumes hostos_usart->port_idx == 0 || !hostos_usart->irq_started;
+      assigns \nothing;
+      ensures \result == fsm_rt_err;
+    behavior waiting_for_threads:
+      assumes hostos_usart->port_idx != 0 && hostos_usart->irq_started;
+      assumes !hostos_usart->tx.exited || !hostos_usart->rx.exited;
+      assigns hostos_usart->is_to_exit, hostos_usart->irq_mask,
+              acsl_cancel_io_calls, acsl_req_send_calls, acsl_last_req_sent,
+              acsl_switch_to_thread_calls;
+      ensures \result == fsm_rt_on_going;
+      ensures hostos_usart->is_to_exit != 0;
+      ensures hostos_usart->irq_mask == 0;
+      ensures hostos_usart->irq_started != 0;
+      ensures hostos_usart->handle != (void *)((intptr_t)(-1)) ==>
+              acsl_cancel_io_calls == \old(acsl_cancel_io_calls) + 1;
+      ensures hostos_usart->handle == (void *)((intptr_t)(-1)) ==>
+              acsl_cancel_io_calls == \old(acsl_cancel_io_calls);
+      ensures acsl_req_send_calls >= \old(acsl_req_send_calls) + 1;
+    behavior threads_exited:
+      assumes hostos_usart->port_idx != 0 && hostos_usart->irq_started;
+      assumes hostos_usart->tx.exited && hostos_usart->rx.exited;
+      assigns hostos_usart->is_to_exit, hostos_usart->irq_mask,
+              hostos_usart->irq_started, hostos_usart->tx.is_pending,
+              hostos_usart->tx.need_tx_irq,
+              acsl_cancel_io_calls, acsl_stream_fini_calls, acsl_req_fini_calls;
+      ensures \result == fsm_rt_cpl;
+      ensures hostos_usart->is_to_exit != 0;
+      ensures hostos_usart->irq_started == 0;
+      ensures hostos_usart->tx.is_pending == 0;
+      ensures hostos_usart->tx.need_tx_irq == 0;
+      ensures acsl_stream_fini_calls == \old(acsl_stream_fini_calls) + 2;
+      ensures acsl_req_fini_calls == \old(acsl_req_fini_calls) + 2;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_hostos_usart_evthandler:
+  contract:
+    requires \valid((vsf_hostos_usart_t *)param);
+    requires acsl_req_send_calls < 500;
+    behavior suppressed:
+      assumes !((vsf_hostos_usart_t *)param)->irq_started ||
+              ((vsf_hostos_usart_t *)param)->is_to_exit;
+      assigns \nothing;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls);
+    behavior tx_in:
+      assumes ((vsf_hostos_usart_t *)param)->irq_started &&
+              !((vsf_hostos_usart_t *)param)->is_to_exit;
+      assumes evt == VSF_STREAM_ON_IN;
+      assigns acsl_req_send_calls, acsl_last_req_sent;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls) + 1;
+      ensures acsl_last_req_sent == &((vsf_hostos_usart_t *)param)->tx.irq_request;
+    behavior rx_out:
+      assumes ((vsf_hostos_usart_t *)param)->irq_started &&
+              !((vsf_hostos_usart_t *)param)->is_to_exit;
+      assumes evt == VSF_STREAM_ON_OUT;
+      assigns acsl_req_send_calls, acsl_last_req_sent;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls) + 1;
+      ensures acsl_last_req_sent == &((vsf_hostos_usart_t *)param)->rx.irq_request;
+    behavior other_evt:
+      assumes ((vsf_hostos_usart_t *)param)->irq_started &&
+              !((vsf_hostos_usart_t *)param)->is_to_exit;
+      assumes evt != VSF_STREAM_ON_IN && evt != VSF_STREAM_ON_OUT;
+      assigns \nothing;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_hostos_usart_irq_enable:
+  contract:
+    requires \valid(hostos_usart);
+    requires (irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0;
+    requires acsl_req_send_calls < 500;
+    behavior port_zero:
+      assumes hostos_usart->port_idx == 0;
+      assigns \nothing;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls);
+    behavior active_port:
+      assumes hostos_usart->port_idx != 0;
+      assigns hostos_usart->tx.need_tx_irq, hostos_usart->irq_mask,
+              acsl_req_send_calls, acsl_last_req_sent;
+      ensures hostos_usart->irq_mask == (\old(hostos_usart->irq_mask) | irq_mask);
+      ensures (!hostos_usart->irq_started || hostos_usart->is_to_exit) ==>
+              (acsl_req_send_calls == \old(acsl_req_send_calls) &&
+               hostos_usart->tx.need_tx_irq == \old(hostos_usart->tx.need_tx_irq));
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_hostos_usart_irq_disable:
+  contract:
+    requires \valid(hostos_usart);
+    requires (irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0;
+    requires acsl_req_send_calls < 500;
+    behavior port_zero:
+      assumes hostos_usart->port_idx == 0;
+      assigns \nothing;
+      ensures acsl_req_send_calls == \old(acsl_req_send_calls);
+    behavior active_port:
+      assumes hostos_usart->port_idx != 0;
+      assigns hostos_usart->tx.need_tx_irq, hostos_usart->tx.is_pending,
+              hostos_usart->irq_mask, acsl_req_send_calls, acsl_last_req_sent;
+      ensures hostos_usart->irq_mask == (uint32_t)(\old(hostos_usart->irq_mask) & (uint32_t)(~((uint32_t)irq_mask)));
+      ensures (!hostos_usart->irq_started || hostos_usart->is_to_exit) ==>
+              acsl_req_send_calls == \old(acsl_req_send_calls);
+    complete behaviors;
+    disjoint behaviors;
