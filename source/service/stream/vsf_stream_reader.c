@@ -32,15 +32,17 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
+#if VSF_STREAM_CFG_SUPPORT_OPEN_CLOSE == ENABLED
+static void __vsf_stream_reader_open(vsf_stream_reader_t *obj_ptr);
+static void __vsf_stream_reader_close(vsf_stream_reader_t *obj_ptr);
+#endif
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ GLOBAL VARIABLES ==============================*/
 const i_stream_reader_t  VSF_STREAM_READER = {
     .Init =             &vsf_stream_reader_init,
 #if VSF_STREAM_CFG_SUPPORT_OPEN_CLOSE == ENABLED
-    .Open =         (void(*)(vsf_stream_reader_t *))
-                        &vsf_stream_usr_open,
-    .Close =        (void(*)(vsf_stream_reader_t *))
-                        &vsf_stream_usr_close,
+    .Open =             &__vsf_stream_reader_open,
+    .Close =            &__vsf_stream_reader_close,
 #endif
     .Block = {
         .Fetch =        &vsf_stream_reader_fetch_pbuf,
@@ -56,7 +58,22 @@ const i_stream_reader_t  VSF_STREAM_READER = {
  * STREAM READER                                                              *
  *----------------------------------------------------------------------------*/
 
- 
+#if VSF_STREAM_CFG_SUPPORT_OPEN_CLOSE == ENABLED
+static void __vsf_stream_reader_open(vsf_stream_reader_t *obj_ptr)
+{
+    class_internal(obj_ptr, this_ptr, vsf_stream_reader_t);
+    VSF_SERVICE_ASSERT(NULL != obj_ptr);
+    vsf_stream_usr_open(&this.use_as__vsf_stream_usr_t);
+}
+
+static void __vsf_stream_reader_close(vsf_stream_reader_t *obj_ptr)
+{
+    class_internal(obj_ptr, this_ptr, vsf_stream_reader_t);
+    VSF_SERVICE_ASSERT(NULL != obj_ptr);
+    vsf_stream_usr_close(&this.use_as__vsf_stream_usr_t);
+}
+#endif
+
 vsf_err_t vsf_stream_reader_init(   vsf_stream_reader_t *obj_ptr, 
                                     const vsf_stream_reader_cfg_t *cfg_ptr)
 {
@@ -85,7 +102,7 @@ vsf_pbuf_t *vsf_stream_reader_fetch_pbuf ( vsf_stream_reader_t *obj_ptr)
 
         if (NULL != this.current_ptr) {
             this.hwOffset = 0;
-            this.hwBufferSize = 0;
+            this.hwBufferSize = vsf_pbuf_size_get(this.current_ptr);
         } 
     );
 
@@ -110,13 +127,21 @@ int_fast32_t vsf_stream_reader_read(vsf_stream_reader_t *obj_ptr,
             if (NULL == this.current_ptr) {
                 this.current_ptr = vsf_stream_usr_fetch_pbuf(&this.use_as__vsf_stream_usr_t);
                 this.hwOffset = 0;
-                this.hwBufferSize = 0;
+                if (NULL != this.current_ptr) {
+                    this.hwBufferSize = vsf_pbuf_size_get(this.current_ptr);
+                } else {
+                    this.hwBufferSize = 0;
+                }
             }
         )
 
         __vsf_interrupt_safe(
             if (NULL != this.current_ptr) {
                 if (this.hwOffset < this.hwBufferSize) {
+                    uint_fast16_t u16_remain = this.hwBufferSize - this.hwOffset;
+                    if (u16_size > u16_remain) {
+                        u16_size = u16_remain;
+                    }
                     nReadSize = vsf_pbuf_buffer_read(   this.current_ptr, 
                                                         buffer_ptr,
                                                         u16_size,
@@ -124,12 +149,18 @@ int_fast32_t vsf_stream_reader_read(vsf_stream_reader_t *obj_ptr,
                     
                     if (nReadSize > 0) {
                         this.hwOffset += nReadSize;
-                        if (this.hwOffset == this.hwBufferSize) {
-                            //! current buffer is full
-                            vsf_pbuf_free(this.current_ptr);                      //! free
+                        if (this.hwOffset >= this.hwBufferSize) {
+                            vsf_pbuf_free(this.current_ptr);
                             this.current_ptr = NULL;
+                            this.hwOffset = 0;
+                            this.hwBufferSize = 0;
                         }
                     }
+                } else {
+                    vsf_pbuf_free(this.current_ptr);
+                    this.current_ptr = NULL;
+                    this.hwOffset = 0;
+                    this.hwBufferSize = 0;
                 }
             }
         )
@@ -142,7 +173,7 @@ int_fast32_t vsf_stream_reader_read(vsf_stream_reader_t *obj_ptr,
 bool vsf_stream_reader_read_byte(   vsf_stream_reader_t *obj_ptr, 
                                     uint8_t *byte_ptr)
 {
-    return vsf_stream_reader_read(obj_ptr, byte_ptr, 1);
+    return vsf_stream_reader_read(obj_ptr, byte_ptr, 1) == 1;
 }
 
 #endif

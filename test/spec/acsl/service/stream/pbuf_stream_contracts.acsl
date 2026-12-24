@@ -1,0 +1,211 @@
+function vsf_pbuf_size_get:
+  contract:
+    requires \valid_read(pobj);
+    assigns \nothing;
+    ensures res_nonneg: 0 <= \result <= 0xFFFF;
+    ensures res_size: \result == pobj->u24_size;
+
+function vsf_pbuf_buffer_read:
+  contract:
+    requires \valid_read(pobj);
+    requires \valid((uint8_t *)psrc + (0 .. size - 1));
+    requires size >= 0;
+    assigns ((uint8_t *)psrc)[0 .. size - 1];
+    ensures read_bounded: \result <= size;
+    ensures read_nonneg_or_err: \result >= -1;
+    ensures pos_read: size > 0 ==> \result == size;
+
+function vsf_pbuf_buffer_write:
+  contract:
+    requires \valid(pobj);
+    requires \valid_read((const uint8_t *)psrc + (0 .. size - 1));
+    requires size >= 0;
+    requires \separated(pobj, (const uint8_t *)psrc + (0 .. size - 1));
+    assigns pobj->u24_size;
+    ensures written_bounded: \result <= size;
+    ensures written_nonneg_or_err: \result >= -1;
+
+function vsf_pbuf_free:
+  contract:
+    requires pbuf == \null || \valid(pbuf);
+    assigns \nothing;
+    ensures ret_null: \result == \null;
+
+function vsf_stream_usr_fetch_pbuf:
+  contract:
+    requires \valid(obj_ptr);
+    assigns \nothing;
+    behavior has_pbuf:
+      assumes acsl_rx_has_pbuf;
+      ensures ret_pbuf: \result == &acsl_rx_pbuf;
+    behavior empty:
+      assumes !acsl_rx_has_pbuf;
+      ensures ret_null: \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_stream_src_new_pbuf:
+  contract:
+    requires \valid(obj_ptr);
+    assigns acsl_tx_has_pbuf;
+    behavior has_pbuf:
+      assumes acsl_tx_has_pbuf;
+      assigns acsl_tx_has_pbuf;
+      ensures ret_pbuf: \result == &acsl_tx_pbuf;
+      ensures consumed: !acsl_tx_has_pbuf;
+    behavior empty:
+      assumes !acsl_tx_has_pbuf;
+      assigns \nothing;
+      ensures ret_null: \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_stream_src_send_pbuf:
+  contract:
+    requires \valid(obj_ptr);
+    requires \valid(ptOldBlock);
+    assigns \nothing;
+    ensures err_code: \result == VSF_ERR_NONE || \result == VSF_ERR_NOT_AVAILABLE ||
+                      \result == VSF_ERR_NOT_ENOUGH_RESOURCES;
+
+function vsf_stream_usr_init:
+  contract:
+    requires \valid(obj_ptr);
+    requires \valid_read(cfg_ptr);
+    requires cfg_ptr->ptRX == \null ||
+             (\valid_read(cfg_ptr->ptRX) &&
+              \valid_read(cfg_ptr->ptRX->piMethod) &&
+              cfg_ptr->ptRX->piMethod->DataReadyEvent.Register != \null &&
+              cfg_ptr->ptRX->piMethod->Fetch != \null);
+    assigns obj_ptr->ptRX;
+    behavior null_rx:
+      assumes cfg_ptr->ptRX == \null;
+      assigns \nothing;
+      ensures invalid_ptr: \result == VSF_ERR_INVALID_PTR;
+    behavior valid_rx:
+      assumes cfg_ptr->ptRX != \null;
+      assigns obj_ptr->ptRX;
+      ensures bound_rx: obj_ptr->ptRX == cfg_ptr->ptRX;
+      ensures init_ok: \result == VSF_ERR_NONE;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_stream_reader_fetch_pbuf:
+  contract:
+    requires \valid(obj_ptr);
+    requires \separated(obj_ptr, &acsl_rx_pbuf);
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, obj_ptr->current_ptr));
+    assigns obj_ptr->current_ptr,
+            obj_ptr->hwOffset,
+            obj_ptr->hwBufferSize;
+    ensures fetched_buf_size:
+      obj_ptr->current_ptr != \null ==>
+      (obj_ptr->hwOffset == 0 &&
+       obj_ptr->hwBufferSize == obj_ptr->current_ptr->u24_size);
+
+function vsf_stream_reader_read:
+  contract:
+    requires \valid(obj_ptr);
+    requires \separated(obj_ptr, &acsl_rx_pbuf, &acsl_rx_has_pbuf);
+    requires buffer_ptr == \null ||
+             (\valid(buffer_ptr + (0 .. u16_size - 1)) &&
+              \separated(obj_ptr, buffer_ptr + (0 .. u16_size - 1), &acsl_rx_pbuf, &acsl_rx_has_pbuf));
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, buffer_ptr + (0 .. u16_size - 1), obj_ptr->current_ptr, &acsl_rx_pbuf, &acsl_rx_has_pbuf));
+    assigns obj_ptr->current_ptr,
+            obj_ptr->hwOffset,
+            obj_ptr->hwBufferSize,
+            buffer_ptr[0 .. u16_size - 1];
+    ensures res_bounded: -1 <= \result <= u16_size;
+    ensures bad_arg: (buffer_ptr == \null || u16_size == 0) ==> \result == -1;
+    ensures empty_cur_err:
+      (\old(obj_ptr->current_ptr) != \null &&
+       \old(obj_ptr->hwOffset) >= \old(obj_ptr->hwBufferSize)) ==>
+      \result == -1;
+    ensures fetched_reads_nonempty:
+      (buffer_ptr != \null && u16_size > 0 &&
+       \old(obj_ptr->current_ptr) != \null &&
+       \old(obj_ptr->hwOffset) < \old(obj_ptr->hwBufferSize)) ==>
+      (\result > 0 &&
+       \result <= \old(obj_ptr->hwBufferSize - obj_ptr->hwOffset));
+    ensures fresh_fetch_reads_nonempty:
+      (buffer_ptr != \null && u16_size > 0 &&
+       \old(obj_ptr->current_ptr) == \null &&
+       acsl_rx_has_pbuf &&
+       0 < acsl_rx_pbuf.u24_size <= 0xFFFF) ==>
+      (\result > 0 && \result <= acsl_rx_pbuf.u24_size);
+
+function vsf_stream_reader_read_byte:
+  contract:
+    requires \valid(obj_ptr);
+    requires \separated(obj_ptr, &acsl_rx_pbuf, &acsl_rx_has_pbuf);
+    requires byte_ptr == \null ||
+             (\valid(byte_ptr) &&
+              \separated(obj_ptr, byte_ptr, &acsl_rx_pbuf, &acsl_rx_has_pbuf));
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, byte_ptr, obj_ptr->current_ptr, &acsl_rx_pbuf, &acsl_rx_has_pbuf));
+    assigns obj_ptr->current_ptr,
+            obj_ptr->hwOffset,
+            obj_ptr->hwBufferSize,
+            *byte_ptr;
+    ensures null_byte_false: byte_ptr == \null ==> !\result;
+    ensures empty_cur_false:
+      (byte_ptr != \null &&
+       \old(obj_ptr->current_ptr) != \null &&
+       \old(obj_ptr->hwOffset) >= \old(obj_ptr->hwBufferSize)) ==> !\result;
+
+function __vsf_stream_writer_send_current_pbuf:
+  contract:
+    requires \valid(obj_ptr);
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, obj_ptr->current_ptr));
+    assigns obj_ptr->current_ptr;
+    ensures cleared: \old(obj_ptr->hwOffset) != 0 ==> obj_ptr->current_ptr == \null;
+
+function vsf_stream_writer_write:
+  contract:
+    requires \valid(obj_ptr);
+    requires u16_size <= 0xFFFF;
+    requires \separated(obj_ptr, &acsl_tx_pbuf, &acsl_tx_has_pbuf);
+    requires buffer_ptr == \null ||
+             (\valid_read(buffer_ptr + (0 .. u16_size - 1)) &&
+              \separated(obj_ptr, buffer_ptr + (0 .. u16_size - 1), &acsl_tx_pbuf, &acsl_tx_has_pbuf));
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, buffer_ptr + (0 .. u16_size - 1), obj_ptr->current_ptr, &acsl_tx_pbuf, &acsl_tx_has_pbuf));
+    behavior bad_arg:
+      assumes buffer_ptr == \null || u16_size == 0;
+      assigns \nothing;
+      ensures ret_err: \result == -1;
+      ensures no_alloc: obj_ptr->current_ptr == \old(obj_ptr->current_ptr) &&
+                        acsl_tx_has_pbuf == \old(acsl_tx_has_pbuf);
+    behavior valid_arg:
+      assumes buffer_ptr != \null && u16_size > 0;
+      assigns obj_ptr->current_ptr,
+              obj_ptr->hwOffset,
+              obj_ptr->hwBufferSize,
+              acsl_tx_has_pbuf,
+              acsl_tx_pbuf.u24_size,
+              obj_ptr->current_ptr->u24_size;
+      ensures res_bounded: -1 <= \result <= u16_size;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_stream_writer_write_byte:
+  contract:
+    requires \valid(obj_ptr);
+    requires \separated(obj_ptr, &acsl_tx_pbuf, &acsl_tx_has_pbuf);
+    requires obj_ptr->current_ptr == \null ||
+             (\valid(obj_ptr->current_ptr) &&
+              \separated(obj_ptr, obj_ptr->current_ptr, &acsl_tx_pbuf, &acsl_tx_has_pbuf));
+    assigns obj_ptr->current_ptr,
+            obj_ptr->hwOffset,
+            obj_ptr->hwBufferSize,
+            acsl_tx_has_pbuf,
+            acsl_tx_pbuf.u24_size,
+            obj_ptr->current_ptr->u24_size;

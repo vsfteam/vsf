@@ -246,6 +246,7 @@ vsf_err_t vsf_stream_usr_init(  vsf_stream_usr_t *obj_ptr,
                                                 this.ptRX,
                                                 cfg_ptr->tDataReadyEventHandling);
         */
+        result = VSF_ERR_NONE;
     } while(0);
 
     return result;
