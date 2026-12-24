@@ -157,6 +157,14 @@ typedef struct vk_usbip_dcd_ep_t {
         bool zlp;
         bool pending;
     } transfer;
+
+    /* Private IN data snapshot latched on ep_transfer_send(): class buffers
+     * may be mutated by the producer before the host URB arrives, so the copy
+     * must occur at submission time rather than when CMD_SUBMIT is serviced. */
+    struct {
+        uint8_t *buffer;
+        uint_fast32_t size;
+    } snap;
 } vk_usbip_dcd_ep_t;
 
 vsf_class(vk_usbip_dcd_t) {
@@ -170,13 +178,8 @@ vsf_class(vk_usbip_dcd_t) {
             void *param;
         } callback;
 
-        union {
-            struct {
-                vk_usbip_dcd_ep_t ep_out[16];
-                vk_usbip_dcd_ep_t ep_in[16];
-            };
-            vk_usbip_dcd_ep_t ep[32];
-        };
+        vk_usbip_dcd_ep_t ep_out[16];
+        vk_usbip_dcd_ep_t ep_in[16];
         struct usb_ctrlrequest_t setup;
         uint16_t frame_number;
         uint16_t mframe_number;
