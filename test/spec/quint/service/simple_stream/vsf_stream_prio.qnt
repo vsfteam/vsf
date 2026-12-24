@@ -11,6 +11,9 @@ module vsf_stream_prio_core {
   const PROD_PROTECT: str
   const ALLOW_HW_ISR: bool
   const ALLOW_EDA_PROD: bool
+  const ALLOW_ZCPY_WBUF: bool
+  const MUT_READ_STALE_RESET: bool
+  const MUT_GET_WBUF_NONATOMIC: bool
 
   pure val BUF_SIZE = 4
   pure val RX_THRESHOLD = 1
@@ -24,6 +27,7 @@ module vsf_stream_prio_core {
   var lowSnapRsize: int
   var lowSnapBytes: List[int]
   var lowSnapResetData: int
+  var lowSnapStaleReset: bool
 
   var highPc: str
   var highSavedPrio: int
@@ -84,6 +88,7 @@ module vsf_stream_prio_core {
     lowSnapRsize' = 0,
     lowSnapBytes' = [],
     lowSnapResetData' = 0,
+    lowSnapStaleReset' = false,
     highPc' = "idle",
     highSavedPrio' = PRIO_IDLE,
     highSavedMask' = PRIO_IDLE,
@@ -111,6 +116,8 @@ module vsf_stream_prio_core {
     witHighPreemptedReadCopy' = false,
   }
 
+  pure def effMaxBytes(zcp: bool): int = if (zcp) 8 else MAX_BYTES
+
   // [C:vsf_mem_stream.c:186-207] PRIO_EDA_LOW read phase 1:
   // Snapshot data_length under protect and copy bytes outside protect.
   // Preemptible by PRIO_EDA_HIGH (peek) and PRIO_HW_ISR (write) during read_copy.
@@ -127,6 +134,7 @@ module vsf_stream_prio_core {
       lowPc' = "read_copy",
       lowSnapRsize' = rsz,
       lowSnapBytes' = ringReadBytes(ring, rpos, rsz),
+      lowSnapStaleReset' = if (MUT_READ_STALE_RESET) (req < dataSize) else false,
       lowSavedMask' = lowSavedMask,
       lowSnapResetData' = lowSnapResetData,
       highPc' = highPc, highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
@@ -148,8 +156,9 @@ module vsf_stream_prio_core {
     val newDs = dataSize - lowSnapRsize
     val exp = expectedBytes(totalRead + totalDropped + 1, lowSnapRsize)
     val contentGood = (lowSnapBytes == exp)
-    val nextRpos = if (newDs > 0 or isWriting) (rpos + lowSnapRsize) % BUF_SIZE else 0
-    val nextWpos = if (newDs > 0 or isWriting) wpos else 0
+    val keepPos = (if (MUT_READ_STALE_RESET) lowSnapStaleReset else (newDs > 0)) or isWriting
+    val nextRpos = if (keepPos) (rpos + lowSnapRsize) % BUF_SIZE else 0
+    val nextWpos = if (keepPos) wpos else 0
     val stillHasData = (newDs >= RX_THRESHOLD)
     all {
       canCont(PRIO_EDA_LOW, lowPc),
@@ -160,6 +169,7 @@ module vsf_stream_prio_core {
       lowPc' = "idle",
       lowSnapRsize' = 0,
       lowSnapBytes' = [],
+      lowSnapStaleReset' = false,
       rpos' = nextRpos,
       wpos' = nextWpos,
       dataSize' = newDs,
@@ -191,6 +201,7 @@ module vsf_stream_prio_core {
     lowSavedMask' = maskPrio,
     lowPc' = "reset_commit",
     lowSnapResetData' = dataSize,
+    lowSnapStaleReset' = lowSnapStaleReset,
     rpos' = 0,
     wpos' = 0,
     rxNotified' = false,
@@ -219,6 +230,7 @@ module vsf_stream_prio_core {
       maskPrio' = lowSavedMask,
       lowPc' = "idle",
       lowSnapResetData' = 0,
+      lowSnapStaleReset' = lowSnapStaleReset,
       dataSize' = 0,
       rxReady' = false,
       rxNotified' = false,
@@ -249,7 +261,7 @@ module vsf_stream_prio_core {
     rxEvtPending' = (dataSize >= RX_THRESHOLD),
     curPrio' = curPrio, maskPrio' = maskPrio,
     lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-    lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+    lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
     highPc' = highPc, highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
     highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
     highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
@@ -275,7 +287,7 @@ module vsf_stream_prio_core {
       witHighPreemptedReadCopy' = (witHighPreemptedReadCopy or (lowPc == "read_copy")),
       curPrio' = curPrio, maskPrio' = maskPrio,
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highPc' = highPc, highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
       highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
       highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
@@ -292,6 +304,7 @@ module vsf_stream_prio_core {
     nondet req = oneOf(Set(1, 2))
     val rsz = min2(req, dataSize)
     all {
+      not(ALLOW_ZCPY_WBUF),
       canEnter(PRIO_EDA_HIGH, highPc),
       lowPc == "idle",
       rxReady,
@@ -305,7 +318,7 @@ module vsf_stream_prio_core {
       highSnapRsize' = rsz,
       highSnapBytes' = ringReadBytes(ring, rpos, rsz),
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
       rpos' = rpos, wpos' = wpos, dataSize' = dataSize, isWriting' = isWriting, ring' = ring,
       rxReady' = rxReady, rxNotified' = rxNotified, rxEvtPending' = rxEvtPending, txNotified' = txNotified,
@@ -342,7 +355,7 @@ module vsf_stream_prio_core {
       txNotified' = true,
       readContentOk' = (readContentOk and contentGood),
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
       highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
       isWriting' = isWriting, ring' = ring, rxReady' = rxReady,
@@ -376,7 +389,7 @@ module vsf_stream_prio_core {
       isWriting' = true,
       ring' = ringWriteBytes(ring, wpos, wsz, totalWritten + 1),
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
       rpos' = rpos, wpos' = wpos, dataSize' = dataSize,
       rxReady' = rxReady, rxNotified' = rxNotified, rxEvtPending' = rxEvtPending, txNotified' = txNotified,
@@ -411,7 +424,7 @@ module vsf_stream_prio_core {
       rxEvtPending' = (rxEvtPending or fireIn),
       streamCorrupted' = (streamCorrupted or torn),
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
       highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
       rpos' = rpos, ring' = ring, rxReady' = rxReady,
@@ -449,13 +462,101 @@ module vsf_stream_prio_core {
       witIsrPreemptedReset' = (witIsrPreemptedReset or resetUpdating),
       curPrio' = curPrio, maskPrio' = maskPrio,
       lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
-      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
       highPc' = highPc, highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
       highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
       highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
-      rpos' = rpos, isWriting' = isWriting, rxReady' = rxReady,
+    rpos' = rpos, isWriting' = isWriting, rxReady' = rxReady,
       totalRead' = totalRead, totalDropped' = totalDropped,
       resetUpdating' = resetUpdating, readContentOk' = readContentOk, peekOk' = peekOk,
+      witHighPreemptedReadCopy' = witHighPreemptedReadCopy,
+    }
+  }
+
+  // [C:vsf_mem_stream.c:120-140] Zero-copy get_wbuf() + deferred commit:
+  // Fixed: snapshots wpos/avail and sets is_writing = true atomically inside protect.
+  // Mutant (MUT_GET_WBUF_NONATOMIC): snapshots wpos before setting is_writing = true.
+  action highGetWbufEnter = {
+    val avail = BUF_SIZE - dataSize
+    all {
+      ALLOW_ZCPY_WBUF,
+      canEnter(PRIO_EDA_HIGH, highPc),
+      not(isWriting),
+      not(resetUpdating),
+      avail > 0,
+      totalWritten + 1 <= effMaxBytes(ALLOW_ZCPY_WBUF),
+      highPc' = if (MUT_GET_WBUF_NONATOMIC) "get_wbuf_unprot" else "zcp_writing",
+      isWriting' = if (MUT_GET_WBUF_NONATOMIC) isWriting else true,
+      highSnapWsize' = 1,
+      highSnapWpos' = wpos,
+      curPrio' = curPrio, maskPrio' = maskPrio,
+      lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
+      rpos' = rpos, wpos' = wpos, dataSize' = dataSize, ring' = ring,
+      rxReady' = rxReady, rxNotified' = rxNotified, rxEvtPending' = rxEvtPending, txNotified' = txNotified,
+      totalWritten' = totalWritten, totalRead' = totalRead, totalDropped' = totalDropped,
+      resetUpdating' = resetUpdating, streamCorrupted' = streamCorrupted,
+      readContentOk' = readContentOk, peekOk' = peekOk,
+      witIsrPreemptedReset' = witIsrPreemptedReset,
+      witHighPreemptedReadCopy' = witHighPreemptedReadCopy,
+    }
+  }
+
+  action highGetWbufMark = all {
+    ALLOW_ZCPY_WBUF,
+    MUT_GET_WBUF_NONATOMIC,
+    highPc == "get_wbuf_unprot",
+    canPreempt(PRIO_EDA_HIGH, curPrio, maskPrio),
+    highPc' = "zcp_writing",
+    isWriting' = true,
+    curPrio' = curPrio, maskPrio' = maskPrio,
+    lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
+    lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
+    highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+    highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
+    highSnapWsize' = highSnapWsize, highSnapWpos' = highSnapWpos,
+    rpos' = rpos, wpos' = wpos, dataSize' = dataSize, ring' = ring,
+    rxReady' = rxReady, rxNotified' = rxNotified, rxEvtPending' = rxEvtPending, txNotified' = txNotified,
+    totalWritten' = totalWritten, totalRead' = totalRead, totalDropped' = totalDropped,
+    resetUpdating' = resetUpdating, streamCorrupted' = streamCorrupted,
+    readContentOk' = readContentOk, peekOk' = peekOk,
+    witIsrPreemptedReset' = witIsrPreemptedReset,
+    witHighPreemptedReadCopy' = witHighPreemptedReadCopy,
+  }
+
+  action highZeroCopyCommit = {
+    val newDs = dataSize + highSnapWsize
+    val newWp = (highSnapWpos + highSnapWsize) % BUF_SIZE
+    val fireIn = rxReady and (newDs >= RX_THRESHOLD) and not(rxNotified)
+    val torn = (wpos != highSnapWpos) or (newDs > BUF_SIZE)
+    all {
+      ALLOW_ZCPY_WBUF,
+      highPc == "zcp_writing",
+      canPreempt(PRIO_EDA_HIGH, curPrio, maskPrio),
+      not(resetUpdating),
+      highPc' = "idle",
+      highSnapWsize' = 0,
+      highSnapWpos' = 0,
+      isWriting' = false,
+      ring' = ringWriteBytes(ring, highSnapWpos, highSnapWsize, totalWritten + 1),
+      wpos' = newWp,
+      dataSize' = newDs,
+      totalWritten' = totalWritten + highSnapWsize,
+      txNotified' = false,
+      rxNotified' = (rxNotified or fireIn),
+      rxEvtPending' = (rxEvtPending or fireIn),
+      streamCorrupted' = (streamCorrupted or torn),
+      curPrio' = curPrio, maskPrio' = maskPrio,
+      lowPc' = lowPc, lowSavedMask' = lowSavedMask, lowSnapRsize' = lowSnapRsize,
+      lowSnapBytes' = lowSnapBytes, lowSnapResetData' = lowSnapResetData, lowSnapStaleReset' = lowSnapStaleReset,
+      highSavedPrio' = highSavedPrio, highSavedMask' = highSavedMask,
+      highSnapRsize' = highSnapRsize, highSnapBytes' = highSnapBytes,
+      rpos' = rpos, rxReady' = rxReady,
+      totalRead' = totalRead, totalDropped' = totalDropped,
+      resetUpdating' = resetUpdating, readContentOk' = readContentOk, peekOk' = peekOk,
+      witIsrPreemptedReset' = witIsrPreemptedReset,
       witHighPreemptedReadCopy' = witHighPreemptedReadCopy,
     }
   }
@@ -471,6 +572,9 @@ module vsf_stream_prio_core {
     highReadCommit,
     highWriteEnter,
     highWriteCommit,
+    highGetWbufEnter,
+    highGetWbufMark,
+    highZeroCopyCommit,
     isrWrite,
   }
 
@@ -503,8 +607,8 @@ module vsf_stream_prio_core {
   invariant invAtomicProtect = not(streamCorrupted)
 
   invariant invPrioDiscipline =
-    (curPrio == PRIO_IDLE) implies (
-      lowPc == "idle" and highPc == "idle" and maskPrio == PRIO_IDLE
+    (curPrio == PRIO_IDLE and highPc == "idle") implies (
+      lowPc == "idle" and maskPrio == PRIO_IDLE
       and not(resetUpdating) and not(isWriting)
     )
 
@@ -528,7 +632,10 @@ module vsf_stream_prio {
     RESET_PROTECT = "int",
     PROD_PROTECT = "int",
     ALLOW_HW_ISR = true,
-    ALLOW_EDA_PROD = true
+    ALLOW_EDA_PROD = true,
+    ALLOW_ZCPY_WBUF = false,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = false
   ).*
 }
 
@@ -538,7 +645,23 @@ module vsf_stream_prio_sched_no_isr {
     RESET_PROTECT = "sched",
     PROD_PROTECT = "sched",
     ALLOW_HW_ISR = false,
-    ALLOW_EDA_PROD = true
+    ALLOW_EDA_PROD = true,
+    ALLOW_ZCPY_WBUF = false,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = false
+  ).*
+}
+
+// Positive 3: zero-copy get_wbuf sets is_writing atomically inside protect so concurrent read drain preserves wpos
+module vsf_stream_prio_zcp_wbuf {
+  import vsf_stream_prio_core(
+    RESET_PROTECT = "int",
+    PROD_PROTECT = "int",
+    ALLOW_HW_ISR = false,
+    ALLOW_EDA_PROD = false,
+    ALLOW_ZCPY_WBUF = true,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = false
   ).*
 }
 
@@ -548,7 +671,10 @@ module vsf_stream_prio_mut_sched_reset {
     RESET_PROTECT = "sched",
     PROD_PROTECT = "int",
     ALLOW_HW_ISR = true,
-    ALLOW_EDA_PROD = false
+    ALLOW_EDA_PROD = false,
+    ALLOW_ZCPY_WBUF = false,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = false
   ).*
 }
 
@@ -558,6 +684,35 @@ module vsf_stream_prio_mut_sched_multi_prod {
     RESET_PROTECT = "int",
     PROD_PROTECT = "sched",
     ALLOW_HW_ISR = true,
-    ALLOW_EDA_PROD = true
+    ALLOW_EDA_PROD = true,
+    ALLOW_ZCPY_WBUF = false,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = false
+  ).*
+}
+
+// Negative mutant: read() checking stale (size < data_len) instead of current (data_size > 0) loses concurrent ISR write!
+module vsf_stream_prio_mut_read_stale_reset {
+  import vsf_stream_prio_core(
+    RESET_PROTECT = "int",
+    PROD_PROTECT = "int",
+    ALLOW_HW_ISR = true,
+    ALLOW_EDA_PROD = false,
+    ALLOW_ZCPY_WBUF = false,
+    MUT_READ_STALE_RESET = true,
+    MUT_GET_WBUF_NONATOMIC = false
+  ).*
+}
+
+// Negative mutant: get_wbuf() computing wpos outside protect before setting is_writing allows concurrent drain reset!
+module vsf_stream_prio_mut_get_wbuf_nonatomic {
+  import vsf_stream_prio_core(
+    RESET_PROTECT = "int",
+    PROD_PROTECT = "int",
+    ALLOW_HW_ISR = false,
+    ALLOW_EDA_PROD = false,
+    ALLOW_ZCPY_WBUF = true,
+    MUT_READ_STALE_RESET = false,
+    MUT_GET_WBUF_NONATOMIC = true
   ).*
 }
