@@ -96,6 +96,11 @@ extern bool vsf_systimer_is_due(vsf_systimer_tick_t due);
 extern vsf_systimer_tick_t vsf_systimer_get(void);
 #endif
 
+#ifdef VSF_CBMC_COUNT_ASSERTS
+extern unsigned int vsf_cbmc_assert_fail_count;
+#define VSF_ASSERT(c) do { if (!(c)) { vsf_cbmc_assert_fail_count++; } } while (0)
+#else
 #define VSF_ASSERT(c) __CPROVER_assert((c), #c)
+#endif
 
 #endif

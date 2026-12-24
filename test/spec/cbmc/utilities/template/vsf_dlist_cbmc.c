@@ -1,4 +1,4 @@
-/* @cbmc cfg=core unwind=6 sources=source/utilities/template/vsf_list.c */
+/* @cbmc-json {"sources": ["source/utilities/template/vsf_list.c"], "flags": [], "unwind": 6, "cfg": "core", "mutants": [{"name": "dlist_remove_after_skip_unlink", "file": "source/utilities/template/vsf_list.h", "find": "        if (__vsf_list_tmp_name(node_nxt) != NULL) {                            \\\n            __vsf_dlist_remove_imp((__list_ptr),                                \\\n                    __vsf_list_tmp_name(node_nxt));                             \\\n            __vsf_dlist_ref(__host_type, __member,                              \\\n                    __vsf_list_tmp_name(node_nxt), (__item_ref_ptr));", "replace": "        if (__vsf_list_tmp_name(node_nxt) != NULL) {                            \\\n            __vsf_dlist_ref(__host_type, __member,                              \\\n                    __vsf_list_tmp_name(node_nxt), (__item_ref_ptr));"}, {"name": "dlist_remove_before_skip_unlink", "file": "source/utilities/template/vsf_list.h", "find": "        if (__vsf_list_tmp_name(node_prv) != NULL) {                            \\\n            __vsf_dlist_remove_imp((__list_ptr),                                \\\n                    __vsf_list_tmp_name(node_prv));                             \\\n            __vsf_dlist_ref(__host_type, __member,                              \\\n                    __vsf_list_tmp_name(node_prv), (__item_ref_ptr));", "replace": "        if (__vsf_list_tmp_name(node_prv) != NULL) {                            \\\n            __vsf_dlist_ref(__host_type, __member,                              \\\n                    __vsf_list_tmp_name(node_prv), (__item_ref_ptr));"}]} */
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_list.c
  * doubly-linked list (vsf_dlist_t) insert/remove/head/tail/order invariants
  * against a full shadow sequence model plus sorted vsf_dlist_insert. */
@@ -209,9 +209,54 @@ static void __vsf_cbmc_verify_sorted_insert(void)
 #endif
 }
 
+static void __vsf_cbmc_verify_dlist_macros(void)
+{
+    vsf_cbmc_ditem_t items[4] = {
+        { .id = 0u, .key = 10u, .node = { .next = NULL, .prev = NULL } },
+        { .id = 1u, .key = 20u, .node = { .next = NULL, .prev = NULL } },
+        { .id = 2u, .key = 30u, .node = { .next = NULL, .prev = NULL } },
+        { .id = 3u, .key = 40u, .node = { .next = NULL, .prev = NULL } },
+    };
+    vsf_dlist_t list;
+    vsf_dlist_init(&list);
+    for (uint8_t i = 0u; i < 4u; i++) {
+        vsf_dlist_queue_enqueue(vsf_cbmc_ditem_t, node, &list, &items[i]);
+    }
+
+    vsf_cbmc_ditem_t *removed = NULL;
+    vsf_dlist_remove_after(vsf_cbmc_ditem_t, node, &list, &items[1].node, removed);
+    __CPROVER_assert(removed == &items[2], "dlist_remove_after removes items[2]");
+    __CPROVER_assert(items[2].node.next == NULL && items[2].node.prev == NULL,
+                     "dlist_remove_after detaches removed node");
+
+    vsf_dlist_remove_after(vsf_cbmc_ditem_t, node, &list, &items[3].node, removed);
+    __CPROVER_assert(removed == NULL, "dlist_remove_after at tail returns NULL");
+
+    vsf_dlist_remove_before(vsf_cbmc_ditem_t, node, &list, &items[1].node, removed);
+    __CPROVER_assert(removed == &items[0], "dlist_remove_before removes items[0]");
+    __CPROVER_assert(items[0].node.next == NULL && items[0].node.prev == NULL,
+                     "dlist_remove_before detaches removed node");
+
+    vsf_dlist_remove_before(vsf_cbmc_ditem_t, node, &list, &items[1].node, removed);
+    __CPROVER_assert(removed == NULL, "dlist_remove_before at head returns NULL");
+
+    vsf_cbmc_ditem_t *peeked = NULL;
+    vsf_dlist_queue_peek(vsf_cbmc_ditem_t, node, &list, peeked);
+    __CPROVER_assert(peeked == &items[1], "dlist_queue_peek returns items[1]");
+    vsf_dlist_peek_next(vsf_cbmc_ditem_t, node, peeked, peeked);
+    __CPROVER_assert(peeked == &items[3], "dlist_peek_next returns items[3]");
+
+    vsf_dlist_queue_dequeue(vsf_cbmc_ditem_t, node, &list, removed);
+    __CPROVER_assert(removed == &items[1], "dlist_queue_dequeue 1 returns items[1]");
+    vsf_dlist_remove_tail(vsf_cbmc_ditem_t, node, &list, removed);
+    __CPROVER_assert(removed == &items[3], "dlist_remove_tail returns items[3]");
+    __CPROVER_assert(vsf_dlist_is_empty(&list), "dlist is empty after draining");
+}
+
 int main(void)
 {
     __vsf_cbmc_verify_dlist_ops();
     __vsf_cbmc_verify_sorted_insert();
+    __vsf_cbmc_verify_dlist_macros();
     return 0;
 }

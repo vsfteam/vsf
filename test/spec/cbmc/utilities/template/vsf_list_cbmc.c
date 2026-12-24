@@ -1,4 +1,4 @@
-/* @cbmc cfg=core unwind=6 sources=source/utilities/template/vsf_list.c */
+// @cbmc-json {"sources": ["source/utilities/template/vsf_list.c"], "flags": [], "unwind": 6, "cfg": "core", "mutants": [{"name": "slist_foreach_head_step", "file": "source/utilities/template/vsf_list.h", "find": "            *next = __item_ptr                                                  \\\n                ?   (__host_type *)(__item_ptr->__member.next)                  \\\n                :   NULL;                                                       \\\n            __item_ptr != NULL;             /* loop condition */                \\\n            _ = __item_ptr = next, next = __item_ptr                            \\\n                ?   (__host_type *)(__item_ptr->__member.next)                  \\\n                :   NULL)                   /* prepare for next iteration */", "replace": "            *next = __item_ptr                                                  \\\n                ?   (__host_type *)                                             \\\n                        ((__host_type *)((__list_ptr)->head))->__member.next    \\\n                :   NULL;                                                       \\\n            __item_ptr != NULL;             /* loop condition */                \\\n            _ = __item_ptr = next, next = __item_ptr                            \\\n                ?   (__host_type *)                                             \\\n                       ((__host_type *)((__list_ptr)->head))->__member.next     \\\n                :   NULL)                   /* prepare for next iteration */"}, {"name": "slist_stack_init_noop", "file": "source/utilities/template/vsf_list.h", "find": "#define vsf_slist_stack_init(__list_ptr)    vsf_slist_init(__list_ptr)", "replace": "#define vsf_slist_stack_init(__list_ptr)    ((void)(__list_ptr))"}]}
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_list.c
  * (vsf_slist and vsf_dlist structural invariants). */
 
@@ -161,9 +161,64 @@ static void __verify_dlist(void)
 #endif
 }
 
+typedef struct vsf_cbmc_snode_head_t {
+    vsf_slist_node_t node;
+    uint32_t id;
+} vsf_cbmc_snode_head_t;
+
+static void __verify_slist_macros(void)
+{
+    vsf_slist_t stack;
+    __CPROVER_havoc_object(&stack);
+    vsf_slist_stack_init(&stack);
+    __CPROVER_assert(vsf_slist_is_empty(&stack), "stack_init clears uninitialized stack");
+
+    vsf_cbmc_snode_head_t items[3] = {
+        { .node = { .next = NULL }, .id = 1u },
+        { .node = { .next = NULL }, .id = 2u },
+        { .node = { .next = NULL }, .id = 3u },
+    };
+    vsf_slist_stack_push(vsf_cbmc_snode_head_t, node, &stack, &items[0]);
+    vsf_slist_stack_push(vsf_cbmc_snode_head_t, node, &stack, &items[1]);
+    vsf_slist_stack_push(vsf_cbmc_snode_head_t, node, &stack, &items[2]);
+
+    uint32_t seen[3] = { 0u, 0u, 0u };
+    uint8_t cnt = 0u;
+    vsf_slist_foreach(vsf_cbmc_snode_head_t, node, &stack, cur) {
+        __CPROVER_assert(cnt < 3u, "slist_foreach does not exceed list length");
+        seen[cnt++] = cur->id;
+    }
+    __CPROVER_assert(cnt == 3u, "slist_foreach visits all 3 nodes");
+    __CPROVER_assert(seen[0] == 3u && seen[1] == 2u && seen[2] == 1u,
+                     "slist_foreach visits nodes in exact LIFO order");
+
+    vsf_cbmc_snode_head_t *popped = NULL;
+    vsf_slist_stack_pop(vsf_cbmc_snode_head_t, node, &stack, popped);
+    __CPROVER_assert(popped == &items[2], "stack_pop 1 returns items[2]");
+    vsf_slist_stack_pop(vsf_cbmc_snode_head_t, node, &stack, popped);
+    __CPROVER_assert(popped == &items[1], "stack_pop 2 returns items[1]");
+    vsf_slist_stack_pop(vsf_cbmc_snode_head_t, node, &stack, popped);
+    __CPROVER_assert(popped == &items[0], "stack_pop 3 returns items[0]");
+    vsf_slist_stack_pop(vsf_cbmc_snode_head_t, node, &stack, popped);
+    __CPROVER_assert(popped == NULL, "stack_pop on empty returns NULL");
+
+    vsf_slist_queue_t q;
+    vsf_slist_queue_init(&q);
+    vsf_slist_queue_enqueue(vsf_cbmc_snode_head_t, node, &q, &items[0]);
+    vsf_slist_queue_enqueue(vsf_cbmc_snode_head_t, node, &q, &items[1]);
+    vsf_cbmc_snode_head_t *peeked = NULL;
+    vsf_slist_queue_peek(vsf_cbmc_snode_head_t, node, &q, peeked);
+    __CPROVER_assert(peeked == &items[0], "slist_queue_peek returns head");
+    vsf_slist_queue_dequeue(vsf_cbmc_snode_head_t, node, &q, popped);
+    __CPROVER_assert(popped == &items[0], "slist_queue_dequeue 1 returns items[0]");
+    vsf_slist_queue_dequeue(vsf_cbmc_snode_head_t, node, &q, popped);
+    __CPROVER_assert(popped == &items[1], "slist_queue_dequeue 2 returns items[1]");
+}
+
 int main(void)
 {
     __verify_slist();
+    __verify_slist_macros();
     __verify_dlist();
     return 0;
 }

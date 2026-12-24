@@ -12,6 +12,7 @@ _PLOOC_ANON_RE = re.compile(r"union\s*\{\s*([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;\s
 _PLOOC_ANON_REV_RE = re.compile(r"union\s*\{\s*([A-Za-z_]\w*)\s*;\s*\1\s+([A-Za-z_]\w*)\s*;\s*\}\s*;")
 _PLOOC_BARE_ANON_RE = re.compile(r"(?<=;)\s*(vsf_pbuf_capability_t)\s*;")
 _STRUCT_DEF_RE = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)\s*\{")
+_TYPEDEF_ALIAS_RE = re.compile(r"\btypedef\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;")
 
 
 def _extract_aggregate_defs(text: str) -> dict[str, tuple[str, str]]:
@@ -31,6 +32,15 @@ def _extract_aggregate_defs(text: str) -> dict[str, tuple[str, str]]:
             idx += 1
         if depth == 0:
             defs[name] = (kind, text[start : idx - 1])
+    aliases = {m.group(2): m.group(1) for m in _TYPEDEF_ALIAS_RE.finditer(text)}
+    for alias in aliases:
+        target = aliases[alias]
+        seen_aliases: set[str] = {alias}
+        while target in aliases and target not in seen_aliases:
+            seen_aliases.add(target)
+            target = aliases[target]
+        if target in defs:
+            defs[alias] = defs[target]
     return defs
 
 

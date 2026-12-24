@@ -22,6 +22,19 @@
 #include "../compiler/compiler.h"
 
 #ifdef __cplusplus
+template <typename __vsf_list_ref_t>
+static inline void __vsf_list_assign_ptr(__vsf_list_ref_t *&dst, void *src)
+{
+    dst = static_cast<__vsf_list_ref_t *>(src);
+}
+#   define __vsf_list_assign_ref(__dst, __src)                                  \
+        __vsf_list_assign_ptr((__dst), (void *)(__src))
+#else
+#   define __vsf_list_assign_ref(__dst, __src)                                  \
+        ((__dst) = (void *)(__src))
+#endif
+
+#ifdef __cplusplus
 extern "C" {
 #endif
 
@@ -51,8 +64,8 @@ extern "C" {
 
 #define __vsf_slist_ref_next(__node_ptr, __item_ref_ptr)                        \
     do {                                                                        \
-        (*(void **)&(__item_ref_ptr)) =                                         \
-            (((vsf_slist_node_t *)(__node_ptr))->next);                         \
+        __vsf_list_assign_ref((__item_ref_ptr),                                 \
+            (((vsf_slist_node_t *)(__node_ptr))->next));                        \
     } while (0)
 
 #define __vsf_slist_insert_next(__host_type, __member, __node_ptr, __item_ptr)  \
@@ -178,13 +191,11 @@ extern "C" {
             *__item_ptr = (__host_type *)(__list_ptr)->head,                    \
             *_ = __item_ptr,                                                    \
             *next = __item_ptr                                                  \
-                ?   (__host_type *)                                             \
-                        ((__host_type *)((__list_ptr)->head))->__member.next    \
+                ?   (__host_type *)(__item_ptr->__member.next)                  \
                 :   NULL;                                                       \
             __item_ptr != NULL;             /* loop condition */                \
             _ = __item_ptr = next, next = __item_ptr                            \
-                ?   (__host_type *)                                             \
-                       ((__host_type *)((__list_ptr)->head))->__member.next     \
+                ?   (__host_type *)(__item_ptr->__member.next)                  \
                 :   NULL)                   /* prepare for next iteration */
 
 #define __vsf_slist_discard_head(__host_type, __member, __list_ptr)             \
@@ -224,7 +235,7 @@ extern "C" {
             __vsf_slist_set_next(                                               \
                 &((__queue_ptr)->head),                                         \
                 (__item_ref_ptr)->__member.next);                               \
-            if (__vsf_slist_is_empty(&((__queue_ptr)->head)))                   \
+            if (NULL == (__queue_ptr)->head.next)                               \
                 __vsf_slist_set_next(&((__queue_ptr)->tail), NULL);             \
             __vsf_slist_set_next(&((__item_ref_ptr)->__member), NULL);          \
         }                                                                       \
@@ -281,14 +292,14 @@ extern "C" {
 
 #define __vsf_dlist_ref(__host_type, __member, __node_ptr, __item_ref_ptr)      \
     do {                                                                        \
-        (*(__host_type **)&(__item_ref_ptr)) =                                  \
-                __vsf_dlist_get_host(__host_type, __member, __node_ptr);        \
+        __vsf_list_assign_ref((__item_ref_ptr),                                 \
+                __vsf_dlist_get_host(__host_type, __member, __node_ptr));       \
     } while (0)
 
 #define __vsf_dlist_ref_safe(__host_type, __member, __node_ptr, __item_ref_ptr) \
     do {                                                                        \
-        (*(__host_type **)&(__item_ref_ptr)) =                                  \
-                __vsf_dlist_get_host_safe(__host_type, __member, __node_ptr);   \
+        __vsf_list_assign_ref((__item_ref_ptr),                                 \
+                __vsf_dlist_get_host_safe(__host_type, __member, __node_ptr));  \
     } while (0)
 
 #define __vsf_dlist_add_to_head(__host_type, __member, __list_ptr, __item_ptr)  \
@@ -355,12 +366,12 @@ extern "C" {
     do {                                                                        \
         vsf_dlist_node_t *__vsf_list_tmp_name(node_nxt) = (__node_ptr)->next;   \
         if (__vsf_list_tmp_name(node_nxt) != NULL) {                            \
-            __vsf_dlist_remove(__host_type, __member, __list_ptr,               \
+            __vsf_dlist_remove_imp((__list_ptr),                                \
                     __vsf_list_tmp_name(node_nxt));                             \
             __vsf_dlist_ref(__host_type, __member,                              \
                     __vsf_list_tmp_name(node_nxt), (__item_ref_ptr));           \
         } else {                                                                \
-            (*(__host_type **)&(__item_ref_ptr)) = NULL;                        \
+            (__item_ref_ptr) = NULL;                                            \
         }                                                                       \
     } while (0)
 
@@ -369,12 +380,12 @@ extern "C" {
     do {                                                                        \
         vsf_dlist_node_t *__vsf_list_tmp_name(node_prv) = (__node_ptr)->prev;   \
         if (__vsf_list_tmp_name(node_prv) != NULL) {                            \
-            __vsf_dlist_remove(__host_type, __member, __list_ptr,               \
+            __vsf_dlist_remove_imp((__list_ptr),                                \
                     __vsf_list_tmp_name(node_prv));                             \
             __vsf_dlist_ref(__host_type, __member,                              \
                     __vsf_list_tmp_name(node_prv), (__item_ref_ptr));           \
         } else {                                                                \
-            (*(__host_type **)&(__item_ref_ptr)) = NULL;                        \
+            (__item_ref_ptr) = NULL;                                            \
         }                                                                       \
     } while (0)
 
@@ -385,21 +396,20 @@ extern "C" {
                                 __item_ptr, /* the address of the new item */   \
                                 __cond)     /* how to find insert point */      \
     do {                                                                        \
-        vsf_dlist_node_t *__vsf_list_tmp_name(node) =                           \
-                (vsf_dlist_node_t *)(__list_ptr);                               \
+        vsf_dlist_node_t *__vsf_list_tmp_name(node);                            \
         vsf_dlist_init_node(__host_type, __member, __item_ptr);                 \
-        for (; __vsf_list_tmp_name(node)->next != NULL;){                       \
+        __vsf_list_tmp_name(node) = (__list_ptr)->head;                         \
+        for (; __vsf_list_tmp_name(node) != NULL;                               \
+             __vsf_list_tmp_name(node) = __vsf_list_tmp_name(node)->next) {     \
             const __host_type * const _ = __vsf_dlist_get_host(__host_type,     \
-                __member, __vsf_list_tmp_name(node)->next);                     \
-            /* using __VA_ARGS__ so ',' operation could be supported */         \
+                __member, __vsf_list_tmp_name(node));                           \
             if (__cond) {                                                       \
                 __vsf_dlist_insert_before_imp((__list_ptr),                     \
-                    __vsf_list_tmp_name(node)->next, &((__item_ptr)->__member));\
+                    __vsf_list_tmp_name(node), &((__item_ptr)->__member));      \
                 break;                                                          \
             }                                                                   \
-            __vsf_list_tmp_name(node) = __vsf_list_tmp_name(node)->next;        \
         }                                                                       \
-        if (NULL == __vsf_list_tmp_name(node)->next) {                          \
+        if (NULL == __vsf_list_tmp_name(node)) {                                \
             __vsf_dlist_add_to_tail(                                            \
                     __host_type, __member, __list_ptr, (__item_ptr));           \
         }                                                                       \
@@ -412,20 +422,18 @@ extern "C" {
                                 ...)        /* how to find insert point */      \
     do {                                                                        \
         vsf_dlist_init_node(__host_type, __member, __item_ptr);                 \
-        vsf_dlist_node_t *__vsf_list_tmp_name(node) =                           \
-                (vsf_dlist_node_t *)(__list_ptr);                               \
-        for (; __vsf_list_tmp_name(node)->next != NULL;){                       \
+        vsf_dlist_node_t *__vsf_list_tmp_name(node) = (__list_ptr)->head;       \
+        for (; __vsf_list_tmp_name(node) != NULL;                               \
+             __vsf_list_tmp_name(node) = __vsf_list_tmp_name(node)->next) {     \
             const __host_type * const _ = __vsf_dlist_get_host(__host_type,     \
-                __member, __vsf_list_tmp_name(node)->next);                     \
-            /* using __VA_ARGS__ so ',' operation could be supported */         \
+                __member, __vsf_list_tmp_name(node));                           \
             if (__VA_ARGS__) {                                                  \
                 __vsf_dlist_insert_before_imp((__list_ptr),                     \
-                    __vsf_list_tmp_name(node)->next, &((__item_ptr)->__member));\
+                    __vsf_list_tmp_name(node), &((__item_ptr)->__member));      \
                 break;                                                          \
             }                                                                   \
-            __vsf_list_tmp_name(node) = __vsf_list_tmp_name(node)->next;        \
         }                                                                       \
-        if (NULL == __vsf_list_tmp_name(node)->next) {                          \
+        if (NULL == __vsf_list_tmp_name(node)) {                                \
             __vsf_dlist_add_to_tail(                                            \
                     __host_type, __member, __list_ptr, (__item_ptr));           \
         }                                                                       \
@@ -565,7 +573,7 @@ extern "C" {
 
 //! \name stack / stack-like operations using list
 //! @{
-#define vsf_slist_stack_init(__list_ptr)    vsf_slist_init_node(__list_ptr)
+#define vsf_slist_stack_init(__list_ptr)    vsf_slist_init(__list_ptr)
 
 #define vsf_slist_stack_pop(__host_type,    /* the type of the host type */     \
                             __member,       /* the member name of the list */   \
@@ -640,7 +648,7 @@ extern "C" {
 //! \name queue / queue-like operations using slist
 //! @{
 #define vsf_slist_queue_is_empty(__queue_ptr)                                   \
-            vsf_slist_is_empty(&(__queue_ptr)->head)
+            (NULL == (__queue_ptr)->head.next)
 
 #define vsf_slist_queue_init(__queue_ptr)                                       \
             __vsf_slist_queue_init((__queue_ptr))/* the address of the queue */
@@ -870,12 +878,13 @@ NULL<---|backward|<-----|backward|<----------
 //! \name single list item
 //! @{
 typedef struct vsf_slist_t {
-    void *head;                             /*!< pointer for the next */
+    union {
+        void *head;                         /*!< pointer for the next */
+        void *next;                         /*!< pointer for the next */
+    };
 } vsf_slist_t;
 
-typedef struct vsf_slist_node_t {
-    void *next;                             /*!< pointer for the next */
-} vsf_slist_node_t;
+typedef vsf_slist_t vsf_slist_node_t;
 //! @}
 
 //! \name dual-way linked list item

@@ -101,6 +101,9 @@ int_fast16_t __vsf_slist_get_index_imp( vsf_slist_t *this_ptr,
 {
     int_fast16_t index = -1, n = 0;
     VSF_ASSERT((NULL != this_ptr) && (NULL != item));
+    if ((NULL == this_ptr) || (NULL == item)) {
+        return -1;
+    }
 
     while (NULL != this_ptr->head) {
         if (this_ptr->head == item) {
@@ -125,6 +128,9 @@ void * __vsf_slist_remove_imp(vsf_slist_t *this_ptr, void *item, size_t list_off
 {
     void *item_tmp = NULL;
     VSF_ASSERT((NULL != this_ptr) && (NULL != item));
+    if ((NULL == this_ptr) || (NULL == item)) {
+        return NULL;
+    }
 
     while (NULL != this_ptr->head) {
         if ((void *)(this_ptr->head) == item) {
@@ -151,6 +157,9 @@ void * __vsf_slist_remove_imp(vsf_slist_t *this_ptr, void *item, size_t list_off
 void * __vsf_slist_append_imp(vsf_slist_t *this_ptr, void *item, size_t list_offset)
 {
     VSF_ASSERT((NULL != this_ptr) && (NULL != item));
+    if ((NULL == this_ptr) || (NULL == item)) {
+        return NULL;
+    }
 
     while (NULL != this_ptr->head) {
         this_ptr = __vsf_get_slist_address(this_ptr->head, list_offset);
