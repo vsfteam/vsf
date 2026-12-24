@@ -20,7 +20,7 @@
 
 /* Implement PWM device driver with TIMER + GPIO
  *  PWMs are at the same frequency with different duty cycle.
- *  timer_gpio_multi_pwm not ready:
+ *  timer_gpio_multi_pwm:
  *      Used to support multi pwm channels per timer, but will take more time in timer interrupt handler.
  *  timer_gpio_single_pwm:
  *      Used to support single pwm channel per timer.
