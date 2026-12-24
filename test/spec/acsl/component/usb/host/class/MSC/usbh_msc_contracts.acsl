@@ -1,0 +1,114 @@
+function vsf_scsi_on_new:
+  contract:
+    assigns \nothing;
+
+function vsf_scsi_on_delete:
+  contract:
+    assigns \nothing;
+
+function __vk_usbh_msc_free_urb:
+  contract:
+    requires \valid(msc);
+    requires vsf_acsl_msc_free_urb_cnt < 90;
+    requires \separated(msc, &vsf_acsl_msc_free_urb_cnt);
+    assigns vsf_acsl_msc_free_urb_cnt;
+    ensures vsf_acsl_msc_free_urb_cnt == \old(vsf_acsl_msc_free_urb_cnt) + 2;
+
+function __vk_usbh_msc_get_max_lun:
+  contract:
+    requires \valid(msc);
+    requires \valid(msc->usbh) && \valid(msc->dev) && \valid(msc->ifs);
+    assigns \nothing;
+    ensures \result == vsf_acsl_msc_ctrl_ret;
+
+function __vk_usbh_msc_scsi_execute_do:
+  contract:
+    requires \valid(msc);
+    requires \valid(vsf_acsl_msc_dev);
+    requires &msc->crit != &vsf_acsl_msc_dev->ep0.crit;
+    requires evt == VSF_EVT_MESSAGE;
+    requires msc->state == VSF_USBH_MSC_STATE_REPLY;
+    requires vsf_acsl_msc_urb_status == URB_OK;
+    requires msc->total_size >= msc->remain_size;
+    requires vsf_acsl_msc_returned < 100;
+    requires \separated(msc, vsf_acsl_msc_dev, &vsf_acsl_msc_ep0_crit_held, &vsf_acsl_msc_crit_held,
+                        &vsf_acsl_msc_returned, &vsf_acsl_msc_last_ret);
+    behavior bad_csw:
+      assumes vsf_acsl_msc_urb_len < sizeof(msc->buffer.csw) ||
+              msc->buffer.csw.dCSWSignature != 0x53425355u ||
+              msc->buffer.csw.dCSWTag != 0x5A5A5A5Au ||
+              msc->buffer.csw.dCSWStatus != 0;
+      assigns vsf_acsl_msc_ep0_crit_held, vsf_acsl_msc_crit_held, vsf_acsl_msc_returned, vsf_acsl_msc_last_ret;
+      ensures vsf_acsl_msc_crit_held == 0;
+      ensures vsf_acsl_msc_ep0_crit_held == \old(vsf_acsl_msc_ep0_crit_held);
+      ensures vsf_acsl_msc_returned == \old(vsf_acsl_msc_returned) + 1;
+      ensures vsf_acsl_msc_last_ret == (uintptr_t)VSF_ERR_FAIL;
+    behavior good_csw:
+      assumes vsf_acsl_msc_urb_len >= sizeof(msc->buffer.csw) &&
+              msc->buffer.csw.dCSWSignature == 0x53425355u &&
+              msc->buffer.csw.dCSWTag == 0x5A5A5A5Au &&
+              msc->buffer.csw.dCSWStatus == 0;
+      assigns vsf_acsl_msc_ep0_crit_held, vsf_acsl_msc_crit_held, vsf_acsl_msc_returned, vsf_acsl_msc_last_ret;
+      ensures vsf_acsl_msc_crit_held == 0;
+      ensures vsf_acsl_msc_ep0_crit_held == \old(vsf_acsl_msc_ep0_crit_held);
+      ensures vsf_acsl_msc_returned == \old(vsf_acsl_msc_returned) + 1;
+      ensures vsf_acsl_msc_last_ret == (uintptr_t)(msc->total_size - msc->remain_size);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbh_msc_evthandler:
+  contract:
+    requires \valid((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr);
+    requires eda == &((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->eda;
+    requires \valid(vsf_acsl_msc_usbh) && \valid(vsf_acsl_msc_dev) && \valid(vsf_acsl_msc_ifs);
+    requires ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->usbh == vsf_acsl_msc_usbh;
+    requires ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->dev == vsf_acsl_msc_dev;
+    requires ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->ifs == vsf_acsl_msc_ifs;
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_SYNC || evt == VSF_EVT_MESSAGE;
+    requires \separated((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr, vsf_acsl_msc_usbh,
+                        vsf_acsl_msc_dev, vsf_acsl_msc_ifs,
+                        &vsf_acsl_msc_ep0_crit_held, &vsf_acsl_msc_crit_held);
+    behavior get_max_lun_fail_fallback:
+      assumes (evt == VSF_EVT_INIT || evt == VSF_EVT_SYNC) && vsf_acsl_msc_ctrl_ret != VSF_ERR_NONE;
+      assigns ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->is_ep0_locked,
+              ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->max_lun,
+              ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->scsi_dev_num,
+              vsf_acsl_msc_ep0_crit_held,
+              vsf_acsl_msc_crit_held;
+      ensures !((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->is_ep0_locked;
+      ensures ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->max_lun == 0;
+      ensures ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->scsi_dev_num == 1;
+      ensures vsf_acsl_msc_ep0_crit_held == 0;
+    behavior get_max_lun_msg_clamped:
+      assumes evt == VSF_EVT_MESSAGE && ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->is_ep0_locked != 0;
+      assigns ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->is_ep0_locked,
+              ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->max_lun,
+              ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->scsi_dev_num,
+              vsf_acsl_msc_ep0_crit_held,
+              vsf_acsl_msc_crit_held;
+      ensures !((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->is_ep0_locked;
+      ensures 1 <= ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->scsi_dev_num <= 2;
+      ensures ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->scsi_dev_num
+           == ((vk_usbh_msc_t *)vsf_acsl_msc_obj_ptr)->max_lun + 1;
+      ensures vsf_acsl_msc_ep0_crit_held == 0;
+
+function __vk_usbh_msc_disconnect:
+  contract:
+    requires \valid((vk_usbh_msc_t *)param);
+    requires dev == vsf_acsl_msc_dev && \valid(vsf_acsl_msc_dev);
+    requires ((vk_usbh_msc_t *)param)->dev == dev;
+    requires vsf_acsl_msc_free_urb_cnt < 90 && vsf_acsl_msc_eda_fini_cnt < 100;
+    requires \separated((vk_usbh_msc_t *)param, vsf_acsl_msc_dev,
+                        &vsf_acsl_msc_ep0_crit_held, &vsf_acsl_msc_crit_held,
+                        &vsf_acsl_msc_free_urb_cnt, &vsf_acsl_msc_eda_fini_cnt);
+    assigns ((vk_usbh_msc_t *)param)->is_ep0_locked,
+            ((vk_usbh_msc_t *)param)->scsi_dev_num,
+            vsf_acsl_msc_ep0_crit_held,
+            vsf_acsl_msc_crit_held,
+            vsf_acsl_msc_free_urb_cnt,
+            vsf_acsl_msc_eda_fini_cnt;
+    ensures !((vk_usbh_msc_t *)param)->is_ep0_locked;
+    ensures ((vk_usbh_msc_t *)param)->scsi_dev_num == 0;
+    ensures \old(((vk_usbh_msc_t *)param)->is_ep0_locked) != 0 ==> vsf_acsl_msc_ep0_crit_held == 0;
+    ensures vsf_acsl_msc_free_urb_cnt == \old(vsf_acsl_msc_free_urb_cnt) + 2;
+    ensures vsf_acsl_msc_eda_fini_cnt == \old(vsf_acsl_msc_eda_fini_cnt) + 1;
