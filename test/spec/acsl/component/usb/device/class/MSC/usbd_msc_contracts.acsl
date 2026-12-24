@@ -1,0 +1,222 @@
+function vsf_disable_interrupt:
+  contract:
+    assigns \nothing;
+
+function vsf_set_interrupt:
+  contract:
+    assigns \nothing;
+
+function vk_usbd_ep_send:
+  contract:
+    requires \valid(trans);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_usbd_ep_recv:
+  contract:
+    requires \valid(trans);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_usbd_ep_stall:
+  contract:
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_usbd_ep_send_stream:
+  contract:
+    requires \valid(stream);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_usbd_ep_recv_stream:
+  contract:
+    requires \valid(stream);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function __vsf_eda_init:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vsf_eda_post_evt:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vsf_eda_get_return_value:
+  contract:
+    assigns \nothing;
+    ensures in_i32_range:
+      ((int)\result >= 0) <==> ((long)\result >= 0);
+    ensures sign_ext_bound:
+      \result <= 2147483647 || (long)\result < 0;
+
+function vsf_stream_init:
+  contract:
+    requires \valid(stream);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_scsi_init:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_scsi_prepare_buffer:
+  contract:
+    requires \valid(pthis);
+    requires \valid(mem);
+    assigns *mem;
+
+function vk_scsi_execute:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function vk_scsi_execute_stream:
+  contract:
+    requires \valid(pthis);
+    requires \valid(stream);
+    assigns \nothing;
+    ensures ok: \result == VSF_ERR_NONE;
+
+function __vk_usbd_msc_send_csw:
+  contract:
+    requires \valid((vk_usbd_msc_t *)p);
+    assigns ((vk_usbd_msc_t *)p)->ctx.csw.dCSWSignature,
+            ((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.ep,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.buffer,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.on_finish,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.param;
+    ensures sig_set: ((vk_usbd_msc_t *)p)->ctx.csw.dCSWSignature == 0x53425355;
+    ensures status_unchanged:
+      ((vk_usbd_msc_t *)p)->ctx.csw.dCSWStatus ==
+      \old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWStatus);
+    ensures trans_ep_set:
+      ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.ep ==
+      ((vk_usbd_msc_t *)p)->ep_in;
+    ensures trans_size_set:
+      ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size ==
+      sizeof(((vk_usbd_msc_t *)p)->ctx.csw);
+    ensures residue_no_underflow:
+      (\old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue) > 0 &&
+       ((vk_usbd_msc_t *)p)->reply_len > 0) ==>
+      (((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue ==
+       (\old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue) >= (uint32_t)((vk_usbd_msc_t *)p)->reply_len
+         ? \old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue) - (uint32_t)((vk_usbd_msc_t *)p)->reply_len
+         : 0));
+    ensures residue_unchanged_when_no_reply:
+      (((vk_usbd_msc_t *)p)->reply_len <= 0) ==>
+      (((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue ==
+       \old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue));
+    ensures residue_bounded:
+      ((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue <=
+      \old(((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue);
+
+function __vk_usbd_msc_on_idle:
+  contract:
+    requires \valid((vk_usbd_msc_t *)p);
+    assigns ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.ep,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.buffer,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.on_finish,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.param;
+
+function __vk_usbd_msc_error:
+  contract:
+    requires \valid(msc);
+    assigns msc->reply_len,
+            msc->ctx.csw.dCSWStatus,
+            msc->ctx.csw.dCSWSignature,
+            msc->ctx.csw.dCSWDataResidue,
+            msc->ep_stream.use_as__vk_usbd_trans_t.ep,
+            msc->ep_stream.use_as__vk_usbd_trans_t.buffer,
+            msc->ep_stream.use_as__vk_usbd_trans_t.size,
+            msc->ep_stream.use_as__vk_usbd_trans_t.on_finish,
+            msc->ep_stream.use_as__vk_usbd_trans_t.param;
+    ensures reply_len_non_positive: msc->reply_len <= 0;
+    ensures neg_reply_len_preserved:
+      (\old(msc->reply_len) < 0) ==> (msc->reply_len == \old(msc->reply_len));
+    ensures status_set: msc->ctx.csw.dCSWStatus == error;
+    ensures residue_preserved:
+      msc->ctx.csw.dCSWDataResidue == \old(msc->ctx.csw.dCSWDataResidue);
+    ensures out_error_sends_csw:
+      ((\old(msc->ctx.cbw.bmCBWFlags) & 0x80) != 0x80) ==>
+      (msc->ep_stream.use_as__vk_usbd_trans_t.ep == msc->ep_in &&
+       msc->ep_stream.use_as__vk_usbd_trans_t.size == sizeof(msc->ctx.csw));
+
+function __vk_usbd_msc_on_cbw:
+  contract:
+    requires \valid((vk_usbd_msc_t *)p);
+    requires ((vk_usbd_msc_t *)p)->max_lun <= 7;
+    requires ((vk_usbd_msc_t *)p)->ctx.cbw.bCBWLUN <= ((vk_usbd_msc_t *)p)->max_lun ==>
+             (\valid_read(((vk_usbd_msc_t *)p)->scsi_devs + ((vk_usbd_msc_t *)p)->ctx.cbw.bCBWLUN) &&
+              \valid(((vk_usbd_msc_t *)p)->scsi_devs[((vk_usbd_msc_t *)p)->ctx.cbw.bCBWLUN]));
+    assigns ((vk_usbd_msc_t *)p)->reply_len,
+            ((vk_usbd_msc_t *)p)->ctx.csw.dCSWStatus,
+            ((vk_usbd_msc_t *)p)->ctx.csw.dCSWSignature,
+            ((vk_usbd_msc_t *)p)->ctx.csw.dCSWDataResidue,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.ep,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.buffer,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.on_finish,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.param,
+            ((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.use_as__vsf_mem_t;
+    ensures bad_header_phase_error:
+      (\old(((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size) > 0 ||
+       \old(((vk_usbd_msc_t *)p)->ctx.cbw.dCBWSignature) != 0x43425355 ||
+       \old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWCBLength) < 1 ||
+       \old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWCBLength) > 16) ==>
+      ((vk_usbd_msc_t *)p)->ctx.csw.dCSWStatus == USB_MSC_CSW_PHASE_ERROR;
+    ensures bad_lun_fail:
+      (!(\old(((vk_usbd_msc_t *)p)->ep_stream.use_as__vk_usbd_trans_t.size) > 0 ||
+         \old(((vk_usbd_msc_t *)p)->ctx.cbw.dCBWSignature) != 0x43425355 ||
+         \old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWCBLength) < 1 ||
+         \old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWCBLength) > 16) &&
+       (\old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWLUN) > ((vk_usbd_msc_t *)p)->max_lun ||
+        \old(((vk_usbd_msc_t *)p)->ctx.cbw.bCBWLUN) > 7)) ==>
+      ((vk_usbd_msc_t *)p)->ctx.csw.dCSWStatus == USB_MSC_CSW_FAIL;
+
+function __vk_usbd_msc_evthandler:
+  contract:
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE;
+    requires \valid(eda);
+    requires \valid((vk_usbd_msc_t *)((char *)eda - 0));
+    requires ((vk_usbd_msc_t *)eda)->max_lun <= 7;
+    requires ((vk_usbd_msc_t *)eda)->ctx.cbw.bCBWLUN <= 7;
+    requires \valid_read(((vk_usbd_msc_t *)eda)->scsi_devs + ((vk_usbd_msc_t *)eda)->ctx.cbw.bCBWLUN);
+    requires \valid(((vk_usbd_msc_t *)eda)->scsi_devs[((vk_usbd_msc_t *)eda)->ctx.cbw.bCBWLUN]);
+    requires ((vk_usbd_msc_t *)eda)->stream == \null || \valid(((vk_usbd_msc_t *)eda)->stream);
+    requires (evt == VSF_EVT_EXECUTE && ((vk_usbd_msc_t *)eda)->ctx.cbw.dCBWDataTransferLength > 0) ==>
+             (((vk_usbd_msc_t *)eda)->ep_stream.use_as__vk_usbd_trans_t.buffer != \null ||
+              ((vk_usbd_msc_t *)eda)->stream != \null);
+    requires \separated((vk_usbd_msc_t *)eda,
+                        &vsf_acsl_mask_prio,
+                        ((vk_usbd_msc_t *)eda)->stream,
+                        ((vk_usbd_msc_t *)eda)->scsi_devs,
+                        ((vk_usbd_msc_t *)eda)->scsi_devs[((vk_usbd_msc_t *)eda)->ctx.cbw.bCBWLUN]);
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_RETURN || evt == VSF_EVT_EXECUTE;
+    assigns vsf_acsl_mask_prio,
+            ((vk_usbd_msc_t *)eda)->reply_len,
+            ((vk_usbd_msc_t *)eda)->is_scsi_init,
+            ((vk_usbd_msc_t *)eda)->is_stream,
+            ((vk_usbd_msc_t *)eda)->is_scsi_done,
+            ((vk_usbd_msc_t *)eda)->is_data_done,
+            ((vk_usbd_msc_t *)eda)->scsi_inited_mask,
+            ((vk_usbd_msc_t *)eda)->ctx.csw,
+            ((vk_usbd_msc_t *)eda)->ep_stream;
+    ensures return_ok_clears_status_alias:
+      (evt == VSF_EVT_RETURN &&
+       !\old(((vk_usbd_msc_t *)eda)->is_scsi_init) &&
+       ((vk_usbd_msc_t *)eda)->reply_len >= 0 &&
+       (\old(((vk_usbd_msc_t *)eda)->ctx.cbw.bmCBWFlags) & 0x80) != 0x80 &&
+       \old(((vk_usbd_msc_t *)eda)->is_data_done) != 0) ==>
+      ((vk_usbd_msc_t *)eda)->ctx.csw.dCSWStatus == USB_MSC_CSW_OK;
