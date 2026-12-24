@@ -31,16 +31,18 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
+static vsf_stream_tx_t *__vsf_stream_writer_get_tx(vsf_stream_writer_t *obj_ptr);
+static vsf_pbuf_t *__vsf_stream_writer_new_pbuf(vsf_stream_writer_t *obj_ptr,
+                                                int_fast32_t nNoLessThan,
+                                                int_fast32_t nBestSize);
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ GLOBAL VARIABLES ==============================*/
 
 const i_stream_writer_t  VSF_STREAM_WRITER = {
     .Init =         &vsf_stream_writer_init,
-    .GetTX =        (vsf_stream_tx_t *(*) (vsf_stream_writer_t *))   
-                        &vsf_stream_src_get_tx,
+    .GetTX =        &__vsf_stream_writer_get_tx,
     .Block = {
-        .New =      (vsf_pbuf_t *(*)(vsf_stream_writer_t *,int_fast32_t,int_fast32_t))
-                        &vsf_stream_src_new_pbuf,
+        .New =      &__vsf_stream_writer_new_pbuf,
         .Send =         &vsf_stream_writer_send_pbuf,
     }, 
 
@@ -57,6 +59,22 @@ const i_stream_writer_t  VSF_STREAM_WRITER = {
 /*----------------------------------------------------------------------------*
  * STREAM WRITER                                                              *
  *----------------------------------------------------------------------------*/
+static vsf_stream_tx_t *__vsf_stream_writer_get_tx(vsf_stream_writer_t *obj_ptr)
+{
+    class_internal(obj_ptr, this_ptr, vsf_stream_writer_t);
+    VSF_SERVICE_ASSERT(NULL != obj_ptr);
+    return vsf_stream_src_get_tx(&this.use_as__vsf_stream_src_t);
+}
+
+static vsf_pbuf_t *__vsf_stream_writer_new_pbuf(vsf_stream_writer_t *obj_ptr,
+                                                int_fast32_t nNoLessThan,
+                                                int_fast32_t nBestSize)
+{
+    class_internal(obj_ptr, this_ptr, vsf_stream_writer_t);
+    VSF_SERVICE_ASSERT(NULL != obj_ptr);
+    return vsf_stream_src_new_pbuf(&this.use_as__vsf_stream_src_t, nNoLessThan, nBestSize);
+}
+
 vsf_err_t vsf_stream_writer_init(   vsf_stream_writer_t *obj_ptr, 
                                     const vsf_stream_src_cfg_t *cfg_ptr)
 {
@@ -110,20 +128,21 @@ int_fast32_t vsf_stream_writer_write(   vsf_stream_writer_t *obj_ptr,
     int_fast32_t nWrittenSize = -1;
     
 
-    __vsf_interrupt_safe(
-        if (NULL == this.current_ptr) {
-            this.current_ptr = vsf_stream_src_new_pbuf(
-                                &this.use_as__vsf_stream_src_t, -1, -1);
-            if (NULL != this.current_ptr) {
-                this.hwOffset = 0;
-                this.hwBufferSize = vsf_pbuf_size_get(this.current_ptr);
-            } 
-        }
-    )
     do {
         if (NULL == buffer_ptr || 0 == u16_size) {
             break; 
         }
+
+        __vsf_interrupt_safe(
+            if (NULL == this.current_ptr) {
+                this.current_ptr = vsf_stream_src_new_pbuf(
+                                    &this.use_as__vsf_stream_src_t, -1, -1);
+                if (NULL != this.current_ptr) {
+                    this.hwOffset = 0;
+                    this.hwBufferSize = vsf_pbuf_size_get(this.current_ptr);
+                } 
+            }
+        )
 
         __vsf_interrupt_safe(
             if (NULL != this.current_ptr) {
@@ -151,7 +170,8 @@ int_fast32_t vsf_stream_writer_write(   vsf_stream_writer_t *obj_ptr,
 bool vsf_stream_writer_write_byte(  vsf_stream_writer_t *obj_ptr, 
                                     uint_fast8_t chByte)
 {
-    return vsf_stream_writer_write(obj_ptr, (uint8_t *)&chByte, 1) == 1;
+    uint8_t byte = (uint8_t)chByte;
+    return vsf_stream_writer_write(obj_ptr, &byte, 1) == 1;
 }
 
 fsm_rt_t vsf_stream_writer_flush (vsf_stream_writer_t *obj_ptr)

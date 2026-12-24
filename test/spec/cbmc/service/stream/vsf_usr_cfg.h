@@ -13,6 +13,7 @@
 #define VSF_USE_HEAP                               DISABLED
 #define VSF_USE_DYNARR                             DISABLED
 #define VSF_USE_POOL                               ENABLED
+#define VSF_POOL_CFG_STATISTIC_MODE                DISABLED
 #define VSF_POOL_CFG_FEED_ON_HEAP                  DISABLED
 #define VSF_POOL_CFG_SUPPORT_USER_OBJECT           ENABLED
 #define VSF_POOL_CFG_SUPPORT_USER_ITEM_INIT        ENABLED
@@ -28,6 +29,8 @@
 #define VSF_USE_TRACE                              DISABLED
 #define VSF_USE_SIMPLE_STREAM                      DISABLED
 #define VSF_USE_SIMPLE_SPRINTF                     DISABLED
+#define VSF_USE_FIFO                               DISABLED
+#define VSF_PBUF_QUEUE_CFG_ATOM_ACCESS(...)        __VA_ARGS__
 #define VSF_ARCH_PRI_NUM                           1
 #define VSF_ARCH_SWI_NUM                           0
 #define __OOC_DEBUG__                              1
@@ -37,5 +40,6 @@ typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
 #define VSF_ASSERT(c) __CPROVER_assert((c), #c)
+#define VSF_SERVICE_ASSERT(c) __CPROVER_assert((c), #c)
 
 #endif

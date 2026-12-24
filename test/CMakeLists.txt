@@ -121,6 +121,7 @@ set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
     \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_mem_stream_unit>\"
+    \"$<TARGET_FILE:test_pbuf_stream>\"
     \"$<TARGET_FILE:test_pool>\"
     \"$<TARGET_FILE:test_stream_writer>\"
     \"$<TARGET_FILE:test_trace_assert>\"
@@ -131,6 +132,8 @@ set(VSF_COV_SOURCES_service
     \"source/service/json/vsf_json.c\"
     \"source/service/simple_stream/mem_stream/vsf_mem_stream.c\"
     \"source/service/pool/vsf_pool.c\"
+    \"source/service/stream/vsf_stream_base.c\"
+    \"source/service/stream/vsf_stream_reader.c\"
     \"source/service/stream/vsf_stream_writer.c\"
     \"source/service/trace/vsf_trace.c\"
 )
@@ -167,6 +170,7 @@ set(VSF_COV_SOURCES_usb
         test_evtq_list_no_timer
         test_json
         test_mem_stream_unit
+        test_pbuf_stream
         test_pool
         test_stream_writer
         test_trace_assert
