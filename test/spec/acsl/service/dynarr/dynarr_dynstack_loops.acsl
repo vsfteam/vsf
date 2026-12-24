@@ -1,0 +1,28 @@
+function vsf_dynarr_set_size:
+  at loop 1:
+    loop invariant dynarr->length == \at(dynarr->length, Pre);
+    loop invariant \valid(dynarr);
+    loop invariant \valid(&acsl_dynarr_tbl_mem);
+    loop invariant \separated(dynarr, &acsl_dynarr_tbl_mem, &acsl_heap_oom, &vsf_acsl_assert_count);
+    loop invariant vsf_acsl_assert_count < 255;
+    loop invariant acsl_heap_oom;
+    loop invariant buf_num_per_table == 2;
+    loop invariant buf_num_diff == 1;
+    loop invariant buf_idx == 1;
+    loop invariant alloc_cnt == 0;
+    loop invariant table_tmp == \null;
+    loop invariant table == (vsf_dynarr_table_t *)&acsl_dynarr_tbl_mem;
+    loop assigns table_tmp, buf_new, buf_idx, alloc_cnt, buf_num_diff, dynarr->length;
+    loop variant buf_num_diff;
+  at loop 2:
+    loop invariant alloc_cnt == 0;
+    loop invariant dynarr->length == \at(dynarr->length, Pre);
+    loop invariant vsf_acsl_assert_count < 255;
+    loop assigns alloc_cnt, buf_idx, table, table_tmp, first;
+    loop variant alloc_cnt;
+
+function vsf_dynstack_pop_ext:
+  at loop 1:
+    loop invariant \false;
+    loop assigns num, item, out, i, stack->sp, *((uint32_t *)ptr);
+    loop variant num;

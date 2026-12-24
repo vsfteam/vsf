@@ -112,7 +112,16 @@ vsf_err_t vsf_dynstack_pop_ext(vsf_dynstack_t *stack, void *ptr, uint_fast32_t l
     if (num) {
         uint32_t *item = ptr, *out;
         uint_fast32_t item_size = stack->item_size >> 2;
+        uint_fast32_t item_num;
         int i;
+
+        if (0 == item_size) {
+            return VSF_ERR_FAIL;
+        }
+        item_num = (num - 1) / item_size + 1;
+        if (stack->sp < item_num) {
+            return VSF_ERR_FAIL;
+        }
 
         item += num - 1;
         while (num) {

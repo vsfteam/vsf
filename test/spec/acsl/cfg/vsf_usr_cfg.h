@@ -30,8 +30,15 @@ extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
 #ifndef VSF_USE_KERNEL
 #define VSF_USE_KERNEL                                  DISABLED
 #endif
+#ifndef VSF_USE_HEAP
 #define VSF_USE_HEAP                                    DISABLED
+#endif
+#ifndef VSF_USE_TRACE
 #define VSF_USE_TRACE                                   DISABLED
+#endif
+#ifndef VSF_HEAP_SIZE
+#define VSF_HEAP_SIZE                                   0
+#endif
 #define VSF_USE_FIFO                                    ENABLED
 #define VSF_USE_POOL                                    ENABLED
 #define VSF_USE_SIMPLE_STREAM                           ENABLED
