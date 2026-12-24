@@ -1,0 +1,35 @@
+function __vk_usbh_clean_interfaces:
+  at loop 1:
+    loop invariant 0 <= i <= dev->num_of_ifs;
+    loop invariant ifs == dev->ifs + i;
+    loop assigns i, ifs;
+    loop variant dev->num_of_ifs - i;
+
+function __vk_usbh_reset_parser:
+  at loop 1:
+    loop invariant 0 <= ifs_idx <= parser->num_of_ifs;
+    loop invariant parser_ifs == parser->parser_ifs + ifs_idx;
+    loop assigns ifs_idx, parser_ifs, vsf_acsl_usbh_free_cnt;
+    loop variant parser->num_of_ifs - ifs_idx;
+
+function __vk_usbh_parse_config:
+  at loop 1:
+    loop invariant desc_header == (struct usb_descriptor_header_t *)(&vsf_acsl_setcfg_desc_buf[9]);
+    loop invariant \valid_read(desc_header);
+    loop invariant (size == 2 && desc_header->bLength < 2) ||
+                   (size == 9 && stage == 1 && ifs_no == 0 &&
+                    parser_ifs == vsf_acsl_setcfg_parser_ifs &&
+                    parser_ifs->parser_alt == \null &&
+                    parser_ifs->ifs == vsf_acsl_setcfg_ifs &&
+                    vsf_acsl_setcfg_ifs[0].num_of_alt == 0 &&
+                    desc_header->bLength == 9 &&
+                    desc_header->bDescriptorType == USB_DT_INTERFACE &&
+                    ((struct usb_interface_desc_t *)desc_header)->bInterfaceNumber == 1);
+    loop assigns size, desc_header, stage, ifs_no;
+    loop variant size;
+  at loop 2:
+    loop invariant 0 <= ifs_no <= 1;
+    loop invariant parser_ifs == parser->parser_ifs + ifs_no;
+    loop invariant size == 0;
+    loop assigns ifs_no, parser_ifs, size;
+    loop variant 1 - ifs_no;

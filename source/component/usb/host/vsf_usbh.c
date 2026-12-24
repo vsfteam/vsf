@@ -338,6 +338,19 @@ vk_usbh_dev_t * vk_usbh_new_device(vk_usbh_t *usbh, enum usb_device_speed_t spee
     return dev_new;
 }
 
+static void __vk_usbh_clean_interfaces(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
+{
+    if (dev->ifs != NULL) {
+        vk_usbh_ifs_t *ifs = dev->ifs;
+        for (uint_fast8_t i = 0; i < dev->num_of_ifs; i++, ifs++) {
+            vk_usbh_remove_interface(usbh, dev, ifs);
+        }
+        vsf_usbh_free(dev->ifs);
+        dev->ifs = NULL;
+    }
+    dev->num_of_ifs = 0;
+}
+
 static void __vk_usbh_clean_device(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
 {
     VSF_USB_ASSERT((usbh != NULL) && (dev != NULL));
@@ -345,10 +358,7 @@ static void __vk_usbh_clean_device(vk_usbh_t *usbh, vk_usbh_dev_t *dev)
     if (usbh->drv->free_device != NULL) {
         usbh->drv->free_device(&usbh->use_as__vk_usbh_hcd_t, &dev->use_as__vk_usbh_hcd_dev_t);
     }
-    if (dev->ifs != NULL) {
-        vsf_usbh_free(dev->ifs);
-        dev->ifs = NULL;
-    }
+    __vk_usbh_clean_interfaces(usbh, dev);
 }
 
 enum usb_device_speed_t vk_usbh_get_dev_speed(vk_usbh_dev_t *dev)
@@ -1039,6 +1049,9 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
     if (desc_header->bDescriptorType != USB_DT_CONFIG) {
         return VSF_ERR_NONE;
     }
+    if ((0 == desc_config->bNumInterfaces) || (size < desc_header->bLength)) {
+        return VSF_ERR_FAIL;
+    }
 
     parser->num_of_ifs = dev->num_of_ifs = desc_config->bNumInterfaces;
 
@@ -1068,7 +1081,7 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
     ifs_no = 0;
     tmpsize = size;
     header_tmp = desc_header;
-    while ((size > 0) && (size >= desc_header->bLength)) {
+    while ((size > 0) && (desc_header->bLength >= 2) && (size >= desc_header->bLength)) {
         switch (desc_header->bDescriptorType) {
         case USB_DT_INTERFACE:
             desc_ifs = (struct usb_interface_desc_t *)desc_header;
@@ -1079,6 +1092,9 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
                 alloc_alt:
                     parser_ifs->ifs->no = ifs_no;
                     len = parser_ifs->ifs->num_of_alt * sizeof(*parser_ifs->parser_alt);
+                    if (0 == len) {
+                        return VSF_ERR_FAIL;
+                    }
                     parser_ifs->parser_alt = vsf_usbh_malloc(len);
                     if (!parser_ifs->parser_alt) {
                         VSF_USB_ASSERT(false);
@@ -1094,19 +1110,25 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
                 }
             } else {
                 if (desc_ifs->bInterfaceNumber == ifs_no) {
-                    if (parser_alt > parser_ifs->parser_alt) {
-                        parser_alt[-1].desc_size = (uint8_t *)desc_ifs - (uint8_t *)parser_alt[-1].desc_ifs;
+                    if (parser_alt != NULL) {
+                        if (parser_alt > parser_ifs->parser_alt) {
+                            parser_alt[-1].desc_size = (uint8_t *)desc_ifs - (uint8_t *)parser_alt[-1].desc_ifs;
+                        }
+                        (++parser_alt)->desc_ifs = desc_ifs;
                     }
-                    (++parser_alt)->desc_ifs = desc_ifs;
                 } else {
                 probe_alt:
-                    parser_alt->desc_size = (uint8_t *)desc_ifs - (uint8_t *)parser_alt->desc_ifs;
+                    if ((parser_alt != NULL) && (parser_alt >= parser_ifs->parser_alt)) {
+                        parser_alt->desc_size = (uint8_t *)desc_ifs - (uint8_t *)parser_alt->desc_ifs;
+                    }
                     parser_alt = NULL;
                     stage = size > 0 ? STAGE_ALLOC_ALT : STAGE_NONE;
                     ifs_no++;
                     if (ifs_no < dev->num_of_ifs) {
                         parser_ifs[1].ifs = &parser_ifs[0].ifs[1];
                         parser_ifs++;
+                    } else {
+                        goto parse_end;
                     }
                     tmpsize = size;
                     header_tmp = desc_header;
@@ -1137,6 +1159,7 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
         }
     }
 
+parse_end:
     vsf_usbh_on_dev_parsed(usbh->dev_new, parser);
 
     // probe
@@ -1199,6 +1222,12 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         break;
     case VSF_EVT_MESSAGE:
         if (vk_usbh_urb_get_status(urb) != URB_OK) {
+            __vk_usbh_clean_interfaces(usbh, dev);
+            __vk_usbh_reset_parser(parser);
+            if (parser->desc_device != NULL) {
+                vsf_usbh_free(parser->desc_device);
+                parser->desc_device = NULL;
+            }
             // TODO: add retry cnt?
             parser->is_to_retry = true;
             parser->probe_state = VSF_USBH_PROBE_WAIT_DEVICE_RESET;
@@ -1255,6 +1284,7 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             parser->desc_config = vk_usbh_urb_take_buffer(urb);
 
             if (__vk_usbh_parse_config(usbh, parser) < 0) {
+                __vk_usbh_clean_interfaces(usbh, dev);
                 __vk_usbh_reset_parser(parser);
                 dev->cur_config++;
                 goto parse_next_config;
