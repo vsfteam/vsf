@@ -44,6 +44,9 @@ extern void __vk_usbip_server_backend_recv(uint8_t *buff, uint_fast32_t size);
 extern void __vk_usbip_server_backend_send(uint8_t *buff, uint_fast32_t size);
 extern void __vk_usbip_server_backend_send_urb(vk_usbip_urb_t *urb);
 
+static bool __vk_usbip_usbd_ep_snap(vk_usbip_dcd_ep_t *dcd_ep, const uint8_t *buffer, uint_fast32_t size);
+static void __vk_usbip_usbd_ep_snap_free(vk_usbip_dcd_ep_t *dcd_ep);
+
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
 
@@ -109,9 +112,12 @@ static void __vk_usbip_usbd_transfer_send(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
         uint_fast32_t real_size = vsf_min(urb->req.transfer_length, dcd_ep->transfer.mem.size);
 
         if (real_size > 0) {
+            VSF_USB_ASSERT((urb->mem.buffer != NULL) && (dcd_ep->transfer.mem.buffer != NULL));
+            vsf_protect_t orig = vsf_protect_int();
             memcpy(urb->mem.buffer, dcd_ep->transfer.mem.buffer, real_size);
             dcd_ep->transfer.mem.buffer += real_size;
             dcd_ep->transfer.mem.size -= real_size;
+            vsf_unprotect_int(orig);
             urb->mem.buffer += real_size;
             urb->mem.size -= real_size;
             urb->rep.actual_length += real_size;
@@ -135,6 +141,7 @@ static void __vk_usbip_usbd_transfer_recv(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
         uint_fast32_t real_size = vsf_min(urb->req.transfer_length, dcd_ep->transfer.mem.size);
 
         if (real_size > 0) {
+            VSF_USB_ASSERT((dcd_ep->transfer.mem.buffer != NULL) && (urb->mem.buffer != NULL));
             memcpy(dcd_ep->transfer.mem.buffer, urb->mem.buffer, real_size);
             dcd_ep->transfer.mem.buffer += real_size;
             dcd_ep->transfer.mem.size -= real_size;
@@ -658,12 +665,23 @@ vsf_err_t vk_usbip_usbd_init(vk_usbip_dcd_t *usbd, usb_dc_cfg_t *cfg)
 
 void vk_usbip_usbd_fini(vk_usbip_dcd_t *usbd)
 {
-    // TODO:
+    if (NULL == usbd) {
+        return;
+    }
+    for (uint_fast8_t i = 0; i < dimof(usbd->ep_out); i++) {
+        __vk_usbip_usbd_ep_snap_free(&usbd->ep_out[i]);
+        __vk_usbip_usbd_ep_snap_free(&usbd->ep_in[i]);
+    }
 }
 
 void vk_usbip_usbd_reset(vk_usbip_dcd_t *usbd, usb_dc_cfg_t *cfg)
 {
-    memset(usbd->ep, 0, sizeof(usbd->ep));
+    for (uint_fast8_t i = 0; i < dimof(usbd->ep_out); i++) {
+        __vk_usbip_usbd_ep_snap_free(&usbd->ep_out[i]);
+        __vk_usbip_usbd_ep_snap_free(&usbd->ep_in[i]);
+    }
+    memset(usbd->ep_out, 0, sizeof(usbd->ep_out));
+    memset(usbd->ep_in, 0, sizeof(usbd->ep_in));
     usbd->address = 0;
 }
 
@@ -799,6 +817,41 @@ vsf_err_t vk_usbip_usbd_ep_transaction_write_buffer(vk_usbip_dcd_t *usbd, uint_f
     return VSF_ERR_NOT_SUPPORT;
 }
 
+/* Latch IN transfer payload into DCD-private snapshot on submission so later
+ * producer mutations before host CMD_SUBMIT cannot corrupt the queued packet.
+ * Zero-length transfers neither allocate nor copy. */
+static bool __vk_usbip_usbd_ep_snap(vk_usbip_dcd_ep_t *dcd_ep, const uint8_t *buffer, uint_fast32_t size)
+{
+    if (0 == size) {
+        return true;
+    }
+    if (NULL == buffer) {
+        return false;
+    }
+    if (dcd_ep->snap.size < size) {
+        uint8_t *snap = vsf_heap_malloc(size);
+        if (NULL == snap) {
+            return false;
+        }
+        if (dcd_ep->snap.buffer != NULL) {
+            vsf_heap_free(dcd_ep->snap.buffer);
+        }
+        dcd_ep->snap.buffer = snap;
+        dcd_ep->snap.size = size;
+    }
+    memcpy(dcd_ep->snap.buffer, buffer, size);
+    return true;
+}
+
+static void __vk_usbip_usbd_ep_snap_free(vk_usbip_dcd_ep_t *dcd_ep)
+{
+    if (dcd_ep->snap.buffer != NULL) {
+        vsf_heap_free(dcd_ep->snap.buffer);
+        dcd_ep->snap.buffer = NULL;
+    }
+    dcd_ep->snap.size = 0;
+}
+
 vsf_err_t vk_usbip_usbd_ep_transfer_recv(vk_usbip_dcd_t *usbd, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size)
 {
     vk_usbip_dcd_ep_t *dcd_ep = __vk_usbip_usbd_get_ep(usbd, ep | USB_DIR_OUT);
@@ -814,7 +867,10 @@ vsf_err_t vk_usbip_usbd_ep_transfer_recv(vk_usbip_dcd_t *usbd, uint_fast8_t ep, 
 vsf_err_t vk_usbip_usbd_ep_transfer_send(vk_usbip_dcd_t *usbd, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size, bool zlp)
 {
     vk_usbip_dcd_ep_t *dcd_ep = __vk_usbip_usbd_get_ep(usbd, ep | USB_DIR_IN);
-    dcd_ep->transfer.mem.buffer = buffer;
+    if (!__vk_usbip_usbd_ep_snap(dcd_ep, buffer, size)) {
+        return VSF_ERR_FAIL;
+    }
+    dcd_ep->transfer.mem.buffer = (0 == size) ? buffer : dcd_ep->snap.buffer;
     dcd_ep->transfer.mem.size = size;
     dcd_ep->transfer.size = size;
     dcd_ep->transfer.zlp = zlp;
