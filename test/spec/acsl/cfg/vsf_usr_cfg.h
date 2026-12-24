@@ -248,6 +248,42 @@ typedef uint64_t vsf_systimer_tick_t;
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
+#elif defined(VSF_ACSL_USBD_CDCNCM)
+
+#define VSF_DRIVER_HEADER                               "cdcncm_wp_driver.h"
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+#define __OOC_DEBUG__                                   1
+#define PLOOC_CFG_REMOVE_MEMORY_LAYOUT_BOUNDARY___USE_WITH_CAUTION___
+
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_TRACE_CFG_LINEEND                           "\n"
+#define vsf_trace_info(...)                             ((void)0)
+#define vsf_trace_error(...)                            ((void)0)
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_SIMPLE_STREAM                           ENABLED
+#define VSF_USE_TCPIP                                   DISABLED
+
+#define VSF_HAL_USE_USBD                                ENABLED
+#define VSF_USE_USB_DEVICE                              ENABLED
+#define VSF_USBD_CFG_RAW_MODE                           DISABLED
+#define VSF_USBD_CFG_STREAM_EN                          ENABLED
+#define VSF_USBD_CFG_USE_EDA                            DISABLED
+#define VSF_USBD_CFG_PROTECT_LEVEL                      none
+#define VSF_USBD_USE_CDC                                ENABLED
+#define VSF_USBD_USE_CDCNCM                             ENABLED
+#define VSF_USBD_CDCNCM_SUPPORT_NTB32                   ENABLED
+
+#define VSF_ARCH_PRI_NUM                                1
+#define VSF_ARCH_SWI_NUM                                0
+#define VSF_USB_ASSERT(__EXPR)                          VSF_ASSERT(__EXPR)
+
+typedef uint32_t vsf_gint_state_t;
+typedef uint64_t vsf_systimer_tick_t;
+
 #else
 
 #ifdef VSF_ACSL_USART_STREAM

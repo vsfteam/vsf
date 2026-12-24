@@ -13,7 +13,7 @@
 #define VSF_USE_HEAP               DISABLED
 #define VSF_USE_TRACE              DISABLED
 #define VSF_TRACE_CFG_LINEEND      "\n"
-#if !defined(VSF_CBMC_USE_KERNEL) && !defined(VSF_CBMC_USE_USBD_UAC)
+#if !defined(VSF_CBMC_USE_KERNEL) && !defined(VSF_CBMC_USE_USBD_UAC) && !defined(VSF_CBMC_USE_USBD_CDCNCM)
 #define vsf_trace_info(...)    ((void)0)
 #define vsf_trace_warning(...) ((void)0)
 #define vsf_trace_debug(...)   ((void)0)
@@ -23,11 +23,13 @@
 #define VSF_USE_STREAM DISABLED
 #define VSF_USE_INPUT  DISABLED
 
-#if defined(VSF_CBMC_USE_USBD_UAC)
+#if defined(VSF_CBMC_USE_USBD_UAC) || defined(VSF_CBMC_USE_USBD_CDCNCM)
 #define VSF_USE_SIMPLE_STREAM ENABLED
-#define VSF_USE_AUDIO         ENABLED
 #else
 #define VSF_USE_SIMPLE_STREAM DISABLED
+#endif
+#if defined(VSF_CBMC_USE_USBD_UAC)
+#define VSF_USE_AUDIO         ENABLED
 #endif
 
 #define VSF_HAL_USE_USBD ENABLED
@@ -42,7 +44,11 @@
 #define VSF_USE_USB_DEVICE         ENABLED
 #define VSF_USBD_CFG_RAW_MODE      DISABLED
 #define VSF_USBD_CFG_AUTOSETUP     ENABLED
+#if defined(VSF_CBMC_USE_USBD_CDCNCM)
+#define VSF_USBD_CFG_STREAM_EN     ENABLED
+#else
 #define VSF_USBD_CFG_STREAM_EN     DISABLED
+#endif
 #define VSF_USBD_CFG_USE_EDA       DISABLED
 #define VSF_USBD_CFG_PROTECT_LEVEL none
 #define VSF_USBD_CFG_TRACE         DISABLED
@@ -61,6 +67,15 @@
 
 #if defined(VSF_CBMC_USE_USBD_DFU)
 #define VSF_USBD_USE_DFU ENABLED
+#endif
+
+#if defined(VSF_CBMC_USE_USBD_CDCNCM)
+#define VSF_USBD_USE_CDC                            ENABLED
+#define VSF_USBD_USE_CDCNCM                         ENABLED
+#define VSF_USE_TCPIP                               DISABLED
+#define VSF_USBD_CDCNCM_SUPPORT_NTB32               ENABLED
+#define VSF_USBD_CDCNCM_CFG_MAX_NDPS                4u
+#define VSF_USBD_CDCNCM_CFG_MAX_DATAGRAMS_PER_NDP   4u
 #endif
 
 #if defined(VSF_CBMC_USE_MUSB_DCD)

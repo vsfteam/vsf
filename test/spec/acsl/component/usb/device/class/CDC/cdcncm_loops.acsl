@@ -1,0 +1,14 @@
+function __vk_usbd_cdcncm_scan_ntb:
+  at loop 1:
+    loop invariant nth_len <= min_ndp_idx <= block_len;
+    loop invariant 0 <= ndp_steps <= 16;
+    loop invariant (ndp_idx == 0) || (0 <= ndp_idx <= 0xFFFFFFFF);
+    loop assigns ndp_idx, ndp_steps, min_ndp_idx, total_datagrams;
+    loop variant block_len - min_ndp_idx;
+  at loop 2:
+    loop invariant ndp_idx + ndp_hdr_len <= entry_off <= ndp_end;
+    loop invariant (entry_off - ndp_idx) % entry_len == 0;
+    loop invariant 0 <= dg_in_ndp <= 64;
+    loop invariant 0 <= total_datagrams <= 0xFFFF;
+    loop assigns entry_off, dg_in_ndp, total_datagrams, saw_terminator;
+    loop variant ndp_end - entry_off;

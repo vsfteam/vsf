@@ -45,11 +45,11 @@
 #   endif
 
 // check dependency here
-#   if VSF_USBD_USE_CDCACM == ENABLED
+#   if (VSF_USBD_USE_CDCACM == ENABLED) || (VSF_USBD_USE_CDCNCM == ENABLED)
 #       ifndef VSF_USBD_USE_CDC
 #           define VSF_USBD_USE_CDC             ENABLED
 #       elif VSF_USBD_USE_CDC != ENABLED
-#           #warning "VSF_USBD_USE_CDC MUST be enabled to use VSF_USBD_USE_CDCACM"
+#           #warning "VSF_USBD_USE_CDC MUST be enabled to use VSF_USBD_USE_CDCACM/VSF_USBD_USE_CDCNCM"
 #           undef VSF_USBD_USE_CDC
 #           define VSF_USBD_USE_CDC             ENABLED
 #       endif
