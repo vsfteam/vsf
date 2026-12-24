@@ -1,0 +1,155 @@
+function vsf_systimer_ms_to_tick:
+  contract:
+    assigns \nothing;
+    ensures \result == time_ms;
+
+function vsf_teda_set_timer:
+  contract:
+    requires acsl_hid_timer_set_cnt < 1000000;
+    assigns acsl_hid_timer_set_cnt;
+    ensures acsl_hid_timer_set_cnt == \old(acsl_hid_timer_set_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_teda_set_timer_ms:
+  contract:
+    requires acsl_hid_timer_set_cnt < 1000000;
+    assigns acsl_hid_timer_set_cnt;
+    ensures acsl_hid_timer_set_cnt == \old(acsl_hid_timer_set_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_eda_post_evt:
+  contract:
+    requires acsl_hid_evt_post_cnt < 1000000;
+    assigns acsl_hid_last_evt, acsl_hid_evt_post_cnt;
+    ensures acsl_hid_last_evt == evt;
+    ensures acsl_hid_evt_post_cnt == \old(acsl_hid_evt_post_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_eda_fini:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_eda_get_cur_msg:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function acsl_hid_from_eda:
+  contract:
+    requires acsl_hid_ctx != \null;
+    assigns \nothing;
+    ensures \result == acsl_hid_ctx;
+
+function __vk_usbd_hid_find_report:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function __vk_usbd_hid_on_report:
+  contract:
+    assigns \nothing;
+
+function vk_usbd_ep_send:
+  contract:
+    requires acsl_hid_ep_send_cnt < 1000000;
+    assigns acsl_hid_ep_send_cnt;
+    ensures acsl_hid_ep_send_cnt == \old(acsl_hid_ep_send_cnt) + 1;
+    ensures \result == acsl_hid_ep_send_ret;
+
+function vk_usbd_ep_recv:
+  contract:
+    requires acsl_hid_ep_recv_cnt < 1000000;
+    assigns acsl_hid_ep_recv_cnt;
+    ensures acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) + 1;
+    ensures \result == acsl_hid_ep_recv_ret;
+
+function vk_usbd_hid_in_report_can_update:
+  contract:
+    requires \valid_read(report);
+    assigns \nothing;
+    ensures \result != 0 <==> report->changed == 0;
+
+function vk_usbd_hid_in_report_changed:
+  contract:
+    requires \valid(hid);
+    requires \valid(report);
+    requires !report->changed;
+    requires acsl_hid_evt_post_cnt < 1000000;
+    requires \separated(hid, report, &acsl_hid_last_evt, &acsl_hid_evt_post_cnt);
+    assigns report->changed, acsl_hid_last_evt, acsl_hid_evt_post_cnt;
+    ensures report->changed != 0;
+    ensures \old(hid->busy) == 0 ==> acsl_hid_evt_post_cnt == \old(acsl_hid_evt_post_cnt) + 1;
+    ensures \old(hid->busy) != 0 ==> acsl_hid_evt_post_cnt == \old(acsl_hid_evt_post_cnt);
+
+function vk_usbd_hid_out_report_processed:
+  contract:
+    requires \valid(hid);
+    requires report == \null || \valid_read(report);
+    requires acsl_hid_ep_recv_cnt < 1000000;
+    requires \separated(hid, &acsl_hid_ep_recv_ret, &acsl_hid_ep_recv_cnt);
+    assigns hid->transact_out.size,
+            hid->out_rearm_pending,
+            acsl_hid_ep_recv_cnt;
+    ensures \old(hid->report_from_control) != 0 ==>
+            (acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) &&
+             hid->out_rearm_pending == \old(hid->out_rearm_pending));
+    ensures (\old(hid->report_from_control) == 0 && acsl_hid_ep_recv_ret != VSF_ERR_NONE) ==>
+            (acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) + 1 &&
+             hid->out_rearm_pending != 0);
+    ensures (\old(hid->report_from_control) == 0 && acsl_hid_ep_recv_ret == VSF_ERR_NONE) ==>
+            (acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) + 1 &&
+             hid->out_rearm_pending == 0);
+
+function __vk_usbd_hid_fini:
+  contract:
+    requires \valid(ifs);
+    requires \valid((vk_usbd_hid_t *)ifs->class_param);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_usbd_hid_evthandler:
+  contract:
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_TIMER || evt == VSF_USBD_HID_EVT_INREPORT;
+    requires \valid(acsl_hid_ctx);
+    requires \valid(acsl_hid_ctx->dev);
+    requires acsl_hid_ctx->num_of_report == 1;
+    requires \valid(acsl_hid_reports);
+    requires acsl_hid_ctx->reports == acsl_hid_reports;
+    requires acsl_hid_ep_recv_cnt < 1000000 && acsl_hid_ep_send_cnt < 1000000 && acsl_hid_timer_set_cnt < 1000000;
+    requires \separated(eda, acsl_hid_ctx, acsl_hid_ctx->dev, acsl_hid_reports,
+                        acsl_hid_ctx->rx_buffer.buffer, &acsl_hid_ctx, &acsl_hid_reports,
+                        &acsl_hid_ep_recv_ret, &acsl_hid_ep_recv_cnt,
+                        &acsl_hid_ep_send_ret, &acsl_hid_ep_send_cnt, &acsl_hid_timer_set_cnt);
+    assigns acsl_hid_ctx->out_rearm_pending, acsl_hid_ctx->transact_out,
+            acsl_hid_ctx->busy, acsl_hid_ctx->report_from_control,
+            acsl_hid_ctx->cur_report, acsl_hid_ctx->cur_in_id,
+            acsl_hid_ctx->transact_in.ep, acsl_hid_ctx->transact_in.use_as__vsf_mem_t,
+            acsl_hid_ctx->transact_in.zlp, acsl_hid_ctx->transact_in.eda, acsl_hid_ctx->transact_in.notify_eda,
+            acsl_hid_reports[0].changed, acsl_hid_reports[0].idle_cnt, acsl_hid_reports[0].mem.buffer,
+            acsl_hid_ep_recv_cnt, acsl_hid_ep_send_cnt, acsl_hid_timer_set_cnt;
+    ensures (evt == VSF_EVT_INIT && acsl_hid_ctx->ep_out != 0 && acsl_hid_ep_recv_ret != VSF_ERR_NONE) ==>
+            acsl_hid_ctx->out_rearm_pending != 0;
+    ensures (evt == VSF_EVT_INIT && acsl_hid_ctx->ep_out != 0 && acsl_hid_ep_recv_ret == VSF_ERR_NONE) ==>
+            acsl_hid_ctx->out_rearm_pending == 0;
+    ensures (evt == VSF_EVT_TIMER && \old(acsl_hid_ctx->busy) != 0 && \old(acsl_hid_ctx->out_rearm_pending) != 0 && acsl_hid_ctx->ep_out != 0 && acsl_hid_ep_recv_ret == VSF_ERR_NONE) ==>
+            acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) + 1;
+    ensures (evt == VSF_EVT_TIMER && \old(acsl_hid_ctx->busy) != 0 && \old(acsl_hid_ctx->out_rearm_pending) != 0 && acsl_hid_ctx->ep_out != 0 && acsl_hid_ep_recv_ret != VSF_ERR_NONE) ==>
+            (acsl_hid_ep_recv_cnt == \old(acsl_hid_ep_recv_cnt) + 1 &&
+             acsl_hid_ctx->out_rearm_pending != 0);
+    ensures (evt == VSF_USBD_HID_EVT_INREPORT && \old(acsl_hid_ctx->busy) == 0 && \old(acsl_hid_ctx->cur_report) == 0 &&
+             \old(acsl_hid_reports[0].type) == USB_HID_REPORT_INPUT && \old(acsl_hid_reports[0].changed) != 0 &&
+             acsl_hid_ep_send_ret != VSF_ERR_NONE) ==>
+            (acsl_hid_ctx->busy == 0 &&
+             acsl_hid_ctx->cur_report == \old(acsl_hid_ctx->cur_report) &&
+             acsl_hid_ctx->cur_in_id == \old(acsl_hid_ctx->cur_in_id) &&
+             acsl_hid_reports[0].changed != 0 &&
+             acsl_hid_reports[0].idle_cnt == \old(acsl_hid_reports[0].idle_cnt));
+    ensures (evt == VSF_USBD_HID_EVT_INREPORT && \old(acsl_hid_ctx->busy) == 0 && \old(acsl_hid_ctx->cur_report) == 0 &&
+             \old(acsl_hid_reports[0].type) == USB_HID_REPORT_INPUT && \old(acsl_hid_reports[0].changed) != 0 &&
+             acsl_hid_ep_send_ret == VSF_ERR_NONE) ==>
+            (acsl_hid_ctx->busy != 0 &&
+             acsl_hid_ctx->cur_report == 1 &&
+             acsl_hid_ctx->cur_in_id == \old(acsl_hid_reports[0].id) &&
+             acsl_hid_reports[0].changed == 0 &&
+             acsl_hid_reports[0].idle_cnt == 0);
