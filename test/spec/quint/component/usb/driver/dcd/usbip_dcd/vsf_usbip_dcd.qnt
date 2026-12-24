@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbip_dcd_mut_transfer_len_overflow", "vsf_usbip_dcd_mut_unadded_ep_divzero", "vsf_usbip_dcd_mut_unlink_keeps_pending", "vsf_usbip_dcd_mut_disconnect_no_drain", "vsf_usbip_dcd_mut_unlink_reply_uninit"], "entries": [{"id": "vsf_usbip_dcd_base", "main": "vsf_usbip_dcd", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_ep_oob", "main": "vsf_usbip_dcd_mut_ep_oob", "expect": "violation", "invariants": ["invEpBoundsValid"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_early_recv_command", "main": "vsf_usbip_dcd_mut_early_recv_command", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_ret_submit_no_reply_tag", "main": "vsf_usbip_dcd_mut_ret_submit_no_reply_tag", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_tx_race_no_drain", "main": "vsf_usbip_dcd_mut_tx_race_no_drain", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbip_dcd_mut_transfer_len_overflow", "vsf_usbip_dcd_mut_unadded_ep_divzero", "vsf_usbip_dcd_mut_unlink_keeps_pending", "vsf_usbip_dcd_mut_disconnect_no_drain", "vsf_usbip_dcd_mut_unlink_reply_uninit"], "entries": [{"id": "vsf_usbip_dcd_base", "main": "vsf_usbip_dcd", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbip_dcd", "smoke": true}, {"id": "vsf_usbip_dcd_mut_ep_oob", "main": "vsf_usbip_dcd_mut_ep_oob", "expect": "violation", "invariants": ["invEpBoundsValid"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_early_recv_command", "main": "vsf_usbip_dcd_mut_early_recv_command", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_ret_submit_no_reply_tag", "main": "vsf_usbip_dcd_mut_ret_submit_no_reply_tag", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_tx_race_no_drain", "main": "vsf_usbip_dcd_mut_tx_race_no_drain", "expect": "violation", "invariants": ["invNoWireCorruption"], "source": "vsf_usbip_dcd"}, {"id": "vsf_usbip_dcd_mut_no_snapshot", "main": "vsf_usbip_dcd_mut_no_snapshot", "expect": "violation", "invariants": ["invSnapIntegrity"], "source": "vsf_usbip_dcd", "smoke": true}, {"id": "vsf_usbip_dcd_mut_snap_zero_memcpy", "main": "vsf_usbip_dcd_mut_snap_zero_memcpy", "expect": "violation", "invariants": ["invNoNullMemcpyUb"], "source": "vsf_usbip_dcd", "smoke": true}, {"id": "vsf_usbip_dcd_mut_snap_null_nonzero_ub", "main": "vsf_usbip_dcd_mut_snap_null_nonzero_ub", "expect": "violation", "invariants": ["invNoNullMemcpyUb"], "source": "vsf_usbip_dcd", "smoke": true}, {"id": "vsf_usbip_dcd_mut_reset_leak_snap", "main": "vsf_usbip_dcd_mut_reset_leak_snap", "expect": "violation", "invariants": ["invNoSnapLeak"], "source": "vsf_usbip_dcd", "smoke": true}]}
 module vsf_usbip_dcd_core {
   const MODE: str
 
@@ -22,12 +22,22 @@ module vsf_usbip_dcd_core {
     urbRemain: int,
     epPending: bool,
     epTransferSize: int,
+    epInActive: bool,
+    producerGen: int,
+    snapAlloc: bool,
+    snapCap: int,
+    snapGen: int,
+    submittedGen: int,
+    epSnapLatched: bool,
     epOobError: bool,
     urbBufOverflow: bool,
     divZeroError: bool,
     unlinkGhostZero: bool,
     uninitFreeError: bool,
     wireCorrupted: bool,
+    snapCorrupted: bool,
+    snapNullMemcpyUb: bool,
+    snapLeakError: bool,
     lastOp: str,
   }
 
@@ -52,12 +62,22 @@ module vsf_usbip_dcd_core {
     urbRemain: 0,
     epPending: false,
     epTransferSize: 0,
+    epInActive: false,
+    producerGen: 1,
+    snapAlloc: false,
+    snapCap: 0,
+    snapGen: 0,
+    submittedGen: 0,
+    epSnapLatched: false,
     epOobError: false,
     urbBufOverflow: false,
     divZeroError: false,
     unlinkGhostZero: false,
     uninitFreeError: false,
     wireCorrupted: false,
+    snapCorrupted: false,
+    snapNullMemcpyUb: false,
+    snapLeakError: false,
     lastOp: "init",
   }
 
@@ -251,6 +271,8 @@ module vsf_usbip_dcd_core {
             (if (s.urbRemain < chunk) s.urbRemain else chunk)
         val overflow = realSize > s.urbRemain
         val nextRemain = if (overflow) 0 else s.urbRemain - realSize
+        val txGen = if (s.epSnapLatched) s.snapGen else s.producerGen
+        val snapBad = s.epInActive and txGen != s.submittedGen
         if (nextRemain == 0) {
           val remUrbs = s.queuedUrbs - 1
           s' = {
@@ -264,7 +286,11 @@ module vsf_usbip_dcd_core {
             urbRemain: if (remUrbs > 0) 2 else 0,
             epPending: false,
             epTransferSize: 0,
+            epInActive: false,
+            epSnapLatched: false,
+            submittedGen: 0,
             urbBufOverflow: s.urbBufOverflow or overflow,
+            snapCorrupted: s.snapCorrupted or snapBad,
             lastOp: "urb_completed",
           }
         } else {
@@ -274,6 +300,7 @@ module vsf_usbip_dcd_core {
             epPending: true,
             epTransferSize: chunk,
             urbBufOverflow: s.urbBufOverflow or overflow,
+            snapCorrupted: s.snapCorrupted or snapBad,
             lastOp: "urb_partial_chunk",
           }
         }
@@ -334,6 +361,109 @@ module vsf_usbip_dcd_core {
     }
   }
 
+  action producerMutate = {
+    all {
+      s.connected,
+      not(s.closing),
+      s' = {
+        ...s,
+        producerGen: if (s.producerGen == 1) 2 else 1,
+        lastOp: "producer_mutate",
+      },
+    }
+  }
+
+  action epTransferSend = {
+    nondet sz = oneOf(Set(0, 1, 2))
+    nondet bufNull = oneOf(Bool)
+    nondet oom = oneOf(Bool)
+    all {
+      s.connected,
+      not(s.closing),
+      not(s.epPending),
+      if (sz == 0) {
+        s' = {
+          ...s,
+          epPending: true,
+          epTransferSize: 0,
+          epInActive: false,
+          epSnapLatched: false,
+          submittedGen: 0,
+          snapNullMemcpyUb: s.snapNullMemcpyUb or (MODE == "snap_zero_memcpy" and bufNull),
+          lastOp: "ep_transfer_send_zero",
+        }
+      } else if (bufNull) {
+        s' = {
+          ...s,
+          snapNullMemcpyUb: s.snapNullMemcpyUb or (MODE == "snap_null_nonzero_ub"),
+          lastOp: "ep_transfer_send_null_reject",
+        }
+      } else if (oom and sz > s.snapCap) {
+        s' = {
+          ...s,
+          lastOp: "ep_transfer_send_oom",
+        }
+      } else if (MODE == "no_snapshot") {
+        s' = {
+          ...s,
+          epPending: true,
+          epTransferSize: sz,
+          epInActive: true,
+          epSnapLatched: false,
+          submittedGen: s.producerGen,
+          lastOp: "ep_transfer_send_nosnap",
+        }
+      } else {
+        s' = {
+          ...s,
+          snapAlloc: true,
+          snapCap: if (sz > s.snapCap) sz else s.snapCap,
+          snapGen: s.producerGen,
+          submittedGen: s.producerGen,
+          epInActive: true,
+          epSnapLatched: true,
+          epPending: true,
+          epTransferSize: sz,
+          lastOp: "ep_transfer_send_snap",
+        }
+      }
+    }
+  }
+
+  action resetDcd = {
+    all {
+      s.connected,
+      not(s.closing),
+      not(s.curUrbAlloc),
+      not(s.inUrbReply),
+      if (MODE == "reset_leak_snap") {
+        s' = {
+          ...s,
+          epPending: false,
+          epTransferSize: 0,
+          epInActive: false,
+          epSnapLatched: false,
+          submittedGen: 0,
+          snapLeakError: s.snapLeakError or s.snapAlloc,
+          lastOp: "reset_leaked_snap",
+        }
+      } else {
+        s' = {
+          ...s,
+          snapAlloc: false,
+          snapCap: 0,
+          snapGen: 0,
+          epPending: false,
+          epTransferSize: 0,
+          epInActive: false,
+          epSnapLatched: false,
+          submittedGen: 0,
+          lastOp: "reset_dcd",
+        }
+      }
+    }
+  }
+
   action sessionClosed = {
     all {
       s.closing,
@@ -347,6 +477,9 @@ module vsf_usbip_dcd_core {
         unlinkGhostZero: s.unlinkGhostZero,
         uninitFreeError: s.uninitFreeError,
         wireCorrupted: s.wireCorrupted,
+        snapCorrupted: s.snapCorrupted,
+        snapNullMemcpyUb: s.snapNullMemcpyUb,
+        snapLeakError: s.snapLeakError,
         lastOp: "session_closed",
       },
     }
@@ -359,8 +492,11 @@ module vsf_usbip_dcd_core {
     txSendDone,
     submitUrb,
     finishOutData,
+    producerMutate,
+    epTransferSend,
     dcdTransferChunk,
     unlinkUrb,
+    resetDcd,
     clientDisconnect,
     sessionClosed,
   }
@@ -372,6 +508,8 @@ module vsf_usbip_dcd_core {
     and s.txSendDonePending >= 0 and s.txSendDonePending <= 2
     and s.queuedUrbs >= 0 and s.queuedUrbs <= MAX_URBS
     and s.urbRemain >= 0 and s.urbRemain <= 3
+    and s.producerGen >= 1 and s.producerGen <= 2
+    and s.snapCap >= 0 and s.snapCap <= 2
 
   val invEpBoundsValid =
     not(s.epOobError)
@@ -391,11 +529,21 @@ module vsf_usbip_dcd_core {
   val invNoWireCorruption =
     not(s.wireCorrupted)
 
+  val invSnapIntegrity =
+    not(s.snapCorrupted)
+
+  val invNoNullMemcpyUb =
+    not(s.snapNullMemcpyUb)
+
+  val invNoSnapLeak =
+    not(s.snapLeakError)
+
   val invDisconnectClean =
     (not(s.connected) and not(s.closing)) implies
       (s.queuedUrbs == 0 and not(s.curUrbAlloc) and not(s.epPending)
        and not(s.txBusy) and s.txSendDonePending == 0
-       and s.replyType == "NONE" and s.repState == "DONE")
+       and s.replyType == "NONE" and s.repState == "DONE"
+       and not(s.snapAlloc))
 
   val invAll =
     invTypeOK
@@ -405,6 +553,9 @@ module vsf_usbip_dcd_core {
     and invUnlinkNoGhostZero
     and invUnlinkReplyInited
     and invNoWireCorruption
+    and invSnapIntegrity
+    and invNoNullMemcpyUb
+    and invNoSnapLeak
     and invDisconnectClean
 
   temporal propLiveness =
@@ -456,4 +607,20 @@ module vsf_usbip_dcd_mut_ret_submit_no_reply_tag {
 
 module vsf_usbip_dcd_mut_tx_race_no_drain {
   import vsf_usbip_dcd_core(MODE = "tx_race_no_drain").*
+}
+
+module vsf_usbip_dcd_mut_no_snapshot {
+  import vsf_usbip_dcd_core(MODE = "no_snapshot").*
+}
+
+module vsf_usbip_dcd_mut_snap_zero_memcpy {
+  import vsf_usbip_dcd_core(MODE = "snap_zero_memcpy").*
+}
+
+module vsf_usbip_dcd_mut_snap_null_nonzero_ub {
+  import vsf_usbip_dcd_core(MODE = "snap_null_nonzero_ub").*
+}
+
+module vsf_usbip_dcd_mut_reset_leak_snap {
+  import vsf_usbip_dcd_core(MODE = "reset_leak_snap").*
 }
