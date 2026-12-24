@@ -38,6 +38,16 @@
 #include "./dac/dac.h"
 #include "./rng/rng.h"
 
+#if SOC_WIFI_SUPPORTED && VSF_USE_WIFI == ENABLED && VSF_USE_TCPIP == ENABLED
+#include "./wifi/vsf_esp_wifi.h"
+#ifndef VSF_HAL_NEED_POLL
+#define VSF_HAL_NEED_POLL vsf_esp_wifi_need_poll
+#endif
+#ifndef VSF_HAL_POLL
+#define VSF_HAL_POLL      vsf_esp_wifi_poll
+#endif
+#endif
+
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
