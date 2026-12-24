@@ -1,0 +1,59 @@
+function __vsf_pool_add_item:
+  contract:
+    requires \valid((__vsf_pool_t *)obj_ptr);
+    requires pitem != 0 && \valid((__vsf_pool_node_t *)pitem);
+    requires \separated((__vsf_pool_t *)obj_ptr, (__vsf_pool_node_t *)pitem);
+    requires ((__vsf_pool_t *)obj_ptr)->free_cnt < 65535;
+    assigns ((__vsf_pool_t *)obj_ptr)->free_list.head,
+            ((__vsf_pool_t *)obj_ptr)->free_cnt,
+            ((__vsf_pool_node_t *)pitem)->node.next;
+    ensures head_pushed: ((__vsf_pool_t *)obj_ptr)->free_list.head == (void *)pitem;
+    ensures next_linked: ((__vsf_pool_node_t *)pitem)->node.next == \old(((__vsf_pool_t *)obj_ptr)->free_list.head);
+    ensures free_inc: ((__vsf_pool_t *)obj_ptr)->free_cnt == \old(((__vsf_pool_t *)obj_ptr)->free_cnt) + 1;
+
+function vsf_pool_alloc:
+  contract:
+    requires \valid((__vsf_pool_t *)obj_ptr);
+    requires ((__vsf_pool_t *)obj_ptr)->free_list.head == \null ||
+        (\valid((__vsf_pool_node_t *)((__vsf_pool_t *)obj_ptr)->free_list.head)
+         && \separated((__vsf_pool_t *)obj_ptr, (__vsf_pool_node_t *)((__vsf_pool_t *)obj_ptr)->free_list.head));
+    requires ((__vsf_pool_t *)obj_ptr)->free_list.head == \null ||
+        (((__vsf_pool_t *)obj_ptr)->free_cnt > 0 && ((__vsf_pool_t *)obj_ptr)->used_cnt < 65535);
+    assigns ((__vsf_pool_t *)obj_ptr)->free_list,
+            ((__vsf_pool_t *)obj_ptr)->free_cnt,
+            ((__vsf_pool_t *)obj_ptr)->used_cnt,
+            ((__vsf_pool_node_t *)((__vsf_pool_t *)obj_ptr)->free_list.head)->node.next;
+    behavior empty:
+      assumes ((__vsf_pool_t *)obj_ptr)->free_list.head == \null;
+      assigns \nothing;
+      ensures alloc_null: \result == 0;
+      ensures free_unchanged: ((__vsf_pool_t *)obj_ptr)->free_cnt == \old(((__vsf_pool_t *)obj_ptr)->free_cnt);
+      ensures used_unchanged: ((__vsf_pool_t *)obj_ptr)->used_cnt == \old(((__vsf_pool_t *)obj_ptr)->used_cnt);
+    behavior non_empty:
+      assumes ((__vsf_pool_t *)obj_ptr)->free_list.head != \null;
+      assigns ((__vsf_pool_t *)obj_ptr)->free_list,
+              ((__vsf_pool_t *)obj_ptr)->free_cnt,
+              ((__vsf_pool_t *)obj_ptr)->used_cnt,
+              ((__vsf_pool_node_t *)((__vsf_pool_t *)obj_ptr)->free_list.head)->node.next;
+      ensures head_popped: ((__vsf_pool_t *)obj_ptr)->free_list.head ==
+          \old(((__vsf_pool_node_t *)((__vsf_pool_t *)obj_ptr)->free_list.head)->node.next);
+      ensures free_dec: ((__vsf_pool_t *)obj_ptr)->free_cnt == \old(((__vsf_pool_t *)obj_ptr)->free_cnt) - 1;
+      ensures used_inc: ((__vsf_pool_t *)obj_ptr)->used_cnt == \old(((__vsf_pool_t *)obj_ptr)->used_cnt) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_pool_free:
+  contract:
+    requires \valid((__vsf_pool_t *)obj_ptr);
+    requires pItem != 0 && \valid((__vsf_pool_node_t *)pItem);
+    requires \separated((__vsf_pool_t *)obj_ptr, (__vsf_pool_node_t *)pItem);
+    requires ((__vsf_pool_t *)obj_ptr)->free_cnt < 65535;
+    requires ((__vsf_pool_t *)obj_ptr)->used_cnt > 0;
+    assigns ((__vsf_pool_t *)obj_ptr)->free_list.head,
+            ((__vsf_pool_t *)obj_ptr)->free_cnt,
+            ((__vsf_pool_t *)obj_ptr)->used_cnt,
+            ((__vsf_pool_node_t *)pItem)->node.next;
+    ensures head_pushed: ((__vsf_pool_t *)obj_ptr)->free_list.head == (void *)pItem;
+    ensures next_linked: ((__vsf_pool_node_t *)pItem)->node.next == \old(((__vsf_pool_t *)obj_ptr)->free_list.head);
+    ensures free_inc: ((__vsf_pool_t *)obj_ptr)->free_cnt == \old(((__vsf_pool_t *)obj_ptr)->free_cnt) + 1;
+    ensures used_dec: ((__vsf_pool_t *)obj_ptr)->used_cnt == \old(((__vsf_pool_t *)obj_ptr)->used_cnt) - 1;

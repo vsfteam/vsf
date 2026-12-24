@@ -49,7 +49,9 @@
 
 #define VSF_POOL_CFG_FEED_ON_HEAP           DISABLED
 #define VSF_POOL_CFG_STATISTIC_MODE         ENABLED
+#ifndef VSF_POOL_CFG_SUPPORT_USER_OBJECT
 #define VSF_POOL_CFG_SUPPORT_USER_OBJECT    DISABLED
+#endif
 #define VSF_POOL_CFG_SUPPORT_USER_ITEM_INIT ENABLED
 #define VSF_POOL_LOCK()                     0u
 #define VSF_POOL_UNLOCK()                   ((void)orig)
