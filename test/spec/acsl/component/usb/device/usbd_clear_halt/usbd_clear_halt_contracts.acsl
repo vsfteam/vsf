@@ -1,0 +1,106 @@
+function vk_usbd_get_descriptor:
+  contract:
+    requires desc == \null || \valid_read(desc + (0 .. desc_num - 1));
+    assigns \nothing;
+    ensures \result == \null || \valid_read(\result);
+
+function __vk_usbd_get_config:
+  contract:
+    requires \valid_read(dev);
+    requires dev->num_of_config == 0 || \valid_read(dev->config + (0 .. dev->num_of_config - 1));
+    assigns \nothing;
+    ensures -1 <= \result < dev->num_of_config;
+
+function __vk_usbd_cfg_fini:
+  contract:
+    requires \valid(dev);
+    assigns \nothing;
+
+function __vk_usbd_get_ifs_byep:
+  contract:
+    requires \valid_read(config);
+    requires config->ifs == \null || config->num_of_ifs == 0 ||
+             \valid_read(config->ifs + (0 .. config->num_of_ifs - 1));
+    requires \let slot = ((ep & 0x0F) | ((ep & 0x80) >> 3));
+             -1 <= config->ep_ifs_map[slot] < config->num_of_ifs &&
+             (config->ep_ifs_map[slot] >= 0 ==> config->ifs != \null);
+    assigns \nothing;
+    ensures \let slot = ((ep & 0x0F) | ((ep & 0x80) >> 3));
+            \let idx = config->ep_ifs_map[slot];
+            (idx < 0 ==> \result == \null) &&
+            (idx >= 0 ==> (\result == config->ifs + idx && 0 <= idx < config->num_of_ifs));
+
+function __vk_usbd_stdctrl_prepare:
+  contract:
+    requires \valid(dev);
+    requires dev->drv != \null && \valid_read(dev->drv);
+    requires dev->drv->Ep.IsStalled == &acsl_stub_drv_ep_is_stalled;
+    requires dev->drv->Ep.ClearStall == &acsl_stub_drv_ep_clear_stall;
+    requires (dev->ctrl_handler.request.bRequestType & USB_RECIP_MASK) == USB_RECIP_ENDPOINT;
+    requires dev->config != \null &&
+        dev->configuration < dev->num_of_config &&
+        \valid(dev->config + (0 .. dev->num_of_config - 1));
+    requires
+        \let cfg = &dev->config[dev->configuration];
+        \let slot = (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x0F) |
+                     (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x80) >> 3));
+        \let idx = cfg->ep_ifs_map[slot];
+        (cfg->ifs == \null || cfg->num_of_ifs == 0 ||
+         \valid_read(cfg->ifs + (0 .. cfg->num_of_ifs - 1))) &&
+        -1 <= idx < cfg->num_of_ifs &&
+        (idx >= 0 ==> (cfg->ifs != \null &&
+                       (cfg->ifs[idx].class_op == \null ||
+                        (\valid_read(cfg->ifs[idx].class_op) &&
+                         cfg->ifs[idx].class_op->request_prepare == \null))));
+    behavior dir_in_reject:
+      assumes (dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) == USB_DIR_IN;
+      assigns \nothing;
+      ensures \result == VSF_ERR_FAIL;
+    behavior clear_halt_unmapped_or_unconfigured:
+      assumes (dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) != USB_DIR_IN;
+      assumes dev->ctrl_handler.request.bRequest == USB_REQ_CLEAR_FEATURE;
+      assumes dev->ctrl_handler.request.wValue == 0;
+      assumes (dev->ctrl_handler.request.wIndex & 0xFF) != 0;
+      assumes !dev->configured ||
+              dev->config[dev->configuration].ep_ifs_map[
+                  (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x0F) |
+                   (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x80) >> 3))] < 0;
+      assigns \nothing;
+      ensures unmapped_stalls: \result == VSF_ERR_FAIL;
+    behavior clear_halt_ep0_or_mapped:
+      assumes (dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) != USB_DIR_IN;
+      assumes dev->ctrl_handler.request.bRequest == USB_REQ_CLEAR_FEATURE;
+      assumes dev->ctrl_handler.request.wValue == 0;
+      assumes (dev->ctrl_handler.request.wIndex & 0xFF) == 0 ||
+              (dev->configured &&
+               dev->config[dev->configuration].ep_ifs_map[
+                   (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x0F) |
+                    (((dev->ctrl_handler.request.wIndex & 0xFF) & 0x80) >> 3))] >= 0);
+      assigns dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+      ensures \result == VSF_ERR_NONE;
+    behavior other_ep_req:
+      assumes (dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) != USB_DIR_IN;
+      assumes dev->ctrl_handler.request.bRequest != USB_REQ_CLEAR_FEATURE ||
+              dev->ctrl_handler.request.wValue != 0;
+      assigns dev->ctrl_handler.reply_buffer[0 .. 1],
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+              dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+      ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant 0 <= i <= config->num_of_ifs;
+    loop invariant \valid(ifs);
+    loop invariant \base_addr(ifs) == \base_addr(config->ifs);
+    loop invariant ifs == config->ifs + i;
+    loop assigns i, ifs, config->ifs[0 .. config->num_of_ifs - 1].alternate_setting,
+                 config->ifs[0 .. config->num_of_ifs - 1].is_inited;
+    loop variant config->num_of_ifs - i;
+  at indirect_call 1: calls acsl_stub_cfg_init;
+  at indirect_call 2: calls acsl_stub_cls_init;
+  at indirect_call 3: calls acsl_stub_cls_get_desc;
+  at indirect_call 4: calls acsl_stub_cls_req_prep;
+  at indirect_call 5: calls acsl_stub_drv_ep_is_stalled;
+  at indirect_call 6: calls acsl_stub_drv_ep_clear_stall;
+  at indirect_call 7: calls acsl_stub_cls_req_prep;
