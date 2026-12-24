@@ -1,0 +1,140 @@
+function __vk_usbd_cdcncm_is_ntb32_enabled:
+  contract:
+    assigns \nothing;
+    ensures match_flag: \result == is_ntb32;
+
+function vk_usbd_cdcncm_get_ntb_parameters:
+  contract:
+    assigns \nothing;
+    ensures non_null: \result != \null && \valid_read(\result);
+    ensures param_len: \result->wLength == sizeof(usb_cdcncm_ntb_param_t);
+
+function __vk_usbd_cdcncm_parse_nth:
+  contract:
+    requires valid_buf: \valid_read(buf + (0 .. rx_len - 1));
+    assigns \nothing;
+    ensures ok_bounds: \result.valid != 0 ==>
+        rx_len >= (is_ntb32 ? 16 : 12) &&
+        (is_ntb32 ? 16 : 12) <= \result.block_len <= rx_len &&
+        \result.ndp_idx != 0;
+
+function __vk_usbd_cdcncm_parse_ndp_hdr:
+  contract:
+    requires valid_buf: \valid_read(buf + (0 .. block_len - 1));
+    assigns \nothing;
+    ensures ok_ndp: \result.valid != 0 ==>
+        min_ndp_idx <= ndp_idx &&
+        ndp_idx <= block_len &&
+        (is_ntb32 ? 24 : 12) <= \result.ndp_len <= block_len - ndp_idx &&
+        (\result.ndp_len % (is_ntb32 ? 8 : 4)) == 0;
+
+function __vk_usbd_cdcncm_read_dpe:
+  contract:
+    requires valid_entry: is_ntb32 ? \valid_read(entry_ptr + (0 .. 7)) : \valid_read(entry_ptr + (0 .. 3));
+    assigns \nothing;
+
+function __vk_usbd_cdcncm_validate_datagram:
+  contract:
+    assigns \nothing;
+    ensures ok_dg: \result != 0 ==>
+        dg_idx >= nth_len &&
+        dg_idx < block_len &&
+        14 <= dg_len <= max_datagram_size &&
+        dg_len <= block_len - dg_idx;
+
+function __vk_usbd_cdcncm_scan_ntb:
+  contract:
+    requires no_cb: on_datagram == \null;
+    requires valid_buf: buf == \null || \valid_read(buf + (0 .. rx_len - 1));
+    requires valid_out: out_datagram_count == \null || \valid(out_datagram_count);
+    requires sep_out: out_datagram_count == \null || buf == \null ||
+        \separated(out_datagram_count, buf + (0 .. rx_len - 1));
+    assigns *out_datagram_count;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures zero_on_fail: \result != VSF_ERR_NONE && out_datagram_count != \null ==>
+        *out_datagram_count == 0;
+    ensures header_ok_on_success: \result == VSF_ERR_NONE ==>
+        buf != \null && rx_len >= (is_ntb32 ? 16 : 12) && max_datagram_size >= 14;
+
+function vk_usbd_cdcncm_validate_ntb16:
+  contract:
+    requires valid_buf: buf == \null || \valid_read(buf + (0 .. rx_len - 1));
+    requires valid_out: out_datagram_count == \null || \valid(out_datagram_count);
+    requires sep_out: out_datagram_count == \null || buf == \null ||
+        \separated(out_datagram_count, buf + (0 .. rx_len - 1));
+    assigns *out_datagram_count;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures zero_on_fail: \result != VSF_ERR_NONE && out_datagram_count != \null ==>
+        *out_datagram_count == 0;
+    ensures header_ok_on_success: \result == VSF_ERR_NONE ==>
+        buf != \null && rx_len >= 12 && max_datagram_size >= 14;
+
+function __vk_usbd_cdcncm_write_ntb_hdr:
+  contract:
+    requires valid_buf: \valid(buf + (0 .. (is_ntb32 ? 47 : 31)));
+    requires frame_range: is_ntb32 ? (frame_len <= 0xFFFFFFFFu - 48u) : (frame_len <= 0xFFFFu - 32u);
+    assigns buf[0 .. (is_ntb32 ? 47 : 31)];
+
+function __vk_usbd_cdcncm_build_ntb:
+  contract:
+    requires valid_buf: buf == \null || \valid(buf + (0 .. buf_cap - 1));
+    requires valid_frame: frame == \null || \valid_read(frame + (0 .. frame_len - 1));
+    requires valid_out: out_ntb_len == \null || \valid(out_ntb_len);
+    requires sep_buf_frame: buf == \null || frame == \null ||
+        \separated(buf + (0 .. buf_cap - 1), frame + (0 .. frame_len - 1));
+    requires sep_buf_out: buf == \null || out_ntb_len == \null ||
+        \separated(buf + (0 .. buf_cap - 1), out_ntb_len);
+    requires sep_frame_out: frame == \null || out_ntb_len == \null ||
+        \separated(frame + (0 .. frame_len - 1), out_ntb_len);
+    assigns buf[0 .. ((is_ntb32 ? 48 : 32) + frame_len - 1)], *out_ntb_len;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures fail_zero: \result != VSF_ERR_NONE && out_ntb_len != \null ==> *out_ntb_len == 0;
+    ensures ok_len: \result == VSF_ERR_NONE ==>
+        (out_ntb_len != \null &&
+         *out_ntb_len == (is_ntb32 ? 48 : 32) + frame_len &&
+         *out_ntb_len <= buf_cap &&
+         frame_len >= 14 &&
+         frame_len <= max_datagram_size &&
+         (is_ntb32 || *out_ntb_len <= 0xFFFF));
+
+function vk_usbd_cdcncm_build_ntb16:
+  contract:
+    requires valid_buf: buf == \null || \valid(buf + (0 .. buf_cap - 1));
+    requires valid_frame: frame == \null || \valid_read(frame + (0 .. frame_len - 1));
+    requires valid_out: out_ntb_len == \null || \valid(out_ntb_len);
+    requires sep_buf_frame: buf == \null || frame == \null ||
+        \separated(buf + (0 .. buf_cap - 1), frame + (0 .. frame_len - 1));
+    requires sep_buf_out: buf == \null || out_ntb_len == \null ||
+        \separated(buf + (0 .. buf_cap - 1), out_ntb_len);
+    requires sep_frame_out: frame == \null || out_ntb_len == \null ||
+        \separated(frame + (0 .. frame_len - 1), out_ntb_len);
+    assigns buf[0 .. (32 + frame_len - 1)], *out_ntb_len;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures fail_zero: \result != VSF_ERR_NONE && out_ntb_len != \null ==> *out_ntb_len == 0;
+    ensures ok_len: \result == VSF_ERR_NONE ==>
+        (out_ntb_len != \null &&
+         *out_ntb_len == 32 + frame_len &&
+         *out_ntb_len <= buf_cap &&
+         frame_len >= 14 &&
+         frame_len <= max_datagram_size);
+
+function vk_usbd_cdcncm_build_ntb32:
+  contract:
+    requires valid_buf: buf == \null || \valid(buf + (0 .. buf_cap - 1));
+    requires valid_frame: frame == \null || \valid_read(frame + (0 .. frame_len - 1));
+    requires valid_out: out_ntb_len == \null || \valid(out_ntb_len);
+    requires sep_buf_frame: buf == \null || frame == \null ||
+        \separated(buf + (0 .. buf_cap - 1), frame + (0 .. frame_len - 1));
+    requires sep_buf_out: buf == \null || out_ntb_len == \null ||
+        \separated(buf + (0 .. buf_cap - 1), out_ntb_len);
+    requires sep_frame_out: frame == \null || out_ntb_len == \null ||
+        \separated(frame + (0 .. frame_len - 1), out_ntb_len);
+    assigns buf[0 .. (48 + frame_len - 1)], *out_ntb_len;
+    ensures valid_ret: \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures fail_zero: \result != VSF_ERR_NONE && out_ntb_len != \null ==> *out_ntb_len == 0;
+    ensures ok_len: \result == VSF_ERR_NONE ==>
+        (out_ntb_len != \null &&
+         *out_ntb_len == 48 + frame_len &&
+         *out_ntb_len <= buf_cap &&
+         frame_len >= 14 &&
+         frame_len <= max_datagram_size);

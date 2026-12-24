@@ -103,22 +103,56 @@ typedef enum usb_cdcncm_req_t {
     USB_CDCNCM_REQ_SET_CRC_MODE                                 = 0x8A,
 } usb_cdcncm_req_t;
 
+typedef struct usb_cdcncm_nth16_t usb_cdcncm_nth16_t;
+struct usb_cdcncm_nth16_t {
+    uint32_t dwSignature;
+    uint16_t wHeaderLength;
+    uint16_t wSequence;
+    uint16_t wBlockLength;
+    uint16_t wNdpIndex;
+} VSF_CAL_PACKED;
+
+typedef struct usb_cdcncm_nth32_t usb_cdcncm_nth32_t;
+struct usb_cdcncm_nth32_t {
+    uint32_t dwSignature;
+    uint16_t wHeaderLength;
+    uint16_t wSequence;
+    uint32_t dwBlockLength;
+    uint32_t dwNdpIndex;
+} VSF_CAL_PACKED;
+
+typedef struct usb_cdcncm_dpe16_t usb_cdcncm_dpe16_t;
+struct usb_cdcncm_dpe16_t {
+    uint16_t wDatagramIndex;
+    uint16_t wDatagramLength;
+} VSF_CAL_PACKED;
+
+typedef struct usb_cdcncm_ndp16_t usb_cdcncm_ndp16_t;
+struct usb_cdcncm_ndp16_t {
+    uint32_t dwSignature;
+    uint16_t wLength;
+    uint16_t wNextNdpIndex;
+} VSF_CAL_PACKED;
+
+typedef struct usb_cdcncm_dpe32_t usb_cdcncm_dpe32_t;
+struct usb_cdcncm_dpe32_t {
+    uint32_t dwDatagramIndex;
+    uint32_t dwDatagramLength;
+} VSF_CAL_PACKED;
+
+typedef struct usb_cdcncm_ndp32_t usb_cdcncm_ndp32_t;
+struct usb_cdcncm_ndp32_t {
+    uint32_t dwSignature;
+    uint16_t wLength;
+    uint16_t wReserved6;
+    uint32_t dwNextNdpIndex;
+    uint32_t dwReserved12;
+} VSF_CAL_PACKED;
+
 typedef union usb_cdcncm_nth_t usb_cdcncm_nth_t;
 union usb_cdcncm_nth_t {
-    struct {
-        uint32_t dwSignature;
-        uint16_t wHeaderLength;
-        uint16_t wSequence;
-        uint16_t wBlockLength;
-        uint16_t wNdpIndex;
-    } VSF_CAL_PACKED nth16;
-    struct {
-        uint32_t dwSignature;
-        uint16_t wHeaderLength;
-        uint16_t wSequence;
-        uint32_t dwBlockLength;
-        uint32_t dwNdpIndex;
-    } VSF_CAL_PACKED nth32;
+    usb_cdcncm_nth16_t nth16;
+    usb_cdcncm_nth32_t nth32;
     struct {
         uint32_t dwSignature;
         uint16_t wHeaderLength;

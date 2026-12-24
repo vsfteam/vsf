@@ -99,6 +99,7 @@
 #define VSF_USBD_USE_HID                        ENABLED
 #define VSF_USBD_USE_CDC                        ENABLED
 #define VSF_USBD_USE_CDCACM                     ENABLED
+#define VSF_USBD_USE_CDCNCM                     ENABLED
 #define VSF_USBD_USE_MSC                        ENABLED
 #define VSF_USBD_USE_UAC                        ENABLED
 #define VSF_USBD_USE_MIDI                       ENABLED

@@ -33,6 +33,16 @@ vsf_add_usbip_e2e_test(usbip_e2e_cdc_acm_test
         "${CMAKE_CURRENT_LIST_DIR}/config"
 )
 
+vsf_add_usbip_e2e_test(usbip_e2e_cdc_ncm_test
+    TEST_NAME usbip_class_e2e_cdc_ncm
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/test_usbip_e2e_cdc_ncm.c"
+        "${VSF_SRC}/component/usb/device/class/CDC/vsf_usbd_CDC.c"
+        "${VSF_SRC}/component/usb/device/class/CDC/vsf_usbd_CDCNCM.c"
+    INCLUDE_DIRS
+        "${CMAKE_CURRENT_LIST_DIR}/config"
+)
+
 vsf_add_usbip_e2e_test(usbip_e2e_msc_test
     TEST_NAME usbip_class_e2e_msc
     SOURCES
