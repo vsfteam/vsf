@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_tcpip_mut_alloc_while_down", "vsf_tcpip_mut_rx_zero_deliver", "vsf_tcpip_mut_tx_down_leak", "vsf_tcpip_mut_sock_send_closed"], "entries": [{"id": "vsf_tcpip_inv", "main": "vsf_tcpip", "expect": "pass", "invariants": ["invAll"], "source": "vsf_tcpip"}, {"id": "vsf_tcpip_mut_tx_err_double_free", "main": "vsf_tcpip_mut_tx_err_double_free", "expect": "violation", "invariants": ["invAll"], "source": "vsf_tcpip"}]}
 module vsf_tcpip_core {
   const MODE: str
 

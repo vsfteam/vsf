@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=9 sources=source/service/pool/vsf_pool.c */
 /* Direct-link CBMC proof for real VSF service/pool/vsf_pool.c. */
 
 #include <stdbool.h>

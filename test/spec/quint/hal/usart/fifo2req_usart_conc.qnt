@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_f2r_usart_conc_fixed", "main": "fifo2req_usart_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "test/spec/quint/hal/README.md §5.4", "smoke": true}, {"id": "hal_f2r_usart_conc_current", "main": "fifo2req_usart_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "test/spec/quint/hal/README.md §5.4"}]}
 module fifo2req_usart_conc_core {
   const MODE: str
 

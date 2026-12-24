@@ -1,3 +1,4 @@
+/* @cbmc cfg_dir=test/spec/cbmc/service/json unwind=8 lower_plooc=true sources=source/service/json/vsf_json.c */
 /* Direct-link CBMC proof for VSF service/json/vsf_json.c:
  * proves '\f' is escaped to "\\f" (not "\\b", "\\n", or "\\r"),
  * all JSON string escapes round-trip through vsf_json_get_string,

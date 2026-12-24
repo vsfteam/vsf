@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_remap_adc", "description": "ADC remapped forwarding WP/RTE", "mode": "wp", "cpp_args": ["-Isource/hal/utilities/remap/adc"], "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_remapped_adc_init", "vsf_remapped_adc_fini", "vsf_remapped_adc_get_configuration", "vsf_remapped_adc_status", "vsf_remapped_adc_capability", "vsf_remapped_adc_enable", "vsf_remapped_adc_disable", "vsf_remapped_adc_irq_enable", "vsf_remapped_adc_irq_disable", "vsf_remapped_adc_irq_clear", "vsf_remapped_adc_channel_request_once", "vsf_remapped_adc_channel_config", "vsf_remapped_adc_channel_request", "vsf_remapped_adc_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_ADC_CFG_FUNCTION_RENAME DISABLED
 #define VSF_REMAPPED_ADC_CFG_FUNCTION_RENAME DISABLED
 #define __VSF_REMAPPED_ADC_CLASS_IMPLEMENT

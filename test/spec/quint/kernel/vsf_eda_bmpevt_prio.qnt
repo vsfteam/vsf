@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_eda_bmpevt_prio_sched_no_isr", "main": "vsf_eda_bmpevt_prio_sched_no_isr", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_eda.c (bmpevt priority lattice)"}, {"id": "vsf_eda_bmpevt_prio_int_hw_isr", "main": "vsf_eda_bmpevt_prio_int_hw_isr", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_eda.c (bmpevt priority lattice)", "smoke": true}, {"id": "vsf_eda_bmpevt_prio_m_sched_hw_isr", "main": "vsf_eda_bmpevt_prio_m_sched_hw_isr", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_eda.c (bmpevt priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF bitmap events (vsf_eda_bmpevt.c).
 // Models curPrio/maskPrio and splits set/pend/cancel across vsf_protect_sched() vs vsf_protect_int():
 //   - Callers <= PRIO_SCHED_MAX with vsf_protect_sched() -> SAFE (preemption only outside protect)

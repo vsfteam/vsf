@@ -1,4 +1,5 @@
 """Run bounded CBMC proof for VSF heap size-class mapping."""
+# @cbmc name=service_heap_classes group=service unwind=23 is_script=true
 
 import argparse
 from pathlib import Path

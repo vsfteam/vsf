@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_timer_state_count_reach", "main": "timer_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 9"}, {"id": "hal_timer_state_count_inv", "main": "timer_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 9"}]}
 module timer_state_count {
   // TIMER 小界状态数对账探针(判据 3): 可达态 vs invSmallInductive 域
   import timer_contract_core(P_REQ_EXHAUST = "stop", P_DISABLE_INFLIGHT = "must_stop", P_SETPERIOD_KEEP = false, MUT_ID = 0).* from "./timer_contract"

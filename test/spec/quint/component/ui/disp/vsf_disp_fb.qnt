@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_disp_fb_mut_fire_forget_race", "vsf_disp_fb_mut_present_fail_no_rollback", "vsf_disp_fb_mut_refresh_oob_area", "vsf_disp_fb_mut_stage0_gap_race"], "entries": [{"id": "vsf_disp_fb_inv", "main": "vsf_disp_fb", "expect": "pass", "invariants": ["invAll"], "source": "vsf_disp_fb"}, {"id": "vsf_disp_fb_mut_clip_right_drop", "main": "vsf_disp_fb_mut_clip_right_drop", "expect": "violation", "invariants": ["invAll"], "source": "vsf_disp_fb"}]}
 module vsf_disp_fb_core {
   const MODE: str
 

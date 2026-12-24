@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_pwm_conc_fixed", "main": "pwm_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 10", "smoke": true}, {"id": "hal_pwm_conc_current", "main": "pwm_conc_current_unprot", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 10"}]}
 module pwm_conc_core {
   // PWM 适配器(timer_to_pwm.inc)并发模型: 保护区拆分 + 单核双 EDA 上下文
   // timer_to_pwm.inc:58-60 明文 "Not ISR-safe by itself: ... mutual exclusion is

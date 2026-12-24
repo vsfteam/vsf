@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_rtc_fixed", "main": "rtc_fixed", "expect": "pass", "invariants": ["invInductive"], "source": "verification_records.md 记录 20"}, {"id": "hal_rtc_prefix", "main": "rtc_common_spec", "expect": "violation", "invariants": ["invInductive"], "source": "verification_records.md 记录 20"}, {"id": "hal_rtc_mut1_mday_32", "main": "rtc_mut1_mday_32", "expect": "violation", "invariants": ["invMdayDomain"], "source": "verification_records.md 记录 20"}, {"id": "hal_rtc_mut2_year_split_1970", "main": "rtc_mut2_year_split_1970", "expect": "violation", "invariants": ["invValidYearSplit"], "source": "verification_records.md 记录 20"}]}
 module rtc_common_core {
   const MODE: str
   const MUT_ID: int

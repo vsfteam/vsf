@@ -102,69 +102,91 @@ def _resolve_repo_path(repo_root: Path, rel: str) -> Path:
     return path if path.is_absolute() else (repo_root / path)
 
 
-def _parse_acsl_metadata(text: str) -> dict[str, Any]:
-    meta: dict[str, Any] = {
+def _apply_acsl_json_payload(payload: dict[str, Any], meta: dict[str, Any]) -> None:
+    for k in ("unit", "name", "description", "mode", "provers", "machdep", "wp_model", "acsl"):
+        if k in payload:
+            meta[k] = payload[k]
+    if "timeout" in payload:
+        meta["timeout"] = int(payload["timeout"])
+    if "functions" in payload:
+        meta["functions"].extend(split_csv_values(payload["functions"]))
+    for ck in ("extra_cpp", "cpp_args"):
+        if ck in payload:
+            meta["cpp_args"].extend(normalize_flag_values(payload[ck]))
+    if "defines" in payload:
+        meta["cpp_args"].extend(normalize_defines(payload["defines"]))
+    for wk in ("wp_args", "extra_wp"):
+        if wk in payload:
+            meta["explicit_wp_args"] = True
+            meta["wp_args"].extend(normalize_flag_values(payload[wk]))
+    if "files" in payload:
+        meta["files"].extend(split_csv_values(payload["files"]))
+    for lk in ("eva_args", "expect_stdout"):
+        if lk in payload:
+            meta[lk] = list(payload[lk])
+    mut_list = list(payload.get("mutants", []))
+    if "mutant" in payload and isinstance(payload["mutant"], dict):
+        mut_list.append(payload["mutant"])
+    for m in mut_list:
+        meta["mutants"].append({
+            "name": m["name"],
+            "file": m["file"],
+            "old": m.get("old", m.get("find", "")),
+            "new": m.get("new", m.get("replace", "")),
+            **({"expect_stdout": m["expect_stdout"]} if "expect_stdout" in m else {}),
+        })
+
+
+def _new_acsl_meta() -> dict[str, Any]:
+    return {
         "cpp_args": [],
         "wp_args": [],
         "functions": [],
         "mutants": [],
         "files": [],
+        "explicit_wp_args": False,
     }
+
+
+def _parse_acsl_metadata(text: str) -> list[dict[str, Any]]:
+    """Parse top-of-file @acsl / @acsl-json directives into 1 or more unit metadata dicts."""
+    base_meta = _new_acsl_meta()
+    extra_units: list[dict[str, Any]] = []
+
     for kind, item in iter_c_tag_directives(text, "@acsl", "@acsl-json"):
         if kind == "json":
-            payload = item
-            for k in ("unit", "name", "description", "mode", "provers", "machdep", "wp_model", "acsl"):
-                if k in payload:
-                    meta[k] = payload[k]
-            if "timeout" in payload:
-                meta["timeout"] = int(payload["timeout"])
-            if "functions" in payload:
-                meta["functions"].extend(split_csv_values(payload["functions"]))
-            for ck in ("extra_cpp", "cpp_args"):
-                if ck in payload:
-                    meta["cpp_args"].extend(normalize_flag_values(payload[ck]))
-            if "defines" in payload:
-                meta["cpp_args"].extend(normalize_defines(payload["defines"]))
-            for wk in ("wp_args", "extra_wp"):
-                if wk in payload:
-                    meta["wp_args"].extend(normalize_flag_values(payload[wk]))
-            if "files" in payload:
-                meta["files"].extend(split_csv_values(payload["files"]))
-            for lk in ("eva_args", "expect_stdout"):
-                if lk in payload:
-                    meta[lk] = list(payload[lk])
-            mut_list = list(payload.get("mutants", []))
-            if "mutant" in payload and isinstance(payload["mutant"], dict):
-                mut_list.append(payload["mutant"])
-            for m in mut_list:
-                meta["mutants"].append({
-                    "name": m["name"],
-                    "file": m["file"],
-                    "old": m.get("old", m.get("find", "")),
-                    "new": m.get("new", m.get("replace", "")),
-                    **({"expect_stdout": m["expect_stdout"]} if "expect_stdout" in m else {}),
-                })
+            if "units" in item and isinstance(item["units"], list):
+                for u_payload in item["units"]:
+                    u_meta = _new_acsl_meta()
+                    _apply_acsl_json_payload(u_payload, u_meta)
+                    extra_units.append(u_meta)
+            else:
+                _apply_acsl_json_payload(item, base_meta)
         else:
             for k, v in split_kv_line(item, _KNOWN_ACSL_KEYS):
                 if k in ("unit", "name"):
-                    meta["unit"] = v
+                    base_meta["unit"] = v
                 elif k in ("description", "mode", "provers", "machdep", "wp_model", "acsl"):
-                    meta[k] = v
+                    base_meta[k] = v
                 elif k == "timeout":
-                    meta["timeout"] = int(v)
+                    base_meta["timeout"] = int(v)
                 elif k == "functions":
-                    meta["functions"].extend(split_csv_values(v))
+                    base_meta["functions"].extend(split_csv_values(v))
                 elif k in ("extra_cpp", "cpp_args"):
-                    meta["cpp_args"].extend(normalize_flag_values(v))
+                    base_meta["cpp_args"].extend(normalize_flag_values(v))
                 elif k == "defines":
-                    meta["cpp_args"].extend(normalize_defines(v))
+                    base_meta["cpp_args"].extend(normalize_defines(v))
                 elif k in ("wp_args", "extra_wp"):
-                    meta["wp_args"].extend(normalize_flag_values(v))
+                    base_meta["explicit_wp_args"] = True
+                    base_meta["wp_args"].extend(normalize_flag_values(v))
                 elif k == "files":
-                    meta["files"].extend(split_csv_values(v))
+                    base_meta["files"].extend(split_csv_values(v))
                 elif k in ("mutant", "mutants"):
-                    meta["mutants"].append(parse_colon_mutant(v, find_key="old", replace_key="new"))
-    return meta
+                    base_meta["mutants"].append(parse_colon_mutant(v, find_key="old", replace_key="new"))
+
+    if extra_units:
+        return extra_units
+    return [base_meta]
 
 
 def _pair_sibling_acsl(wp_path: Path, wp_siblings: list[Path], acsl_siblings: list[Path]) -> list[Path]:
@@ -186,15 +208,15 @@ def _pair_sibling_acsl(wp_path: Path, wp_siblings: list[Path], acsl_siblings: li
 def _default_zero_manifest_settings(spec_root: Path, source_root: Path, cfg_dir: Path) -> dict[str, Any]:
     cpp_args = ["-std=gnu11", "-fms-extensions", "-D__CPU_X64__", "-D__LINUX__"]
     if cfg_dir.is_dir():
-        cpp_args.append(f"-I{cfg_dir}")
+        cpp_args.append(f"-I{format_path_ref(cfg_dir, source_root)}")
     elif (ACSL_ROOT / "cfg").is_dir():
-        cpp_args.append(f"-I{ACSL_ROOT / 'cfg'}")
+        cpp_args.append(f"-I{format_path_ref(ACSL_ROOT / 'cfg', source_root)}")
     common_reg = source_root / "test/module/hal/common_regression"
     if common_reg.is_dir():
-        cpp_args.append(f"-I{common_reg}")
+        cpp_args.append(f"-I{format_path_ref(common_reg, source_root)}")
     src_sub = source_root / "source"
     if src_sub.is_dir():
-        cpp_args.append(f"-I{src_sub}")
+        cpp_args.append(f"-I{format_path_ref(src_sub, source_root)}")
     if source_root.is_dir() and (not src_sub.is_dir() or source_root != DEFAULT_REPO_ROOT):
         cpp_args.append(f"-I{source_root}")
     if source_root != DEFAULT_REPO_ROOT and (DEFAULT_REPO_ROOT / "source").is_dir():
@@ -208,73 +230,83 @@ def _default_zero_manifest_settings(spec_root: Path, source_root: Path, cfg_dir:
 
 
 def discover_acsl_units(spec_root: Path, source_root: Path) -> list[dict[str, Any]]:
-    """Auto-discover **/*_wp.c units under spec_root and pair sibling *.acsl files."""
+    """Auto-discover **/*_wp.c and **/*_eva.c units under spec_root and pair sibling *.acsl files."""
     spec_root_res = spec_root.resolve()
-    wp_paths = [
-        p for p in sorted(spec_root_res.rglob("*_wp.c"))
+    harness_paths = [
+        p for p in sorted(
+            [*spec_root_res.rglob("*_wp.c"), *spec_root_res.rglob("*_eva.c")],
+            key=lambda x: x.relative_to(spec_root_res).as_posix(),
+        )
         if p.is_file() and not is_excluded_rel(p.relative_to(spec_root_res))
     ]
     by_dir: dict[Path, list[Path]] = {}
-    for p in wp_paths:
-        by_dir.setdefault(p.parent, []).append(p)
+    for p in harness_paths:
+        if p.name.endswith("_wp.c"):
+            by_dir.setdefault(p.parent, []).append(p)
 
     units: list[dict[str, Any]] = []
     seen_names: set[str] = set()
-    for wp_path in wp_paths:
+    for wp_path in harness_paths:
         rel = wp_path.relative_to(spec_root_res)
-        meta = _parse_acsl_metadata(wp_path.read_text(encoding="utf-8", errors="replace"))
-        derived_name = wp_path.name[: -len("_wp.c")]
-        explicit_name = meta.get("unit") or meta.get("name")
-        name = str(explicit_name) if explicit_name else derived_name
-        if not explicit_name and name in seen_names:
-            name = rel.as_posix()[: -len("_wp.c")].replace("/", "_")
-        seen_names.add(name)
+        is_eva = wp_path.name.endswith("_eva.c")
+        suffix = "_eva.c" if is_eva else "_wp.c"
+        meta_list = _parse_acsl_metadata(wp_path.read_text(encoding="utf-8", errors="replace"))
+        for meta in meta_list:
+            derived_name = wp_path.name[: -len(suffix)]
+            explicit_name = meta.get("unit") or meta.get("name")
+            name = str(explicit_name) if explicit_name else derived_name
+            if not explicit_name and name in seen_names:
+                name = rel.as_posix()[: -len(suffix)].replace("/", "_")
+            seen_names.add(name)
 
-        primary_file = format_path_ref(wp_path, source_root)
-        extra_files = [
-            format_path_ref(Path(resolve_candidate_path(f, (source_root, wp_path.parent, spec_root_res))), source_root)
-            for f in meta["files"]
-        ]
-        files = list(dict.fromkeys([primary_file, *extra_files]))
+            primary_file = format_path_ref(wp_path, source_root)
+            extra_files = [
+                format_path_ref(Path(resolve_candidate_path(f, (source_root, wp_path.parent, spec_root_res))), source_root)
+                for f in meta["files"]
+            ]
+            files = list(dict.fromkeys([primary_file, *extra_files]))
 
-        wp_args = list(meta["wp_args"])
-        if "-acsl-import" not in wp_args:
-            acsl_override = meta.get("acsl")
-            paired: list[str] = []
-            if acsl_override is not None:
-                if str(acsl_override).strip().lower() != "none":
-                    for tok in split_csv_values(str(acsl_override)):
-                        resolved = resolve_candidate_path(tok, (wp_path.parent, spec_root_res, source_root))
-                        paired.append(format_path_ref(Path(resolved), source_root) if Path(resolved).exists() else resolved)
-            else:
-                acsl_siblings = sorted(wp_path.parent.glob("*.acsl"))
-                paired_paths = _pair_sibling_acsl(wp_path, by_dir[wp_path.parent], acsl_siblings)
-                paired = [format_path_ref(ap, source_root) for ap in paired_paths]
-            if paired:
-                wp_args = ["-acsl-import", ",".join(paired), *wp_args]
+            mode = str(meta.get("mode", "eva" if is_eva else "wp"))
+            wp_args = list(meta["wp_args"])
+            if mode == "wp" and not meta.get("explicit_wp_args"):
+                if "-acsl-import" not in wp_args:
+                    acsl_override = meta.get("acsl")
+                    paired: list[str] = []
+                    if acsl_override is not None:
+                        if str(acsl_override).strip().lower() != "none":
+                            for tok in split_csv_values(str(acsl_override)):
+                                resolved = resolve_candidate_path(tok, (wp_path.parent, spec_root_res, source_root))
+                                paired.append(format_path_ref(Path(resolved), source_root) if Path(resolved).exists() else resolved)
+                    else:
+                        acsl_siblings = sorted(wp_path.parent.glob("*.acsl"))
+                        paired_paths = _pair_sibling_acsl(wp_path, by_dir.get(wp_path.parent, [wp_path]), acsl_siblings)
+                        paired = [format_path_ref(ap, source_root) for ap in paired_paths]
+                    if paired:
+                        wp_args = ["-acsl-import", ",".join(paired), *wp_args]
 
-        if "-wp-rte" not in wp_args and meta.get("mode", "wp") == "wp":
-            wp_args.append("-wp-rte")
-        if "-wp-model" not in wp_args and meta.get("mode", "wp") == "wp":
-            wp_args.extend(["-wp-model", str(meta.get("wp_model", "Typed"))])
+                if "-wp-rte" not in wp_args:
+                    wp_args.append("-wp-rte")
+                if "-wp-model" not in wp_args:
+                    wp_args.extend(["-wp-model", str(meta.get("wp_model", "Typed"))])
 
-        unit: dict[str, Any] = {
-            "name": name,
-            "description": str(meta.get("description") or f"Auto-discovered WP unit ({rel.as_posix()})"),
-            "mode": str(meta.get("mode", "wp")),
-            "files": files,
-            "wp_args": wp_args,
-        }
-        if meta["cpp_args"]:
-            unit["cpp_args"] = list(meta["cpp_args"])
-        if meta["functions"]:
-            unit["functions"] = list(dict.fromkeys(meta["functions"]))
-        for opt_key in ("timeout", "provers", "machdep", "eva_args", "expect_stdout"):
-            if opt_key in meta:
-                unit[opt_key] = meta[opt_key]
-        if meta["mutants"]:
-            unit["mutants"] = list(meta["mutants"])
-        units.append(unit)
+            unit: dict[str, Any] = {
+                "name": name,
+                "description": str(meta.get("description") or f"Auto-discovered {mode.upper()} unit ({rel.as_posix()})"),
+                "mode": mode,
+                "files": files,
+            }
+            if mode == "wp" and wp_args:
+                unit["wp_args"] = wp_args
+            if meta["cpp_args"]:
+                unit["cpp_args"] = list(meta["cpp_args"])
+            if meta["functions"]:
+                unit["functions"] = list(dict.fromkeys(meta["functions"]))
+            for opt_key in ("timeout", "provers", "machdep", "eva_args", "expect_stdout"):
+                if opt_key in meta:
+                    unit[opt_key] = meta[opt_key]
+            if meta["mutants"]:
+                unit["mutants"] = list(meta["mutants"])
+            units.append(unit)
     return units
 
 
@@ -331,7 +363,6 @@ def load_acsl_config(
             continue
         units.append(cand)
         seen_names.add(cand["name"])
-        seen_files.add(primary_resolved)
 
     return defaults, units
 

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "utilities", "skip": ["vsf_bitmap_m_ffz_no_tail_clip", "vsf_bitmap_m_ffs_no_tail_clip", "vsf_bitmap_m_word_step_off", "vsf_bitmap_m_range_no_cross", "vsf_bitmap_m_drain_stall"], "entries": [{"id": "vsf_bitmap_safety", "main": "vsf_bitmap", "expect": "pass", "invariants": ["invAll"], "source": "vsf_bitmap", "smoke": true}, {"id": "vsf_bitmap_live", "main": "vsf_bitmap_live", "expect": "pass", "invariants": ["invAll"], "temporal": "propDrainClear", "source": "vsf_bitmap"}, {"id": "vsf_bitmap_m_clear_range_noop", "main": "vsf_bitmap_m_clear_range_noop", "expect": "violation", "invariants": ["invWordRefEquiv"], "source": "vsf_bitmap", "smoke": true}]}
 module vsf_bitmap_core {
   const MUT: str
   const MAXOPS: int

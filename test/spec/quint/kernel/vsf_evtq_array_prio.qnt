@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_evtq_array_prio", "main": "vsf_evtq_array_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_evtq_array.c (priority lattice)", "smoke": true}, {"id": "vsf_evtq_array_prio_mut_sched_only", "main": "vsf_evtq_array_mut_sched_only", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_evtq_array.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF event queue array (source/kernel/vsf_evtq_array.c).
 // Models curPrio/maskPrio and strict LIFO protection around ring buffer (head, tail, cur_size, max_size)
 // concurrently accessed by PRIO_EDA_LOW (post + poll), PRIO_EDA_HIGH (post), and PRIO_HW_ISR (post):

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_f2r_spi_state_count_reach", "main": "fifo2req_spi_state_count", "expect": "pass", "init": "initSmall", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 1"}, {"id": "hal_f2r_spi_state_count_inv", "main": "fifo2req_spi_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 1"}]}
 module fifo2req_spi_state_count {
   import spi_abstract_bus_types.* from "./spi_abstract_bus"
   import fifo2req_spi_core(MODE = "fixed", MUT_ID = 0).* from "./fifo2req_spi"

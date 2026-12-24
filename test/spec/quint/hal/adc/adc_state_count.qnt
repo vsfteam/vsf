@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_adc_state_count_reach", "main": "adc_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 2"}, {"id": "hal_adc_state_count_inv", "main": "adc_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 2"}]}
 module adc_state_count {
   import adc_abstract_types.* from "./adc_contract"
   import adc_contract_core(

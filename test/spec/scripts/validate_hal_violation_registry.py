@@ -10,6 +10,7 @@ import sys
 import yaml
 
 _HERE = pathlib.Path(__file__).resolve().parent
+_REGISTRY_DIR = _HERE.parent / "registry"
 _MANIFESTS = _HERE.parent / "manifests"
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
@@ -59,12 +60,16 @@ def validate_registry(
     registry_path: pathlib.Path | None = None,
     manifest_path: pathlib.Path | None = None,
 ) -> dict:
-    reg_p = registry_path or (_MANIFESTS / "hal_violation_registry.yml")
-    man_p = manifest_path or (_MANIFESTS / "hal.yml")
-
+    reg_p = registry_path or (_REGISTRY_DIR / "hal_violation_registry.yml")
     reg_doc = yaml.safe_load(reg_p.read_text(encoding="utf-8"))
-    man_doc = sr.parse_manifest(str(man_p))
-    man_entries = [sr.normalize_entry(e, man_doc.get("repo", "")) for e in man_doc.get("entries", [])]
+    if manifest_path is not None:
+        man_p = manifest_path
+        man_doc = sr.parse_manifest(str(man_p))
+        man_entries = [sr.normalize_entry(e, man_doc.get("repo", "")) for e in man_doc.get("entries", [])]
+    else:
+        man_p = _HERE.parent / "quint" / "hal"
+        all_entries = sr.load_entries_from_source(None, _HERE.parent / "quint", _HERE.parents[2])
+        man_entries = [e for e in all_entries if e.get("suite") == "hal"]
 
     man_by_id = {e["id"]: e for e in man_entries}
     orig_viol_ids = {

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_eth_state_count_reach", "main": "eth_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 7"}, {"id": "hal_eth_state_count_inv", "main": "eth_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 7"}]}
 module eth_state_count {
   import eth_abstract_types.* from "./eth_contract"
   import eth_contract_core(

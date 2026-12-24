@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_i2s_state_count_reach", "main": "i2s_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 4"}, {"id": "hal_i2s_state_count_inv", "main": "i2s_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 4"}]}
 module i2s_state_count {
   import i2s_abstract_types.* from "./i2s_contract"
   import i2s_contract_core(

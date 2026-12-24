@@ -1,3 +1,4 @@
+/* @cbmc cfg=core_ext unwind=2 lower_plooc=true extra_args=-DVSF_CBMC_USE_OS_EVTQ_LIST=1,-std=gnu11 sources=source/kernel/vsf_os.c,source/kernel/vsf_evtq_list.c,source/kernel/vsf_eda_slist_queue.c,source/service/pool/vsf_pool.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF kernel/vsf_os.c, kernel/vsf_evtq_list.c,
  * kernel/vsf_eda_slist_queue.c, kernel/vsf_eda.c, service/pool/vsf_pool.c,
  * and utilities/template/vsf_list.c:

@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_pwm", "description": "PWM public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/pwm/pwm_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_pwm_init", "vsf_pwm_fini", "vsf_pwm_enable", "vsf_pwm_disable", "vsf_pwm_capability", "vsf_pwm_set", "vsf_pwm_get_freq", "vsf_pwm_get_configuration", "vsf_pwm_ctrl", "vsf_pwm_irq_enable", "vsf_pwm_irq_disable", "vsf_pwm_irq_clear"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_PWM_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

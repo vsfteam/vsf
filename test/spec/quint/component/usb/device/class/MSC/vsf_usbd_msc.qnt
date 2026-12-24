@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbd_msc_mut_csw_status_alias", "vsf_usbd_msc_mut_residue_underflow", "vsf_usbd_msc_mut_stall_no_recovery", "vsf_usbd_msc_mut_dual_done_early_csw", "vsf_usbd_msc_mut_skip_csw_on_in_error"], "entries": [{"id": "vsf_usbd_msc_base", "main": "vsf_usbd_msc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_msc"}, {"id": "vsf_usbd_msc_mut_init_before_validate", "main": "vsf_usbd_msc_mut_init_before_validate", "expect": "violation", "invariants": ["invLunValidatedBeforeInit"], "source": "vsf_usbd_msc"}]}
 module vsf_usbd_msc_core {
   const MODE: str
 

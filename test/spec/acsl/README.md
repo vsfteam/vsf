@@ -20,16 +20,17 @@ Declarative formal verification harnesses for VSF HAL common drivers, utilities,
    - `*_wp.c` files act as thin proof harnesses: setting up test stubs, ghost declarations, `#include`ing the real `source/hal/...` implementation, and holding harness-specific mock-oracle forwarding clauses (without duplicating contracts already inline in `source/hal/`).
    - **Indirect call resolution (`-acsl-import`)**: `*_calls.acsl` files use Frama-C's `acsl-import` (`at indirect_call 1: calls ...;`) to bind operation-table and callback function pointers without splicing harness symbols into `source/`.
    - **Shared configuration (`test/spec/acsl/cfg/vsf_usr_cfg.h`)**: Enables all covered HAL modules and provides `VSF_ACSL_COUNT_ASSERTS` for template default assertion counting.
-4. **Declarative Manifest & Shared Runner (`manifest.json` + `run_wp.py`)**
-   - `test/spec/acsl/manifest.json` declares all 29 units (`mode`, `files`, `cpp_args`, `wp_args`/`eva_args`, `functions`, `provers`, `timeout`, and negative `mutants`).
+4. **Zero-Manifest Auto-Discovery & Embedded Directives (`run_wp.py`)**
+   - `test/spec/acsl/run_wp.py` auto-discovers `**/*_wp.c` and `**/*_eva.c` under `--root` (default: `test/spec/acsl`), auto-pairs sibling `*.acsl` files, and reads embedded `/* @acsl ... */` / `/* @acsl-json {...} */` metadata (`unit`, `mode`, `cpp_args`/`extra_cpp`, `wp_args`/`eva_args`, `functions`, `provers`, `timeout`, and negative `mutants`).
    - `test/spec/acsl/run_wp.py` runs units in parallel, validates `-wp-report-json` (0 failed/timeout goals on positive runs, `>= 1` failed goal on every declared negative mutant), and validates Eva output markers.
 
-Downstream repositories can reuse the shared foundation with their own manifest without duplicating Python scripts:
+Downstream repositories can reuse the shared foundation with zero central manifest files:
 
 ```bash
 python3 path/to/vsf/test/spec/acsl/run_wp.py \
-    --manifest path/to/private_manifest.json \
-    --repo-root path/to/private_repo \
+    --root path/to/private_specs/acsl \
+    --source-root path/to/private_repo \
+    --cfg-dir path/to/private_cfg \
     --jobs 4
 ```
 

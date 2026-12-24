@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_exti_gpio_conc_fixed", "main": "exti_gpio_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 18 / HAL spec", "smoke": true}, {"id": "hal_exti_gpio_conc_current", "main": "exti_gpio_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 18 / HAL spec"}]}
 module exti_gpio_conc_core {
   const MODE: str
 

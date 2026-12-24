@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "fifo2req_spi_cancel_flush_safety", "main": "cancel_flush", "expect": "pass", "invariants": ["nextRequestOwnsData"], "source": "source/hal/driver/common/spi/fifo2req_spi.c", "smoke": true}, {"id": "fifo2req_spi_cancel_retain_mut", "main": "cancel_retain", "expect": "violation", "invariants": ["nextRequestOwnsData"], "source": "source/hal/driver/common/spi/fifo2req_spi.c", "smoke": true}]}
 module cancel_fifo_core {
   const FLUSH_ON_CANCEL: bool
   var phase: str

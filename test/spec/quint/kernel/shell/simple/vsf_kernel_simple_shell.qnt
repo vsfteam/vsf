@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "skip": ["vsf_kernel_simple_shell_mut_bmpevt_timeout_polling_stuck", "vsf_kernel_simple_shell_mut_yield_no_evt_check", "vsf_kernel_simple_shell_mut_delay_zero_arms_timer", "vsf_kernel_simple_shell_mut_sem_no_reset_on_cancel"], "entries": [{"id": "vsf_kernel_simple_shell_inv", "main": "vsf_kernel_simple_shell", "expect": "pass", "invariants": ["invAll"], "source": "kernel/shell/simple", "smoke": true}, {"id": "vsf_kernel_simple_shell_live_delay", "main": "vsf_kernel_simple_shell", "expect": "pass", "temporal": "propDelayCompletes", "source": "kernel/shell/simple"}, {"id": "vsf_kernel_simple_shell_mut_bmpevt_hardcoded_poll_evt", "main": "vsf_kernel_simple_shell_mut_bmpevt_hardcoded_poll_evt", "expect": "violation", "invariants": ["invAll"], "source": "kernel/shell/simple", "smoke": true}]}
 module vsf_kernel_simple_shell_core {
   const MODE: str
 

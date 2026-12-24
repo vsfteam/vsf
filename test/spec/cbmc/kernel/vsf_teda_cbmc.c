@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=4 extra_args=-DVSF_CBMC_USE_KERNEL=1,-DVSF_CBMC_USE_TIMER=1 sources=source/kernel/vsf_eda.c,source/kernel/vsf_evtq_array.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF kernel/__eda/vsf_eda_timer.c (via kernel/vsf_eda.c),
  * kernel/vsf_evtq_array.c, and utilities/template/vsf_list.c:
  * verifies systimer duration/elapsed wrap-around arithmetic, timer queue ascending-due

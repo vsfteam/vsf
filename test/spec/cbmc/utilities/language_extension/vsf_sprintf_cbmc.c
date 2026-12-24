@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 extra_args=-DVSF_CBMC_USE_SPRINTF=1 sources=source/utilities/language_extension/simple_sprintf.c */
 /* Direct-link CBMC proof for real VSF utilities/language_extension/simple_sprintf.c:
  * verifies snprintf/vsnprintf buffer bounds (canary protection), NUL-termination,
  * NULL/zero-size handling, and integer/hex/string formatting safety. */

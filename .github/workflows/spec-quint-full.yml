@@ -5,10 +5,10 @@ on:
     - cron: '0 20 * * 0'
   workflow_dispatch:
     inputs:
-      manifest:
-        description: 'Manifest YAML path under test/spec/manifests/'
+      suite:
+        description: 'Quint suite under test/spec/quint/ (hal, component, utilities, service, kernel, shell, or all)'
         required: false
-        default: 'test/spec/manifests/hal.yml'
+        default: 'hal'
       with_apalache:
         description: 'Also run Apalache SMT unbounded inductive invariant proofs'
         required: false
@@ -37,9 +37,14 @@ jobs:
 
       - name: Run full TLC verification (all positive + Quint model mutations)
         run: |
-          MANIFEST="${{ inputs.manifest || 'test/spec/manifests/hal.yml' }}"
-          python3 test/spec/scripts/spec_regress.py "$MANIFEST" \
+          SUITE="${{ inputs.suite || 'hal' }}"
+          SUITE_ARGS=()
+          if [ "$SUITE" != "all" ]; then
+            SUITE_ARGS=(--suite "$SUITE")
+          fi
+          python3 test/spec/scripts/spec_regress.py \
             --repo-root . \
+            "${SUITE_ARGS[@]}" \
             --log-dir build/spec_regress_tlc \
             --summary-out build/tlc_summary.md \
             --timeout 900
@@ -68,9 +73,14 @@ jobs:
 
       - name: Run Apalache SMT unbounded inductive proofs
         run: |
-          MANIFEST="${{ inputs.manifest || 'test/spec/manifests/hal.yml' }}"
-          python3 test/spec/scripts/spec_regress.py "$MANIFEST" \
+          SUITE="${{ inputs.suite || 'hal' }}"
+          SUITE_ARGS=()
+          if [ "$SUITE" != "all" ]; then
+            SUITE_ARGS=(--suite "$SUITE")
+          fi
+          python3 test/spec/scripts/spec_regress.py \
             --repo-root . \
+            "${SUITE_ARGS[@]}" \
             --with-apalache \
             --only '*inductive*,*apalache*' \
             --log-dir build/spec_regress_apalache \

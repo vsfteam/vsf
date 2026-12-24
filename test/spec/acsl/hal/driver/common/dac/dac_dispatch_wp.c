@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_dac", "description": "DAC public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/dac/dac_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_dac_init", "vsf_dac_fini", "vsf_dac_get_configuration", "vsf_dac_enable", "vsf_dac_disable", "vsf_dac_irq_enable", "vsf_dac_irq_disable", "vsf_dac_irq_clear", "vsf_dac_status", "vsf_dac_capability", "vsf_dac_channel_request_once", "vsf_dac_channel_config", "vsf_dac_channel_request", "vsf_dac_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_DAC_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

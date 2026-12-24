@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "bus_usart", "description": "FIFO-to-request USART request_rx/cancel/get_count WP/RTE + mutant", "mode": "wp", "cpp_args": ["-Isource/hal/driver/common/usart"], "wp_args": ["-wp-rte", "-wp-no-volatile", "-wp-model", "Typed"], "functions": ["__vsf_fifo2req_usart_isr_init", "vsf_fifo2req_usart_request_rx", "vsf_fifo2req_usart_cancel_rx", "vsf_fifo2req_usart_cancel_tx", "vsf_fifo2req_usart_get_rx_count", "vsf_fifo2req_usart_get_tx_count"], "provers": "qed,alt-ergo,z3", "timeout": 20, "mutants": [{"name": "omit_rx_irq_disable", "file": "source/hal/driver/common/usart/fifo2req_usart.c", "old": "    vsf_protect_t state = vsf_fifo2req_usart_protect();\n        vsf_usart_irq_disable(fifo2req_usart_ptr->usart, VSF_USART_IRQ_MASK_RX);", "new": "    vsf_protect_t state = vsf_fifo2req_usart_protect();"}]} */
 #define __VSF_HAL_USE_FIFO2REQ_USART_CLASS_IMPLEMENT ENABLED
 
 #include "hal/driver/driver.h"

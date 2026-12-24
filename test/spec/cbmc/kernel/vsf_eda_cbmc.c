@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 extra_args=-DVSF_CBMC_USE_KERNEL=1 sources=source/kernel/vsf_eda.c,source/kernel/vsf_evtq_array.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF kernel/vsf_eda.c, kernel/vsf_evtq_array.c,
  * and utilities/template/vsf_list.c:
  * verifies evtq post/poll/clean, semaphore pend/post/overrun, trigger set/reset/pend,

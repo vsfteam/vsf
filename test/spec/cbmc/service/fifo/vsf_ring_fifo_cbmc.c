@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=8 sources=source/utilities/template/vsf_queue.c,source/service/simple_stream/fifo_stream/vsf_fifo_stream.c */
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_queue.c (vsf_rng_buf)
  * and service/simple_stream/fifo_stream/vsf_fifo_stream.c (vsf_byte_fifo). */
 

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_pwm_state_count_reach", "main": "pwm_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 10"}, {"id": "hal_pwm_state_count_inv", "main": "pwm_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 10"}]}
 module pwm_state_count {
   // PWM 小界状态数对账探针(判据 3): 可达态 vs invSmallInductive 域
   import pwm_contract_core(MODE = "fixed", P_PEER_PERIOD = true, MUT_ID = 0).* from "./pwm_contract"

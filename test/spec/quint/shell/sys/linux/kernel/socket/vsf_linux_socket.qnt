@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_socket_mut_inet_cb_uaf", "vsf_linux_socket_mut_inet_accept_leak", "vsf_linux_socket_mut_inet_pbuf_leak", "vsf_linux_socket_mut_unix_backlog_double_inc", "vsf_linux_socket_mut_socketpair_fd_leak"], "entries": [{"id": "vsf_linux_socket_base", "main": "vsf_linux_socket", "expect": "pass", "invariants": ["invSafety"], "source": "vsf_linux_socket", "smoke": true}, {"id": "vsf_linux_socket_mut_inet_double_delete", "main": "vsf_linux_socket_mut_inet_double_delete", "expect": "violation", "invariants": ["invSafety"], "source": "vsf_linux_socket", "smoke": true}]}
 module vsf_linux_socket_core {
   const MODE: str
 

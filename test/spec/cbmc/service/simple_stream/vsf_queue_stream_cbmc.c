@@ -1,3 +1,4 @@
+/* @cbmc cfg=core_ext unwind=4 lower_plooc=true extra_args=-DVSF_CBMC_USE_QUEUE_STREAM=1 sources=source/service/simple_stream/queue_stream/vsf_queue_stream.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF service/simple_stream/vsf_simple_stream.c,
  * service/simple_stream/queue_stream/vsf_queue_stream.c, and
  * utilities/template/vsf_list.c:

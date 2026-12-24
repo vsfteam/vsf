@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_remap_i2s", "description": "I2S remapped forwarding WP/RTE", "mode": "wp", "cpp_args": ["-Isource/hal/utilities/remap/i2s"], "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_remapped_i2s_init", "vsf_remapped_i2s_fini", "vsf_remapped_i2s_get_configuration", "vsf_remapped_i2s_tx_init", "vsf_remapped_i2s_tx_fini", "vsf_remapped_i2s_tx_get_configuration", "vsf_remapped_i2s_tx_start", "vsf_remapped_i2s_rx_init", "vsf_remapped_i2s_rx_fini", "vsf_remapped_i2s_rx_get_configuration", "vsf_remapped_i2s_rx_start", "vsf_remapped_i2s_enable", "vsf_remapped_i2s_disable", "vsf_remapped_i2s_status", "vsf_remapped_i2s_capability", "vsf_remapped_i2s_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_I2S_CFG_FUNCTION_RENAME DISABLED
 #define VSF_REMAPPED_I2S_CFG_FUNCTION_RENAME DISABLED
 #define __VSF_REMAPPED_I2S_CLASS_IMPLEMENT

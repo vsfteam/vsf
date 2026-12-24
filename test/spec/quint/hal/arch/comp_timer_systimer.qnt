@@ -1,3 +1,4 @@
+// @quint-json {"skip": ["comp_timer_safe", "comp_timer_mut_no_past_recheck", "comp_timer_mut_no_ovf_recheck"]}
 // Free-Running 32-bit Compare-Match Timer -> 64-bit VSF Systimer Specification
 //
 // Models VSF_SYSTIMER_IMPL_WITH_COMP_TIMER backed by a free-running hardware

@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_remap_dac", "description": "DAC remapped forwarding WP/RTE", "mode": "wp", "cpp_args": ["-Isource/hal/utilities/remap/dac"], "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_remapped_dac_init", "vsf_remapped_dac_fini", "vsf_remapped_dac_get_configuration", "vsf_remapped_dac_status", "vsf_remapped_dac_capability", "vsf_remapped_dac_enable", "vsf_remapped_dac_disable", "vsf_remapped_dac_irq_enable", "vsf_remapped_dac_irq_disable", "vsf_remapped_dac_irq_clear", "vsf_remapped_dac_channel_request_once", "vsf_remapped_dac_channel_config", "vsf_remapped_dac_channel_request", "vsf_remapped_dac_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_DAC_CFG_FUNCTION_RENAME DISABLED
 #define VSF_REMAPPED_DAC_CFG_FUNCTION_RENAME DISABLED
 #define __VSF_REMAPPED_DAC_CLASS_IMPLEMENT

@@ -1,3 +1,4 @@
+/* @cbmc cfg=edge unwind=20 lower_plooc=true extra_args=-DVSF_CBMC_USE_DISTBUS=1 sources=source/service/distbus/vsf_distbus.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF service/distbus/vsf_distbus.c + vsf_list.c:
  * verifies init/start/register_service (address range allocation, MTU max tracking,
  * duplicate registration idempotence), TX queueing & completion drain with header/data

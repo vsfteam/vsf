@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_dwcotg_mut_reset_keeps_daintmsk", "vsf_dwcotg_mut_fifo_underflow", "vsf_dwcotg_mut_pio_out_stays_armed", "vsf_dwcotg_mut_spurious_xfrc_notify", "vsf_dwcotg_mut_dma_no_setup_rearm", "vsf_dwcotg_mut_zero_ep_size_div"], "entries": [{"id": "vsf_dwcotg_base", "main": "vsf_dwcotg", "expect": "pass", "invariants": ["invAll"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_pio_unaligned_overrun", "main": "vsf_dwcotg_mut_pio_unaligned_overrun", "expect": "violation", "invariants": ["invNoBufferOverrun"], "source": "vsf_dwcotg"}]}
 module vsf_dwcotg_core {
   const MODE: str
 

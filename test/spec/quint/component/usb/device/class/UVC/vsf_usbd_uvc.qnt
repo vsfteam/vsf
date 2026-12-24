@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbd_uvc_mut_unknown_get_ok", "vsf_usbd_uvc_mut_reset_dirty", "vsf_usbd_uvc_mut_vs_init_null_dev", "vsf_usbd_uvc_mut_send_overlap"], "entries": [{"id": "vsf_usbd_uvc_contract", "main": "vsf_usbd_uvc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}, {"id": "vsf_usbd_uvc_mut_size4_ptr", "main": "vsf_usbd_uvc_mut_size4_ptr", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbd_uvc"}]}
 module vsf_usbd_uvc_core {
   const MODE: str
 

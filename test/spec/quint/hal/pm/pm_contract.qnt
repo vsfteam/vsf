@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "skip": ["pm_mut1_oob_domain_accept", "pm_mut2_zero_div_accept"], "entries": [{"id": "hal_pm_contract", "main": "pm_contract", "expect": "pass", "invariants": ["invInductive"], "source": "verification_records.md 记录 13"}, {"id": "hal_pm_ind", "main": "pm_contract", "expect": "pass", "backend": "apalache", "max_steps": 1, "inductive_invariant": "invInductive", "invariants": ["invInductive"], "source": "verification_records.md HAL spec"}]}
 // PM 契约（vsf_template_pm.h + pm/pm_template.h）
 // 源码事实：vsf_template_pm.h 为空壳（无类型/无 API/无宏契约，:30-53 仅区块注释）；
 // pm_template.h 仅经 vsf_template_instance_declaration.h 实例化单例 _pm（:24-44），无任何 vsf_pm_* 操作集。

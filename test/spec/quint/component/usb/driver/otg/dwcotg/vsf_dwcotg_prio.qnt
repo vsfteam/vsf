@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_dwcotg_prio", "main": "vsf_dwcotg_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/component/usb/driver/otg/dwcotg/ (priority lattice)", "smoke": true}, {"id": "vsf_dwcotg_prio_mut_unprotected_rmw", "main": "vsf_dwcotg_prio_mut_unprotected_rmw", "expect": "violation", "invariants": ["invAll"], "source": "source/component/usb/driver/otg/dwcotg/ (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF DWCOTG driver
 // (source/component/usb/driver/otg/dwcotg/vsf_dwcotg_dcd.c & vsf_dwcotg_hcd.c).
 // Models DWCOTG register/channel allocation & FIFO RX/TX between EDA (ep_transfer_send/recv)

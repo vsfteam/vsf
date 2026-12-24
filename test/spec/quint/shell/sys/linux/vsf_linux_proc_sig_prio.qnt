@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "entries": [{"id": "vsf_linux_proc_sig_prio", "main": "vsf_linux_proc_sig_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/shell/sys/linux/vsf_linux.c (priority lattice)", "smoke": true}, {"id": "vsf_linux_proc_sig_prio_mut_unprotected_sig", "main": "vsf_linux_proc_sig_mut_unprotected_sig", "expect": "violation", "invariants": ["invAll"], "source": "source/shell/sys/linux/vsf_linux.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for vsf_linux process signals & blocking read/poll
 // (mirrors source/shell/sys/linux/vsf_linux.c: vsf_linux_trigger_pend, vsf_linux_trigger_signal,
 //  __vsf_linux_kill_process, __vsf_linux_sighandler; and kernel/fs/vsf_linux_fs.c: __vsf_linux_stream_read).

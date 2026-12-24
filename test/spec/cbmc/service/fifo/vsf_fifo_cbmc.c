@@ -1,3 +1,4 @@
+/* @cbmc cfg=core_ext unwind=8 lower_plooc=true sources=source/service/fifo/vsf_fifo.c */
 /* Direct-link CBMC proof for real VSF service/fifo/vsf_fifo.c:
  * verifies vsf_fifo_init, vsf_fifo_push (copy & zero-copy NULL item),
  * vsf_fifo_pop (copy & zero-copy NULL item), vsf_fifo_get_head,

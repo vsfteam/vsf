@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 sources=source/service/simple_stream/fifo_stream/vsf_fifo_stream.c */
 /* Direct-link CBMC proof for real VSF service/simple_stream/fifo_stream/vsf_fifo_stream.c
  * exercising the full vsf_stream_op_t vtable (init, write, read, get_buff_length,
  * get_data_length, get_avail_length, get_wbuf, get_rbuf) plus vsf_byte_fifo_peek. */

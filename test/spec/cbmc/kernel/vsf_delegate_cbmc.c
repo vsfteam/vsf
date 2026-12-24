@@ -1,3 +1,4 @@
+/* @cbmc cfg=edge unwind=4 lower_plooc=true sources=source/utilities/language_extension/delegate.c */
 /* Direct-link CBMC proof for real VSF utilities/language_extension/delegate.c:
  * verifies NULL-pointer safety, register/unregister ready & blocked list invariants,
  * duplicate registration rejection, multi-handler FSM dispatch (fsm_rt_on_going,

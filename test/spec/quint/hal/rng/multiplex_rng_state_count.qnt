@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mux_rng_state_count_reach", "main": "multiplex_rng_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 17 / VSF spec"}, {"id": "hal_mux_rng_state_count_inv", "main": "multiplex_rng_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 17"}]}
 module multiplex_rng_state_count {
   import multiplex_rng_core(MODE = "fixed", MUT_ID = 0).* from "./multiplex_rng"
 

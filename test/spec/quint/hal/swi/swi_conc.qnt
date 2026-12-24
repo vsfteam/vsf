@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_swi_conc_fixed", "main": "swi_conc_fixed_deferred", "expect": "pass", "invariants": ["invNoTornPair", "invNoSilentOverwrite"], "source": "verification_records.md 记录 14 / VSF spec"}, {"id": "hal_swi_conc_current", "main": "swi_conc_current_unprotected", "expect": "violation", "invariants": ["invNoTornPair"], "source": "verification_records.md VSF spec"}]}
 // SWI 并发：已使能槽位重装 handler/param 与 ISR 交错（保护区拆分）
 // C 事实基线：arm/vsf_swi_template.inc:91-92 先写 handler 再写 param，无任何 vsf_protect；
 // 槽位已使能（NVIC_EnableIRQ 已执行）时重装可被 ISR 抢占 → 新 handler + 旧 param 撕裂。

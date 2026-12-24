@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=4 lower_plooc=true extra_args=-DVSF_SPI_CFG_PREFIX=mock,-std=gnu11 sources=source/hal/driver/common/spi/spi_common.c,source/hal/driver/common/gpio/gpio_common.c,source/hal/driver/common/spi/gpio_cs_spi.c */
 /* Direct-link CBMC proof for real VSF HAL SPI + GPIO-CS forwarding layers:
  *   - hal/driver/common/spi/spi_common.c
  *   - hal/driver/common/gpio/gpio_common.c

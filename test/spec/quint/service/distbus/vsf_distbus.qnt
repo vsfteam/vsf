@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_distbus_clean", "main": "vsf_distbus", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_distbus"}, {"id": "vsf_distbus_drain", "main": "vsf_distbus", "expect": "pass", "temporal": "propDrain", "source": "VSF spec vsf_distbus"}, {"id": "vsf_distbus_mut_drop_advance_inv", "main": "vsf_distbus_mut_drop_advance", "expect": "violation", "invariants": ["invQueueProgress"], "source": "VSF spec vsf_distbus"}, {"id": "vsf_distbus_mut_drop_advance_drain", "main": "vsf_distbus_mut_drop_advance", "expect": "violation", "temporal": "propDrain", "source": "VSF spec vsf_distbus"}, {"id": "vsf_distbus_mut_lifo_order", "main": "vsf_distbus_mut_lifo", "expect": "violation", "invariants": ["invOrder"], "source": "VSF spec vsf_distbus"}]}
 module vsf_distbus_core {
   const MAX_MSGS: int
   const MODE: str

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_f2r_spi_conc_fixed", "main": "fifo2req_spi_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 1", "smoke": true}, {"id": "hal_f2r_spi_conc_current", "main": "fifo2req_spi_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 1"}, {"id": "hal_f2r_spi_conc_prio_int", "main": "fifo2req_spi_conc_prio_int", "expect": "pass", "invariants": ["invAllConc"], "source": "source/hal/driver/common/spi/fifo2req_spi.c (priority lattice)", "smoke": true}, {"id": "hal_f2r_spi_conc_prio_sched", "main": "fifo2req_spi_conc_prio_sched", "expect": "violation", "invariants": ["invAllConc"], "source": "source/hal/driver/common/spi/fifo2req_spi.c (priority lattice)", "smoke": true}]}
 module fifo2req_spi_conc_core {
   const MODE: str
 

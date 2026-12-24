@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_stdlib_mut_realloc_drop_slack", "vsf_linux_stdlib_mut_strtol_ub_overflow", "vsf_linux_stdlib_mut_strtod_bad_exp", "vsf_linux_stdlib_mut_fseek_keeps_unget", "vsf_linux_stdlib_mut_fseek_ignores_err", "vsf_linux_stdlib_mut_ftell_ignores_unget"], "entries": [{"id": "vsf_linux_stdlib_base", "main": "vsf_linux_stdlib", "expect": "pass", "invariants": ["invSafety"], "source": "vsf_linux_stdlib", "smoke": true}, {"id": "vsf_linux_stdlib_mut_realloc_oom_free", "main": "vsf_linux_stdlib_mut_realloc_oom_free", "expect": "violation", "invariants": ["invSafety"], "source": "vsf_linux_stdlib", "smoke": true}]}
 module vsf_linux_stdlib_core {
   const MODE: str
 

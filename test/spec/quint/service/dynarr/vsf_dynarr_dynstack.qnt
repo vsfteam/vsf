@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_dynarr_base", "main": "vsf_dynarr", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_dynarr_dynstack", "smoke": true}, {"id": "vsf_dynarr_m1_early_publish_len", "main": "vsf_dynarr_m1_early_publish_len", "expect": "violation", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_dynarr_dynstack", "smoke": true}, {"id": "vsf_dynstack_base", "main": "vsf_dynstack", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_dynarr_dynstack"}, {"id": "vsf_dynstack_m1_defer_count_check", "main": "vsf_dynstack_m1_defer_count_check", "expect": "violation", "invariants": ["invAll"], "source": "test/spec/quint/README.md §vsf_dynarr_dynstack"}]}
 module vsf_dynarr_core {
   const ITEM_PER_BUF: int
   const BUF_PER_TABLE: int

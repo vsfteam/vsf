@@ -1,3 +1,4 @@
+/* @cbmc cfg=core_ext unwind=2 lower_plooc=true sources=source/service/simple_stream/vsf_simple_stream.c,source/service/simple_stream/block_stream/vsf_block_stream.c,source/service/fifo/vsf_fifo.c */
 /* Direct-link CBMC proof for real VSF service/simple_stream/vsf_simple_stream.c,
  * service/simple_stream/block_stream/vsf_block_stream.c, and service/fifo/vsf_fifo.c:
  * verifies (1) real vsf_block_stream_op full/empty/partial-read/wrap invariants

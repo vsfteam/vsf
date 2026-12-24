@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_pool_heap_prio", "main": "vsf_pool_heap_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/service/pool/vsf_pool.c (priority lattice)", "smoke": true}, {"id": "vsf_pool_heap_prio_sched_no_isr", "main": "vsf_pool_heap_prio_sched_no_isr", "expect": "pass", "invariants": ["invAll"], "source": "source/service/pool/vsf_pool.c (priority lattice)", "smoke": true}, {"id": "vsf_pool_heap_prio_mut_sched_vs_isr_free", "main": "vsf_pool_heap_mut_sched_vs_isr_free", "expect": "violation", "invariants": ["invAll"], "source": "source/service/pool/vsf_pool.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF pool & heap (vsf_pool.c / vsf_heap.c).
 // Models free-list alloc/free shared across PRIO_EDA_LOW, PRIO_EDA_HIGH, and PRIO_HW_ISR
 // (e.g., ISR freeing a pbuf/URB while EDA allocates, plus pool-feeds-on-heap nested LIFO protect stack):

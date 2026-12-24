@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_i2c_abstract_bus", "main": "i2c_abstract_bus", "expect": "pass", "invariants": ["invAbsValid"], "source": "test/spec/quint/hal/README.md §5.1", "smoke": true}]}
 module i2c_abstract_bus_types {
   pure val MAX_COUNT = 2
 

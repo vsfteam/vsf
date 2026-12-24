@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_spi_abstract_bus", "main": "spi_abstract_bus", "expect": "pass", "invariants": ["invAbsSpiValid"], "source": "verification_records.md 记录 1", "smoke": true}]}
 module spi_abstract_bus_types {
   pure val SPI_FIFO_CAP = 2
   pure val SPI_MAX_COUNT = 2

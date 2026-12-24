@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=2 lower_plooc=true extra_args=-std=gnu11 sources=source/hal/driver/common/usart/usart_common.c,source/hal/utilities/remap/usart/vsf_remapped_usart.c */
 /* Direct-link CBMC proof for real VSF HAL remapped USART forwarding:
  *   - hal/driver/common/usart/usart_common.c
  *   - hal/utilities/remap/usart/vsf_remapped_usart.c

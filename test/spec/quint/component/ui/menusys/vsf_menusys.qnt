@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_menusys_mut_item_oob", "vsf_menusys_mut_move_while_updating", "vsf_menusys_mut_leave_no_clear_update", "vsf_menusys_mut_cb_reentry_unbounded"], "entries": [{"id": "vsf_menusys_inv", "main": "vsf_menusys", "expect": "pass", "invariants": ["invAll"], "source": "vsf_menusys"}, {"id": "vsf_menusys_mut_stack_off_by_one", "main": "vsf_menusys_mut_stack_off_by_one", "expect": "violation", "invariants": ["invAll"], "source": "vsf_menusys"}]}
 module vsf_menusys_core {
   const MODE: str
 

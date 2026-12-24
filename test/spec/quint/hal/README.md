@@ -34,6 +34,6 @@ done
 Run TLC verification via `test/spec/scripts/spec_regress.py`:
 
 ```bash
-python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml --repo-root . --list
-python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml --repo-root . --only hal_i2c_abstract_bus,hal_spi_abstract_bus
+python3 test/spec/scripts/spec_regress.py --repo-root . --suite hal --list
+python3 test/spec/scripts/spec_regress.py --repo-root . --suite hal --only hal_i2c_abstract_bus,hal_spi_abstract_bus
 ```

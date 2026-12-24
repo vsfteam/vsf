@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_usart_remap_base", "main": "usart_remap", "expect": "pass", "invariants": ["invUsartRemap"], "source": "PR #363 vsf_remapped_usart_ctrl"}, {"id": "hal_usart_remap_m_ctrl_self_recurse", "main": "usart_remap_m_ctrl_self_recurse", "expect": "violation", "invariants": ["invUsartRemap"], "source": "PR #363 vsf_remapped_usart_ctrl"}, {"id": "hal_usart_remap_m_ctrl_drop_forward", "main": "usart_remap_m_ctrl_drop_forward", "expect": "violation", "invariants": ["invUsartRemap"], "source": "PR #363 vsf_remapped_usart_ctrl"}]}
 module usart_remap_core {
   const MODE: str
   pure val MAX_DEPTH = 3

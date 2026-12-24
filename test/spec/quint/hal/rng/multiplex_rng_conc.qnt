@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mux_rng_conc_fixed", "main": "multiplex_rng_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 17 / VSF spec"}, {"id": "hal_mux_rng_conc_current", "main": "multiplex_rng_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 17 / VSF spec"}, {"id": "hal_mux_rng_conc_mut_silent_fail", "main": "multiplex_rng_conc_mut_silent_fail", "expect": "violation", "invariants": ["invNoSilentFail"], "source": "VSF spec"}]}
 module multiplex_rng_conc_core {
   const MODE: str
 

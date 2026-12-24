@@ -1,3 +1,4 @@
+// @quint-json {"skip": ["dynarr_fixed", "dynarr_buggy"]}
 // Quint specification for vsf_dynarr (source/service/dynarr/vsf_dynarr.c)
 // Focus: symmetric and asymmetric (item_num_per_buf_bitlen, buf_num_per_table_bitlen)
 // geometry and per-buffer byte allocation sizing.

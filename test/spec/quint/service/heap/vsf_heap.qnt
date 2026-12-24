@@ -1,3 +1,4 @@
+// @quint-json {"skip": ["vsf_heap", "vsf_heap_small", "vsf_heap_phased", "vsf_heap_sched_irq", "vsf_heap_skip_copy", "vsf_heap_phased_oom", "vsf_heap_phased_shrink", "vsf_heap_realloc_clean", "vsf_heap_realloc_old_oom", "vsf_heap_realloc_old_shrink", "vsf_heap_induction", "vsf_heap_mut_wrong_bucket"]}
 module vsf_heap_intervals {
   type AbsInterval = {
     base: int,

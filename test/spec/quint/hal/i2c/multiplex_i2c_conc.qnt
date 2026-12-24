@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mux_i2c_conc_fixed", "main": "multiplex_i2c_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "test/spec/quint/hal/README.md §5.3"}, {"id": "hal_mux_i2c_conc_current", "main": "multiplex_i2c_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "test/spec/quint/hal/README.md §5.3"}]}
 module multiplex_i2c_conc_core {
   const MODE: str
 

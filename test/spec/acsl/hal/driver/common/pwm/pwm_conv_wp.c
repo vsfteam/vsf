@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_pwm_conv", "description": "PWM unit conversion WP/RTE + wrong_scale mutant", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_pwm_set_ns", "vsf_pwm_set_us", "vsf_pwm_set_ms"], "provers": "qed,alt-ergo,z3", "timeout": 5, "mutants": [{"name": "wrong_scale", "file": "source/hal/driver/common/pwm/pwm_common.c", "old": "(uint64_t)period_us * freq / 1000000ull", "new": "(uint64_t)period_us * freq / 1000ull"}]} */
 #define VSF_PWM_CFG_FUNCTION_RENAME DISABLED
 #define VSF_PWM_CFG_MULTI_CLASS     DISABLED
 

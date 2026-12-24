@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_task_fsm_pt_prio", "main": "vsf_task_fsm_pt_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}, {"id": "vsf_task_fsm_pt_prio_mut_mask_leak", "main": "vsf_task_fsm_pt_mut_mask_leak", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for stackless vsf_pt / vsf_task FSMs
 // (source/kernel/task/vsf_task.c, vsf_pt.h, __vsf_task_common.h).
 // Models stackless PT (PRIO_EDA_LOW) and FSM task (PRIO_EDA_HIGH) + HW ISR (PRIO_HW_ISR).

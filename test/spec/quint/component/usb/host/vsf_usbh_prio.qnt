@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbh_prio", "main": "vsf_usbh_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/component/usb/host/vsf_usbh.c (priority lattice)", "smoke": true}, {"id": "vsf_usbh_prio_mut_free_inflight_urb", "main": "vsf_usbh_prio_mut_free_inflight_urb", "expect": "violation", "invariants": ["invAll"], "source": "source/component/usb/host/vsf_usbh.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF USB Host stack (source/component/usb/host/vsf_usbh.c).
 // Models USBH EDA (submit_urb, free_urb, disconnect_dev) racing with HCD HW ISR (URB_COMPLETE, PORT_DISCONNECT):
 //   - PROTECT_MODE="int" (vsf_usbh_prio): SAFE

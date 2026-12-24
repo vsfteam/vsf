@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbh_uac_mut_probe_non_ac_null_deref", "vsf_usbh_uac_mut_urb_mask_sizeof_bug", "vsf_usbh_uac_mut_disconnect_crit_leak", "vsf_usbh_uac_mut_req_fail_stuck", "vsf_usbh_uac_mut_iso_complete_after_disconnect", "vsf_usbh_uac_mut_alt_mismatch_iso_submit", "vsf_usbh_uac_mut_stream_urb_leak"], "entries": [{"id": "vsf_usbh_uac_safety", "main": "vsf_usbh_uac", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbh_uac"}, {"id": "vsf_usbh_uac_mut_probe_total_len_underflow", "main": "vsf_usbh_uac_mut_probe_total_len_underflow", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbh_uac"}]}
 module vsf_usbh_uac_core {
   const MODE: str
 

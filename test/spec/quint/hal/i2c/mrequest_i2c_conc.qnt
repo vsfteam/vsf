@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mreq_i2c_conc_fixed", "main": "mrequest_i2c_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 19 / HAL spec", "smoke": true}, {"id": "hal_mreq_i2c_conc_current", "main": "mrequest_i2c_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 19 / HAL spec"}, {"id": "hal_mreq_i2c_conc_prio_int", "main": "mrequest_i2c_conc_prio_int", "expect": "pass", "invariants": ["invAllConc"], "source": "source/hal/driver/common/i2c/mrequest_i2c.c (priority lattice)", "smoke": true}, {"id": "hal_mreq_i2c_conc_prio_sched", "main": "mrequest_i2c_conc_prio_sched", "expect": "violation", "invariants": ["invAllConc"], "source": "source/hal/driver/common/i2c/mrequest_i2c.c (priority lattice)", "smoke": true}]}
 module mrequest_i2c_conc_core {
   const MODE: str
 

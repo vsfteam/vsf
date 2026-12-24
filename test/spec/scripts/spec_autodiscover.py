@@ -233,6 +233,32 @@ def iter_c_tag_directives(
     return directives
 
 
+def iter_hash_tag_directives(
+    text: str,
+    tag: str,
+    json_tag: str,
+    max_lines: int = 80,
+) -> list[tuple[str, Any]]:
+    """Collect (`'json'`, dict) and (`'kv'`, line) directives from leading `#` comments."""
+    directives: list[tuple[str, Any]] = []
+    for raw_line in text.splitlines()[:max_lines]:
+        s = raw_line.strip()
+        if not s.startswith("#"):
+            continue
+        line = s[1:].strip()
+        if line.startswith(json_tag) and (
+            len(line) == len(json_tag) or line[len(json_tag)].isspace() or line[len(json_tag)] == "{"
+        ):
+            payload = json.loads(line[len(json_tag) :].strip())
+            if isinstance(payload, dict):
+                directives.append(("json", payload))
+        elif line == tag or (line.startswith(tag) and line[len(tag)].isspace()):
+            rest = line[len(tag) :].strip()
+            if rest:
+                directives.append(("kv", rest))
+    return directives
+
+
 def format_path_ref(path: Path, base: Path) -> str:
     """Format path relative to base when inside base, else as resolved POSIX path."""
     try:

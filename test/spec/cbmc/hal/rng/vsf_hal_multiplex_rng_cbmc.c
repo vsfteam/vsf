@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=4 lower_plooc=true extra_args=-DVSF_HAL_USE_RNG=ENABLED,-DVSF_HAL_USE_MULTIPLEX_RNG=ENABLED,-DVSF_MULTIPLEXER_RNG_CFG_CALL_PREFIX=mock,-DVSF_MULTIPLEX_RNG_PROTECT_LEVEL=none,-DVSF_CBMC_USE_HAL_ASSERT_HOOK=1,-std=gnu11 sources=source/hal/driver/common/rng/multiplex_rng.c,source/utilities/template/vsf_list.c,source/hal/arch/vsf_arch_abstraction.c */
 /* Direct-link CBMC proof for real VSF hal/driver/common/rng/multiplex_rng.c:
  * proves init_mask rollback on init failure, re-entrancy rejection without
  * overwriting request fields + callback snapshot under lock, fini unlink for

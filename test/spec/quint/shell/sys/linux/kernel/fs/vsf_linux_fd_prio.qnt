@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "entries": [{"id": "vsf_linux_fd_prio", "main": "vsf_linux_fd_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/shell/sys/linux/kernel/fs/vsf_linux_fs.c (priority lattice)", "smoke": true}, {"id": "vsf_linux_fd_prio_mut_close_uaf", "main": "vsf_linux_fd_mut_close_uaf", "expect": "violation", "invariants": ["invAll"], "source": "source/shell/sys/linux/kernel/fs/vsf_linux_fs.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for vsf_linux_fd_t refcount lifecycle
 // (mirrors source/shell/sys/linux/kernel/fs/vsf_linux_fs.c:
 //  __vsf_linux_fd_create_ex, __vsf_linux_fd_ref_priv, __vsf_linux_fd_deref_priv,

@@ -1,3 +1,4 @@
+/* @cbmc cfg=usb_ext unwind=2 lower_plooc=true extra_args=-DVSF_CBMC_USE_USBH_HUB=1,-DVSF_CBMC_USE_KERNEL=1,-std=gnu11 sources=source/component/usb/host/class/HUB/vsf_usbh_HUB.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF component/usb/host/class/HUB/vsf_usbh_HUB.c:
  * verifies hub interface probe validation, hub descriptor bDescLength OOB rejection,
  * port power-on enumeration (including bPwrOn2PwrGood == 0 clamp), port status

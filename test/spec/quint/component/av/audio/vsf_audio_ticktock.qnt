@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_audio_ticktock_fixed", "main": "vsf_audio_ticktock_fixed", "expect": "pass", "invariants": ["invAll"], "source": "source/component/av/audio/vsf_audio.c", "smoke": true}, {"id": "vsf_audio_ticktock_live", "main": "vsf_audio_ticktock_fixed", "expect": "pass", "temporal": ["propZeroFillCompletes"], "source": "source/component/av/audio/vsf_audio.c", "smoke": true}, {"id": "vsf_audio_ticktock_mut_legacy_half_write", "main": "vsf_audio_ticktock_mut_legacy_half_write", "expect": "violation", "invariants": ["invAll"], "source": "source/component/av/audio/vsf_audio.c", "smoke": true}]}
 // VSF Audio Tick-Tock Stream Adapter Ring Wrap Specification (Quint)
 //
 // Models concrete ring-buffer state of vsf_mem_stream_t + vsf_audio_ticktock_stream_adapter_t

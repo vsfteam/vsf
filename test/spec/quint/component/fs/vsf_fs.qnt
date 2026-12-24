@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_fs_mut_mount_fail_union_corrupt", "vsf_fs_mut_open_frame_ref_leak", "vsf_fs_mut_write_realloc_oom_leak", "vsf_fs_mut_unmount_while_open", "vsf_fs_mut_mounted_err_swallow", "vsf_fs_mut_open_no_lock"], "entries": [{"id": "vsf_fs_base", "main": "vsf_fs", "expect": "pass", "invariants": ["invAll"], "source": "vsf_fs"}, {"id": "vsf_fs_mut_double_unlink_uaf", "main": "vsf_fs_mut_double_unlink_uaf", "expect": "violation", "invariants": ["invAll"], "source": "vsf_fs"}]}
 module vsf_fs_core {
   const MODE: str
 
