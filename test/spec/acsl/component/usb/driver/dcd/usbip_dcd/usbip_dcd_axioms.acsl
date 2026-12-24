@@ -1,0 +1,44 @@
+axiomatic VsfUsbipBitmasks {
+  axiom usbip_nibble_lt_16:
+    \forall integer x; 0 <= x ==> (0x0f & x) < 16;
+
+  axiom usbip_nibble_ge_0:
+    \forall integer x; 0 <= x ==> 0 <= (0x0f & x);
+
+  axiom usbip_nibble_or_80:
+    \forall integer x; 0 <= x ==> (0x80 | (0x0f & x)) == 0x80 + (0x0f & x);
+
+  axiom usbip_nibble_or_80_bounds:
+    \forall integer x; 0 <= x ==> 128 <= (0x80 | (0x0f & x)) <= 143;
+
+  axiom usbip_or_80_l:
+    \forall integer x; 0 <= x < 16 ==> (0x80 | x) == x + 0x80;
+
+  axiom usbip_or_00_l:
+    \forall integer x; 0 <= x < 16 ==> (0x00 | x) == x;
+
+  axiom usbip_low_and_7f_r:
+    \forall integer x; 0 <= x < 16 ==> (x & 0x7f) == x;
+
+  axiom usbip_low_and_0f_r:
+    \forall integer x; 0 <= x < 16 ==> (x & 0x0f) == x;
+
+  axiom usbip_low_and_80_r:
+    \forall integer x; 0 <= x < 16 ==> (x & 0x80) == 0;
+
+  axiom usbip_in_and_80_r:
+    \forall integer x; 0x80 <= x < 0x90 ==> (x & 0x80) == 0x80;
+
+  axiom usbip_in_and_7f_r:
+    \forall integer x; 0x80 <= x < 0x90 ==> (x & 0x7f) == x - 0x80;
+
+  axiom usbip_in_and_0f_r:
+    \forall integer x; 0x80 <= x < 0x90 ==> (x & 0x0f) == x - 0x80;
+}
+
+axiomatic VsfUsbipPeekModel {
+  logic vk_usbip_urb_t *vsf_acsl_urb_of_ep_node(vsf_dlist_node_t *node);
+
+  axiom vsf_acsl_urb_of_ep_node_inv:
+    \forall vk_usbip_urb_t *u; vsf_acsl_urb_of_ep_node(&u->urb_node_ep) == u;
+}

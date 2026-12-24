@@ -96,6 +96,55 @@ typedef uint64_t vsf_systimer_tick_t;
 #define VSF_KERNEL_CFG_EDA_CPU_USAGE                    DISABLED
 #define VSF_KERNEL_CFG_TRACE                            DISABLED
 
+#elif defined(VSF_ACSL_USBIP_DCD)
+
+#define VSF_DRIVER_HEADER                               <stddef.h>
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_KERNEL                                  ENABLED
+#define VSF_OS_CFG_PRIORITY_NUM                         1
+#define VSF_OS_CFG_ADD_EVTQ_TO_IDLE                     ENABLED
+#define VSF_KERNEL_CFG_ALLOW_KERNEL_BEING_PREEMPTED     ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY         DISABLED
+#define VSF_OS_CFG_EVTQ_BITSIZE                         3
+#define VSF_KERNEL_CFG_SUPPORT_EVT_MESSAGE              ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_SYNC                     DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE                DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT             DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL             ENABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE         ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_THREAD                   DISABLED
+#define VSF_KERNEL_CFG_EDA_CPU_USAGE                    DISABLED
+#define VSF_KERNEL_CFG_TRACE                            DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER                ENABLED
+#define VSF_KERNEL_CFG_TIMER_MODE                       VSF_KERNEL_CFG_TIMER_MODE_TICK
+#define VSF_KERNEL_CFG_SUPPORT_CALLBACK_TIMER           DISABLED
+#define VSF_KERNEL_OPT_AVOID_UNNECESSARY_YIELD_EVT      DISABLED
+
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_TRACE_CFG_LINEEND                           "\n"
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_STREAM                                  DISABLED
+#define VSF_USE_SIMPLE_STREAM                           DISABLED
+#define VSF_USE_INPUT                                   DISABLED
+
+#define VSF_HAL_USE_USBD                                ENABLED
+#define VSF_USE_USB_DEVICE                              ENABLED
+#define VSF_USBD_USE_DCD_USBIP                          ENABLED
+#define VSF_USBIP_DCD_CFG_BACKEND                       0
+#define VSF_USBD_CFG_RAW_MODE                           DISABLED
+#define VSF_USBD_CFG_AUTOSETUP                          ENABLED
+#define VSF_USBD_CFG_STREAM_EN                          DISABLED
+#define VSF_USBD_CFG_USE_EDA                            ENABLED
+#define VSF_USBD_CFG_EDA_PRIORITY                       vsf_prio_0
+#define VSF_USBD_CFG_PROTECT_LEVEL                      none
+#define VSF_USBD_CFG_TRACE                              DISABLED
+#define VSF_USBD_CFG_TRACE_SETUP                        DISABLED
+#define VSF_USBD_CFG_TRACE_EVT                          DISABLED
+
 #define VSF_ARCH_PRI_NUM                                1
 #define VSF_ARCH_SWI_NUM                                0
 #define __OOC_DEBUG__                                   1
@@ -104,6 +153,14 @@ typedef uint64_t vsf_systimer_tick_t;
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
+<<<<<<< HEAD
+=======
+#define vsf_heap_malloc                                 __vsf_acsl_usbip_malloc
+#define vsf_heap_free                                   __vsf_acsl_usbip_free
+extern void *__vsf_acsl_usbip_malloc(uint_fast32_t size);
+extern void __vsf_acsl_usbip_free(void *buffer);
+
+>>>>>>> 8e16bf08d ([test/spec/acsl] add Plan-2 WP proof for component/usb/driver/dcd/usbip_dcd)
 #else
 
 #ifdef VSF_ACSL_USART_STREAM
