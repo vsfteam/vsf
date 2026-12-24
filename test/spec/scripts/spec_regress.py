@@ -111,6 +111,279 @@ def _split_kv(text):
     raise ValueError(f"invalid mapping line: {text!r}")
 
 
+_SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from spec_autodiscover import (  # noqa: E402
+    format_path_ref,
+    is_excluded_rel,
+    parse_bool_flag,
+    split_kv_line,
+)
+
+_KNOWN_QUINT_KEYS = frozenset({
+    "module", "expect", "invariant", "invariants", "inductive_invariant",
+    "temporal", "init", "step", "backend", "max_steps", "smoke", "skip",
+    "id", "repo", "source",
+})
+_PREFERRED_INVARIANT_NAMES = (
+    "invAll",
+    "invAllConc",
+    "invSafety",
+    "invInductive",
+    "invSelfCheck",
+)
+_RE_MUT_MODULE = re.compile(r"(?:^|_)mut\d*_|_m_")
+
+
+def _parse_quint_directives(raw_text):
+    """Parse // @quint and /* @quint ... */ directives into per-module overrides."""
+    lines = raw_text.splitlines()
+    explicit = {}
+    adjacent = {}
+    pending = []
+
+    def _apply_kv(target, pairs):
+        for k, v in pairs:
+            if k in ("invariants", "temporal"):
+                target[k] = [x.strip() for x in re.split(r"[,\s]+", v) if x.strip()]
+            elif k == "invariant":
+                if "," in v:
+                    target["invariants"] = [x.strip() for x in v.split(",") if x.strip()]
+                else:
+                    target["invariant"] = v.strip()
+            elif k == "max_steps":
+                target["max_steps"] = int(v)
+            elif k in ("smoke", "skip"):
+                target[k] = parse_bool_flag(v)
+            else:
+                target[k] = v
+
+    def _consume_directive_line(body):
+        if body == "@quint" or (body.startswith("@quint") and body[6].isspace()):
+            rest = body[len("@quint") :].strip()
+            if rest:
+                pairs = split_kv_line(rest, _KNOWN_QUINT_KEYS)
+                kv_dict = dict(pairs)
+                if "module" in kv_dict:
+                    _apply_kv(explicit.setdefault(kv_dict["module"], {}), pairs)
+                else:
+                    pending.append(pairs)
+
+    i = 0
+    n = len(lines)
+    while i < n:
+        stripped = lines[i].strip()
+        if stripped.startswith("//"):
+            _consume_directive_line(stripped[2:].strip())
+            i += 1
+            continue
+        if stripped.startswith("/*"):
+            block_lines = []
+            while i < n:
+                block_lines.append(lines[i])
+                if "*/" in lines[i]:
+                    break
+                i += 1
+            block = "\n".join(block_lines)
+            start = block.find("/*") + 2
+            end = block.rfind("*/")
+            inner = block[start:end] if end > start else block[start:]
+            for bl in inner.splitlines():
+                bs = bl.strip()
+                if bs.startswith("*"):
+                    bs = bs[1:].lstrip()
+                _consume_directive_line(bs)
+            i += 1
+            continue
+        if not stripped:
+            i += 1
+            continue
+        m_mod = re.match(r"^\s*module\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\{|$)", lines[i])
+        if m_mod and pending:
+            target = adjacent.setdefault(m_mod.group(1), {})
+            for pairs in pending:
+                _apply_kv(target, pairs)
+            pending.clear()
+        else:
+            pending.clear()
+        i += 1
+
+    merged = {}
+    for mod_name in set(adjacent) | set(explicit):
+        merged[mod_name] = {**adjacent.get(mod_name, {}), **explicit.get(mod_name, {})}
+    return merged, explicit
+
+
+def _extract_qnt_modules(cleaned_text):
+    """Extract module metadata {name: dict} from comment-stripped Quint source."""
+    modules = {}
+    for m in re.finditer(r"^\s*module\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{", cleaned_text, re.M):
+        name = m.group(1)
+        i = m.end()
+        depth = 1
+        in_str = False
+        esc = False
+        n = len(cleaned_text)
+        while i < n and depth > 0:
+            ch = cleaned_text[i]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+            i += 1
+        body = cleaned_text[m.end() : max(m.end(), i - 1)]
+        has_const = bool(re.search(r"^\s*const\s+", body, re.M))
+        has_init = bool(re.search(r"^\s*(?:action\s+init|init\s*=)\b", body, re.M))
+        imports = re.findall(r"^\s*import\s+([A-Za-z_][A-Za-z0-9_]*)", body, re.M)
+        inv_decls = re.findall(r"^\s*invariant\s+([A-Za-z_][A-Za-z0-9_]*)\b", body, re.M)
+        val_invs = re.findall(r"^\s*(?:pure\s+)?val\s+(inv[A-Z0-9_][A-Za-z0-9_]*)\b", body, re.M)
+        all_invs = list(dict.fromkeys([*inv_decls, *val_invs]))
+        modules[name] = {
+            "has_const": has_const,
+            "has_init": has_init,
+            "imports": imports,
+            "invariants": all_invs,
+        }
+    return modules
+
+
+def _collect_visible_invariants(mod_name, modules):
+    queue = [mod_name]
+    seen = set()
+    invs = []
+    while queue:
+        cur = queue.pop(0)
+        if cur in seen or cur not in modules:
+            continue
+        seen.add(cur)
+        for inv in modules[cur]["invariants"]:
+            if inv not in invs:
+                invs.append(inv)
+        for imp in modules[cur]["imports"]:
+            if imp not in seen:
+                queue.append(imp)
+    for pref in _PREFERRED_INVARIANT_NAMES:
+        if pref in invs:
+            return [pref]
+    return invs
+
+
+def discover_quint_entries(spec_root, repo_root):
+    """Auto-discover **/*.qnt modules under spec_root with @quint overrides."""
+    spec_root_res = pathlib.Path(spec_root).resolve()
+    repo_root_res = pathlib.Path(repo_root).resolve()
+    default_repo = repo_root_res.name
+    entries = []
+    used_ids = set()
+
+    for qnt_path in sorted(spec_root_res.rglob("*.qnt")):
+        if not qnt_path.is_file():
+            continue
+        if is_excluded_rel(qnt_path.relative_to(spec_root_res)):
+            continue
+        raw_text = qnt_path.read_text(encoding="utf-8", errors="replace")
+        overrides, explicit_overrides = _parse_quint_directives(raw_text)
+        cleaned = _strip_qnt_comments(raw_text)
+        modules = _extract_qnt_modules(cleaned)
+        file_ref = format_path_ref(qnt_path, repo_root_res)
+
+        for mod_name, info in modules.items():
+            ov = overrides.get(mod_name, {})
+            if ov.get("skip"):
+                continue
+            is_explicit = mod_name in explicit_overrides
+            if not is_explicit:
+                if info["has_const"] or (not info["has_init"] and not info["imports"]):
+                    continue
+
+            expect = ov.get("expect")
+            if not expect:
+                expect = "violation" if _RE_MUT_MODULE.search(mod_name) else "pass"
+
+            entry = {
+                "file": file_ref,
+                "main": mod_name,
+                "expect": expect,
+                "source": ov.get("source", file_ref),
+                "smoke": bool(ov.get("smoke", False)),
+            }
+            for k in ("id", "repo", "init", "step", "backend", "max_steps", "inductive_invariant", "invariant", "invariants", "temporal"):
+                if k in ov:
+                    entry[k] = ov[k]
+
+            if not any(k in entry for k in ("invariant", "invariants", "inductive_invariant", "temporal")):
+                invs = _collect_visible_invariants(mod_name, modules)
+                if invs:
+                    entry["invariants"] = invs
+
+            norm = normalize_entry(entry, default_repo)
+            if norm["id"] in used_ids and "id" not in ov:
+                base_id = f"{qnt_path.stem}_{norm['id']}"
+                cand_id = base_id
+                suffix = 2
+                while cand_id in used_ids:
+                    cand_id = f"{base_id}_{suffix}"
+                    suffix += 1
+                norm["id"] = cand_id
+            used_ids.add(norm["id"])
+            entries.append(norm)
+    return entries
+
+
+def load_entries_from_source(manifest_arg, root_arg, repo_root, *, discover=False):
+    """Load Quint entries from YAML/JSON manifest, directory auto-discovery, or both."""
+    manifest_path = pathlib.Path(manifest_arg) if manifest_arg else None
+    discover_root = pathlib.Path(root_arg) if root_arg else None
+
+    if manifest_path is not None and manifest_path.is_dir():
+        if discover_root is None:
+            discover_root = manifest_path
+        manifest_path = None
+
+    entries = []
+    seen_ids = set()
+    seen_keys = set()
+    repo_root_res = pathlib.Path(repo_root).resolve()
+
+    if manifest_path is not None:
+        doc = parse_manifest(manifest_path)
+        default_repo = doc.get("repo", "")
+        for raw_e in doc.get("entries", []):
+            norm = normalize_entry(raw_e, default_repo)
+            if norm["id"] in seen_ids:
+                raise ValueError(f"duplicate entry id: {norm['id']}")
+            seen_ids.add(norm["id"])
+            qnt_res = (repo_root_res / norm["file"]).resolve()
+            seen_keys.add((qnt_res, norm.get("main", ""), norm.get("init", "init"), norm.get("step", "step")))
+            seen_keys.add((qnt_res, norm.get("main", "")))
+            entries.append(norm)
+
+    if manifest_path is None or discover or discover_root is not None:
+        scan_root = discover_root if discover_root is not None else manifest_path.parent
+        for cand in discover_quint_entries(scan_root, repo_root_res):
+            qnt_res = (repo_root_res / cand["file"]).resolve()
+            key_mod = (qnt_res, cand.get("main", ""))
+            if cand["id"] in seen_ids or key_mod in seen_keys:
+                continue
+            seen_ids.add(cand["id"])
+            seen_keys.add(key_mod)
+            entries.append(cand)
+
+    return entries
+
+
 def parse_manifest(path):
     raw = pathlib.Path(path).read_text(encoding="utf-8")
     stripped = raw.lstrip()
@@ -788,7 +1061,32 @@ def main():
     parser = argparse.ArgumentParser(
         description="Serial Quint specification regression runner (stdlib only)."
     )
-    parser.add_argument("manifest", help="Path to YAML or JSON manifest.")
+    parser.add_argument(
+        "manifest",
+        nargs="?",
+        default=None,
+        help="Path to YAML/JSON manifest or directory of .qnt files.",
+    )
+    parser.add_argument(
+        "--root",
+        default=None,
+        help="Directory of .qnt files to auto-discover (standalone or merged with manifest).",
+    )
+    parser.add_argument(
+        "--discover",
+        action="store_true",
+        help="Also auto-discover **/*.qnt alongside a manifest file.",
+    )
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Only run entries tagged with smoke=true.",
+    )
+    parser.add_argument(
+        "--source-root",
+        default=None,
+        help="Alias for --repo-root used to resolve relative .qnt paths.",
+    )
     parser.add_argument(
         "--repo-root",
         default=".",
@@ -864,16 +1162,18 @@ def main():
         help="Directory to write exported ITF JSON counterexample/witness traces.",
     )
     args = parser.parse_args()
+    if args.manifest is None and args.root is None:
+        parser.error("either a manifest/directory path or --root <dir> is required")
 
-    doc = parse_manifest(args.manifest)
-    default_repo = doc.get("repo", "")
-    all_entries = [normalize_entry(e, default_repo) for e in doc.get("entries", [])]
-
-    seen_ids = set()
-    for e in all_entries:
-        if e["id"] in seen_ids:
-            raise ValueError(f"duplicate entry id: {e['id']}")
-        seen_ids.add(e["id"])
+    repo_root_arg = args.source_root if args.source_root is not None else args.repo_root
+    all_entries = load_entries_from_source(
+        args.manifest,
+        args.root,
+        repo_root_arg,
+        discover=args.discover,
+    )
+    if args.smoke:
+        all_entries = [e for e in all_entries if e.get("smoke")]
 
     filters = []
     for item in args.only:
@@ -892,8 +1192,9 @@ def main():
                 if not tok:
                     continue
                 if not any(matches_only(e, [tok]) for e in all_entries):
+                    src_label = args.manifest or args.root
                     raise ValueError(
-                        f"{list_path}:{lineno}: filter {tok!r} matched no entries in {args.manifest}"
+                        f"{list_path}:{lineno}: filter {tok!r} matched no entries in {src_label}"
                     )
                 filters.append(tok)
 
@@ -920,7 +1221,7 @@ def main():
             )
         return 0
 
-    repo_root = pathlib.Path(args.repo_root).resolve()
+    repo_root = pathlib.Path(repo_root_arg).resolve()
     log_dir = pathlib.Path(args.log_dir).resolve()
     export_itf_dir = pathlib.Path(args.export_itf).resolve() if args.export_itf else None
     if export_itf_dir is not None:
