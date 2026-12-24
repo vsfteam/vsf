@@ -43,6 +43,7 @@ extern vsf_evtq_t *__vsf_set_cur_evtq(vsf_evtq_t *queue);
 extern void vsf_systimer_on_tick(void);
 #endif
 
+void vsf_kernel_unit_pump(void);
 void vsf_kernel_unit_host_pump(void);
 void vsf_kernel_unit_host_boot(void);
 

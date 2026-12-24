@@ -1,0 +1,11 @@
+function __vsf_eda_queue_dequeue:
+  at indirect_call 1: calls vsf_acsl_queue_dequeue_op;
+
+function ____vsf_eda_queue_enqueue:
+  at indirect_call 1: calls vsf_acsl_queue_enqueue_op;
+
+function vsf_eda_queue_send_isr:
+  at indirect_call 1: calls vsf_acsl_queue_enqueue_op;
+
+function vsf_eda_queue_recv_isr:
+  at indirect_call 1: calls vsf_acsl_queue_dequeue_op;

@@ -1,0 +1,295 @@
+function __vsf_eda_sync_set_timeout:
+  contract:
+    requires \valid(eda);
+    requires \valid((vsf_teda_t *)eda);
+    requires !eda->flag.state.is_to_set_due;
+    requires vsf_acsl_teda_timer_armed < 0xFFFFFFFFU;
+    ensures \result == eda;
+    behavior immediate_idle_eda:
+      assumes timeout > 0 && !eda->is_ready;
+      assigns vsf_acsl_teda_timer_armed, ((vsf_teda_t *)eda)->due, eda->flag;
+      ensures eda->flag.state.is_limitted;
+      ensures !eda->flag.state.is_to_set_due;
+      ensures vsf_acsl_teda_timer_armed == \old(vsf_acsl_teda_timer_armed) + 1;
+      ensures ((vsf_teda_t *)eda)->due == (vsf_systimer_tick_t)(vsf_acsl_tick_now + timeout);
+    behavior deferred_ready_eda:
+      assumes timeout > 0 && eda->is_ready;
+      assigns ((vsf_teda_t *)eda)->due, eda->flag;
+      ensures eda->flag.state.is_limitted;
+      ensures eda->flag.state.is_to_set_due;
+      ensures ((vsf_teda_t *)eda)->due == (vsf_systimer_tick_t)(vsf_acsl_tick_now + timeout);
+      ensures vsf_acsl_teda_timer_armed == \old(vsf_acsl_teda_timer_armed);
+    behavior no_timeout:
+      assumes timeout <= 0;
+      assigns \nothing;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_eda_sync_get_reason:
+  contract:
+    requires \valid(pthis);
+    requires \valid(vsf_acsl_cur_eda_ptr);
+    requires \separated(pthis, vsf_acsl_cur_eda_ptr);
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio, pthis->pending_list, vsf_acsl_cur_eda_ptr->pending_node, vsf_acsl_cur_eda_ptr->flag;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures \result == VSF_SYNC_GET || \result == VSF_SYNC_TIMEOUT ||
+            \result == VSF_SYNC_CANCEL || \result == VSF_SYNC_PENDING;
+
+function __vsf_eda_sync_get_eda_pending:
+  contract:
+    requires \valid(sync);
+    requires vsf_acsl_tx_eda == \null || \valid(vsf_acsl_tx_eda);
+    assigns sync->pending_list;
+    ensures \result == \null || \result == vsf_acsl_tx_eda;
+
+function __vsf_eda_queue_notify:
+  contract:
+    requires \valid(pthis);
+    requires \separated(pthis, &__vsf_eda, &vsf_acsl_mask_prio, &vsf_acsl_sched_prio);
+    requires pthis->eda_rx == \null || (\valid(pthis->eda_rx) && \separated(pthis, pthis->eda_rx));
+    requires vsf_acsl_tx_eda == \null || (\valid(vsf_acsl_tx_eda) && \separated(pthis, vsf_acsl_tx_eda));
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires 0 <= (integer)orig <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_sched_prio == (unsigned int)orig;
+    ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+    ensures pthis->max_union.bits.max == \old(pthis->max_union.bits.max);
+    behavior tx_notify:
+      assumes tx;
+      assigns vsf_acsl_sched_prio, pthis->tx_processing,
+              pthis->use_as__vsf_sync_t.pending_list, vsf_acsl_tx_eda->flag;
+      ensures pthis->eda_rx == \old(pthis->eda_rx);
+    behavior rx_notify_waiter:
+      assumes !tx && pthis->eda_rx != \null;
+      assigns vsf_acsl_sched_prio, pthis->eda_rx, pthis->rx_notified, pthis->eda_rx->flag;
+      ensures pthis->eda_rx == \null;
+      ensures pthis->tx_processing == \old(pthis->tx_processing);
+    behavior rx_notify_none:
+      assumes !tx && pthis->eda_rx == \null;
+      assigns vsf_acsl_sched_prio;
+      ensures pthis->eda_rx == \null;
+      ensures pthis->tx_processing == \old(pthis->tx_processing);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_eda_queue_dequeue:
+  contract:
+    requires \valid(pthis) && \valid(node);
+    requires \separated(pthis, node, &vsf_acsl_mask_prio, &vsf_acsl_op_dequeue_calls);
+    requires pthis->op.dequeue == &vsf_acsl_queue_dequeue_op;
+    requires pthis->readable_cnt <= pthis->cur_union.bits.cur;
+    requires vsf_acsl_op_dequeue_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior empty_or_unreadable:
+      assumes pthis->readable_cnt == 0;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == 0;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures vsf_acsl_op_dequeue_calls == \old(vsf_acsl_op_dequeue_calls);
+    behavior op_fail:
+      assumes pthis->readable_cnt > 0 && !vsf_acsl_op_dequeue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_op_dequeue_calls, *node;
+      ensures \result == 0;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+    behavior op_ok:
+      assumes pthis->readable_cnt > 0 && vsf_acsl_op_dequeue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_op_dequeue_calls, *node, pthis->readable_cnt, pthis->cur_union;
+      ensures \result == 1;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt) - 1;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur) - 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function ____vsf_eda_queue_enqueue:
+  contract:
+    requires \valid(pthis);
+    requires \separated(pthis, &vsf_acsl_mask_prio, &vsf_acsl_op_enqueue_calls);
+    requires pthis->op.enqueue == &vsf_acsl_queue_enqueue_op;
+    requires vsf_acsl_op_enqueue_calls < 0xFFFFFFFFU;
+    requires pthis->readable_cnt < 0xFFFFU;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior full:
+      assumes pthis->cur_union.bits.cur >= pthis->max_union.bits.max;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == 0;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures vsf_acsl_op_enqueue_calls == \old(vsf_acsl_op_enqueue_calls);
+    behavior op_fail:
+      assumes pthis->cur_union.bits.cur < pthis->max_union.bits.max && !vsf_acsl_op_enqueue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_op_enqueue_calls;
+      ensures \result == 0;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+    behavior op_ok:
+      assumes pthis->cur_union.bits.cur < pthis->max_union.bits.max && vsf_acsl_op_enqueue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_op_enqueue_calls, pthis->cur_union, pthis->readable_cnt;
+      ensures \result == 1;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur) + 1;
+      ensures readable ==> pthis->readable_cnt == \old(pthis->readable_cnt) + 1;
+      ensures !readable ==> pthis->readable_cnt == \old(pthis->readable_cnt);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_eda_queue_send_get_reason:
+  contract:
+    requires \valid(pthis) && node != \null;
+    requires \valid(vsf_acsl_cur_eda_ptr);
+    requires \separated(pthis, vsf_acsl_cur_eda_ptr, &__vsf_eda,
+                        &vsf_acsl_sched_prio, &vsf_acsl_mask_prio, &vsf_acsl_op_enqueue_calls);
+    requires pthis->op.enqueue == &vsf_acsl_queue_enqueue_op;
+    requires pthis->eda_rx == \null ||
+             (\valid(pthis->eda_rx) && \separated(pthis, pthis->eda_rx, vsf_acsl_cur_eda_ptr));
+    requires vsf_acsl_tx_eda == \null ||
+             (\valid(vsf_acsl_tx_eda) && \separated(pthis, vsf_acsl_tx_eda, vsf_acsl_cur_eda_ptr));
+    requires pthis->cur_union.bits.cur < pthis->max_union.bits.max;
+    requires pthis->readable_cnt < 0xFFFFU;
+    requires vsf_acsl_op_enqueue_ok;
+    requires vsf_acsl_op_enqueue_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns vsf_acsl_sched_prio, vsf_acsl_mask_prio, vsf_acsl_op_enqueue_calls,
+            pthis->use_as__vsf_sync_t.pending_list, pthis->cur_union,
+            pthis->tx_processing, pthis->readable_cnt, pthis->eda_rx, pthis->rx_notified,
+            pthis->eda_rx->flag, vsf_acsl_tx_eda->flag,
+            vsf_acsl_cur_eda_ptr->pending_node, vsf_acsl_cur_eda_ptr->flag;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures \result == VSF_SYNC_GET ==>
+            pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur) + 1;
+    ensures (\result == VSF_SYNC_GET &&
+             pthis->use_as__vsf_sync_t.cur_union.bits.cur >=
+             pthis->use_as__vsf_sync_t.max_union.bits.max)
+            ==> !pthis->tx_processing;
+
+function __vsf_eda_queue_notify_for_isr:
+  contract:
+    requires \valid(pthis);
+    requires \separated(pthis, &__vsf_eda, &vsf_acsl_sched_prio, &vsf_acsl_mask_prio);
+    requires pthis->eda_rx == \null || (\valid(pthis->eda_rx) && \separated(pthis, pthis->eda_rx));
+    requires vsf_acsl_tx_eda == \null || (\valid(vsf_acsl_tx_eda) && \separated(pthis, vsf_acsl_tx_eda));
+    requires vsf_acsl_cur_prio <= VSF_ACSL_PRIO_SCHED_MAX;
+    requires vsf_acsl_sched_prio <= VSF_ACSL_PRIO_INT_MASK;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior rx_none_pending:
+      assumes !tx && pthis->readable_cnt >= pthis->cur_union.bits.cur;
+      assigns vsf_acsl_mask_prio;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+    behavior rx_publish:
+      assumes !tx && pthis->readable_cnt < pthis->cur_union.bits.cur;
+      assigns vsf_acsl_mask_prio, vsf_acsl_sched_prio, pthis->readable_cnt,
+              pthis->eda_rx, pthis->rx_notified, pthis->eda_rx->flag;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt) + 1;
+    behavior tx_full:
+      assumes tx && pthis->cur_union.bits.cur >= pthis->max_union.bits.max;
+      assigns vsf_acsl_mask_prio;
+    behavior tx_processing_busy:
+      assumes tx && pthis->cur_union.bits.cur < pthis->max_union.bits.max && pthis->tx_processing;
+      assigns vsf_acsl_mask_prio, vsf_acsl_sched_prio;
+    behavior tx_wake:
+      assumes tx && pthis->cur_union.bits.cur < pthis->max_union.bits.max && !pthis->tx_processing;
+      assigns vsf_acsl_mask_prio, vsf_acsl_sched_prio, pthis->tx_processing,
+              pthis->use_as__vsf_sync_t.pending_list, vsf_acsl_tx_eda->flag;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_eda_queue_send_isr:
+  contract:
+    requires \valid(pthis) && node != \null;
+    requires \separated(pthis, &__vsf_eda, &vsf_acsl_mask_prio,
+                        &vsf_acsl_post_evt_msg_calls, &vsf_acsl_op_enqueue_calls);
+    requires pthis->op.enqueue == &vsf_acsl_queue_enqueue_op;
+    requires vsf_acsl_post_evt_msg_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_op_enqueue_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE || vsf_acsl_post_evt_msg_ret == VSF_ERR_FAIL;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior full:
+      assumes pthis->cur_union.bits.cur >= pthis->max_union.bits.max;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == VSF_ERR_NOT_READY;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures vsf_acsl_post_evt_msg_calls == \old(vsf_acsl_post_evt_msg_calls);
+      ensures vsf_acsl_op_enqueue_calls == \old(vsf_acsl_op_enqueue_calls);
+    behavior post_fail:
+      assumes pthis->cur_union.bits.cur < pthis->max_union.bits.max &&
+              vsf_acsl_post_evt_msg_ret != VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls;
+      ensures \result == vsf_acsl_post_evt_msg_ret;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures vsf_acsl_op_enqueue_calls == \old(vsf_acsl_op_enqueue_calls);
+    behavior op_fail:
+      assumes pthis->cur_union.bits.cur < pthis->max_union.bits.max &&
+              vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE && !vsf_acsl_op_enqueue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls, vsf_acsl_op_enqueue_calls;
+      ensures \result == VSF_ERR_NOT_READY;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+    behavior send_ok:
+      assumes pthis->cur_union.bits.cur < pthis->max_union.bits.max &&
+              vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE && vsf_acsl_op_enqueue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls, vsf_acsl_op_enqueue_calls, pthis->cur_union;
+      ensures \result == VSF_ERR_NONE;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_eda_queue_recv_isr:
+  contract:
+    requires \valid(pthis) && \valid(node);
+    requires \separated(pthis, node, &__vsf_eda, &vsf_acsl_mask_prio,
+                        &vsf_acsl_post_evt_msg_calls, &vsf_acsl_op_dequeue_calls);
+    requires pthis->op.dequeue == &vsf_acsl_queue_dequeue_op;
+    requires pthis->readable_cnt <= pthis->cur_union.bits.cur;
+    requires vsf_acsl_post_evt_msg_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_op_dequeue_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE || vsf_acsl_post_evt_msg_ret == VSF_ERR_FAIL;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior empty:
+      assumes pthis->readable_cnt == 0;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == VSF_ERR_NOT_READY;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures vsf_acsl_post_evt_msg_calls == \old(vsf_acsl_post_evt_msg_calls);
+      ensures vsf_acsl_op_dequeue_calls == \old(vsf_acsl_op_dequeue_calls);
+    behavior post_fail:
+      assumes pthis->readable_cnt > 0 && vsf_acsl_post_evt_msg_ret != VSF_ERR_NONE;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls;
+      ensures \result == vsf_acsl_post_evt_msg_ret;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+      ensures vsf_acsl_op_dequeue_calls == \old(vsf_acsl_op_dequeue_calls);
+    behavior op_fail:
+      assumes pthis->readable_cnt > 0 && vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE &&
+              !vsf_acsl_op_dequeue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls, vsf_acsl_op_dequeue_calls, *node;
+      ensures \result == VSF_ERR_NOT_READY;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt);
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur);
+    behavior recv_ok:
+      assumes pthis->readable_cnt > 0 && vsf_acsl_post_evt_msg_ret == VSF_ERR_NONE &&
+              vsf_acsl_op_dequeue_ok;
+      assigns vsf_acsl_mask_prio, vsf_acsl_post_evt_msg_calls, vsf_acsl_op_dequeue_calls, *node,
+              pthis->readable_cnt, pthis->cur_union;
+      ensures \result == VSF_ERR_NONE;
+      ensures pthis->readable_cnt == \old(pthis->readable_cnt) - 1;
+      ensures pthis->cur_union.bits.cur == \old(pthis->cur_union.bits.cur) - 1;
+    complete behaviors;
+    disjoint behaviors;
