@@ -67,6 +67,7 @@ if((WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "${VSF_ROOT}/source/
    AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
     add_subdirectory(integration/component/usb/usbip_class_e2e)
     add_subdirectory(integration/component/usb/usbip_std_itf_replay)
+    add_subdirectory(spec/diff/component/usb/device)
 endif()
 
 if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
