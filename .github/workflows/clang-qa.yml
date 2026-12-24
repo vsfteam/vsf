@@ -41,6 +41,10 @@ jobs:
       - name: Run VSF QA gate self-test (path routing + AST positive/negative cases)
         run: |
           python3 test/qa/test_qa.py
+          python3 test/qa/test_test_quality_gate.py --selftest-eol-encoding
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 test/qa/test_test_quality_gate.py --check-eol-encoding --base "origin/${{ github.base_ref }}" --target HEAD
+          fi
 
       - name: Generate compile_commands.json for host build
         run: |
