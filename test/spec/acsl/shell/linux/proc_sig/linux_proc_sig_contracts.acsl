@@ -1,0 +1,180 @@
+function memset:
+  contract:
+    requires s != \null;
+    assigns *((struct __wrap_sigaction *)s);
+    ensures \result == s;
+    ensures ((struct __wrap_sigaction *)s)->sa_flags == 0;
+
+function vsf_linux_get_cur_process:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_cur_proc;
+
+function vsf_linux_get_cur_thread:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_cur_thr;
+
+function vsf_linux_get_process:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_child_proc;
+
+function __vsf_linux_create_process:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_child_proc;
+
+function vsf_linux_process_heap_strdup:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_strdup_buf;
+
+function vsf_linux_merge_env:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+
+function vsf_linux_delete_process:
+  contract:
+    assigns \nothing;
+
+function __vsf_dlist_add_to_tail_imp:
+  contract:
+    assigns \nothing;
+
+function __vsf_dlist_remove_imp:
+  contract:
+    assigns \nothing;
+
+function __vsf_linux_get_sighandler_ex:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function __wrap_calloc:
+  contract:
+    assigns wp_calloc_cnt;
+    ensures wp_calloc_cnt == \old(wp_calloc_cnt) + 1;
+    ensures \result == wp_sig_slot;
+
+function __wrap_pipe:
+  contract:
+    requires \valid(pipefd + (0 .. 1));
+    assigns pipefd[0 .. 1], wp_pipe_fd0_fd, wp_pipe_fd1_fd, wp_pipe_fd0_fl, wp_pipe_fd1_fl;
+    ensures \result == 0;
+    ensures pipefd[0] == 0 && pipefd[1] == 1;
+    ensures wp_pipe_fd0_fd == 0 && wp_pipe_fd1_fd == 0;
+    ensures wp_pipe_fd0_fl == 0 && wp_pipe_fd1_fl == 0;
+
+function wp_fcntl_3:
+  contract:
+    requires fd == 0 || fd == 1;
+    requires cmd == 2 || cmd == 3 || cmd == 4;
+    assigns wp_pipe_fd0_fd, wp_pipe_fd1_fd, wp_pipe_fd0_fl, wp_pipe_fd1_fl;
+    ensures cmd == 3 ==>
+        \result == (fd == 0 ? wp_pipe_fd0_fl : wp_pipe_fd1_fl) &&
+        wp_pipe_fd0_fd == \old(wp_pipe_fd0_fd) &&
+        wp_pipe_fd1_fd == \old(wp_pipe_fd1_fd) &&
+        wp_pipe_fd0_fl == \old(wp_pipe_fd0_fl) &&
+        wp_pipe_fd1_fl == \old(wp_pipe_fd1_fl);
+    ensures cmd == 4 ==>
+        \result == 0 &&
+        wp_pipe_fd0_fd == \old(wp_pipe_fd0_fd) &&
+        wp_pipe_fd1_fd == \old(wp_pipe_fd1_fd) &&
+        wp_pipe_fd0_fl == (fd == 0 ? arg : \old(wp_pipe_fd0_fl)) &&
+        wp_pipe_fd1_fl == (fd == 1 ? arg : \old(wp_pipe_fd1_fl));
+    ensures cmd == 2 ==>
+        \result == 0 &&
+        wp_pipe_fd0_fl == \old(wp_pipe_fd0_fl) &&
+        wp_pipe_fd1_fl == \old(wp_pipe_fd1_fl) &&
+        wp_pipe_fd0_fd == (fd == 0 ? arg : \old(wp_pipe_fd0_fd)) &&
+        wp_pipe_fd1_fd == (fd == 1 ? arg : \old(wp_pipe_fd1_fd));
+
+function __vsf_linux_kill_process:
+  contract:
+    requires wp_sig_deliver_cnt < 1000;
+    assigns wp_sig_deliver_cnt;
+    ensures wp_sig_deliver_cnt == \old(wp_sig_deliver_cnt) + 1;
+
+function __wrap_sigdelsetmask:
+  contract:
+    requires \valid(wp_sigset_p);
+    assigns wp_sigset_p->sig[0];
+    ensures wp_sigset_p->sig[0] == (\old(wp_sigset_p->sig[0]) & (~mask));
+
+function __wrap_sigaddsetmask:
+  contract:
+    requires \valid(wp_sigset_p);
+    assigns wp_sigset_p->sig[0];
+    ensures wp_sigset_p->sig[0] == (\old(wp_sigset_p->sig[0]) | mask);
+
+function __wrap_pipe2:
+  contract:
+    requires \valid(pipefd + (0 .. 1));
+    requires \separated(pipefd + (0 .. 1), &wp_pipe_fd0_fd, &wp_pipe_fd1_fd, &wp_pipe_fd0_fl, &wp_pipe_fd1_fl);
+    requires flags == 4100;
+    assigns pipefd[0 .. 1], wp_pipe_fd0_fd, wp_pipe_fd1_fd, wp_pipe_fd0_fl, wp_pipe_fd1_fl;
+    ensures \result == 0;
+    ensures wp_pipe_fd0_fl == 4;
+    ensures wp_pipe_fd1_fl == 4;
+    ensures wp_pipe_fd0_fd == 1;
+    ensures wp_pipe_fd1_fd == 1;
+
+function __wrap_sigaction:
+  contract:
+    requires \valid(wp_cur_proc);
+    requires act == \null;
+    requires \valid(oldact);
+    requires \separated(wp_cur_proc, oldact, &wp_calloc_cnt);
+    assigns *oldact;
+    ensures \result == 0;
+    ensures oldact->sa_handler == \null;
+    ensures oldact->sa_flags == 0;
+    ensures wp_calloc_cnt == \old(wp_calloc_cnt);
+
+function vsf_linux_waitpid:
+  contract:
+    requires pid > 0;
+    requires options == 4;
+    requires \valid(wp_cur_thr) && \valid(wp_cur_proc) && \valid(wp_child_proc);
+    requires wp_cur_thr->process == wp_cur_proc;
+    requires wp_child_proc->parent_process == wp_cur_proc;
+    requires (wp_child_proc->status & 1) != 0;
+    assigns \nothing;
+    ensures \result == 0;
+
+function __wrap_sigprocmask:
+  at loop 1:
+    loop invariant 1 <= sig <= 64;
+    loop invariant wp_cur_proc->sig.mask.sig[0] == 0;
+    loop invariant wp_sig_deliver_cnt <= sig;
+    loop invariant sig > 10 ==> wp_sig_deliver_cnt >= 1;
+    loop assigns sig, wp_sig_deliver_cnt;
+    loop variant 64 - sig;
+  contract:
+    requires \valid(wp_cur_proc);
+    requires \valid_read(wp_sigset_p);
+    requires oldset == \null;
+    requires how == 1;
+    requires wp_sig_deliver_cnt == 0;
+    requires wp_sigset_p->sig[0] == 1024;
+    requires wp_cur_proc->sig.mask.sig[0] == 1024;
+    requires wp_cur_proc->sig.pending.sig[0] == 1024;
+    requires \separated(wp_cur_proc, wp_sigset_p, &wp_sig_deliver_cnt);
+    assigns wp_cur_proc->sig.mask.sig[0], wp_sig_deliver_cnt;
+    ensures \result == 0;
+    ensures wp_cur_proc->sig.mask.sig[0] == 0;
+    ensures wp_sig_deliver_cnt >= 1;
+
+function vsf_linux_create_process:
+  contract:
+    requires \valid(wp_cur_proc) && \valid(wp_child_proc);
+    requires \separated(wp_cur_proc, wp_child_proc);
+    requires wp_strdup_buf != \null;
+    assigns wp_child_proc->parent_process, wp_child_proc->shell_process,
+            wp_child_proc->id.ppid, wp_child_proc->id.gid,
+            wp_child_proc->working_dir;
+    ensures \result == wp_child_proc;
+    ensures wp_child_proc->id.ppid == wp_cur_proc->id.pid;
+    ensures wp_child_proc->id.gid == wp_cur_proc->id.gid;

@@ -10,8 +10,18 @@ from pathlib import Path
 
 _PLOOC_ANON_RE = re.compile(r"union\s*\{\s*([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;\s*\1\s*;\s*\}\s*;")
 _PLOOC_ANON_REV_RE = re.compile(r"union\s*\{\s*([A-Za-z_]\w*)\s*;\s*\1\s+([A-Za-z_]\w*)\s*;\s*\}\s*;")
+_PLOOC_FLAT_ANON_RE = re.compile(r"(?:union|struct)\s*\{\s*([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;\s*\1\s*;\s*\}\s*;")
+_PLOOC_FLAT_ANON_REV_RE = re.compile(r"(?:union|struct)\s*\{\s*([A-Za-z_]\w*)\s*;\s*\1\s+([A-Za-z_]\w*)\s*;\s*\}\s*;")
 _PLOOC_BARE_ANON_RE = re.compile(r"(?<=;)\s*(vsf_pbuf_capability_t)\s*;")
 _STRUCT_DEF_RE = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)\s*\{")
+_PLOOC_EXPR_RE = r"(?:[A-Za-z_]\w*|\([^()]+\))(?:(?:->|\.)[A-Za-z_]\w*)*"
+_PLOOC_OFFSETOF_RE = re.compile(r"__builtin_offsetof\s*\(\s*[A-Za-z_]\w*\s*,\s*use_as__[A-Za-z0-9_]+\s*\)")
+_PLOOC_ADDR_PAR_PTR_RE = re.compile(rf"&\(\s*({_PLOOC_EXPR_RE})->use_as__([A-Za-z0-9_]+)\s*\)")
+_PLOOC_ADDR_PAR_DOT_RE = re.compile(rf"&\(\s*({_PLOOC_EXPR_RE})\.use_as__([A-Za-z0-9_]+)\s*\)")
+_PLOOC_ADDR_PTR_RE = re.compile(rf"&({_PLOOC_EXPR_RE})->use_as__([A-Za-z0-9_]+)\b")
+_PLOOC_ADDR_DOT_RE = re.compile(rf"&({_PLOOC_EXPR_RE})\.use_as__([A-Za-z0-9_]+)\b")
+_PLOOC_DEREF_PTR_RE = re.compile(r"->use_as__[A-Za-z0-9_]+\.")
+_PLOOC_DEREF_DOT_RE = re.compile(r"\.use_as__[A-Za-z0-9_]+\.")
 
 
 def _extract_aggregate_defs(text: str) -> dict[str, tuple[str, str]]:
@@ -62,6 +72,35 @@ def lower_plooc_ms_anon(text: str) -> str:
         return _PLOOC_BARE_ANON_RE.sub(_repl_bare, out)
 
     return _expand_body(text, set())
+
+
+def flatten_plooc_ms_anon(text: str) -> str:
+    """Flatten PLOOC `union { T use_as__T; T; };` to non-union anonymous blocks for CBMC."""
+    defs = _extract_aggregate_defs(text)
+    if not defs:
+        return text
+
+    def _expand_flat(body: str, seen: set[str]) -> str:
+        def _repl(match: re.Match[str]) -> str:
+            tname = match.group(1)
+            if tname in seen or tname not in defs:
+                return match.group(0)
+            kind, inner = defs[tname]
+            return f"{kind} {{ {_expand_flat(inner, seen | {tname})} }};"
+
+        out = _PLOOC_FLAT_ANON_RE.sub(_repl, body)
+        out = _PLOOC_FLAT_ANON_REV_RE.sub(_repl, out)
+        return _PLOOC_BARE_ANON_RE.sub(_repl, out)
+
+    out = _expand_flat(text, set())
+    out = _PLOOC_OFFSETOF_RE.sub("0", out)
+    out = _PLOOC_ADDR_PAR_PTR_RE.sub(r"((\2 *)(\1))", out)
+    out = _PLOOC_ADDR_PAR_DOT_RE.sub(r"((\2 *)(&\1))", out)
+    out = _PLOOC_ADDR_PTR_RE.sub(r"(\2 *)(\1)", out)
+    out = _PLOOC_ADDR_DOT_RE.sub(r"(\2 *)(&\1)", out)
+    out = _PLOOC_DEREF_PTR_RE.sub("->", out)
+    out = _PLOOC_DEREF_DOT_RE.sub(".", out)
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
