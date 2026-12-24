@@ -177,6 +177,54 @@ typedef uint64_t vsf_systimer_tick_t;
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
+#elif defined(VSF_ACSL_USBD)
+
+#define VSF_DRIVER_HEADER                               "vsf_cbmc_usb_driver.h"
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_TRACE_CFG_LINEEND                           "\n"
+#define vsf_trace_info(...)                             ((void)0)
+#define vsf_trace_warning(...)                          ((void)0)
+#define vsf_trace_debug(...)                            ((void)0)
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_STREAM                                  DISABLED
+#define VSF_USE_INPUT                                   DISABLED
+#ifdef VSF_ACSL_USBD_CDCACM
+#define VSF_USE_FIFO                                    ENABLED
+#define VSF_USE_SIMPLE_STREAM                           ENABLED
+#define VSF_MEM_STREAM_CFG_PROTECT_LEVEL                none
+#define VSF_FIFO_CFG_PROTECT_LEVEL                      none
+#define VSF_USBD_CFG_STREAM_EN                          ENABLED
+#define VSF_USBD_USE_CDC                                ENABLED
+#define VSF_USBD_USE_CDCACM                             ENABLED
+#else
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_SIMPLE_STREAM                           DISABLED
+#define VSF_USBD_CFG_STREAM_EN                          DISABLED
+#endif
+
+#define VSF_HAL_USE_USBD                                ENABLED
+#define VSF_HAL_USE_USBH                                DISABLED
+
+#define VSF_USE_USB_DEVICE                              ENABLED
+#define VSF_USBD_CFG_RAW_MODE                           DISABLED
+#define VSF_USBD_CFG_AUTOSETUP                          DISABLED
+#define VSF_USBD_CFG_USE_EDA                            DISABLED
+#define VSF_USBD_CFG_PROTECT_LEVEL                      none
+#define VSF_USBD_CFG_TRACE                              DISABLED
+#define VSF_USBD_CFG_TRACE_SETUP                        DISABLED
+#define VSF_USBD_CFG_TRACE_EVT                          DISABLED
+
+#define VSF_ARCH_PRI_NUM                                1
+#define VSF_ARCH_SWI_NUM                                0
+
+typedef uint32_t vsf_gint_state_t;
+typedef uint64_t vsf_systimer_tick_t;
+
 #else
 
 #ifdef VSF_ACSL_USART_STREAM

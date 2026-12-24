@@ -494,18 +494,20 @@ vsf_class(vk_usbd_dev_t) {
 
 #if VSF_USBD_CFG_RAW_MODE == ENABLED
     public_member(
-#else
-    protected_member(
-#endif
         vk_usbd_ctrl_handler_t ctrl_handler;
     )
+#else
+    protected_member(
+        vk_usbd_ctrl_handler_t ctrl_handler;
+        bool configured;
+    )
+#endif
 
     private_member(
 #if VSF_USBD_CFG_RAW_MODE != ENABLED
         uint8_t address;
         uint8_t configuration;
         uint8_t feature;
-        bool configured;
 #endif
         vsf_slist_t trans_list;
 #if VSF_USBD_CFG_USE_EDA == ENABLED
