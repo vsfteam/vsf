@@ -1,0 +1,302 @@
+function __vsf_timer_gpio_single_pwm_update:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected;
+    requires pwm_ptr->gpio_control == &tg_gpio_control;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_gpio_called, &vsf_acsl_tg_gpio_level, &vsf_acsl_tg_timer_period);
+    assigns pwm_ptr->update_egde, pwm_ptr->pulse_shadow, pwm_ptr->period_shadow,
+            pwm_ptr->timer_started, vsf_acsl_tg_gpio_called, vsf_acsl_tg_gpio_level,
+            vsf_acsl_tg_timer_period;
+    ensures !pwm_ptr->update_egde;
+    ensures pwm_ptr->pulse_shadow == \old(pwm_ptr->pulse);
+    ensures pwm_ptr->period_shadow == \old(pwm_ptr->period);
+    ensures vsf_acsl_tg_gpio_called == 1;
+    ensures (pwm_ptr->pulse_shadow == 0) ==>
+        (!pwm_ptr->timer_started && vsf_acsl_tg_timer_period == 0 &&
+         vsf_acsl_tg_gpio_level == (pwm_ptr->reverse ? 1 : 0));
+    ensures (pwm_ptr->pulse_shadow > 0 && pwm_ptr->pulse_shadow >= pwm_ptr->period_shadow) ==>
+        (!pwm_ptr->timer_started && vsf_acsl_tg_timer_period == 0 &&
+         vsf_acsl_tg_gpio_level == (pwm_ptr->reverse ? 0 : 1));
+    ensures (0 < pwm_ptr->pulse_shadow < pwm_ptr->period_shadow) ==>
+        (pwm_ptr->timer_started && vsf_acsl_tg_timer_period == pwm_ptr->pulse_shadow &&
+         vsf_acsl_tg_gpio_level == (pwm_ptr->reverse ? 1 : 0));
+  at indirect_call 1: calls tg_gpio_control;
+  at indirect_call 2: calls tg_gpio_control;
+
+function __vsf_timer_gpio_single_pwm_isrhandler:
+  contract:
+    requires target_ptr != \null;
+    requires \valid((vsf_timer_gpio_single_pwm_t *)target_ptr);
+    requires ((vsf_timer_gpio_single_pwm_t *)target_ptr)->timer == vsf_acsl_tg_timer_expected;
+    requires ((vsf_timer_gpio_single_pwm_t *)target_ptr)->gpio_control == &tg_gpio_control;
+    requires \separated((vsf_timer_gpio_single_pwm_t *)target_ptr,
+                        &vsf_acsl_tg_gpio_called, &vsf_acsl_tg_gpio_level,
+                        &vsf_acsl_tg_timer_period);
+    behavior disabled:
+      assumes !((vsf_timer_gpio_single_pwm_t *)target_ptr)->enabled;
+      assigns \nothing;
+    behavior active_phase2:
+      assumes ((vsf_timer_gpio_single_pwm_t *)target_ptr)->enabled;
+      assumes !((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde &&
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->period_shadow >
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->pulse_shadow;
+      assigns ((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde,
+              vsf_acsl_tg_gpio_called, vsf_acsl_tg_gpio_level, vsf_acsl_tg_timer_period;
+      ensures ((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde;
+      ensures vsf_acsl_tg_gpio_called == 1;
+      ensures vsf_acsl_tg_gpio_level == (((vsf_timer_gpio_single_pwm_t *)target_ptr)->reverse ? 0 : 1);
+      ensures vsf_acsl_tg_timer_period ==
+          \old(((vsf_timer_gpio_single_pwm_t *)target_ptr)->period_shadow) -
+          \old(((vsf_timer_gpio_single_pwm_t *)target_ptr)->pulse_shadow);
+    behavior cycle_reload:
+      assumes ((vsf_timer_gpio_single_pwm_t *)target_ptr)->enabled;
+      assumes ((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde ||
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->period_shadow <=
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->pulse_shadow;
+      assigns ((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde,
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->pulse_shadow,
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->period_shadow,
+              ((vsf_timer_gpio_single_pwm_t *)target_ptr)->timer_started,
+              vsf_acsl_tg_gpio_called, vsf_acsl_tg_gpio_level, vsf_acsl_tg_timer_period;
+      ensures !((vsf_timer_gpio_single_pwm_t *)target_ptr)->update_egde;
+    complete behaviors;
+    disjoint behaviors;
+  at indirect_call 1: calls tg_gpio_control;
+
+function vsf_timer_gpio_single_pwm_init:
+  contract:
+    requires \valid(pwm_ptr);
+    requires \valid_read(cfg_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires pwm_ptr->gpio_control == &tg_gpio_control;
+    requires \separated(pwm_ptr, cfg_ptr, &vsf_acsl_tg_timer_irq_mask);
+    assigns pwm_ptr->enabled, pwm_ptr->update_egde, pwm_ptr->timer_started,
+            pwm_ptr->period, pwm_ptr->pulse, pwm_ptr->period_shadow,
+            pwm_ptr->pulse_shadow, pwm_ptr->freq, vsf_acsl_tg_timer_irq_mask;
+    ensures !pwm_ptr->enabled && !pwm_ptr->update_egde && !pwm_ptr->timer_started;
+    ensures pwm_ptr->period == 0 && pwm_ptr->pulse == 0;
+    ensures pwm_ptr->freq == \old(cfg_ptr->freq);
+    ensures \result == \old(vsf_acsl_tg_timer_init_result);
+    ensures \result == VSF_ERR_NONE ==>
+        (vsf_acsl_tg_timer_irq_mask == (\old(vsf_acsl_tg_timer_irq_mask) | VSF_TIMER_IRQ_MASK_OVERFLOW));
+
+function vsf_timer_gpio_single_pwm_enable:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires pwm_ptr->gpio_control == &tg_gpio_control;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_timer_enabled, &vsf_acsl_tg_gpio_called,
+                        &vsf_acsl_tg_gpio_level, &vsf_acsl_tg_timer_period, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->update_egde, pwm_ptr->pulse_shadow,
+            pwm_ptr->period_shadow, pwm_ptr->timer_started, vsf_acsl_tg_timer_enabled,
+            vsf_acsl_tg_gpio_called, vsf_acsl_tg_gpio_level, vsf_acsl_tg_timer_period;
+    ensures \result == fsm_rt_cpl;
+    ensures pwm_ptr->enabled;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures !\old(pwm_ptr->enabled) ==> vsf_acsl_tg_timer_enabled == 1;
+
+function vsf_timer_gpio_single_pwm_disable:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_timer_enabled, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->timer_started, pwm_ptr->update_egde,
+            vsf_acsl_tg_timer_enabled;
+    ensures \result == fsm_rt_cpl;
+    ensures !pwm_ptr->enabled;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures \old(pwm_ptr->enabled) ==> (!pwm_ptr->timer_started && !pwm_ptr->update_egde && vsf_acsl_tg_timer_enabled == 0);
+
+function vsf_timer_gpio_single_pwm_fini:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_timer_enabled, &vsf_acsl_tg_timer_fini_called, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->timer_started, pwm_ptr->update_egde,
+            vsf_acsl_tg_timer_enabled, vsf_acsl_tg_timer_fini_called;
+    ensures !pwm_ptr->enabled;
+    ensures \old(pwm_ptr->enabled) ==> (!pwm_ptr->timer_started && vsf_acsl_tg_timer_enabled == 0);
+    ensures vsf_acsl_tg_timer_fini_called == 1;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_timer_gpio_single_pwm_set:
+  contract:
+    requires \valid(pwm_ptr);
+    requires channel == 0;
+    requires pulse <= period;
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected;
+    requires pwm_ptr->gpio_control == &tg_gpio_control;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_gpio_called, &vsf_acsl_tg_gpio_level,
+                        &vsf_acsl_tg_timer_period, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->period, pwm_ptr->pulse,
+            pwm_ptr->update_egde, pwm_ptr->pulse_shadow, pwm_ptr->period_shadow,
+            pwm_ptr->timer_started, vsf_acsl_tg_gpio_called, vsf_acsl_tg_gpio_level,
+            vsf_acsl_tg_timer_period;
+    ensures \result == VSF_ERR_NONE;
+    ensures pwm_ptr->period == period && pwm_ptr->pulse == pulse;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures (\old(pwm_ptr->enabled) && !\old(pwm_ptr->timer_started)) ==>
+        (pwm_ptr->period_shadow == period && pwm_ptr->pulse_shadow == pulse &&
+         (pulse == 0 ==> (!pwm_ptr->timer_started && vsf_acsl_tg_timer_period == 0)) &&
+         ((period > 0 && pulse > 0 && pulse < period) ==>
+            (pwm_ptr->timer_started && vsf_acsl_tg_timer_period == pulse)));
+
+function vsf_timer_gpio_single_pwm_get_freq:
+  contract:
+    requires \valid_read(pwm_ptr);
+    assigns \nothing;
+    ensures \result == pwm_ptr->freq;
+
+function vsf_timer_gpio_multi_pwm_init:
+  contract:
+    requires \valid(pwm_ptr);
+    requires \valid_read(cfg_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires pwm_ptr->gpio == vsf_acsl_tg_gpio_expected && pwm_ptr->gpio != \null;
+    requires pwm_ptr->channel_num > 0;
+    requires \valid(pwm_ptr->channels + (0 .. pwm_ptr->channel_num - 1));
+    requires \separated(pwm_ptr, cfg_ptr, pwm_ptr->channels + (0 .. pwm_ptr->channel_num - 1),
+                        &vsf_acsl_tg_timer_irq_mask);
+    assigns pwm_ptr->enabled, pwm_ptr->period, pwm_ptr->cur_pulse, pwm_ptr->freq,
+            pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse,
+            pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse_shadow,
+            vsf_acsl_tg_timer_irq_mask;
+    ensures !pwm_ptr->enabled && pwm_ptr->period == 0 && pwm_ptr->cur_pulse == 0;
+    ensures pwm_ptr->freq == \old(cfg_ptr->freq);
+    ensures \result == \old(vsf_acsl_tg_timer_init_result);
+    ensures \result == VSF_ERR_NONE ==>
+        (vsf_acsl_tg_timer_irq_mask == (\old(vsf_acsl_tg_timer_irq_mask) | VSF_TIMER_IRQ_MASK_OVERFLOW));
+  at loop 1:
+    loop invariant 0 <= i <= pwm_ptr->channel_num;
+    loop invariant \valid(pwm_ptr) && \valid_read(cfg_ptr);
+    loop invariant !pwm_ptr->enabled && pwm_ptr->period == 0 && pwm_ptr->cur_pulse == 0;
+    loop invariant pwm_ptr->freq == \at(cfg_ptr->freq, Pre);
+    loop invariant pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    loop invariant pwm_ptr->channel_num == \at(pwm_ptr->channel_num, Pre);
+    loop invariant pwm_ptr->channels == \at(pwm_ptr->channels, Pre);
+    loop assigns i,
+                 pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse,
+                 pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse_shadow;
+    loop variant pwm_ptr->channel_num - i;
+
+function __vsf_timer_gpio_multi_pwm_isrhandler:
+  contract:
+    requires target_ptr != \null;
+    requires \valid((vsf_timer_gpio_multi_pwm_t *)target_ptr);
+    requires ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->timer == vsf_acsl_tg_timer_expected;
+    requires ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->gpio == vsf_acsl_tg_gpio_expected;
+    requires ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num > 0 ==>
+        \valid(((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channels +
+               (0 .. ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num - 1));
+    requires ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num > 0 ==>
+        \separated((vsf_timer_gpio_multi_pwm_t *)target_ptr,
+                   ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channels +
+                       (0 .. ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num - 1),
+                   &vsf_acsl_tg_gpio_mask, &vsf_acsl_tg_gpio_value, &vsf_acsl_tg_timer_period);
+    behavior inactive:
+      assumes !((vsf_timer_gpio_multi_pwm_t *)target_ptr)->enabled ||
+              ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channels == \null ||
+              ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num == 0;
+      assigns \nothing;
+    behavior active:
+      assumes ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->enabled &&
+              ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channels != \null &&
+              ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num > 0;
+      assigns ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->cur_pulse,
+              ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channels[0 .. ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->channel_num - 1].pulse_shadow,
+              vsf_acsl_tg_gpio_mask, vsf_acsl_tg_gpio_value, vsf_acsl_tg_timer_period;
+      ensures \old(((vsf_timer_gpio_multi_pwm_t *)target_ptr)->period) == 0 ==>
+          (((vsf_timer_gpio_multi_pwm_t *)target_ptr)->cur_pulse == 0 && vsf_acsl_tg_timer_period == 0);
+      ensures \old(((vsf_timer_gpio_multi_pwm_t *)target_ptr)->period) > 0 ==>
+          (0 < ((vsf_timer_gpio_multi_pwm_t *)target_ptr)->cur_pulse <=
+               \old(((vsf_timer_gpio_multi_pwm_t *)target_ptr)->period) &&
+           0 < vsf_acsl_tg_timer_period <=
+               \old(((vsf_timer_gpio_multi_pwm_t *)target_ptr)->period));
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant 0 <= i <= pwm_ptr->channel_num;
+    loop invariant period == 0 ==> next_pulse == 0;
+    loop invariant period > 0 ==> cur_pulse < next_pulse <= period;
+    loop assigns i, pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse_shadow,
+                 pin_mask, pin_value, next_pulse;
+    loop variant pwm_ptr->channel_num - i;
+
+function vsf_timer_gpio_multi_pwm_enable:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires pwm_ptr->gpio == vsf_acsl_tg_gpio_expected;
+    requires pwm_ptr->channel_num > 0 ==>
+        \valid(pwm_ptr->channels + (0 .. pwm_ptr->channel_num - 1));
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr,
+                        pwm_ptr->channels + (0 .. (pwm_ptr->channel_num > 0 ? pwm_ptr->channel_num - 1 : 0)),
+                        &vsf_acsl_tg_timer_enabled, &vsf_acsl_tg_gpio_mask, &vsf_acsl_tg_gpio_value,
+                        &vsf_acsl_tg_timer_period, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->cur_pulse,
+            pwm_ptr->channels[0 .. (pwm_ptr->channel_num > 0 ? pwm_ptr->channel_num - 1 : 0)].pulse_shadow,
+            vsf_acsl_tg_timer_enabled, vsf_acsl_tg_gpio_mask, vsf_acsl_tg_gpio_value,
+            vsf_acsl_tg_timer_period;
+    ensures \result == fsm_rt_cpl;
+    ensures pwm_ptr->enabled;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures !\old(pwm_ptr->enabled) ==> vsf_acsl_tg_timer_enabled == 1;
+
+function vsf_timer_gpio_multi_pwm_disable:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_timer_enabled, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->cur_pulse, vsf_acsl_tg_timer_enabled;
+    ensures \result == fsm_rt_cpl;
+    ensures !pwm_ptr->enabled;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures \old(pwm_ptr->enabled) ==> (pwm_ptr->cur_pulse == 0 && vsf_acsl_tg_timer_enabled == 0);
+
+function vsf_timer_gpio_multi_pwm_fini:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected && pwm_ptr->timer != \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, &vsf_acsl_tg_timer_enabled, &vsf_acsl_tg_timer_fini_called, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->enabled, pwm_ptr->cur_pulse,
+            vsf_acsl_tg_timer_enabled, vsf_acsl_tg_timer_fini_called;
+    ensures !pwm_ptr->enabled;
+    ensures \old(pwm_ptr->enabled) ==> (pwm_ptr->cur_pulse == 0 && vsf_acsl_tg_timer_enabled == 0);
+    ensures vsf_acsl_tg_timer_fini_called == 1;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_timer_gpio_multi_pwm_set:
+  contract:
+    requires \valid(pwm_ptr);
+    requires pwm_ptr->channels != \null;
+    requires channel < pwm_ptr->channel_num;
+    requires \valid(pwm_ptr->channels + (0 .. pwm_ptr->channel_num - 1));
+    requires pulse <= period;
+    requires pwm_ptr->period != 0 ==> period == pwm_ptr->period;
+    requires pwm_ptr->timer == vsf_acsl_tg_timer_expected;
+    requires pwm_ptr->gpio == vsf_acsl_tg_gpio_expected;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pwm_ptr, pwm_ptr->channels + (0 .. pwm_ptr->channel_num - 1),
+                        &vsf_acsl_tg_gpio_mask, &vsf_acsl_tg_gpio_value,
+                        &vsf_acsl_tg_timer_period, &vsf_acsl_mask_prio);
+    assigns vsf_acsl_mask_prio, pwm_ptr->period, pwm_ptr->cur_pulse,
+            pwm_ptr->channels[channel].pulse,
+            pwm_ptr->channels[0 .. pwm_ptr->channel_num - 1].pulse_shadow,
+            vsf_acsl_tg_gpio_mask, vsf_acsl_tg_gpio_value, vsf_acsl_tg_timer_period;
+    ensures \result == VSF_ERR_NONE;
+    ensures pwm_ptr->period == period;
+    ensures pwm_ptr->channels[channel].pulse == pulse;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_timer_gpio_multi_pwm_get_freq:
+  contract:
+    requires \valid_read(pwm_ptr);
+    assigns \nothing;
+    ensures \result == pwm_ptr->freq;
