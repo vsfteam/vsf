@@ -99,6 +99,7 @@ static const vsf_linux_fd_op_t __vsf_linux_proc_self_exe_fdop = {
     .fn_init            = __vsf_linux_proc_self_exe_init,
     .fn_read            = __vsf_linux_proc_self_exe_read,
     .fn_write           = __vsf_linux_proc_self_exe_write,
+    .fn_close           = __vsf_linux_fs_close,
     .fn_stat            = __vsf_linux_proc_self_exe_stat,
 };
 
@@ -125,10 +126,8 @@ static void __vsf_linux_proc_meminfo_show_value(__vsf_linux_proc_meminfo_ctx_t *
         ctx->buf += cur_size;
         ctx->file->pos += cur_size;
         ctx->count -= cur_size;
-    } else if (cur_pos_max <= cur_pos_range_min) {
-        cur_size = cnt;
     }
-    ctx->pos += cur_size;
+    ctx->pos += cnt;
 }
 
 static ssize_t __vsf_linux_proc_meminfo_read(vsf_linux_fd_t *sfd, void *buf, size_t count)
@@ -170,6 +169,7 @@ static const vsf_linux_fd_op_t __vsf_linux_proc_meminfo_fdop = {
     .priv_size          = sizeof(vsf_linux_fs_priv_t),
     .feature            = VSF_LINUX_FDOP_FEATURE_FS,
     .fn_read            = __vsf_linux_proc_meminfo_read,
+    .fn_close           = __vsf_linux_fs_close,
     .fn_stat            = __vsf_linux_proc_meminfo_stat,
 };
 

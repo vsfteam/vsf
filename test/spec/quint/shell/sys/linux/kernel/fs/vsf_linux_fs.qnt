@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_fd_mut_f_dupfd_clobber", "vsf_linux_fd_mut_setfd_or_only", "vsf_linux_fd_mut_leak_on_close", "vsf_linux_pipe", "vsf_linux_pipe_mut_write_no_epipe", "vsf_linux_pipe_mut_premature_eof", "vsf_linux_pipe_mut_close_no_transfer", "vsf_linux_cache_seek", "vsf_linux_cache_seek_mut_write_stale", "vsf_linux_cache_seek_mut_seek_no_adj", "vsf_linux_cache_seek_mut_trunc_stale", "vsf_linux_poll_epoll_mut_set_events_else_if", "vsf_linux_poll_epoll_mut_epoll_mod_stale_cb", "vsf_linux_poll_epoll_mut_epoll_overwrite_slot0", "vsf_linux_poll_epoll_mut_epoll_timeout_dangling", "vsf_linux_poll_epoll_mut_poll_close_race"], "entries": [{"id": "vsf_linux_fd_safety", "main": "vsf_linux_fd", "expect": "pass", "invariants": ["invFdAll"], "source": "vsf_linux_fs", "smoke": true}, {"id": "vsf_linux_poll_epoll_safety", "main": "vsf_linux_poll_epoll", "expect": "pass", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_fd_mut_dup2_self_uaf", "main": "vsf_linux_fd_mut_dup2_self_uaf", "expect": "violation", "invariants": ["invFdAll"], "source": "vsf_linux_fs", "smoke": true}]}
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_fd_mut_leak_on_close", "vsf_linux_pipe_mut_write_no_epipe", "vsf_linux_pipe_mut_close_no_transfer", "vsf_linux_cache_seek_mut_seek_no_adj", "vsf_linux_poll_epoll_mut_poll_close_race"], "entries": [{"id": "vsf_linux_fd_safety", "main": "vsf_linux_fd", "expect": "pass", "invariants": ["invFdAll"], "source": "vsf_linux_fs", "smoke": true}, {"id": "vsf_linux_poll_epoll_safety", "main": "vsf_linux_poll_epoll", "expect": "pass", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_fd_mut_dup2_self_uaf", "main": "vsf_linux_fd_mut_dup2_self_uaf", "expect": "violation", "invariants": ["invFdAll"], "source": "vsf_linux_fs", "smoke": true}, {"id": "vsf_linux_fd_mut_f_dupfd_clobber", "main": "vsf_linux_fd_mut_f_dupfd_clobber", "expect": "violation", "invariants": ["invFdAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_fd_mut_setfd_or_only", "main": "vsf_linux_fd_mut_setfd_or_only", "expect": "violation", "invariants": ["invFdAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_pipe_safety", "main": "vsf_linux_pipe", "expect": "pass", "invariants": ["invPipeAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_pipe_mut_premature_eof", "main": "vsf_linux_pipe_mut_premature_eof", "expect": "violation", "invariants": ["invPipeAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_cache_seek_safety", "main": "vsf_linux_cache_seek", "expect": "pass", "invariants": ["invCacheAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_cache_seek_mut_write_stale", "main": "vsf_linux_cache_seek_mut_write_stale", "expect": "violation", "invariants": ["invCacheAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_cache_seek_mut_trunc_stale", "main": "vsf_linux_cache_seek_mut_trunc_stale", "expect": "violation", "invariants": ["invCacheAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_poll_epoll_mut_set_events_else_if", "main": "vsf_linux_poll_epoll_mut_set_events_else_if", "expect": "violation", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_poll_epoll_mut_epoll_mod_stale_cb", "main": "vsf_linux_poll_epoll_mut_epoll_mod_stale_cb", "expect": "violation", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_poll_epoll_mut_epoll_overwrite_slot0", "main": "vsf_linux_poll_epoll_mut_epoll_overwrite_slot0", "expect": "violation", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_poll_epoll_mut_epoll_timeout_dangling", "main": "vsf_linux_poll_epoll_mut_epoll_timeout_dangling", "expect": "violation", "invariants": ["invPollEpollAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_eventfd_safety", "main": "vsf_linux_eventfd", "expect": "pass", "invariants": ["invEventfdAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_eventfd_mut_sem_full_drain", "main": "vsf_linux_eventfd_mut_sem_full_drain", "expect": "violation", "invariants": ["invEventfdAll"], "source": "vsf_linux_fs"}, {"id": "vsf_linux_eventfd_mut_flags_clobber", "main": "vsf_linux_eventfd_mut_flags_clobber", "expect": "violation", "invariants": ["invEventfdAll"], "source": "vsf_linux_fs"}]}
 module vsf_linux_fd_core {
   const MODE: str
 
@@ -1371,4 +1371,104 @@ module vsf_linux_poll_epoll_mut_epoll_timeout_dangling {
 
 module vsf_linux_poll_epoll_mut_poll_close_race {
   import vsf_linux_poll_epoll_core(MODE = "poll_close_race").*
+}
+
+module vsf_linux_eventfd_core {
+  const MODE: str
+
+  pure val MAX_COUNT: int = 4
+
+  var counter: int
+  var efdSem: bool
+  var privNonblock: bool
+  var privSharedPolluted: bool
+  var fdCloexec: bool
+  var pollin: bool
+  var semViolation: bool
+  var flagsViolation: bool
+  var pollinViolation: bool
+
+  action init = {
+    nondet initCnt = oneOf(Set(0, 1, 2))
+    nondet initSem = oneOf(Set(false, true))
+    nondet initNb = oneOf(Set(false, true))
+    nondet initCloexec = oneOf(Set(false, true))
+    val badFlags = (MODE == "flags_clobber")
+    val semFlag = if (badFlags) false else initSem
+    val cloexecFlag = if (badFlags) false else initCloexec
+    val polluted = (badFlags and (initSem or initCloexec))
+    val initPollin = if (badFlags) false else (initCnt > 0)
+    all {
+      counter' = initCnt,
+      efdSem' = semFlag,
+      privNonblock' = initNb,
+      privSharedPolluted' = polluted,
+      fdCloexec' = cloexecFlag,
+      pollin' = initPollin,
+      semViolation' = (initSem and not(semFlag)),
+      flagsViolation' = (polluted or (initCloexec and not(cloexecFlag))),
+      pollinViolation' = ((initCnt > 0) and not(initPollin)),
+    }
+  }
+
+  action actWrite = {
+    nondet addVal = oneOf(Set(1, 2))
+    val nextCnt = if (counter + addVal > MAX_COUNT) MAX_COUNT else counter + addVal
+    all {
+      counter < MAX_COUNT,
+      counter' = nextCnt,
+      efdSem' = efdSem,
+      privNonblock' = privNonblock,
+      privSharedPolluted' = privSharedPolluted,
+      fdCloexec' = fdCloexec,
+      pollin' = true,
+      semViolation' = semViolation,
+      flagsViolation' = flagsViolation,
+      pollinViolation' = pollinViolation,
+    }
+  }
+
+  action actRead = all {
+    counter > 0,
+    val fullDrainBug = (MODE == "sem_full_drain")
+    val nextCnt = if (efdSem and not(fullDrainBug)) counter - 1 else 0
+    val nextPollin = if (fullDrainBug) false else (nextCnt > 0)
+    all {
+      counter' = nextCnt,
+      efdSem' = efdSem,
+      privNonblock' = privNonblock,
+      privSharedPolluted' = privSharedPolluted,
+      fdCloexec' = fdCloexec,
+      pollin' = nextPollin,
+      semViolation' = (semViolation or (efdSem and nextCnt != counter - 1)),
+      flagsViolation' = flagsViolation,
+      pollinViolation' = (pollinViolation or ((nextCnt > 0) != nextPollin)),
+    }
+  }
+
+  action step = any {
+    actWrite,
+    actRead,
+  }
+
+  val invEventfdAll =
+    counter >= 0
+      and counter <= MAX_COUNT
+      and not(privSharedPolluted)
+      and not(semViolation)
+      and not(flagsViolation)
+      and not(pollinViolation)
+      and (pollin == (counter > 0))
+}
+
+module vsf_linux_eventfd {
+  import vsf_linux_eventfd_core(MODE = "clean").*
+}
+
+module vsf_linux_eventfd_mut_sem_full_drain {
+  import vsf_linux_eventfd_core(MODE = "sem_full_drain").*
+}
+
+module vsf_linux_eventfd_mut_flags_clobber {
+  import vsf_linux_eventfd_core(MODE = "flags_clobber").*
 }

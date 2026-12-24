@@ -2118,7 +2118,7 @@ static int __vsf_linux_get_exe_path(char *pathname, int pathname_len, char *cmd,
     else if (pathname != pathname_local) {
         vsf_linux_fd_t *sfd = __vsf_linux_fd_get_ex(NULL, exefd);
         VSF_LINUX_ASSERT((sfd != NULL) && (sfd->op->feature & VSF_LINUX_FDOP_FEATURE_FS));
-        if (sfd->fd_flags & (1 << __FD_OPENBYLINK)) {
+        if (sfd->fd_flags & (1u << __FD_OPENBYLINK)) {
             vk_file_t *file = ((vsf_linux_fs_priv_t *)sfd->priv)->file;
 
             char *tmp = &pathname[pathname_len - 1];

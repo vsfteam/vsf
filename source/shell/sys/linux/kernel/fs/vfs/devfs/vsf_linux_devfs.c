@@ -2516,6 +2516,7 @@ static const vsf_linux_fd_op_t __vsf_linux_null_fdop = {
     .feature            = VSF_LINUX_FDOP_FEATURE_FS,
     .fn_read            = __vsf_linux_null_read,
     .fn_write           = __vsf_linux_null_write,
+    .fn_close           = __vsf_linux_fs_close,
     .fn_stat            = __vsf_linux_null_stat,
 };
 
@@ -2530,6 +2531,7 @@ static const vsf_linux_fd_op_t __vsf_linux_zero_fdop = {
     .feature            = VSF_LINUX_FDOP_FEATURE_FS,
     .fn_read            = __vsf_linux_zero_read,
     .fn_write           = __vsf_linux_null_write,
+    .fn_close           = __vsf_linux_fs_close,
     .fn_stat            = __vsf_linux_null_stat,
 };
 
@@ -2568,6 +2570,7 @@ static const vsf_linux_fd_op_t __vsf_linux_tty_fdop = {
     .feature            = VSF_LINUX_FDOP_FEATURE_FS,
     .fn_read            = __vsf_linux_tty_read,
     .fn_write           = __vsf_linux_tty_write,
+    .fn_close           = __vsf_linux_fs_close,
     .fn_stat            = __vsf_linux_null_stat,
 };
 
