@@ -202,6 +202,10 @@ int vsf_linux_create_fhs(void)
     extern int usbd_cdc_main(int argc, char *argv[]);
     busybox_bind(VSF_LINUX_CFG_BIN_PATH "/usbd_cdc", usbd_cdc_main);
 #   endif
+#   if APP_USE_USBD_CDC_NCM_DEMO == ENABLED
+    extern int usbd_cdcncm_main(int argc, char *argv[]);
+    busybox_bind(VSF_LINUX_CFG_BIN_PATH "/usbd_cdcncm", usbd_cdcncm_main);
+#   endif
 #   if APP_USE_USBD_UVC_DEMO == ENABLED
     extern int usbd_uvc_main(int argc, char *argv[]);
     busybox_bind(VSF_LINUX_CFG_BIN_PATH "/usbd_uvc", usbd_uvc_main);

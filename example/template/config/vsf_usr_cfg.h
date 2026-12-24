@@ -44,6 +44,8 @@
 #   include "./vsf_usr_cfg/vsf_usr_cfg_esp32.h"
 #elif   defined(__ESP32S2__)
 #   include "./vsf_usr_cfg/vsf_usr_cfg_esp32s2.h"
+#elif   defined(__ESP32S3__)
+#   include "./vsf_usr_cfg/vsf_usr_cfg_esp32s3.h"
 #elif   defined(__AIC8800__)
 #   include "./vsf_usr_cfg/vsf_usr_cfg_aic8800.h"
 #elif   defined(__CMEM7__)
@@ -130,8 +132,24 @@
 #   define VSFVM_COMPILER_DEBUG_EN                      DISABLED
 #endif
 
+#if APP_USE_USBD_DEMO == ENABLED
+#   if APP_USE_USBD_CDC_NCM_DEMO == ENABLED
+#       ifndef VSF_USE_USB_DEVICE
+#           define VSF_USE_USB_DEVICE                   ENABLED
+#       endif
+#       ifndef VSF_USBD_USE_CDCNCM
+#           define VSF_USBD_USE_CDCNCM                  ENABLED
+#       endif
+#       ifndef VSF_USE_TCPIP
+#           define VSF_USE_TCPIP                        ENABLED
+#       endif
+#   endif
+#endif
+
 #if APP_USE_VSFIP_DEMO == ENABLED || APP_USE_LWIP_DEMO == ENABLED
-#   define VSF_USE_TCPIP                                ENABLED
+#   ifndef VSF_USE_TCPIP
+#       define VSF_USE_TCPIP                            ENABLED
+#   endif
 #endif
 #if APP_USE_VSFIP_DEMO == ENABLED
 #   define VSF_USE_VSFIP                                ENABLED
