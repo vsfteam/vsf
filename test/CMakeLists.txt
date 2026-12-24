@@ -156,6 +156,7 @@ set(VSF_COV_SOURCES_usb
         test_crc
         test_dynarr
         test_evtq_list_no_timer
+        test_bmpevt
         test_json
         test_mem_stream_unit
         test_pool
