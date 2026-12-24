@@ -92,6 +92,7 @@ vsf_class(vk_usbd_dfu_t) {
         usb_dfu_status_t status;
         uint16_t block_idx;
         uint16_t cur_size;
+        uint8_t manifest_done;
         uint32_t addr;
 
         vk_usbd_dev_t *dev;
