@@ -24,6 +24,7 @@ add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/component/ui/tgui)
 add_subdirectory(unit/component/ui/tgui_sv_no_corner)
 add_subdirectory(unit/component/usb/device)
+add_subdirectory(unit/component/usb/driver/dcd/usbip_dcd)
 add_subdirectory(unit/hal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
@@ -138,9 +139,11 @@ set(VSF_COV_SOURCES_audio
 set(VSF_COV_OBJECTS_usb
     \"$<TARGET_FILE:test_usbd_hid_qa_unit>\"
     \"$<TARGET_FILE:test_usbd_dfu_unit>\"
+    \"$<TARGET_FILE:test_usbip_dcd_unit>\"
 )
 set(VSF_COV_SOURCES_usb
     \"source/component/usb/device/\"
+    \"source/component/usb/driver/dcd/usbip_dcd/\"
 )
 "
     )
@@ -157,6 +160,7 @@ set(VSF_COV_SOURCES_usb
         test_vsf_test
         test_usbd_hid_qa_unit
         test_usbd_dfu_unit
+        test_usbip_dcd_unit
         test_hal_unit_all
         test_hal_spec_all
         test_spec_runner_unit
