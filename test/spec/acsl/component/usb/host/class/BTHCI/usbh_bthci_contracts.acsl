@@ -1,0 +1,162 @@
+function __vsf_acsl_bthci_memset:
+  contract:
+    requires \valid(dst);
+    requires dst == vsf_acsl_bthci_obj;
+    assigns dst->usbh, dst->dev, dst->ifs,
+            dst->is_initing, dst->is_ep0_locked,
+            dst->event_icb.type, dst->event_icb.is_supported,
+            dst->sco_icb[0].type, dst->sco_icb[0].is_supported;
+    ensures dst->usbh == \null;
+    ensures dst->dev == \null;
+    ensures dst->ifs == \null;
+    ensures !dst->is_initing;
+    ensures !dst->is_ep0_locked;
+    ensures dst->event_icb.type == 0;
+    ensures !dst->event_icb.is_supported;
+    ensures dst->sco_icb[0].type == 0;
+    ensures !dst->sco_icb[0].is_supported;
+
+function vsf_usbh_bthci_on_del:
+  contract:
+    assigns \nothing;
+
+function __vk_usbh_bthci_get_ocb:
+  contract:
+    requires \valid(bthci);
+    requires type == 1;
+    requires bthci->ocb[0].type == 1 && bthci->ocb[0].is_supported != 0 && bthci->ocb[0].is_busy == 0;
+    assigns \nothing;
+    ensures \result == &bthci->ocb[0];
+
+function __vk_usbh_bthci_free_all:
+  contract:
+    requires \valid(bthci);
+    requires bthci->usbh != \null;
+    requires bthci->dev == \null || \valid_read(bthci->dev);
+    requires vsf_acsl_bthci_free_urb_cnt < 80;
+    requires \separated(bthci, bthci->usbh, bthci->dev, &vsf_acsl_bthci_free_urb_cnt);
+    assigns vsf_acsl_bthci_free_urb_cnt;
+    ensures vsf_acsl_bthci_free_urb_cnt <= \old(vsf_acsl_bthci_free_urb_cnt) + 4;
+
+function __vk_usbh_bthci_probe:
+  contract:
+    requires \valid(usbh) && \valid(dev) && \valid(parser_ifs);
+    requires \valid(parser_ifs->ifs);
+    requires parser_ifs->ifs->cur_alt == 0;
+    requires \valid(parser_ifs->parser_alt);
+    requires \valid_read(parser_ifs->parser_alt[0].desc_ifs);
+    requires \valid_read(parser_ifs->parser_alt[0].desc_ep);
+    requires \valid(vsf_acsl_bthci_obj);
+    requires vsf_acsl_bthci_free_urb_cnt < 80 && vsf_acsl_bthci_free_cnt < 90;
+    requires parser_ifs->parser_alt[0].desc_ifs->bInterfaceNumber == 0;
+    requires parser_ifs->parser_alt[0].desc_ifs->bNumEndpoints == 1;
+    requires parser_ifs->parser_alt[0].desc_ep->bLength != 7 ||
+             ((parser_ifs->parser_alt[0].desc_ep->bEndpointAddress & 0x80) != 0 &&
+              parser_ifs->parser_alt[0].desc_ep->bmAttributes == 0x05 &&
+              (parser_ifs->parser_alt[0].desc_ep->bmAttributes & 0x03) == 1);
+    requires \separated(usbh, dev, parser_ifs, parser_ifs->ifs, parser_ifs->parser_alt,
+                        parser_ifs->parser_alt[0].desc_ifs, parser_ifs->parser_alt[0].desc_ep,
+                        vsf_acsl_bthci_obj, &vsf_acsl_bthci_free_urb_cnt, &vsf_acsl_bthci_free_cnt);
+    behavior fail_ep_len_frees_nonnull_usbh:
+      assumes parser_ifs->parser_alt[0].desc_ep->bLength != 7;
+      assigns vsf_acsl_bthci_obj->usbh, vsf_acsl_bthci_obj->dev, vsf_acsl_bthci_obj->ifs,
+              vsf_acsl_bthci_obj->is_initing, vsf_acsl_bthci_obj->is_ep0_locked,
+              vsf_acsl_bthci_obj->event_icb.type, vsf_acsl_bthci_obj->event_icb.is_supported,
+              vsf_acsl_bthci_obj->event_icb.is_icb,
+              vsf_acsl_bthci_obj->sco_icb[0].type, vsf_acsl_bthci_obj->sco_icb[0].is_supported,
+              vsf_acsl_bthci_obj->sco_icb[0].is_icb,
+              vsf_acsl_bthci_obj->sco_ocb[0].type, vsf_acsl_bthci_obj->sco_ocb[0].is_supported,
+              vsf_acsl_bthci_obj->sco_ocb[0].is_icb,
+              vsf_acsl_bthci_free_urb_cnt, vsf_acsl_bthci_free_cnt;
+      ensures vsf_acsl_bthci_obj->usbh == usbh;
+      ensures vsf_acsl_bthci_obj->dev == dev;
+      ensures vsf_acsl_bthci_free_cnt == \old(vsf_acsl_bthci_free_cnt) + 1;
+      ensures \result == \null;
+    behavior iso_masked_no_event_cleans_up:
+      assumes parser_ifs->parser_alt[0].desc_ep->bLength == 7 &&
+              (parser_ifs->parser_alt[0].desc_ep->bEndpointAddress & 0x80) != 0 &&
+              parser_ifs->parser_alt[0].desc_ep->bmAttributes == 0x05 &&
+              (parser_ifs->parser_alt[0].desc_ep->bmAttributes & 0x03) == 1;
+      assigns vsf_acsl_bthci_obj->usbh, vsf_acsl_bthci_obj->dev, vsf_acsl_bthci_obj->ifs,
+              vsf_acsl_bthci_obj->is_initing, vsf_acsl_bthci_obj->is_ep0_locked,
+              vsf_acsl_bthci_obj->event_icb.type, vsf_acsl_bthci_obj->event_icb.is_supported,
+              vsf_acsl_bthci_obj->event_icb.is_icb,
+              vsf_acsl_bthci_obj->sco_icb[0].type, vsf_acsl_bthci_obj->sco_icb[0].is_supported,
+              vsf_acsl_bthci_obj->sco_icb[0].is_icb,
+              vsf_acsl_bthci_obj->sco_ocb[0].type, vsf_acsl_bthci_obj->sco_ocb[0].is_supported,
+              vsf_acsl_bthci_obj->sco_ocb[0].is_icb,
+              vsf_acsl_bthci_free_urb_cnt, vsf_acsl_bthci_free_cnt;
+      ensures vsf_acsl_bthci_obj->sco_icb[0].type == 3;
+      ensures vsf_acsl_bthci_free_cnt == \old(vsf_acsl_bthci_free_cnt) + 1;
+      ensures \result == \null;
+
+function __vk_usbh_bthci_evthandler:
+  contract:
+    requires \valid(vsf_acsl_bthci_obj);
+    requires eda == &vsf_acsl_bthci_obj->eda;
+    requires \valid(vsf_acsl_bthci_usbh) && \valid(vsf_acsl_bthci_dev) && \valid(vsf_acsl_bthci_ifs);
+    requires vsf_acsl_bthci_obj->usbh == vsf_acsl_bthci_usbh;
+    requires vsf_acsl_bthci_obj->dev == vsf_acsl_bthci_dev;
+    requires vsf_acsl_bthci_obj->ifs == vsf_acsl_bthci_ifs;
+    requires evt == VSF_EVT_INIT;
+    requires vsf_acsl_bthci_ep0_crit_held >= 0 && vsf_acsl_bthci_ep0_crit_held < 90 && vsf_acsl_bthci_remove_ifs_cnt < 90;
+    requires \separated(vsf_acsl_bthci_obj, vsf_acsl_bthci_usbh,
+                        vsf_acsl_bthci_dev, vsf_acsl_bthci_ifs,
+                        &vsf_acsl_bthci_ep0_crit_held, &vsf_acsl_bthci_remove_ifs_cnt);
+    behavior init_set_ifs_fail_unlocks:
+      assumes vsf_acsl_bthci_setif_ret < 0;
+      assigns vsf_acsl_bthci_obj->is_initing,
+              vsf_acsl_bthci_obj->is_ep0_locked,
+              vsf_acsl_bthci_ep0_crit_held,
+              vsf_acsl_bthci_remove_ifs_cnt;
+      ensures !vsf_acsl_bthci_obj->is_ep0_locked;
+      ensures vsf_acsl_bthci_ep0_crit_held == \old(vsf_acsl_bthci_ep0_crit_held);
+      ensures vsf_acsl_bthci_remove_ifs_cnt == \old(vsf_acsl_bthci_remove_ifs_cnt) + 1;
+
+function __vk_usbh_bthci_disconnect:
+  contract:
+    requires \valid((vk_usbh_bthci_t *)param);
+    requires usbh == vsf_acsl_bthci_usbh && \valid(vsf_acsl_bthci_usbh);
+    requires dev == vsf_acsl_bthci_dev && \valid(vsf_acsl_bthci_dev);
+    requires ((vk_usbh_bthci_t *)param)->usbh == usbh;
+    requires ((vk_usbh_bthci_t *)param)->dev == dev;
+    requires ((vk_usbh_bthci_t *)param)->is_ep0_locked != 0;
+    requires ((vk_usbh_bthci_t *)param)->cmd_ocb.is_ep0_claimed == 0;
+    requires vsf_acsl_bthci_ep0_crit_held >= 2 && vsf_acsl_bthci_ep0_crit_held < 90;
+    requires vsf_acsl_bthci_free_urb_cnt < 80 && vsf_acsl_bthci_eda_fini_cnt < 90 && vsf_acsl_bthci_unlink_cnt < 90;
+    requires \separated((vk_usbh_bthci_t *)param, vsf_acsl_bthci_usbh, vsf_acsl_bthci_dev,
+                        &vsf_acsl_bthci_ep0_crit_held, &vsf_acsl_bthci_free_urb_cnt,
+                        &vsf_acsl_bthci_eda_fini_cnt, &vsf_acsl_bthci_unlink_cnt);
+    assigns *((vk_usbh_bthci_t *)param),
+            vsf_acsl_bthci_ep0_crit_held,
+            vsf_acsl_bthci_free_urb_cnt,
+            vsf_acsl_bthci_eda_fini_cnt,
+            vsf_acsl_bthci_unlink_cnt;
+    ensures !((vk_usbh_bthci_t *)param)->is_ep0_locked;
+    ensures !((vk_usbh_bthci_t *)param)->is_initing;
+    ensures vsf_acsl_bthci_ep0_crit_held == \old(vsf_acsl_bthci_ep0_crit_held) - 1;
+    ensures vsf_acsl_bthci_eda_fini_cnt == \old(vsf_acsl_bthci_eda_fini_cnt) + 1;
+
+function vk_usbh_bthci_send:
+  contract:
+    requires \valid((vk_usbh_bthci_t *)dev);
+    requires \valid(((vk_usbh_bthci_t *)dev)->usbh) && \valid(((vk_usbh_bthci_t *)dev)->dev);
+    requires type == 1;
+    requires ((vk_usbh_bthci_t *)dev)->ocb[0].type == 1;
+    requires ((vk_usbh_bthci_t *)dev)->ocb[0].is_supported != 0;
+    requires ((vk_usbh_bthci_t *)dev)->ocb[0].is_busy == 0;
+    requires ((vk_usbh_bthci_t *)dev)->ocb[0].is_ep0_claimed == 0;
+    requires 1u <= size && size <= 64u;
+    requires \object_pointer(packet) && \valid_read(packet + (0 .. size - 1));
+    requires vsf_acsl_bthci_ep0_crit_held >= 1 && vsf_acsl_bthci_ep0_crit_held < 90;
+    requires vsf_acsl_bthci_ctrl_ret != VSF_ERR_NONE;
+    requires \separated((vk_usbh_bthci_t *)dev, ((vk_usbh_bthci_t *)dev)->usbh, ((vk_usbh_bthci_t *)dev)->dev,
+                        packet + (0 .. size - 1), vsf_acsl_bthci_urb_buf + (0 .. 63),
+                        &vsf_acsl_bthci_ep0_crit_held);
+    assigns *((vk_usbh_bthci_t *)dev),
+            vsf_acsl_bthci_urb_buf[0 .. 63],
+            vsf_acsl_bthci_ep0_crit_held;
+    ensures ((vk_usbh_bthci_t *)dev)->ocb[0].is_ep0_claimed == 0;
+    ensures ((vk_usbh_bthci_t *)dev)->ocb[0].is_busy == 0;
+    ensures vsf_acsl_bthci_ep0_crit_held == \old(vsf_acsl_bthci_ep0_crit_held);
+    ensures \result == vsf_acsl_bthci_ctrl_ret;

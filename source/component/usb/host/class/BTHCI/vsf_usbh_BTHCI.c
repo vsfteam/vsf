@@ -102,6 +102,7 @@ typedef struct vk_usbh_bthci_t {
     vsf_eda_t eda;
 
     bool is_initing;
+    bool is_ep0_locked;
 
     union {
         struct {
@@ -234,12 +235,16 @@ static void __vk_usbh_bthci_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         }
         // fall through
     case VSF_EVT_SYNC:
+        bthci->is_ep0_locked = true;
         err = vk_usbh_set_interface(usbh, dev, 1, 0);
         break;
     case VSF_EVT_MESSAGE:
         if (bthci->is_initing) {
             bthci->is_initing = false;
-            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+            if (bthci->is_ep0_locked) {
+                bthci->is_ep0_locked = false;
+                __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+            }
 
             err = vk_usbh_urb_get_status(&dev->ep0.urb);
             if (VSF_ERR_NONE != err) {
@@ -249,6 +254,7 @@ static void __vk_usbh_bthci_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             if (    (VSF_ERR_NONE != vk_usbh_alloc_urb(usbh, dev, &bthci->event_icb.urb))
                 ||  (NULL == vk_usbh_urb_alloc_buffer(&bthci->event_icb.urb, VSF_USBH_BTHCI_CFG_URB_BUFSIZE))
                 ||  (VSF_ERR_NONE != vk_usbh_submit_urb(usbh, &bthci->event_icb.urb))) {
+                err = VSF_ERR_FAIL;
                 break;
             }
 
@@ -311,6 +317,10 @@ static void __vk_usbh_bthci_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
     }
 
     if (err < 0) {
+        if (bthci->is_ep0_locked) {
+            bthci->is_ep0_locked = false;
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        }
         vk_usbh_remove_interface(usbh, dev, bthci->ifs);
     }
 }
@@ -319,8 +329,9 @@ static void __vk_usbh_bthci_free_all(vk_usbh_bthci_t *bthci)
 {
     vk_usbh_t *usbh = bthci->usbh;
     vk_usbh_bthci_iocb_t *iocb = bthci->iocb;
+    vk_usbh_hcd_urb_t *ep0_urb_hcd = (bthci->dev != NULL) ? bthci->dev->ep0.urb.urb_hcd : NULL;
     for (int i = 0; i < dimof(bthci->iocb); i++, iocb++) {
-        if (iocb->urb.urb_hcd != bthci->dev->ep0.urb.urb_hcd) {
+        if (iocb->urb.urb_hcd != ep0_urb_hcd) {
             vk_usbh_free_urb(usbh, &iocb->urb);
         }
     }
@@ -351,6 +362,9 @@ static void * __vk_usbh_bthci_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh
         return NULL;
     }
     memset(bthci, 0, sizeof(vk_usbh_bthci_t));
+    bthci->dev = dev;
+    bthci->usbh = usbh;
+    bthci->ifs = ifs;
 
     for (int i = 0; i < desc_ifs->bNumEndpoints; i++) {
         if (desc_ep->bLength != USB_DT_ENDPOINT_SIZE) {
@@ -358,7 +372,7 @@ static void * __vk_usbh_bthci_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh
         }
         epaddr = desc_ep->bEndpointAddress;
         is_in = (epaddr & USB_DIR_MASK) == USB_DIR_IN;
-        switch (desc_ep->bmAttributes) {
+        switch (desc_ep->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) {
 #if VSF_USBH_BTHCI_CFG_SCO_EN == ENABLED
         case USB_ENDPOINT_XFER_ISOC:
             if (is_in) {
@@ -381,14 +395,14 @@ static void * __vk_usbh_bthci_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh
 #if VSF_USBH_BTHCI_CFG_ACL_EN == ENABLED
         case USB_ENDPOINT_XFER_BULK:
             if (is_in) {
-                for (int i = 0; i < VSF_USBH_BTHCI_CFG_SCO_IN_NUM; i++) {
+                for (int i = 0; i < VSF_USBH_BTHCI_CFG_ACL_IN_NUM; i++) {
                     vk_usbh_urb_prepare(&bthci->acl_icb[i].urb, dev, desc_ep);
                     bthci->acl_icb[i].type = BTHCI_PACKET_TYPE_ACL;
                     bthci->acl_icb[i].is_supported = true;
                     bthci->acl_icb[i].is_icb = true;
                 }
             } else {
-                for (int i = 0; i < VSF_USBH_BTHCI_CFG_SCO_OUT_NUM; i++) {
+                for (int i = 0; i < VSF_USBH_BTHCI_CFG_ACL_OUT_NUM; i++) {
                     vk_usbh_urb_prepare(&bthci->acl_ocb[i].urb, dev, desc_ep);
                     bthci->acl_ocb[i].type = BTHCI_PACKET_TYPE_ACL;
                     bthci->acl_ocb[i].is_supported = true;
@@ -413,9 +427,6 @@ static void * __vk_usbh_bthci_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh
         goto free_all;
     }
 
-    bthci->dev = dev;
-    bthci->usbh = usbh;
-    bthci->ifs = ifs;
     bthci->id.idProduct = usbh->parser->desc_device->idProduct;
     bthci->id.idVendor = usbh->parser->desc_device->idVendor;
 
@@ -446,6 +457,22 @@ static void __vk_usbh_bthci_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void
 {
     vk_usbh_bthci_t *bthci = param;
 
+    if (bthci->is_ep0_locked || bthci->cmd_ocb.is_ep0_claimed) {
+        if (vk_usbh_urb_is_alloced(&dev->ep0.urb)) {
+            vk_usbh_unlink_urb(usbh, &dev->ep0.urb);
+            vk_usbh_urb_set_complete(&dev->ep0.urb, NULL, NULL);
+        }
+        bthci->is_initing = false;
+        bthci->cmd_ocb.is_busy = false;
+    }
+    if (bthci->is_ep0_locked) {
+        bthci->is_ep0_locked = false;
+        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+    }
+    if (bthci->cmd_ocb.is_ep0_claimed) {
+        bthci->cmd_ocb.is_ep0_claimed = false;
+        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+    }
     vsf_usbh_bthci_on_del(bthci);
     __vk_usbh_bthci_free_all(bthci);
     vsf_eda_fini(&bthci->eda);
@@ -496,13 +523,24 @@ vsf_err_t vk_usbh_bthci_send(void *dev, uint8_t type, uint8_t *packet, uint16_t 
             // TODO: only necessary if hcd does not support unaligned access
             uint8_t *buffer = vk_usbh_urb_alloc_buffer(&bthci->dev->ep0.urb, size);
             if (NULL == buffer) {
+                ocb->is_ep0_claimed = false;
+                ocb->is_busy = false;
+                __vsf_eda_crit_npb_leave(&bthci->dev->ep0.crit);
                 VSF_USB_ASSERT(false);
                 return VSF_ERR_NOT_ENOUGH_RESOURCES;
             }
             memcpy(buffer, packet, size);
 
 //            vk_usbh_urb_set_buffer(urb, packet, size);
-            return vk_usbh_control_msg_ex(usbh, bthci->dev, &req, 0, &bthci->eda);
+            vsf_err_t err = vk_usbh_control_msg_ex(usbh, bthci->dev, &req, 0, &bthci->eda);
+            if (err != VSF_ERR_NONE) {
+                ocb->is_ep0_claimed = false;
+                ocb->is_busy = false;
+                __vsf_eda_crit_npb_leave(&bthci->dev->ep0.crit);
+            } else {
+                ocb->urb.urb_hcd = bthci->dev->ep0.urb.urb_hcd;
+            }
+            return err;
         }
         break;
     case BTHCI_PACKET_TYPE_ACL:
@@ -537,7 +575,11 @@ vsf_err_t vk_usbh_bthci_send(void *dev, uint8_t type, uint8_t *packet, uint16_t 
     vk_usbh_urb_set_buffer(urb, packet, size);
 #endif
     ocb->is_busy = true;
-    return vk_usbh_submit_urb_ex(usbh, urb, flags, &bthci->eda);
+    vsf_err_t err = vk_usbh_submit_urb_ex(usbh, urb, flags, &bthci->eda);
+    if (err != VSF_ERR_NONE) {
+        ocb->is_busy = false;
+    }
+    return err;
 }
 
 #if __IS_COMPILER_IAR__
