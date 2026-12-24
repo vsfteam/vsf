@@ -1,0 +1,74 @@
+function __vsf_bmpevt_pend:
+  contract:
+    requires \valid(bmpevt_ptr);
+    requires \valid(pender_ptr);
+    requires \valid_read(vsf_acsl_cur_eda);
+    assigns \nothing;
+    ensures \result == VSF_SYNC_PENDING || \result == VSF_SYNC_GET || \result == VSF_SYNC_CANCEL;
+
+function __vsf_bmpevt_wait_for:
+  contract:
+    requires \valid(bmpevt_ptr);
+    requires \valid(pender_ptr);
+    requires \valid(vsf_acsl_cur_eda);
+    requires \separated(bmpevt_ptr, pender_ptr, vsf_acsl_cur_eda);
+    requires !vsf_acsl_cur_eda->flag.feature.is_stack_owner;
+    assigns vsf_acsl_last_poll_evt, vsf_acsl_cur_eda->flag.feature;
+    behavior poll_evt_forwarded:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits != 0;
+      assumes time_out >= 0 || vsf_acsl_cur_evt == VSF_EVT_SYNC_POLL;
+      ensures vsf_acsl_last_poll_evt == vsf_acsl_cur_evt;
+      ensures (\result != VSF_SYNC_PENDING) ==> (vsf_acsl_cur_eda->flag.feature.user_bits == 0);
+      ensures (vsf_acsl_cur_evt == VSF_EVT_TIMER) ==>
+          (\result == VSF_SYNC_TIMEOUT && vsf_acsl_cur_eda->flag.feature.user_bits == 0);
+      ensures (vsf_acsl_cur_evt == VSF_EVT_SYNC_CANCEL) ==>
+          (\result == VSF_SYNC_CANCEL && vsf_acsl_cur_eda->flag.feature.user_bits == 0);
+    behavior poll_neg_timeout_ignore:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits != 0;
+      assumes time_out < 0 && vsf_acsl_cur_evt != VSF_EVT_SYNC_POLL;
+      ensures \result == VSF_SYNC_PENDING;
+      ensures vsf_acsl_cur_eda->flag.feature.user_bits == \old(vsf_acsl_cur_eda->flag.feature.user_bits);
+    behavior start_pend:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits == 0;
+      ensures (\result == VSF_SYNC_GET || \result == VSF_SYNC_CANCEL) ==>
+          (vsf_acsl_cur_eda->flag.feature.user_bits == 0);
+      ensures (\result == VSF_SYNC_PENDING) ==>
+          (vsf_acsl_cur_eda->flag.feature.user_bits == 1);
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant \valid(bmpevt_ptr);
+    loop invariant \valid(pender_ptr);
+    loop invariant \valid(vsf_acsl_cur_eda);
+    loop invariant \separated(bmpevt_ptr, pender_ptr, vsf_acsl_cur_eda);
+    loop invariant !vsf_acsl_cur_eda->flag.feature.is_stack_owner;
+    loop invariant vsf_acsl_cur_eda->flag.feature.user_bits ==
+        \at(vsf_acsl_cur_eda->flag.feature.user_bits, Pre);
+    loop invariant result == VSF_SYNC_PENDING;
+    loop assigns result, vsf_acsl_last_poll_evt, vsf_acsl_cur_eda->flag.feature;
+    loop variant 0;
+
+function __vsf_yield:
+  contract:
+    requires \valid(vsf_acsl_cur_eda);
+    requires !vsf_acsl_cur_eda->flag.feature.is_stack_owner;
+    behavior wait_yield_match:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits != 0;
+      assumes vsf_acsl_cur_evt == VSF_EVT_YIELD;
+      assigns vsf_acsl_cur_eda->flag.feature;
+      ensures \result == VSF_EVT_YIELD;
+      ensures vsf_acsl_cur_eda->flag.feature.user_bits == 0;
+    behavior wait_spurious_evt:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits != 0;
+      assumes vsf_acsl_cur_evt != VSF_EVT_YIELD;
+      assigns \nothing;
+      ensures \result == VSF_EVT_NONE;
+      ensures vsf_acsl_cur_eda->flag.feature.user_bits == \old(vsf_acsl_cur_eda->flag.feature.user_bits);
+    behavior start_yield:
+      assumes vsf_acsl_cur_eda->flag.feature.user_bits == 0;
+      assigns vsf_acsl_yield_posted, vsf_acsl_cur_eda->flag.feature;
+      ensures \result == VSF_EVT_NONE;
+      ensures vsf_acsl_yield_posted == 1;
+      ensures vsf_acsl_cur_eda->flag.feature.user_bits == 1;
+    complete behaviors;
+    disjoint behaviors;
