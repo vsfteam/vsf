@@ -70,6 +70,25 @@
 #define VSF_MUSB_FDRC_DCD_CFG_BGTRACE_SIZE 0
 #endif
 
+#if defined(VSF_CBMC_USE_USBIP_DCD)
+#define VSF_USE_USB_DEVICE         ENABLED
+#define VSF_USBD_USE_DCD_USBIP     ENABLED
+#define VSF_USBD_CFG_RAW_MODE      DISABLED
+#define VSF_USBD_CFG_AUTOSETUP     ENABLED
+#define VSF_USBD_CFG_STREAM_EN     DISABLED
+#define VSF_USBD_CFG_USE_EDA       ENABLED
+#define VSF_USBD_CFG_EDA_PRIORITY  vsf_prio_0
+#define VSF_USBD_CFG_PROTECT_LEVEL none
+#define VSF_USBD_CFG_TRACE         DISABLED
+#define VSF_USBD_CFG_TRACE_SETUP   DISABLED
+#define VSF_USBD_CFG_TRACE_EVT     DISABLED
+#define VSF_USBIP_DCD_CFG_BACKEND  0
+#define vsf_heap_malloc            __vsf_cbmc_usbip_malloc
+#define vsf_heap_free              __vsf_cbmc_usbip_free
+extern void *__vsf_cbmc_usbip_malloc(uint_fast32_t size);
+extern void __vsf_cbmc_usbip_free(void *buffer);
+#endif
+
 #if defined(VSF_CBMC_USE_USBH_HUB)
 #define VSF_USE_USB_HOST             ENABLED
 #define VSF_USBH_USE_HUB             ENABLED
