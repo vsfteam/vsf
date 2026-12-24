@@ -137,33 +137,22 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
     class_internal(obj_ptr, this_ptr, vsf_pool_t);
     VSF_SERVICE_ASSERT(this_ptr != NULL);
 
-#if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
-    {
-        bool __in_chain = false;
-        __vsf_slist_foreach_unsafe(class(vsf_pool_t),
-                                   statistic.use_as__vsf_slist_node_t,
-                                   &(__pool_statistic_chain.pool_list)) {
-            if (_ == this_ptr) {
-                __in_chain = true;
-                break;
-            }
-        }
-        VSF_SERVICE_ASSERT(!__in_chain);
-    }
-#endif
-
     memset(obj_ptr, 0, sizeof(vsf_pool_t));
 
 #if defined(__VSF_POOL_USE_DEFAULT_ATOM_ACCESS)
-    if ((NULL == cfg_ptr) || (NULL == cfg_ptr->region_ptr)) {
+    if (NULL == cfg_ptr) {
         vsf_this.region_ptr = (vsf_protect_region_t *)&vsf_protect_region_int;
     } else {
-        vsf_this.region_ptr = cfg_ptr->region_ptr;
+        if (NULL == cfg_ptr->region_ptr) {
+            vsf_this.region_ptr = (vsf_protect_region_t *)&vsf_protect_region_int;
+        } else {
+            vsf_this.region_ptr = cfg_ptr->region_ptr;
+        }
     }
 #endif
 
 #if VSF_POOL_CFG_SUPPORT_USER_OBJECT == ENABLED
-    if (cfg_ptr != NULL) {
+    if (NULL != cfg_ptr) {
         vsf_this.target_ptr = cfg_ptr->target_ptr;
     }
 #endif
@@ -178,13 +167,13 @@ void vsf_pool_init( vsf_pool_t *obj_ptr,
 #endif
 
 #if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
-    if (cfg_ptr != NULL) {
+    if (NULL != cfg_ptr) {
         vsf_this.item_init_fn = cfg_ptr->item_init_fn;
     }
 #endif
 
 #if VSF_POOL_CFG_STATISTIC_MODE == ENABLED
-    if (cfg_ptr != NULL) {
+    if (NULL != cfg_ptr) {
         vsf_this.statistic.pool_name = cfg_ptr->pool_name_str;
     }
     //! add pool to the pool list
@@ -281,7 +270,7 @@ uintptr_t vsf_pool_alloc(vsf_pool_t *obj_ptr)
                     }
                 #else
                     if (vsf_this.item_init_fn != NULL) {
-                        (*(vsf_this.item_init_fn))((uintptr_t)NULL, (uintptr_t)node_ptr, vsf_this.statistic.item_size);
+                        (*(vsf_this.item_init_fn))(0, (uintptr_t)node_ptr, vsf_this.statistic.item_size);
                     }
                 #endif
                     vsf_this.used_cnt++;
@@ -327,8 +316,6 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
     class_internal(obj_ptr, this_ptr, vsf_pool_t);
     uint32_t item_cnt;
     vsf_protect_t orig;
-    bool can_add;
-
 
     VSF_SERVICE_ASSERT(     (this_ptr != NULL)
                         &&  (buffer_ptr != 0));
@@ -340,13 +327,15 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
     }
 
     item_cnt = buffer_size / item_size;
-    orig = VSF_POOL_LOCK();
-        can_add =   (item_cnt <= UINT16_MAX)
-                &&  (((uint32_t)vsf_this.free_cnt + (uint32_t)vsf_this.used_cnt) <= (UINT16_MAX - item_cnt));
-    VSF_POOL_UNLOCK();
-    if (!can_add) {
+    if (item_cnt > UINT16_MAX) {
         return false;
     }
+    orig = VSF_POOL_LOCK();
+    if ((uint32_t)vsf_this.free_cnt + vsf_this.used_cnt + item_cnt > UINT16_MAX) {
+        VSF_POOL_UNLOCK();
+        return false;
+    }
+    VSF_POOL_UNLOCK();
 
 #if VSF_POOL_CFG_FEED_ON_HEAP == ENABLED
     vsf_this.statistic.is_no_feed_on_heap = true;
@@ -361,7 +350,7 @@ bool vsf_pool_add_buffer_ex(    vsf_pool_t *obj_ptr,
         }
     #   else
         if (item_init_fn != NULL) {
-            (*item_init_fn)((uintptr_t)NULL, (uintptr_t)node_ptr, item_size);
+            (*item_init_fn)(0, (uintptr_t)node_ptr, item_size);
         }
     #   endif
     #endif
