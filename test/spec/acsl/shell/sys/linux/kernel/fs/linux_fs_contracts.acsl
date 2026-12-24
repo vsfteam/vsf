@@ -1,0 +1,319 @@
+function __vsf_linux_getreent:
+  contract:
+    assigns \nothing;
+    ensures \result == &acsl_reent;
+    ensures \valid(\result);
+
+function vk_file_seek:
+  contract:
+    requires \valid(file);
+    requires acsl_seek_calls < 1000;
+    assigns acsl_seek_calls, acsl_seek_pos;
+    ensures seek_recorded: acsl_seek_calls == \old(acsl_seek_calls) + 1;
+    ensures seek_pos_saved: acsl_seek_pos == (uint64_t)offset;
+    ensures seek_ret_fwd: \result == acsl_seek_ret;
+
+function vk_file_write:
+  contract:
+    requires \valid(file);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function vk_file_setsize:
+  contract:
+    requires \valid(file);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function vk_file_close:
+  contract:
+    requires \valid(file);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function __vsf_linux_fs_close_do:
+  contract:
+    requires \valid(file);
+    assigns \nothing;
+
+function vsf_eda_get_return_value:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+
+function vsf_linux_free_res:
+  contract:
+    assigns \nothing;
+
+function vsf_stream_is_tx_connected:
+  contract:
+    requires \valid_read(stream);
+    assigns \nothing;
+    ensures \result == (acsl_stream_tx_connected != 0);
+
+function vsf_stream_get_data_size:
+  contract:
+    requires \valid_read(stream);
+    assigns \nothing;
+    ensures \result == acsl_stream_data_size;
+
+function vsf_linux_fd_get:
+  contract:
+    assigns \nothing;
+    behavior hit_old:
+      assumes fd == 1;
+      ensures \result == acsl_sfd_old;
+    behavior hit_target:
+      assumes fd == 2;
+      ensures \result == acsl_sfd_target;
+    behavior miss:
+      assumes fd != 1 && fd != 2;
+      ensures \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_linux_fd_deref_priv:
+  contract:
+    requires \valid(sfd);
+    requires acsl_deref_calls < 1000;
+    assigns acsl_deref_calls;
+    ensures deref_inc: acsl_deref_calls == \old(acsl_deref_calls) + 1;
+    ensures \result == 0;
+
+function __vsf_linux_fd_ref_priv:
+  contract:
+    requires \valid(priv);
+    requires acsl_ref_calls < 1000;
+    assigns acsl_ref_calls;
+    ensures ref_inc: acsl_ref_calls == \old(acsl_ref_calls) + 1;
+    ensures \result == 0;
+
+function __vsf_linux_fd_create_ex:
+  contract:
+    requires acsl_create_calls < 1000;
+    assigns acsl_create_calls;
+    ensures create_inc: acsl_create_calls == \old(acsl_create_calls) + 1;
+    ensures \result == acsl_create_ret;
+
+function dup2:
+  contract:
+    requires oldfd != 2;
+    requires acsl_sfd_old == \null || \valid(acsl_sfd_old);
+    requires acsl_sfd_old != \null ==> \valid(acsl_sfd_old->priv);
+    requires \valid(acsl_sfd_target);
+    requires acsl_sfd_old != \null ==> \separated(acsl_sfd_old, acsl_sfd_old->priv, acsl_sfd_target);
+    requires acsl_deref_calls < 1000 && acsl_ref_calls < 1000 && acsl_create_calls < 1000;
+    assigns acsl_reent._errno, acsl_deref_calls, acsl_ref_calls, acsl_create_calls, *acsl_sfd_target;
+    behavior invalid_old:
+      assumes oldfd != 1 || acsl_sfd_old == \null;
+      assigns acsl_reent._errno;
+      ensures err_ebadf_old: \result == -1 && acsl_reent._errno == 9;
+    behavior self_dup:
+      assumes oldfd == 1 && acsl_sfd_old != \null && newfd == oldfd;
+      assigns \nothing;
+      ensures self_noop: \result == newfd;
+      ensures self_no_deref: acsl_deref_calls == \old(acsl_deref_calls);
+    behavior bad_newfd:
+      assumes oldfd == 1 && acsl_sfd_old != \null && newfd != oldfd && (newfd < 0 || newfd >= 32);
+      assigns acsl_reent._errno;
+      ensures err_ebadf_new: \result == -1 && acsl_reent._errno == 9;
+    behavior overwrite_target:
+      assumes oldfd == 1 && acsl_sfd_old != \null && newfd == 2;
+      assigns acsl_deref_calls, acsl_ref_calls, *acsl_sfd_target;
+      ensures ok_target: \result == 2;
+      ensures deref_once: acsl_deref_calls == \old(acsl_deref_calls) + 1;
+      ensures ref_once: acsl_ref_calls == \old(acsl_ref_calls) + 1;
+      ensures target_fd_set: acsl_sfd_target->fd == 2;
+      ensures target_cloexec_cleared: acsl_sfd_target->fd_flags == (\old(acsl_sfd_old->fd_flags) & ~1);
+    behavior create_fresh:
+      assumes oldfd == 1 && acsl_sfd_old != \null && newfd != 1 && (0 <= newfd < 32) && newfd != 2;
+      assigns acsl_create_calls;
+      ensures fresh_ret: \result == acsl_create_ret;
+    complete behaviors;
+    disjoint behaviors;
+
+function fcntl:
+  contract:
+    requires acsl_fcntl_setfd_calls < 1000;
+    assigns acsl_fcntl_setfd_calls;
+    ensures setfd_called: acsl_fcntl_setfd_calls == \old(acsl_fcntl_setfd_calls) + 1;
+    ensures \result == 0;
+
+function memcpy:
+  contract:
+    requires n == 0 || (\valid((char *)dest + (0 .. (integer)n - 1)) && \valid_read((const char *)src + (0 .. (integer)n - 1)));
+    assigns *((char *)dest + (0 .. (integer)n - 1));
+    ensures \result == dest;
+
+function acsl_snprintf:
+  contract:
+    requires size > 0 ==> \valid(str + (0 .. (integer)size - 1));
+    assigns str[0 .. (integer)size - 1];
+    ensures \result == acsl_snprintf_cnt;
+
+function acsl_put_unaligned_cpu64:
+  contract:
+    requires \valid((uint8_t *)p + (0 .. sizeof(uint64_t) - 1));
+    assigns *((uint8_t *)p + (0 .. sizeof(uint64_t) - 1));
+
+function vsf_linux_trigger_init:
+  contract:
+    requires \valid(trig);
+    assigns *trig;
+
+function dup3:
+  contract:
+    requires oldfd != 2;
+    requires acsl_sfd_old == \null || \valid(acsl_sfd_old);
+    requires acsl_sfd_old != \null ==> \valid(acsl_sfd_old->priv);
+    requires \valid(acsl_sfd_target);
+    requires acsl_sfd_old != \null ==> \separated(acsl_sfd_old, acsl_sfd_old->priv, acsl_sfd_target);
+    requires acsl_deref_calls < 1000 && acsl_ref_calls < 1000 && acsl_create_calls < 1000;
+    requires acsl_fcntl_setfd_calls < 1000;
+    assigns acsl_reent._errno, acsl_deref_calls, acsl_ref_calls, acsl_create_calls, *acsl_sfd_target, acsl_fcntl_setfd_calls;
+    behavior reject_invalid:
+      assumes oldfd == newfd || (flags & ~0x1000) != 0;
+      assigns acsl_reent._errno;
+      ensures reject_einval: \result == -1 && acsl_reent._errno == 22;
+      ensures reject_no_fcntl: acsl_fcntl_setfd_calls == \old(acsl_fcntl_setfd_calls);
+    behavior valid_dup3_target:
+      assumes oldfd == 1 && acsl_sfd_old != \null && newfd == 2 && (flags & ~0x1000) == 0;
+      assigns acsl_reent._errno, acsl_deref_calls, acsl_ref_calls, acsl_create_calls, *acsl_sfd_target, acsl_fcntl_setfd_calls;
+      ensures valid_ret: \result == 2;
+      ensures valid_fcntl_once: acsl_fcntl_setfd_calls == \old(acsl_fcntl_setfd_calls) + 1;
+
+function __vsf_linux_fs_write:
+  contract:
+    requires \valid(sfd);
+    requires \valid((vsf_linux_fs_priv_t *)sfd->priv);
+    requires \valid(((vsf_linux_fs_priv_t *)sfd->priv)->file);
+    requires count == 0;
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size > 0;
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset < ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size;
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_pos <= 0xFFFFFFFF - ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset;
+    requires acsl_seek_calls == 0;
+    requires acsl_seek_ret == VSF_ERR_NONE;
+    assigns acsl_seek_calls, acsl_seek_pos,
+            ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size,
+            ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset;
+    ensures write_ret_zero: \result == 0;
+    ensures write_seek_called: acsl_seek_calls == 1;
+    ensures write_seek_pos: acsl_seek_pos == \old(((vsf_linux_fs_priv_t *)sfd->priv)->cache_pos) + \old(((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset);
+    ensures write_cache_cleared: ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size == 0 && ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset == 0;
+  at loop 1:
+    loop invariant count == 0 && result == 0;
+    loop assigns count, result, buf, wsize;
+    loop variant count;
+
+function __vsf_linux_fs_setsize:
+  contract:
+    requires \valid(sfd);
+    requires \valid((vsf_linux_fs_priv_t *)sfd->priv);
+    requires \valid(((vsf_linux_fs_priv_t *)sfd->priv)->file);
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size > 0;
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset < ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size;
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->cache_pos <= 0xFFFFFFFF - ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset;
+    requires acsl_seek_calls == 0;
+    assigns acsl_seek_calls, acsl_seek_pos,
+            ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size,
+            ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset;
+    ensures setsize_ok: \result == 0;
+    ensures setsize_seek_called: acsl_seek_calls == 1;
+    ensures setsize_seek_pos: acsl_seek_pos == \old(((vsf_linux_fs_priv_t *)sfd->priv)->cache_pos) + \old(((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset);
+    ensures setsize_cache_cleared: ((vsf_linux_fs_priv_t *)sfd->priv)->cache_size == 0 && ((vsf_linux_fs_priv_t *)sfd->priv)->cache_offset == 0;
+
+function __vsf_linux_fs_close:
+  contract:
+    requires \valid(sfd);
+    requires \valid((vsf_linux_fs_priv_t *)sfd->priv);
+    requires \separated(sfd, (vsf_linux_fs_priv_t *)sfd->priv);
+    requires ((vsf_linux_fs_priv_t *)sfd->priv)->file == \null || \valid(((vsf_linux_fs_priv_t *)sfd->priv)->file);
+    behavior file_null:
+      assumes ((vsf_linux_fs_priv_t *)sfd->priv)->file == \null;
+      assigns ((vsf_linux_fs_priv_t *)sfd->priv)->cache_buffer;
+      ensures close_null_ok: \result == 0;
+      ensures cache_null_freed: ((vsf_linux_fs_priv_t *)sfd->priv)->cache_buffer == \null;
+    behavior file_nonnull:
+      assumes ((vsf_linux_fs_priv_t *)sfd->priv)->file != \null;
+      assigns ((vsf_linux_fs_priv_t *)sfd->priv)->file->attr,
+              ((vsf_linux_fs_priv_t *)sfd->priv)->cache_buffer;
+      ensures close_nonnull_ok: \result == 0;
+      ensures cache_nonnull_freed: ((vsf_linux_fs_priv_t *)sfd->priv)->cache_buffer == \null;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_linux_stream_eof:
+  contract:
+    requires \valid(sfd);
+    requires \valid_read((vsf_linux_stream_priv_t *)sfd->priv);
+    requires \valid_read(((vsf_linux_stream_priv_t *)sfd->priv)->stream_rx);
+    assigns \nothing;
+    ensures buffered_not_eof: acsl_stream_data_size > 0 ==> \result == 0;
+    ensures eof_iff_closed_and_empty: \result == ((acsl_stream_tx_connected == 0 && acsl_stream_data_size == 0) ? 1 : 0);
+
+function vsf_linux_fd_clear_status:
+  contract:
+    requires \valid(priv);
+    requires acsl_clear_status_calls < 1000;
+    assigns acsl_clear_status_calls, priv->events, priv->status;
+    ensures acsl_clear_status_calls == \old(acsl_clear_status_calls) + 1;
+
+function __vsf_linux_eventfd_read:
+  contract:
+    requires \valid(sfd);
+    requires \valid((vsf_linux_eventfd_priv_t *)sfd->priv);
+    requires count == sizeof(eventfd_t);
+    requires \valid((uint8_t *)buf + (0 .. sizeof(eventfd_t) - 1));
+    requires \separated(sfd, (vsf_linux_eventfd_priv_t *)sfd->priv, (uint8_t *)buf + (0 .. sizeof(eventfd_t) - 1));
+    requires ((vsf_linux_eventfd_priv_t *)sfd->priv)->counter >= 2;
+    requires (((vsf_linux_eventfd_priv_t *)sfd->priv)->efd_flags & 1) != 0;
+    requires (((vsf_linux_eventfd_priv_t *)sfd->priv)->flags & 1) == 0;
+    requires acsl_clear_status_calls == 0;
+    assigns ((vsf_linux_eventfd_priv_t *)sfd->priv)->counter,
+            *((uint8_t *)buf + (0 .. sizeof(eventfd_t) - 1)),
+            acsl_clear_status_calls;
+    ensures efd_ret: \result == sizeof(eventfd_t);
+    ensures efd_sem_dec: ((vsf_linux_eventfd_priv_t *)sfd->priv)->counter == \old(((vsf_linux_eventfd_priv_t *)sfd->priv)->counter) - 1;
+    ensures efd_pollin_kept: acsl_clear_status_calls == 0;
+  at loop 1:
+    loop invariant ((vsf_linux_eventfd_priv_t *)sfd->priv)->counter >= 2;
+    loop assigns orig;
+    loop variant 0;
+
+function acsl_fd_cb0:
+  contract:
+    requires acsl_cb0_calls < 1000;
+    assigns acsl_cb0_calls;
+    ensures acsl_cb0_calls == \old(acsl_cb0_calls) + 1;
+
+function acsl_fd_cb1:
+  contract:
+    requires acsl_cb1_calls < 1000;
+    assigns acsl_cb1_calls;
+    ensures acsl_cb1_calls == \old(acsl_cb1_calls) + 1;
+
+function vsf_linux_fd_set_events:
+  contract:
+    requires \valid(priv);
+    requires priv->events_callback[0].cb == &acsl_fd_cb0;
+    requires priv->events_callback[1].cb == &acsl_fd_cb1;
+    requires (priv->events_callback[0].pendind_events & (priv->events | events)) != 0;
+    requires (priv->events_callback[1].pendind_events & (priv->events | events)) != 0;
+    requires acsl_cb0_calls == 0 && acsl_cb1_calls == 0;
+    assigns priv->events, acsl_cb0_calls, acsl_cb1_calls;
+    ensures both_cbs_invoked: acsl_cb0_calls == 1 && acsl_cb1_calls == 1;
+  at indirect_call 1: calls acsl_fd_cb0;
+  at indirect_call 2: calls acsl_fd_cb1;
+
+function __vsf_linux_proc_meminfo_show_value:
+  contract:
+    requires \valid(ctx);
+    requires \valid(ctx->file);
+    requires 0 < acsl_snprintf_cnt < 64;
+    requires ctx->count <= 64;
+    requires \valid(ctx->buf + (0 .. 63));
+    requires \separated(ctx, ctx->file, ctx->buf + (0 .. 63));
+    requires ctx->pos <= 0x7FFFFFFF - 64;
+    requires ctx->file->pos <= 0x7FFFFFFF - 64;
+    assigns ctx->pos, ctx->buf, ctx->file->pos, ctx->count, ctx->buf[0 .. 63];
+    ensures pos_advances_by_cnt: ctx->pos == \old(ctx->pos) + acsl_snprintf_cnt;

@@ -402,14 +402,16 @@ def _prepare_mutant(
     if rel_norm.startswith("source/"):
         for rel_dir in (sub_path.parent, *sub_path.parent.parents):
             if rel_dir == Path("."):
-                continue
-            src_dir = repo_root / "source" / rel_dir
-            dst_dir = override_root / rel_dir
+                src_dir = repo_root / "source"
+                dst_dir = override_root
+            else:
+                src_dir = repo_root / "source" / rel_dir
+                dst_dir = override_root / rel_dir
             if src_dir.is_dir():
                 dst_dir.mkdir(parents=True, exist_ok=True)
                 for entry in src_dir.iterdir():
                     target = dst_dir / entry.name
-                    if entry.is_file():
+                    if entry.is_file() and not target.exists():
                         shutil.copy2(entry, target)
                     elif entry.is_dir() and not target.exists():
                         try:
