@@ -1,0 +1,91 @@
+function __vsf_mem_stream_get_data_length:
+  contract:
+    requires \valid_read((vsf_mem_stream_t *)stream);
+    assigns \nothing;
+    ensures data_len: \result == ((vsf_mem_stream_t *)stream)->data_size;
+
+function __vsf_mem_stream_get_avail_length:
+  contract:
+    requires \valid((vsf_mem_stream_t *)stream);
+    requires 0 < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size <= 0x7FFFFFFF;
+    requires ((vsf_mem_stream_t *)stream)->data_size <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->rpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->wpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    assigns ((vsf_mem_stream_t *)stream)->data_size,
+            ((vsf_mem_stream_t *)stream)->rpos,
+            ((vsf_mem_stream_t *)stream)->wpos;
+    ensures avail_bounded: \result <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    ensures avail_stale_upper:
+        \old(((vsf_mem_stream_t *)stream)->data_size) > 0 ==>
+        \result <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - \old(((vsf_mem_stream_t *)stream)->data_size);
+    ensures avail_drain_bounds: ((vsf_mem_stream_t *)stream)->data_size <= \old(((vsf_mem_stream_t *)stream)->data_size);
+    ensures avail_rpos_in_bounds: ((vsf_mem_stream_t *)stream)->rpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    ensures avail_wpos_in_bounds: ((vsf_mem_stream_t *)stream)->wpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    ensures avail_unlocked_reset:
+        (((vsf_mem_stream_t *)stream)->data_size == 0 && !((vsf_mem_stream_t *)stream)->is_writing) ==>
+        (((vsf_mem_stream_t *)stream)->rpos == 0 && ((vsf_mem_stream_t *)stream)->wpos == 0);
+
+function __vsf_mem_stream_get_wbuf:
+  contract:
+    requires \valid((vsf_mem_stream_t *)stream);
+    requires vsf_acsl_role == 3;
+    requires 0 < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size <= 0x7FFFFFFF;
+    requires ((vsf_mem_stream_t *)stream)->data_size <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->rpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->wpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ptr == \null || (\valid(ptr) && \separated(ptr, (vsf_mem_stream_t *)stream));
+    assigns *ptr,
+            ((vsf_mem_stream_t *)stream)->is_writing,
+            ((vsf_mem_stream_t *)stream)->data_size,
+            ((vsf_mem_stream_t *)stream)->rpos,
+            ((vsf_mem_stream_t *)stream)->wpos;
+    ensures slice_in_buffer_c: \result <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - ((vsf_mem_stream_t *)stream)->wpos;
+    ensures slice_in_avail_c: \result <= ((((vsf_mem_stream_t *)stream)->wpos & ((vsf_mem_stream_t *)stream)->align) != 0
+        ? 0
+        : ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - ((vsf_mem_stream_t *)stream)->data_size);
+    ensures writing_marked_c: ptr != \null ==> ((vsf_mem_stream_t *)stream)->is_writing;
+    ensures drained_no_stale_len:
+        (\old(((vsf_mem_stream_t *)stream)->rpos) == 0 &&
+         \old(((vsf_mem_stream_t *)stream)->wpos) == \old(((vsf_mem_stream_t *)stream)->data_size) &&
+         \old(((vsf_mem_stream_t *)stream)->data_size) < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size &&
+         (((vsf_mem_stream_t *)stream)->wpos & ((vsf_mem_stream_t *)stream)->align) == 0 &&
+         ptr != \null &&
+         ((vsf_mem_stream_t *)stream)->data_size == 0 &&
+         ((vsf_mem_stream_t *)stream)->wpos == 0) ==>
+        \result == (uint32_t)((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+
+function __vsf_mem_stream_read:
+  contract:
+    requires \valid((vsf_mem_stream_t *)stream);
+    requires vsf_acsl_role == 1;
+    requires 0 < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size <= 0x7FFFFFFF;
+    requires ((vsf_mem_stream_t *)stream)->data_size <= ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->rpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires ((vsf_mem_stream_t *)stream)->wpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    requires (((vsf_mem_stream_t *)stream)->rpos & ((vsf_mem_stream_t *)stream)->align) == 0;
+    requires \valid_read(((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.buffer +
+        (0 .. ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - 1));
+    requires \separated((vsf_mem_stream_t *)stream,
+        ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.buffer +
+        (0 .. ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - 1));
+    requires buf == \null ||
+        buf == ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.buffer + ((vsf_mem_stream_t *)stream)->rpos ||
+        (\object_pointer(buf) && \valid(buf + (0 .. size - 1)) &&
+         \separated((vsf_mem_stream_t *)stream,
+            ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.buffer +
+            (0 .. ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size - 1),
+            buf + (0 .. size - 1)));
+    assigns ((vsf_mem_stream_t *)stream)->data_size,
+            ((vsf_mem_stream_t *)stream)->rpos,
+            ((vsf_mem_stream_t *)stream)->wpos,
+            buf[0 .. size - 1];
+    ensures read_bounded_by_req_c: \result <= size;
+    ensures rpos_in_bounds_c: ((vsf_mem_stream_t *)stream)->rpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    ensures wpos_in_bounds_c: ((vsf_mem_stream_t *)stream)->wpos < ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;
+    ensures empty_only_resets_c:
+        (((vsf_mem_stream_t *)stream)->data_size == 0 && !((vsf_mem_stream_t *)stream)->is_writing) ==>
+        (((vsf_mem_stream_t *)stream)->rpos == 0 && ((vsf_mem_stream_t *)stream)->wpos == 0);
+    ensures nonempty_advances_rpos_c:
+        (((vsf_mem_stream_t *)stream)->data_size > 0 || ((vsf_mem_stream_t *)stream)->is_writing) ==>
+        ((vsf_mem_stream_t *)stream)->rpos ==
+            (\old(((vsf_mem_stream_t *)stream)->rpos) + \result) % ((vsf_mem_stream_t *)stream)->use_as__vsf_mem_t.size;

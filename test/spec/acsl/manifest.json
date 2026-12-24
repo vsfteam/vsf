@@ -1411,6 +1411,51 @@
       ]
     },
     {
+      "name": "service_mem_stream_race",
+      "description": "Service memory stream concurrent preemption-window read/get_wbuf WP/RTE + dual race mutants",
+      "mode": "wp",
+      "files": [
+        "test/spec/acsl/service/simple_stream/mem_stream/mem_stream_wp.c"
+      ],
+      "cpp_args": [
+        "-DVSF_ACSL_SERVICE=1",
+        "-DVSF_ACSL_MEM_STREAM_RACE=1"
+      ],
+      "wp_args": [
+        "-acsl-import",
+        "test/spec/acsl/service/simple_stream/mem_stream/mem_stream_axioms.acsl,test/spec/acsl/service/simple_stream/mem_stream/mem_stream_race_contracts.acsl",
+        "-wp-rte",
+        "-wp-model",
+        "Typed+cast"
+      ],
+      "functions": [
+        "__vsf_mem_stream_get_wbuf",
+        "__vsf_mem_stream_read"
+      ],
+      "provers": "qed,alt-ergo,z3",
+      "timeout": 15,
+      "mutants": [
+        {
+          "name": "mem_stream_omit_empty_reset",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "old": "        } else {\n            mem_stream->rpos = mem_stream->wpos = 0;\n        }",
+          "new": "        } else {\n            mem_stream->rpos = (mem_stream->rpos + rsize) % mem_stream->use_as__vsf_mem_t.size;\n        }"
+        },
+        {
+          "name": "mem_stream_read_stale_snapshot_reset",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "old": "        if ((mem_stream->data_size > 0) || mem_stream->is_writing) {",
+          "new": "        if ((size < data_len) || mem_stream->is_writing) {"
+        },
+        {
+          "name": "mem_stream_get_wbuf_nonatomic_is_writing",
+          "file": "source/service/simple_stream/mem_stream/vsf_mem_stream.c",
+          "old": "    uint_fast32_t avail_len, wlen;\n    uint8_t *p;\n\n    vsf_protect_t orig = __vsf_mem_stream_protect();\n        avail_len = (mem_stream->wpos & mem_stream->align) ? 0 :\n            mem_stream->use_as__vsf_mem_t.size - mem_stream->data_size;\n        wlen = mem_stream->use_as__vsf_mem_t.size - mem_stream->wpos;\n        p = (avail_len > 0) ? mem_stream->use_as__vsf_mem_t.buffer + mem_stream->wpos : NULL;\n        if (ptr != NULL) {\n            mem_stream->is_writing = true;\n        }\n    __vsf_mem_stream_unprotect(orig);\n\n    if (ptr != NULL) {\n        *ptr = p;\n    }",
+          "new": "    uint_fast32_t avail_len = __vsf_mem_stream_get_avail_length(stream);\n    uint_fast32_t wlen = mem_stream->use_as__vsf_mem_t.size - mem_stream->wpos;\n    uint8_t *p = (avail_len > 0) ?\n            mem_stream->use_as__vsf_mem_t.buffer + mem_stream->wpos : NULL;\n\n    if (ptr != NULL) {\n        *ptr = p;\n        mem_stream->is_writing = true;\n    }"
+        }
+      ]
+    },
+    {
       "name": "service_fifo",
       "description": "Service fixed-item FIFO init, zero-copy push/pop, and count WP/RTE + mutant",
       "mode": "wp",
