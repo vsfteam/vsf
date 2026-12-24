@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_dfu_base", "main": "vsf_usbd_dfu", "expect": "pass", "invariants": ["invAll"], "temporal": "propLiveness", "source": "test/spec/quint/README.md §USBD DFU 1.1 状态机检查"}, {"id": "vsf_usbd_dfu_inductive", "main": "vsf_usbd_dfu", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md §USBD DFU 1.1 归纳证明"}, {"id": "vsf_usbd_dfu_m_stale_getstatus", "main": "vsf_usbd_dfu_m_stale_getstatus", "expect": "violation", "invariants": ["invGetStatusRespMatchesState"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_abort_keep_block", "main": "vsf_usbd_dfu_m_abort_keep_block", "expect": "violation", "invariants": ["invIdleCountersZero"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_dnload_no_len_check", "main": "vsf_usbd_dfu_m_dnload_no_len_check", "expect": "violation", "invariants": ["invTransferBounds"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "main": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_stall_no_error", "main": "vsf_usbd_dfu_m_stall_no_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_safety", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "invariants": ["invBackendStartContract"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_liveness", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "temporal": "propLiveness", "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_complete_by_type_only", "main": "vsf_usbd_dfu_m_complete_by_type_only", "expect": "violation", "invariants": ["invOpGenAccounting"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_w_dnload_busy", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessDnloadBusy)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_manifest_tolerant", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessManifestTolerantIdle)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_backend_reject", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessBackendReject)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_two_ops_stale_drain", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessTwoOpsStaleDrain)"], "source": "VSF spec vsf_usbd_dfu"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_dfu_base", "main": "vsf_usbd_dfu", "expect": "pass", "invariants": ["invAll"], "temporal": "propLiveness", "source": "test/spec/quint/README.md \u00a7USBD DFU 1.1 \u72b6\u6001\u673a\u68c0\u67e5"}, {"id": "vsf_usbd_dfu_inductive", "main": "vsf_usbd_dfu", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md \u00a7USBD DFU 1.1 \u5f52\u7eb3\u8bc1\u660e"}, {"id": "vsf_usbd_dfu_m_stale_getstatus", "main": "vsf_usbd_dfu_m_stale_getstatus", "expect": "violation", "invariants": ["invGetStatusRespMatchesState"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_abort_keep_block", "main": "vsf_usbd_dfu_m_abort_keep_block", "expect": "violation", "invariants": ["invIdleCountersZero"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_dnload_no_len_check", "main": "vsf_usbd_dfu_m_dnload_no_len_check", "expect": "violation", "invariants": ["invTransferBounds"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "main": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_stall_no_error", "main": "vsf_usbd_dfu_m_stall_no_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_safety", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "invariants": ["invBackendStartContract"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_liveness", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "temporal": "propLiveness", "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_complete_by_type_only", "main": "vsf_usbd_dfu_m_complete_by_type_only", "expect": "violation", "invariants": ["invOpGenAccounting"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_w_dnload_busy", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessDnloadBusy)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_manifest_tolerant", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessManifestTolerantIdle)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_backend_reject", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessBackendReject)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_two_ops_stale_drain", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessTwoOpsStaleDrain)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "main": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_dnload_in_error", "main": "vsf_usbd_dfu_m_dnload_in_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_clrstatus_any_state", "main": "vsf_usbd_dfu_m_clrstatus_any_state", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_abort_in_dfuerror", "main": "vsf_usbd_dfu_m_abort_in_dfuerror", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_status_in_busy", "main": "vsf_usbd_dfu_m_status_in_busy", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}]}
 module vsf_usbd_dfu_core {
   const MODE: str
 
@@ -60,6 +60,7 @@ module vsf_usbd_dfu_core {
     downloadNotified: bool,
     lastRespState: str,
     lastStalled: bool,
+    lastReqViolation: bool,
     manifestedCount: int,
     nextGen: int,
     activeOpGen: int,
@@ -125,11 +126,13 @@ module vsf_usbd_dfu_core {
       manifestDone: false,
       lastRespState: "none",
       lastStalled: true,
+      lastReqViolation: false,
       lastStartOutcome: "none",
     } else {
       ...st,
       lastRespState: "none",
       lastStalled: true,
+      lastReqViolation: false,
       lastStartOutcome: "none",
     }
 
@@ -155,6 +158,7 @@ module vsf_usbd_dfu_core {
       downloadNotified: false,
       lastRespState: "none",
       lastStalled: false,
+      lastReqViolation: false,
       manifestedCount: 0,
       nextGen: 1,
       activeOpGen: 0,
@@ -212,12 +216,20 @@ module vsf_usbd_dfu_core {
 
   action reqDnload(wValue: int, wLength: int, outcome: str): bool = {
     val lenOk = if (MODE == "mut_dnload_no_len_check") true else wLength <= TRANSFER_SIZE
+    val dataStateOk =
+      if (MODE == "mut_dnload_in_error")
+        (s.bState == "dfuIDLE" or s.bState == "dfuDNLOAD_IDLE" or s.bState == "dfuERROR")
+      else
+        (s.bState == "dfuIDLE" or s.bState == "dfuDNLOAD_IDLE")
     val isDataReq =
-      (s.bState == "dfuIDLE" or s.bState == "dfuDNLOAD_IDLE")
-        and s.canDnload and wLength > 0 and lenOk and wValue == s.blockIdx
+      dataStateOk and s.canDnload and wLength > 0 and lenOk and wValue == s.blockIdx
+    val zeroStateOk =
+      if (MODE == "mut_zero_dnload_in_dfuidle")
+        (s.bState == "dfuIDLE" or s.bState == "dfuDNLOAD_IDLE")
+      else
+        (s.bState == "dfuDNLOAD_IDLE")
     val isManifestReq =
-      s.bState == "dfuDNLOAD_IDLE" and s.canDnload
-        and wLength == 0 and wValue == s.blockIdx
+      zeroStateOk and s.canDnload and wLength == 0 and wValue == s.blockIdx
     val atBlockCap = isDataReq and s.blockIdx == MAX_BLOCKS
     val atGenCap = (isDataReq or isManifestReq) and s.nextGen > MAX_GEN
     all {
@@ -384,16 +396,18 @@ module vsf_usbd_dfu_core {
     }
 
   action reqGetStatus =
-    if (STATUS_LEGAL_STATES.contains(s.bState)) {
+    if (STATUS_LEGAL_STATES.contains(s.bState)
+        or (MODE == "mut_status_in_busy" and (s.bState == "dfuDNBUSY" or s.bState == "dfuMANIFEST"))) {
+      val badState = not(STATUS_LEGAL_STATES.contains(s.bState))
       if (s.bState == "dfuDNLOAD_SYNC") {
         val nextSt = if (s.opPending == "dnload") "dfuDNBUSY" else "dfuDNLOAD_IDLE"
         val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
-        s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastStartOutcome: "none" }
+        s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
       } else if (s.bState == "dfuMANIFEST_SYNC") {
         if (s.opPending == "manifest") {
           val nextSt = "dfuMANIFEST"
           val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
-          s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastStartOutcome: "none" }
+          s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
         } else if (s.manifestTolerant) {
           val nextSt = "dfuIDLE"
           val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
@@ -402,6 +416,7 @@ module vsf_usbd_dfu_core {
             bState: nextSt,
             lastRespState: respSt,
             lastStalled: false,
+            lastReqViolation: badState,
             lastStartOutcome: "none",
             manifestedCount: 1,
           }
@@ -413,11 +428,12 @@ module vsf_usbd_dfu_core {
             bState: nextSt,
             lastRespState: respSt,
             lastStalled: false,
+            lastReqViolation: badState,
             lastStartOutcome: "none",
           }
         }
       } else {
-        s' = { ...s, lastRespState: s.bState, lastStalled: false, lastStartOutcome: "none" }
+        s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
       }
     } else {
       s' = stallReq(s)
@@ -425,13 +441,14 @@ module vsf_usbd_dfu_core {
 
   action reqGetState =
     if (STATUS_LEGAL_STATES.contains(s.bState)) {
-      s' = { ...s, lastRespState: s.bState, lastStalled: false, lastStartOutcome: "none" }
+      s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: false, lastStartOutcome: "none" }
     } else {
       s' = stallReq(s)
     }
 
   action reqClrStatus =
-    if (s.bState == "dfuERROR") {
+    if (s.bState == "dfuERROR" or MODE == "mut_clrstatus_any_state") {
+      val badState = s.bState != "dfuERROR"
       val base = if (MODE == "mut_abort_keep_block") {
         ...cancelActive(s),
         uploadBlockIdx: 0,
@@ -446,6 +463,7 @@ module vsf_usbd_dfu_core {
         bStatus: "DFU_OK",
         lastRespState: "none",
         lastStalled: false,
+        lastReqViolation: badState,
         lastStartOutcome: "none",
       }
     } else {
@@ -453,7 +471,9 @@ module vsf_usbd_dfu_core {
     }
 
   action reqAbort =
-    if (ABORT_LEGAL_STATES.contains(s.bState)) {
+    if (ABORT_LEGAL_STATES.contains(s.bState)
+        or (MODE == "mut_abort_in_dfuerror" and s.bState == "dfuERROR")) {
+      val badState = not(ABORT_LEGAL_STATES.contains(s.bState))
       val base = if (MODE == "mut_abort_keep_block") {
         ...cancelActive(s),
         curSize: 0,
@@ -469,6 +489,7 @@ module vsf_usbd_dfu_core {
         bStatus: "DFU_OK",
         lastRespState: "none",
         lastStalled: false,
+        lastReqViolation: badState,
         lastStartOutcome: "none",
       }
     } else {
@@ -759,6 +780,9 @@ module vsf_usbd_dfu_core {
   val invGetStatusRespMatchesState =
     s.lastRespState != "none" implies (s.lastRespState == s.bState and not(s.lastStalled))
 
+  val invRequestLegality =
+    not(s.lastReqViolation)
+
   val invBackendStartContract = and {
     s.lastStartOutcome == "reject" implies (
       s.bState == "dfuERROR" and s.bStatus != "DFU_OK" and s.opPending == "none" and s.activeOpGen == 0
@@ -792,6 +816,7 @@ module vsf_usbd_dfu_core {
     invStateConsistency,
     invErrorStatusConsistency,
     invGetStatusRespMatchesState,
+    invRequestLegality,
     invBackendStartContract,
     invOpGenAccounting,
   }
@@ -846,6 +871,7 @@ module vsf_usbd_dfu_core {
       downloadNotified: downloadNotified,
       lastRespState: if (respTag == "same") bState else "none",
       lastStalled: lastStalled,
+      lastReqViolation: false,
       manifestedCount: manifestedCount,
       nextGen: nextGen,
       activeOpGen: activeOpGen,
@@ -933,4 +959,24 @@ module vsf_usbd_dfu_m_reject_stuck_wait {
 
 module vsf_usbd_dfu_m_complete_by_type_only {
   import vsf_usbd_dfu_core(MODE = "mut_complete_by_type_only").*
+}
+
+module vsf_usbd_dfu_m_zero_dnload_in_dfuidle {
+  import vsf_usbd_dfu_core(MODE = "mut_zero_dnload_in_dfuidle").*
+}
+
+module vsf_usbd_dfu_m_dnload_in_error {
+  import vsf_usbd_dfu_core(MODE = "mut_dnload_in_error").*
+}
+
+module vsf_usbd_dfu_m_clrstatus_any_state {
+  import vsf_usbd_dfu_core(MODE = "mut_clrstatus_any_state").*
+}
+
+module vsf_usbd_dfu_m_abort_in_dfuerror {
+  import vsf_usbd_dfu_core(MODE = "mut_abort_in_dfuerror").*
+}
+
+module vsf_usbd_dfu_m_status_in_busy {
+  import vsf_usbd_dfu_core(MODE = "mut_status_in_busy").*
 }
