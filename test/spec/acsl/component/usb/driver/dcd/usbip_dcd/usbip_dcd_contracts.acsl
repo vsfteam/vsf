@@ -1,0 +1,276 @@
+function __vsf_dlist_add_to_tail_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node) && \separated(this_ptr, node);
+    requires this_ptr->tail == \null ||
+             (\valid(this_ptr->tail) && \separated(this_ptr->tail, this_ptr, node));
+    ensures this_ptr->tail == node && node->next == \null && node->prev == \old(this_ptr->tail);
+    behavior empty:
+      assumes this_ptr->tail == \null;
+      assigns node->prev, node->next, this_ptr->tail, this_ptr->head;
+      ensures this_ptr->head == node;
+    behavior non_empty:
+      assumes this_ptr->tail != \null;
+      assigns node->prev, node->next, this_ptr->tail, this_ptr->tail->next;
+      ensures \old(this_ptr->tail)->next == node && this_ptr->head == \old(this_ptr->head);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vsf_dlist_remove_imp:
+  contract:
+    requires \valid(this_ptr) && \valid(node) && \separated(this_ptr, node);
+    assigns this_ptr->head, this_ptr->tail, node->prev, node->next;
+    ensures node->next == \null && node->prev == \null;
+
+function __vk_usbip_usbd_notify:
+  at indirect_call 1: calls __vsf_acsl_usbip_evthandler;
+  contract:
+    requires \valid_read(usbd);
+    requires usbd->callback.evthandler == \null ||
+             usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+    behavior no_cb:
+      assumes usbd->callback.evthandler == \null;
+      assigns \nothing;
+      ensures vsf_acsl_usbip_notify_cnt == \old(vsf_acsl_usbip_notify_cnt);
+    behavior with_cb:
+      assumes usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+      assigns vsf_acsl_usbip_notify_cnt;
+      ensures vsf_acsl_usbip_notify_cnt == \old(vsf_acsl_usbip_notify_cnt) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbip_usbd_get_ep:
+  contract:
+    requires \valid(usbd);
+    requires ep < 16 || (0x80 <= ep < 0x90);
+    assigns \nothing;
+    behavior in_or_ep0:
+      assumes ep >= 0x80 || ep == 0;
+      ensures \result == (ep >= 0x80 ? &usbd->ep_in[ep - 0x80] : &usbd->ep_in[0]);
+    behavior out_ep:
+      assumes 0 < ep < 16;
+      ensures \result == &usbd->ep_out[ep];
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbip_usbd_get_ep_by_urb:
+  contract:
+    requires \valid(usbd) && \valid_read(urb);
+    assigns \nothing;
+    behavior in_or_ep0:
+      assumes urb->req.direction != 0 || (urb->req.ep & 0x0f) == 0;
+      ensures \result == &usbd->ep_in[urb->req.ep & 0x0f];
+    behavior out_ep:
+      assumes urb->req.direction == 0 && (urb->req.ep & 0x0f) != 0;
+      ensures \result == &usbd->ep_out[urb->req.ep & 0x0f];
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbip_usbd_peek_urb:
+  contract:
+    requires \valid_read(dcd_ep);
+    assigns \nothing;
+    ensures dcd_ep->urb_list.head == \null ==> \result == \null;
+    ensures dcd_ep->urb_list.head != \null ==>
+            \result == vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head);
+
+function __vk_usbip_usbd_is_short:
+  contract:
+    requires \valid_read(dcd_ep);
+    assigns \nothing;
+    ensures dcd_ep->size == 0 ==> \result == \true;
+    ensures transfer_size == 0 ==> \result == \true;
+    ensures (dcd_ep->size > 0 && transfer_size > 0) ==>
+            (\result <==> ((transfer_size % dcd_ep->size) > 0 &&
+                           (transfer_size % dcd_ep->size) < dcd_ep->size));
+
+function __vk_usbip_usbd_transfer_done:
+  contract:
+    requires \valid(usbd) && \valid(dcd_ep);
+    requires \separated(usbd, dcd_ep);
+    requires usbd->callback.evthandler == \null ||
+             usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+    assigns dcd_ep->transfer.pending, vsf_acsl_usbip_notify_cnt;
+    ensures dcd_ep->transfer.pending == \false;
+
+function __vk_usbip_server_finish_urb:
+  contract:
+    requires \valid(dcd_ep) && \valid(urb);
+    requires \separated(dcd_ep, urb, &__vk_usbip_server);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior skip_already_done_or_unlinked:
+      assumes urb->is_unlinked || urb->state >= VSF_USBIP_URB_DONE;
+      assigns vsf_acsl_mask_prio;
+      ensures \result == \false;
+      ensures vsf_acsl_usbip_post_cnt == \old(vsf_acsl_usbip_post_cnt);
+      ensures urb->state == \old(urb->state);
+    behavior finish_urb:
+      assumes !urb->is_unlinked && urb->state < VSF_USBIP_URB_DONE;
+      assigns vsf_acsl_mask_prio, vsf_acsl_usbip_post_cnt,
+              urb->state, urb->urb_node_ep.next, urb->urb_node_ep.prev,
+              dcd_ep->urb_list.head, dcd_ep->urb_list.tail;
+      ensures \result == \true;
+      ensures urb->state == VSF_USBIP_URB_DONE;
+      ensures vsf_acsl_usbip_post_cnt == \old(vsf_acsl_usbip_post_cnt) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbip_usbd_transfer_send:
+  contract:
+    requires \valid(usbd) && \valid(dcd_ep);
+    requires \separated(usbd, dcd_ep, &__vk_usbip_server);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires usbd->callback.evthandler == \null ||
+             usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+    requires dcd_ep->urb_list.head == \null ||
+             (\let urb = vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head);
+              \valid(urb) &&
+              0 <= urb->mem.size <= 0x7FFFFFFF &&
+              0 <= dcd_ep->transfer.mem.size <= 0x7FFFFFFF &&
+              urb->rep.actual_length + (urb->mem.size <= dcd_ep->transfer.mem.size ? urb->mem.size : dcd_ep->transfer.mem.size) <= 0xFFFFFFFF &&
+              \separated(usbd, dcd_ep, &__vk_usbip_server, urb) &&
+              (urb->mem.size > 0 && dcd_ep->transfer.mem.size > 0 ==>
+               (\let n = (urb->mem.size <= dcd_ep->transfer.mem.size ? urb->mem.size : dcd_ep->transfer.mem.size);
+                \valid(urb->mem.buffer + (0 .. n - 1)) &&
+                \valid_read(dcd_ep->transfer.mem.buffer + (0 .. n - 1)) &&
+                \separated(usbd, dcd_ep, &__vk_usbip_server, urb,
+                           urb->mem.buffer + (0 .. n - 1),
+                           dcd_ep->transfer.mem.buffer + (0 .. n - 1)))));
+    behavior empty:
+      assumes dcd_ep->urb_list.head == \null;
+      assigns \nothing;
+    behavior active:
+      assumes dcd_ep->urb_list.head != \null;
+      assigns dcd_ep->transfer.mem.buffer, dcd_ep->transfer.mem.size, dcd_ep->transfer.pending,
+              vsf_acsl_usbip_notify_cnt, vsf_acsl_usbip_post_cnt, vsf_acsl_mask_prio,
+              *vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head),
+              dcd_ep->urb_list.head, dcd_ep->urb_list.tail,
+              vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head)->mem.buffer[
+                  0 .. vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head)->mem.size - 1];
+      ensures \let urb = vsf_acsl_urb_of_ep_node(\old(dcd_ep->urb_list.head));
+              \let n = (\old(urb->mem.size) <= \old(dcd_ep->transfer.mem.size) ? \old(urb->mem.size) : \old(dcd_ep->transfer.mem.size));
+              urb->mem.size == \old(urb->mem.size) - n &&
+              dcd_ep->transfer.mem.size == \old(dcd_ep->transfer.mem.size) - n &&
+              urb->rep.actual_length == \old(urb->rep.actual_length) + n;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_usbip_usbd_transfer_recv:
+  contract:
+    requires \valid(usbd) && \valid(dcd_ep);
+    requires \separated(usbd, dcd_ep, &__vk_usbip_server);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires usbd->callback.evthandler == \null ||
+             usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+    requires dcd_ep->urb_list.head == \null ||
+             (\let urb = vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head);
+              \valid(urb) &&
+              0 <= urb->mem.size <= 0x7FFFFFFF &&
+              0 <= dcd_ep->transfer.mem.size <= 0x7FFFFFFF &&
+              urb->rep.actual_length + (urb->mem.size <= dcd_ep->transfer.mem.size ? urb->mem.size : dcd_ep->transfer.mem.size) <= 0xFFFFFFFF &&
+              \separated(usbd, dcd_ep, &__vk_usbip_server, urb) &&
+              (urb->mem.size > 0 && dcd_ep->transfer.mem.size > 0 ==>
+               (\let n = (urb->mem.size <= dcd_ep->transfer.mem.size ? urb->mem.size : dcd_ep->transfer.mem.size);
+                \valid(dcd_ep->transfer.mem.buffer + (0 .. n - 1)) &&
+                \valid_read(urb->mem.buffer + (0 .. n - 1)) &&
+                \separated(usbd, dcd_ep, &__vk_usbip_server, urb,
+                           dcd_ep->transfer.mem.buffer + (0 .. n - 1),
+                           urb->mem.buffer + (0 .. n - 1)))));
+    behavior empty:
+      assumes dcd_ep->urb_list.head == \null;
+      assigns \nothing;
+    behavior active:
+      assumes dcd_ep->urb_list.head != \null;
+      assigns dcd_ep->transfer.mem.buffer, dcd_ep->transfer.mem.size, dcd_ep->transfer.pending,
+              vsf_acsl_usbip_notify_cnt, vsf_acsl_usbip_post_cnt, vsf_acsl_mask_prio,
+              *vsf_acsl_urb_of_ep_node(dcd_ep->urb_list.head),
+              dcd_ep->urb_list.head, dcd_ep->urb_list.tail,
+              dcd_ep->transfer.mem.buffer[0 .. dcd_ep->transfer.mem.size - 1];
+      ensures \let urb = vsf_acsl_urb_of_ep_node(\old(dcd_ep->urb_list.head));
+              \let n = (\old(urb->mem.size) <= \old(dcd_ep->transfer.mem.size) ? \old(urb->mem.size) : \old(dcd_ep->transfer.mem.size));
+              urb->mem.size == \old(urb->mem.size) - n &&
+              dcd_ep->transfer.mem.size == \old(dcd_ep->transfer.mem.size) - n &&
+              urb->rep.actual_length == \old(urb->rep.actual_length) + n;
+      ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbip_usbd_status_stage:
+  contract:
+    requires \valid(usbd);
+    requires \separated(usbd, &__vk_usbip_server);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires usbd->callback.evthandler == \null ||
+             usbd->callback.evthandler == &__vsf_acsl_usbip_evthandler;
+    requires usbd->ep_in[0].urb_list.head == \null ||
+             (\valid(vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head)) &&
+              \separated(usbd, &__vk_usbip_server,
+                         vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head)));
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior no_active_urb:
+      assumes usbd->ep_in[0].urb_list.head == \null ||
+              vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head)->is_unlinked ||
+              vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head)->state >= VSF_USBIP_URB_DONE;
+      assigns vsf_acsl_mask_prio;
+      ensures vsf_acsl_usbip_notify_cnt == \old(vsf_acsl_usbip_notify_cnt);
+      ensures vsf_acsl_usbip_post_cnt == \old(vsf_acsl_usbip_post_cnt);
+    behavior complete_urb:
+      assumes usbd->ep_in[0].urb_list.head != \null;
+      assumes \let urb = vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head);
+              !urb->is_unlinked && urb->state < VSF_USBIP_URB_DONE;
+      assigns vsf_acsl_mask_prio, vsf_acsl_usbip_notify_cnt, vsf_acsl_usbip_post_cnt,
+              *vsf_acsl_urb_of_ep_node(usbd->ep_in[0].urb_list.head),
+              usbd->ep_in[0].urb_list.head, usbd->ep_in[0].urb_list.tail;
+      ensures \let urb = vsf_acsl_urb_of_ep_node(\old(usbd->ep_in[0].urb_list.head));
+              urb->state == VSF_USBIP_URB_DONE &&
+              vsf_acsl_usbip_post_cnt == \old(vsf_acsl_usbip_post_cnt) + 1;
+
+function vk_usbip_usbd_ep_add:
+  contract:
+    requires \valid(usbd);
+    requires ep < 16 || (0x80 <= ep < 0x90);
+    assigns usbd->ep_in[0 .. 15], usbd->ep_out[0 .. 15];
+    ensures \result == VSF_ERR_NONE;
+    behavior in_ep:
+      assumes 0x80 <= ep < 0x90;
+      ensures usbd->ep_in[ep - 0x80].ep == (uint8_t)ep;
+      ensures usbd->ep_in[ep - 0x80].size == (uint16_t)size;
+    behavior ep0_out:
+      assumes ep == 0;
+      ensures usbd->ep_in[0].ep == 0;
+      ensures usbd->ep_in[0].size == (uint16_t)size;
+    behavior out_ep:
+      assumes 0 < ep < 16;
+      ensures usbd->ep_out[ep].ep == (uint8_t)ep;
+      ensures usbd->ep_out[ep].size == (uint16_t)size;
+    complete behaviors;
+    disjoint behaviors;
+
+function vk_usbip_usbd_ep_get_size:
+  contract:
+    requires \valid(usbd);
+    requires ep < 16 || (0x80 <= ep < 0x90);
+    assigns \nothing;
+    ensures (ep >= 0x80 || ep == 0) ==>
+            \result == usbd->ep_in[ep >= 0x80 ? ep - 0x80 : 0].size;
+    ensures (0 < ep < 16) ==>
+            \result == usbd->ep_out[ep].size;
+
+function vk_usbip_usbd_ep_set_stall:
+  contract:
+    requires \valid(usbd);
+    requires \separated(usbd, &__vk_usbip_server);
+    requires ep < 16 || (0x80 <= ep < 0x90);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires (ep == 0 || ep == 0x80) ==> usbd->ep_in[0].urb_list.head == \null;
+    assigns usbd->ep_in[0 .. 15].is_stalled, usbd->ep_out[0 .. 15].is_stalled;
+    ensures \result == VSF_ERR_NONE;
+    ensures (0 < ep < 16) ==> usbd->ep_out[ep].is_stalled == \true;
+    ensures (0x80 < ep < 0x90) ==> usbd->ep_in[ep - 0x80].is_stalled == \true;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
