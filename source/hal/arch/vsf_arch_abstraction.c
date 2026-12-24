@@ -129,6 +129,7 @@ typedef struct __vsf_systimer_t {
     vsf_systimer_tick_t max_tick_per_round;
     vsf_systimer_tick_t reload;
     bool enabled;
+    bool idle_needed;
     //uint32_t           tick_freq;
 } __vsf_systimer_t;
 #elif   VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_TICK_MODE
@@ -548,9 +549,15 @@ VSF_CAL_WEAK(vsf_systimer_evthandler)
 void vsf_systimer_evthandler(vsf_systimer_tick_t tick)
 {
     VSF_UNUSED_PARAM(tick);
-#       if  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_COMP_TIMER     \
-        ||  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+#       if  VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_COMP_TIMER
     vsf_systimer_set_idle();
+#       elif VSF_SYSTIMER_CFG_IMPL_MODE == VSF_SYSTIMER_IMPL_WITH_NORMAL_TIMER
+    vsf_gint_state_t orig = vsf_disable_interrupt();
+        if (__systimer.idle_needed) {
+            __systimer.idle_needed = false;
+            vsf_systimer_set_idle();
+        }
+    vsf_set_interrupt(orig);
 #       endif
 }
 #   else
@@ -627,18 +634,14 @@ vsf_systimer_tick_t vsf_systimer_tick_to_ms(vsf_systimer_tick_t tick)
 
 static void __vsf_systimer_enabled(void)
 {
-    vsf_gint_state_t gint_state = vsf_disable_interrupt();
-        vsf_systimer_low_level_enable();
-        __systimer.enabled = true;
-    vsf_set_interrupt(gint_state);
+    vsf_systimer_low_level_enable();
+    __systimer.enabled = true;
 }
 
 static bool __vsf_systimer_disabled(void)
 {
-    vsf_gint_state_t gint_state = vsf_disable_interrupt();
-         bool pending = vsf_systimer_low_level_disable();
-        __systimer.enabled = false;
-    vsf_set_interrupt(gint_state);
+    bool pending = vsf_systimer_low_level_disable();
+    __systimer.enabled = false;
     return pending;
 }
 
@@ -646,14 +649,46 @@ static bool __vsf_systimer_disabled(void)
 
 static vsf_systimer_tick_t __vsf_systimer_update(void)
 {
-    vsf_systimer_tick_t tick;
-
-    vsf_gint_state_t gint_state = vsf_disable_interrupt();
-        tick = vsf_systimer_get();
-        __systimer.tick = tick;
-    vsf_set_interrupt(gint_state);
-
+    vsf_systimer_tick_t tick = vsf_systimer_get();
+    __systimer.tick = tick;
     return tick;
+}
+
+VSF_CAL_WEAK(vsf_systimer_low_level_rearm)
+vsf_systimer_tick_t vsf_systimer_low_level_rearm(vsf_systimer_tick_t cur_reload,
+                                                 vsf_systimer_tick_t *new_reload)
+{
+    bool pending = __vsf_systimer_disabled();
+    vsf_systimer_tick_t elapsed = vsf_systimer_get_tick_elapsed();
+    if (pending) {
+        elapsed += cur_reload;
+    }
+    vsf_systimer_set_reload_value(*new_reload);
+    vsf_systimer_reset_counter_value();
+    vsf_systimer_clear_int_pending_bit();
+    vsf_systimer_low_level_int_enable();
+    __vsf_systimer_enabled();
+    return elapsed;
+}
+
+VSF_CAL_WEAK(vsf_systimer_low_level_ovf_ack)
+uint32_t vsf_systimer_low_level_ovf_ack(void)
+{
+    /* clear pending bit just in case the normal timer doesn't clear the pending
+     * bit automatically on entering this overflow event handler
+     */
+    vsf_systimer_clear_int_pending_bit();
+    return 1u;
+}
+
+VSF_CAL_WEAK(vsf_systimer_low_level_get_elapsed)
+vsf_systimer_tick_t vsf_systimer_low_level_get_elapsed(vsf_systimer_tick_t cur_reload)
+{
+    vsf_systimer_tick_t elapsed = vsf_systimer_get_tick_elapsed();
+    if (vsf_systimer_low_level_check_pending()) {
+        elapsed = cur_reload + vsf_systimer_get_tick_elapsed();
+    }
+    return elapsed;
 }
 
 static bool __vsf_systimer_set_target(vsf_systimer_tick_t tick_cnt)
@@ -662,30 +697,10 @@ static bool __vsf_systimer_set_target(vsf_systimer_tick_t tick_cnt)
         return false;
     }
 
-    {
-        vsf_gint_state_t gint_state = vsf_disable_interrupt();
-            /* stop the timer; if an overflow is pending, compensate base.
-             * then absorb the remaining elapsed into base before resetting
-             * the counter, so that no time is lost between the last
-             * vsf_systimer_get() call and the counter reset.
-             */
-            bool pending = __vsf_systimer_disabled();
-            vsf_systimer_tick_t elapsed = vsf_systimer_get_tick_elapsed();
-            if (pending) {
-                elapsed += __systimer.reload;
-            }
-            __systimer.base += elapsed;
-
-            __systimer.reload = tick_cnt;
-            vsf_systimer_set_reload_value(tick_cnt);
-
-            vsf_systimer_reset_counter_value();
-            vsf_systimer_clear_int_pending_bit();   /* clear pending bit */
-
-            vsf_systimer_low_level_int_enable();
-            __vsf_systimer_enabled();
-        vsf_set_interrupt(gint_state);
-    }
+    __systimer.base += vsf_systimer_low_level_rearm(__systimer.reload, &tick_cnt);
+    __systimer.reload = tick_cnt;
+    __systimer.enabled = true;
+    __systimer.idle_needed = false;
 
     return true;
 }
@@ -699,15 +714,14 @@ void vsf_systimer_ovf_evt_handler(void)
 
     {
         vsf_gint_state_t gint_state = vsf_disable_interrupt();
-            vsf_systimer_low_level_int_disable();
+            uint32_t wraps = vsf_systimer_low_level_ovf_ack();
+            if (wraps > 0u) {
+                vsf_systimer_low_level_int_disable();
 
-            /* clear pending bit just in case the normal timer doesn't clear the pending
-             * bit automatically on entering this overflow event handler
-             */
-            vsf_systimer_clear_int_pending_bit();
-
-            /* update base as the systick pending bit is cleared by interrupt handling*/
-            __systimer.base += __systimer.reload;
+                /* update base as the systick pending bit is cleared by interrupt handling*/
+                __systimer.base += (vsf_systimer_tick_t)wraps * __systimer.reload;
+                __systimer.idle_needed = true;
+            }
 
             tick = __vsf_systimer_update();
             /* Do NOT stop the timer here. Let it keep running so that time is
@@ -743,7 +757,9 @@ vsf_err_t vsf_systimer_init(void)
 
     //__systimer.tick_freq = tick_res;
     __systimer.max_tick_per_round = ((uintmax_t)1 << __VSF_ARCH_SYSTIMER_BITS) - 1;
-
+    __systimer.reload = 0;
+    __systimer.idle_needed = false;
+    __systimer.enabled = false;
     return vsf_systimer_low_level_init(__systimer.max_tick_per_round);
 }
 
@@ -757,8 +773,7 @@ VSF_CAL_WEAK(vsf_systimer_set_idle)
 void vsf_systimer_set_idle(void)
 {
 //    vsf_trace_debug("systimer_idle\r\n");
-    vsf_arch_prio_t gint_state = vsf_disable_interrupt();
-    __vsf_systimer_update();
+    vsf_gint_state_t gint_state = vsf_disable_interrupt();
     __vsf_systimer_set_target(__systimer.max_tick_per_round);
     vsf_set_interrupt(gint_state);
 }
@@ -768,27 +783,9 @@ vsf_systimer_tick_t vsf_systimer_get(void)
 {
     static vsf_systimer_tick_t __ticks_prev = 0;
     vsf_systimer_tick_t ticks = 0;
-    vsf_systimer_tick_t elapsed = 0;
     {
-        vsf_arch_prio_t gint_state = vsf_disable_interrupt();
-            ticks = __systimer.base;
-
-            /* read elapsed first, then check for pending overflow.
-             * the timer is NOT stopped, so it keeps counting throughout.
-             * with interrupts disabled, the ISR cannot update base.
-             */
-            elapsed = vsf_systimer_get_tick_elapsed();
-
-            if (vsf_systimer_low_level_check_pending()) {
-                /* overflow happened but ISR hasn't run (interrupts disabled).
-                 * compensate by adding reload value, and re-read elapsed
-                 * since the counter has wrapped around.
-                 */
-                ticks += __systimer.reload;
-                elapsed = vsf_systimer_get_tick_elapsed();
-            }
-
-            ticks += elapsed;
+        vsf_gint_state_t gint_state = vsf_disable_interrupt();
+            ticks = __systimer.base + vsf_systimer_low_level_get_elapsed(__systimer.reload);
 
             if (ticks < __ticks_prev) {
                 ticks = __ticks_prev + 1;
@@ -804,7 +801,7 @@ vsf_systimer_tick_t vsf_systimer_get(void)
 VSF_CAL_WEAK(vsf_systimer_start)
 vsf_err_t vsf_systimer_start(void)
 {
-    vsf_arch_prio_t gint_state = vsf_disable_interrupt();
+    vsf_gint_state_t gint_state = vsf_disable_interrupt();
         __vsf_systimer_set_target(__systimer.max_tick_per_round);
     vsf_set_interrupt(gint_state);
 
@@ -820,7 +817,7 @@ bool vsf_systimer_set(vsf_systimer_tick_t due)
     vsf_systimer_tick_t max_tick_per_round = __systimer.max_tick_per_round;
 
     {
-        vsf_arch_prio_t gint_state = vsf_disable_interrupt();
+        vsf_gint_state_t gint_state = vsf_disable_interrupt();
         vsf_systimer_tick_t current = __vsf_systimer_update();
         //vsf_systick_disable();
         vsf_systimer_tick_t tick_cnt;
@@ -830,7 +827,6 @@ bool vsf_systimer_set(vsf_systimer_tick_t due)
         if (due > current) {
 
             tick_cnt = due - current;
-
             /* avoid using small load value */
             if (tick_cnt > max_tick_per_round) {
                 tick_cnt >>= 1;
@@ -838,7 +834,6 @@ bool vsf_systimer_set(vsf_systimer_tick_t due)
             }
 
             result = __vsf_systimer_set_target(tick_cnt);
-
         }
         vsf_set_interrupt(gint_state);
     }
@@ -849,8 +844,7 @@ bool vsf_systimer_set(vsf_systimer_tick_t due)
 VSF_CAL_WEAK(vsf_systimer_is_due)
 bool vsf_systimer_is_due(vsf_systimer_tick_t due)
 {
-    vsf_systimer_tick_t tick = __vsf_systimer_update();
-    return (tick >= due);
+    return (vsf_systimer_get() >= due);
 }
 
 #endif

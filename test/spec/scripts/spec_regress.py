@@ -197,7 +197,7 @@ def normalize_entry(raw, default_repo):
         entry["id"] = f"{main}_{entry['init']}_{entry['step']}"
     if entry["expect"] not in ("pass", "violation", "TIMEOUT"):
         raise ValueError(f"entry {entry['id']}: invalid expect {entry['expect']!r}")
-    if entry["backend"] not in ("tlc", "apalache"):
+    if entry["backend"] not in ("tlc", "apalache", "sim"):
         raise ValueError(f"entry {entry['id']}: invalid backend {entry['backend']!r}")
     return entry
 
@@ -229,18 +229,31 @@ def matches_only(entry, filters):
 def build_command(entry, repo_root, quint_bin, tlc_config_path, port, out_itf_path=None):
     qnt_path = (pathlib.Path(repo_root) / entry["file"]).resolve()
     backend = entry["backend"]
-    cmd = [
-        quint_bin,
-        "verify",
-        str(qnt_path),
-        f"--backend={backend}",
-        "--server-endpoint",
-        f"localhost:{port}",
-        "--verbosity=3",
-    ]
+    if backend == "sim":
+        cmd = [
+            quint_bin,
+            "run",
+            str(qnt_path),
+            "--backend=rust",
+            "--verbosity=1",
+        ]
+        if entry.get("max_samples") is not None:
+            cmd.extend(["--max-samples", str(entry["max_samples"])])
+        if entry.get("seed") is not None:
+            cmd.extend(["--seed", str(entry["seed"])])
+    else:
+        cmd = [
+            quint_bin,
+            "verify",
+            str(qnt_path),
+            f"--backend={backend}",
+            "--server-endpoint",
+            f"localhost:{port}",
+            "--verbosity=3",
+        ]
     if backend == "tlc" and tlc_config_path:
         cmd.extend(["--tlc-config", str(tlc_config_path)])
-    if out_itf_path and backend == "apalache":
+    if out_itf_path and backend in ("apalache", "sim"):
         cmd.extend(["--out-itf", str(out_itf_path)])
     if entry.get("main"):
         cmd.extend(["--main", str(entry["main"])])

@@ -50,7 +50,7 @@
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
-#if VSF_DEV_SWI_NUM > 0
+#if __VSF_DEV_SWI_NUM > 0
 static const IRQn_Type mps2_soft_irq[VSF_DEV_SWI_NUM] = {
     VSF_DEV_SWI_LIST
 };
