@@ -1,0 +1,50 @@
+function __vk_usbh_hub_getdev:
+  contract:
+    requires \valid(hub) && \valid(hub->dev);
+    requires hub->dev->children_list.head == \null ||
+             (\valid((vk_usbh_dev_t *)hub->dev->children_list.head) &&
+              ((vk_usbh_dev_t *)hub->dev->children_list.head)->child_node.next == \null);
+    assigns \nothing;
+    ensures \result == \null || \valid(\result);
+    behavior empty_list:
+      assumes hub->dev->children_list.head == \null;
+      ensures \result == \null;
+    behavior match_head:
+      assumes hub->dev->children_list.head != \null &&
+              ((vk_usbh_dev_t *)hub->dev->children_list.head)->index == index;
+      ensures \result == (vk_usbh_dev_t *)hub->dev->children_list.head;
+    behavior miss_head:
+      assumes hub->dev->children_list.head != \null &&
+              ((vk_usbh_dev_t *)hub->dev->children_list.head)->index != index;
+      ensures \result == \null;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant dev == \null || dev == (vk_usbh_dev_t *)hub->dev->children_list.head;
+    loop invariant (hub->dev->children_list.head != \null &&
+                    ((vk_usbh_dev_t *)hub->dev->children_list.head)->index == index)
+                   ==> dev == (vk_usbh_dev_t *)hub->dev->children_list.head;
+    loop assigns dev;
+    loop variant (dev != \null ? 1 : 0);
+
+function __vk_usbh_hub_disconnect:
+  contract:
+    requires \valid(dev);
+    requires \valid((vk_usbh_hub_t *)param);
+    requires \separated((vk_usbh_hub_t *)param, dev,
+                        &vsf_acsl_ep0_crit_leave_calls, &vsf_acsl_eda_fini_calls);
+    requires vsf_acsl_ep0_crit_leave_calls < 0xFFFFFFFFU;
+    requires vsf_acsl_eda_fini_calls < 0xFFFFFFFFU;
+    ensures !((vk_usbh_hub_t *)param)->is_ep0_locked;
+    ensures vsf_acsl_eda_fini_calls == \old(vsf_acsl_eda_fini_calls) + 1;
+    behavior locked:
+      assumes ((vk_usbh_hub_t *)param)->is_ep0_locked;
+      assigns ((vk_usbh_hub_t *)param)->is_ep0_locked,
+              vsf_acsl_ep0_crit_leave_calls, vsf_acsl_eda_fini_calls;
+      ensures vsf_acsl_ep0_crit_leave_calls == \old(vsf_acsl_ep0_crit_leave_calls) + 1;
+    behavior unlocked:
+      assumes !((vk_usbh_hub_t *)param)->is_ep0_locked;
+      assigns vsf_acsl_eda_fini_calls;
+      ensures vsf_acsl_ep0_crit_leave_calls == \old(vsf_acsl_ep0_crit_leave_calls);
+    complete behaviors;
+    disjoint behaviors;
