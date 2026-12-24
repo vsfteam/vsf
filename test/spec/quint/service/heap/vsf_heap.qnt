@@ -1412,3 +1412,17 @@ module vsf_heap_mut_wrong_bucket {
   action step = base::step
   val invAll = base::invAll
 }
+
+// Revert-source negative mutation: skip fallback to smaller fit buckets (violates invAllocFeasibility / invAll).
+module vsf_heap_mut_skip_fit_fallback {
+  import vsf_heap_core(
+    HEAP_SIZE = 18,
+    MAX_BLOCKS = 4,
+    REQ_SIZES = Set(1, 2, 3, 5, 7, 11, 15),
+    ALIGN_SET = Set(0, 1, 2, 4)
+  ) as base
+
+  action init = base::initM9
+  action step = base::step
+  val invAll = base::invAll
+}

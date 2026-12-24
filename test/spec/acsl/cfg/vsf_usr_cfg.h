@@ -165,6 +165,28 @@ typedef uint64_t vsf_systimer_tick_t;
 #define VSF_USE_DISP                                    DISABLED
 #define VSF_HAL_USE_FB                                  DISABLED
 
+#elif defined(VSF_ACSL_HEAP)
+
+#define VSF_DRIVER_HEADER                               <stddef.h>
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_KERNEL                                  DISABLED
+#define VSF_USE_HEAP                                    ENABLED
+#define VSF_ARCH_PROVIDE_HEAP                           DISABLED
+#define VSF_USE_ARCH_HEAP                               DISABLED
+#define VSF_HEAP_SIZE                                   0
+#define VSF_HEAP_CFG_MCB_ALIGN_BIT                      3
+#define VSF_HEAP_CFG_MCB_MAGIC_EN                       ENABLED
+#define VSF_HEAP_CFG_STATISTICS                         ENABLED
+#define VSF_HEAP_CFG_FREELIST_NUM                       20
+#define VSF_HEAP_CFG_PROTECT_LEVEL                      none
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_SIMPLE_STREAM                           DISABLED
+#define VSF_USE_JSON                                    DISABLED
+
 #define VSF_ARCH_PRI_NUM                                1
 #define VSF_ARCH_SWI_NUM                                0
 #define __OOC_DEBUG__                                   1
