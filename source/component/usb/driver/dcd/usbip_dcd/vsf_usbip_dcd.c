@@ -269,6 +269,33 @@ static void __vk_usbip_server_get_descriptor(vk_usbip_server_t *server,
     __vk_usbip_server_control_msg(server, &req, buffer);
 }
 
+static void __vk_usbip_server_on_disconnect(vk_usbip_server_t *server)
+{
+    server->is_connected = false;
+    server->reply = USBIP_CMD_INVALID;
+    server->rep_state = VSF_USBIP_SERVER_REP_DONE;
+}
+
+static bool __vk_usbip_server_on_send_done_rep_done(vk_usbip_server_t *server)
+{
+    server->reply = USBIP_CMD_INVALID;
+    return server->is_connected;
+}
+
+static void __vk_usbip_server_send_urb_reply(vk_usbip_server_t *server, vk_usbip_urb_t *urb)
+{
+    urb->rep.command = cpu_to_be32(USBIP_RET_SUBMIT);
+    urb->rep.seqnum = cpu_to_be32(urb->rep.seqnum);
+    urb->rep.ep = cpu_to_be32(urb->rep.ep);
+    urb->rep.status = cpu_to_be32(urb->rep.status);
+    urb->rep.actual_length = cpu_to_be32(urb->rep.actual_length);
+    urb->rep.error_count = cpu_to_be32(urb->rep.error_count);
+    server->reply = USBIP_RET_SUBMIT;
+    server->rep_state = VSF_USBIP_SERVER_REP_REPLY;
+    vsf_dlist_remove(vk_usbip_urb_t, urb_node, &server->urb_list, urb);
+    __vk_usbip_server_backend_send_urb(urb);
+}
+
 static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 {
     vk_usbip_server_t *server = vsf_container_of(eda, vk_usbip_server_t, teda);
@@ -298,7 +325,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         break;
     case VSF_USBIP_SERVER_EVT_BACKEND_DISCONNECTED:
         __vk_usbip_server_trace("client disconnected" VSF_TRACE_CFG_LINEEND);
-        server->is_connected = false;
+        __vk_usbip_server_on_disconnect(server);
         break;
     case VSF_USBIP_SERVER_EVT_BACKEND_RECV_DONE:
         if (server->is_connected && (VSF_ERR_NONE == server->err)) {
@@ -422,7 +449,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         server->rep_state = VSF_USBIP_SERVER_REP_DONE;
                         __vk_usbip_server_backend_send((uint8_t *)&server->rep.devlist, sizeof(server->rep.devlist));
                     }
-                    goto recv_command;
+                    break;
                 case USBIP_REQ_IMPORT:
                     __vk_usbip_server_trace("USBIP_REQ_IMPORT" VSF_TRACE_CFG_LINEEND);
                     server->reply = USBIP_REP_IMPORT;
@@ -437,7 +464,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         server->rep_state = VSF_USBIP_SERVER_REP_DONE;
                         __vk_usbip_server_backend_send((uint8_t *)&server->rep.common, sizeof(server->rep.common));
                     }
-                    goto recv_command;
+                    break;
                 default:
                     VSF_USB_ASSERT(false);
                     break;
@@ -456,7 +483,9 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         break;
     case VSF_USBIP_SERVER_EVT_BACKEND_SEND_DONE:
         if (VSF_USBIP_SERVER_REP_DONE == server->rep_state) {
-            server->reply = USBIP_CMD_INVALID;
+            if (__vk_usbip_server_on_send_done_rep_done(server)) {
+                goto recv_command;
+            }
             break;
         }
 
@@ -586,15 +615,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     VSF_USB_ASSERT(false);
                 }
             } else {
-                urb->rep.command = cpu_to_be32(USBIP_RET_SUBMIT);
-                urb->rep.seqnum = cpu_to_be32(urb->rep.seqnum);
-                urb->rep.ep = cpu_to_be32(urb->rep.ep);
-                urb->rep.status = cpu_to_be32(urb->rep.status);
-                urb->rep.actual_length = cpu_to_be32(urb->rep.actual_length);
-                urb->rep.error_count = cpu_to_be32(urb->rep.error_count);
-                server->rep_state = VSF_USBIP_SERVER_REP_REPLY;
-                vsf_dlist_remove(vk_usbip_urb_t, urb_node, &server->urb_list, urb);
-                __vk_usbip_server_backend_send_urb(urb);
+                __vk_usbip_server_send_urb_reply(server, urb);
                 break;
             }
         }

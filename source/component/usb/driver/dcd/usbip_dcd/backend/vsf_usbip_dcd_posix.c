@@ -43,7 +43,6 @@
 typedef struct vk_usbip_server_backend_irq_thread_t {
     implement(vsf_arch_irq_thread_t);
     vsf_arch_irq_request_t irq_request;
-    vsf_mem_t mem;
 } vk_usbip_server_backend_irq_thread_t;
 
 typedef struct vk_usbip_server_backend_t {
@@ -52,6 +51,19 @@ typedef struct vk_usbip_server_backend_t {
     pthread_mutex_t sock_lock;
     int listener_socket;
     int socket;
+
+    pthread_mutex_t rx_lock;
+    bool rx_has_req;
+    uint8_t *rx_buf;
+    uint_fast32_t rx_size;
+
+    pthread_mutex_t tx_lock;
+    pthread_cond_t tx_idle_cond;
+    bool tx_busy;
+    bool tx_has_buf;
+    bool tx_has_urb;
+    uint8_t *tx_buf;
+    uint_fast32_t tx_size;
 
     vk_usbip_server_backend_irq_thread_t rx;
     vk_usbip_server_backend_irq_thread_t tx;
@@ -77,7 +89,17 @@ static int __vk_usbip_server_backend_get_sock(vk_usbip_server_backend_t *backend
     return sock;
 }
 
-static void __vk_usbip_server_backend_close_sock(vk_usbip_server_backend_t *backend)
+static void __vk_usbip_server_backend_shutdown_sock(vk_usbip_server_backend_t *backend)
+{
+    pthread_mutex_lock(&backend->sock_lock);
+    int sock = backend->socket;
+    pthread_mutex_unlock(&backend->sock_lock);
+    if (sock >= 0) {
+        shutdown(sock, SHUT_RDWR);
+    }
+}
+
+static int __vk_usbip_server_backend_detach_sock(vk_usbip_server_backend_t *backend)
 {
     pthread_mutex_lock(&backend->sock_lock);
     int sock = backend->socket;
@@ -85,8 +107,17 @@ static void __vk_usbip_server_backend_close_sock(vk_usbip_server_backend_t *back
     pthread_mutex_unlock(&backend->sock_lock);
     if (sock >= 0) {
         shutdown(sock, SHUT_RDWR);
-        close(sock);
     }
+    return sock;
+}
+
+static void __vk_usbip_server_backend_wait_tx_idle(vk_usbip_server_backend_t *backend)
+{
+    pthread_mutex_lock(&backend->tx_lock);
+    while (backend->tx_busy && (VSF_ERR_NONE == backend->server->err)) {
+        pthread_cond_wait(&backend->tx_idle_cond, &backend->tx_lock);
+    }
+    pthread_mutex_unlock(&backend->tx_lock);
 }
 
 static int __vk_usbip_server_backend_send_all(int sock, const void *buffer, uint_fast32_t size)
@@ -181,6 +212,12 @@ static void __vk_usbip_server_backend_thread_rx(void *arg)
         int no_sigpipe = 1;
         (void)setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &no_sigpipe, sizeof(no_sigpipe));
 #endif
+        pthread_mutex_lock(&backend->rx_lock);
+        backend->rx_has_req = false;
+        backend->rx_buf = NULL;
+        backend->rx_size = 0;
+        pthread_mutex_unlock(&backend->rx_lock);
+
         pthread_mutex_lock(&backend->sock_lock);
         backend->socket = client;
         pthread_mutex_unlock(&backend->sock_lock);
@@ -192,21 +229,35 @@ static void __vk_usbip_server_backend_thread_rx(void *arg)
         while (VSF_ERR_NONE == server->err) {
             __vsf_arch_irq_request_pend(irq_request);
 
-            if (NULL == irq_thread->mem.buffer) {
-                __vk_usbip_server_backend_close_sock(backend);
+            pthread_mutex_lock(&backend->rx_lock);
+            bool has_req = backend->rx_has_req;
+            uint8_t *buf = backend->rx_buf;
+            uint_fast32_t size = backend->rx_size;
+            backend->rx_has_req = false;
+            pthread_mutex_unlock(&backend->rx_lock);
+
+            if (!has_req) {
+                continue;
+            }
+            if (NULL == buf) {
                 break;
             }
-            if (0 != __vk_usbip_server_backend_recv_all(client, irq_thread->mem.buffer, irq_thread->mem.size)) {
-                __vk_usbip_server_backend_close_sock(backend);
+            if (0 != __vk_usbip_server_backend_recv_all(client, buf, size)) {
                 break;
             }
 
             __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
-                if (irq_thread->mem.size > 0) {
-                    __vk_usbip_server_trace_rx(irq_thread->mem.buffer, irq_thread->mem.size);
+                if (size > 0) {
+                    __vk_usbip_server_trace_rx(buf, size);
                 }
                 vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_RECV_DONE);
             __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
+        }
+
+        int old_sock = __vk_usbip_server_backend_detach_sock(backend);
+        __vk_usbip_server_backend_wait_tx_idle(backend);
+        if (old_sock >= 0) {
+            close(old_sock);
         }
 
         __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
@@ -227,61 +278,86 @@ static void __vk_usbip_server_backend_thread_tx(void *arg)
     while (VSF_ERR_NONE == server->err) {
         __vsf_arch_irq_request_pend(irq_request);
 
-        if (NULL == irq_thread->mem.buffer) {
-            vk_usbip_urb_t *urb = NULL;
-            uint_fast32_t actual_length;
+        while (VSF_ERR_NONE == server->err) {
+            pthread_mutex_lock(&backend->tx_lock);
+            bool do_urb = backend->tx_has_urb;
+            if (do_urb) {
+                backend->tx_has_urb = false;
+            }
+            bool do_buf = backend->tx_has_buf;
+            uint8_t *buf = backend->tx_buf;
+            uint_fast32_t size = backend->tx_size;
+            if (do_buf) {
+                backend->tx_has_buf = false;
+                backend->tx_buf = NULL;
+                backend->tx_size = 0;
+            }
+            if (!do_urb && !do_buf) {
+                backend->tx_busy = false;
+                pthread_cond_broadcast(&backend->tx_idle_cond);
+                pthread_mutex_unlock(&backend->tx_lock);
+                break;
+            }
+            pthread_mutex_unlock(&backend->tx_lock);
 
-            while (1) {
-                __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
-                    vsf_dlist_remove_head(vk_usbip_urb_t, urb_node_ep, &backend->urb_done_list, urb);
-                __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
+            if (do_urb) {
+                vk_usbip_urb_t *urb = NULL;
+                uint_fast32_t actual_length;
 
-                if (NULL == urb) {
-                    break;
-                }
+                while (1) {
+                    __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
+                        vsf_dlist_remove_head(vk_usbip_urb_t, urb_node_ep, &backend->urb_done_list, urb);
+                    __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
 
-                int sock = __vk_usbip_server_backend_get_sock(backend);
-                if (urb->is_unlinked || !urb->req.direction) {
-                    actual_length = 0;
-                } else {
-                    actual_length = be32_to_cpu(urb->rep.actual_length);
-                }
-                if (sock >= 0) {
-                    if ((0 != __vk_usbip_server_backend_send_all(sock, &urb->rep, 48)) ||
-                        ((actual_length > 0) &&
-                         (0 != __vk_usbip_server_backend_send_all(sock, urb->dynmem.buffer, actual_length)))) {
-                        __vk_usbip_server_backend_close_sock(backend);
+                    if (NULL == urb) {
+                        break;
                     }
-                }
 
-                __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
-                    __vk_usbip_server_trace_tx(&urb->rep, 48);
-                    if (actual_length > 0) {
-                        __vk_usbip_server_trace_tx(urb->dynmem.buffer, actual_length);
+                    int sock = __vk_usbip_server_backend_get_sock(backend);
+                    if (urb->is_unlinked || !urb->req.direction) {
+                        actual_length = 0;
+                    } else {
+                        actual_length = be32_to_cpu(urb->rep.actual_length);
                     }
-                    __vk_usbip_server_done_urb(server, urb);
-                __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
+                    if (sock >= 0) {
+                        if ((0 != __vk_usbip_server_backend_send_all(sock, &urb->rep, 48)) ||
+                            ((actual_length > 0) &&
+                             (0 != __vk_usbip_server_backend_send_all(sock, urb->dynmem.buffer, actual_length)))) {
+                            __vk_usbip_server_backend_shutdown_sock(backend);
+                        }
+                    }
+
+                    __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
+                        __vk_usbip_server_trace_tx(&urb->rep, 48);
+                        if (actual_length > 0) {
+                            __vk_usbip_server_trace_tx(urb->dynmem.buffer, actual_length);
+                        }
+                        __vk_usbip_server_done_urb(server, urb);
+                    __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
+                }
             }
 
-            irq_thread->mem.size = 0;
-        } else {
-            int sock = __vk_usbip_server_backend_get_sock(backend);
-            if ((sock < 0) ||
-                (0 != __vk_usbip_server_backend_send_all(sock, irq_thread->mem.buffer, irq_thread->mem.size))) {
-                __vk_usbip_server_backend_close_sock(backend);
+            if (do_buf) {
+                int sock = __vk_usbip_server_backend_get_sock(backend);
+                if ((sock < 0) ||
+                    (0 != __vk_usbip_server_backend_send_all(sock, buf, size))) {
+                    __vk_usbip_server_backend_shutdown_sock(backend);
+                }
+
+                __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
+                    if ((VSF_ERR_NONE == server->err) && (size > 0)) {
+                        __vk_usbip_server_trace_tx(buf, size);
+                    }
+                    vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_SEND_DONE);
+                __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
             }
         }
-
-        __vsf_arch_irq_start(&irq_thread->use_as__vsf_arch_irq_thread_t);
-            if (irq_thread->mem.buffer != NULL) {
-                if ((VSF_ERR_NONE == server->err) && (irq_thread->mem.size > 0)) {
-                    __vk_usbip_server_trace_tx(irq_thread->mem.buffer, irq_thread->mem.size);
-                }
-                irq_thread->mem.buffer = NULL;
-                vsf_eda_post_evt(&server->teda.use_as__vsf_eda_t, VSF_USBIP_SERVER_EVT_BACKEND_SEND_DONE);
-            }
-        __vsf_arch_irq_end(&irq_thread->use_as__vsf_arch_irq_thread_t, false);
     }
+
+    pthread_mutex_lock(&backend->tx_lock);
+    backend->tx_busy = false;
+    pthread_cond_broadcast(&backend->tx_idle_cond);
+    pthread_mutex_unlock(&backend->tx_lock);
 }
 
 void __vk_usbip_server_backend_init(vk_usbip_server_t *server)
@@ -291,6 +367,9 @@ void __vk_usbip_server_backend_init(vk_usbip_server_t *server)
     __vk_usbip_server_backend.listener_socket = -1;
     __vk_usbip_server_backend.socket = -1;
     pthread_mutex_init(&__vk_usbip_server_backend.sock_lock, NULL);
+    pthread_mutex_init(&__vk_usbip_server_backend.rx_lock, NULL);
+    pthread_mutex_init(&__vk_usbip_server_backend.tx_lock, NULL);
+    pthread_cond_init(&__vk_usbip_server_backend.tx_idle_cond, NULL);
 
     __vsf_arch_irq_request_init(&__vk_usbip_server_backend.rx.irq_request);
     __vsf_arch_irq_init(&__vk_usbip_server_backend.rx.use_as__vsf_arch_irq_thread_t,
@@ -303,21 +382,32 @@ void __vk_usbip_server_backend_init(vk_usbip_server_t *server)
 
 void __vk_usbip_server_backend_close(void)
 {
-    __vk_usbip_server_backend.rx.mem.buffer = NULL;
+    pthread_mutex_lock(&__vk_usbip_server_backend.rx_lock);
+    __vk_usbip_server_backend.rx_buf = NULL;
+    __vk_usbip_server_backend.rx_size = 0;
+    __vk_usbip_server_backend.rx_has_req = true;
+    pthread_mutex_unlock(&__vk_usbip_server_backend.rx_lock);
     __vsf_arch_irq_request_send(&__vk_usbip_server_backend.rx.irq_request);
 }
 
 void __vk_usbip_server_backend_recv(uint8_t *buff, uint_fast32_t size)
 {
-    __vk_usbip_server_backend.rx.mem.buffer = buff;
-    __vk_usbip_server_backend.rx.mem.size = size;
+    pthread_mutex_lock(&__vk_usbip_server_backend.rx_lock);
+    __vk_usbip_server_backend.rx_buf = buff;
+    __vk_usbip_server_backend.rx_size = size;
+    __vk_usbip_server_backend.rx_has_req = true;
+    pthread_mutex_unlock(&__vk_usbip_server_backend.rx_lock);
     __vsf_arch_irq_request_send(&__vk_usbip_server_backend.rx.irq_request);
 }
 
 void __vk_usbip_server_backend_send(uint8_t *buff, uint_fast32_t size)
 {
-    __vk_usbip_server_backend.tx.mem.buffer = buff;
-    __vk_usbip_server_backend.tx.mem.size = size;
+    pthread_mutex_lock(&__vk_usbip_server_backend.tx_lock);
+    __vk_usbip_server_backend.tx_buf = buff;
+    __vk_usbip_server_backend.tx_size = size;
+    __vk_usbip_server_backend.tx_has_buf = true;
+    __vk_usbip_server_backend.tx_busy = true;
+    pthread_mutex_unlock(&__vk_usbip_server_backend.tx_lock);
     __vsf_arch_irq_request_send(&__vk_usbip_server_backend.tx.irq_request);
 }
 
@@ -328,8 +418,11 @@ void __vk_usbip_server_backend_send_urb(vk_usbip_urb_t *urb)
         vsf_dlist_add_to_tail(vk_usbip_urb_t, urb_node_ep, &backend->urb_done_list, urb);
     vsf_unprotect_int(orig);
 
-    __vk_usbip_server_backend.tx.mem.buffer = NULL;
-    __vsf_arch_irq_request_send(&__vk_usbip_server_backend.tx.irq_request);
+    pthread_mutex_lock(&backend->tx_lock);
+    backend->tx_has_urb = true;
+    backend->tx_busy = true;
+    pthread_mutex_unlock(&backend->tx_lock);
+    __vsf_arch_irq_request_send(&backend->tx.irq_request);
 }
 
 #endif      // VSF_USE_USB_DEVICE && VSF_USBD_USE_DCD_USBIP && VSF_USBIP_DCD_CFG_BACKEND_POSIX
