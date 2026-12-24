@@ -113,6 +113,16 @@ static bool __vk_usbd_dfu_is_dnload_valid(const vk_usbd_dfu_t *dfu, const struct
     return DFU_dfuDNLOAD_IDLE == dfu->status.bState;
 }
 
+static bool __vk_usbd_dfu_is_upload_valid(const vk_usbd_dfu_t *dfu, const struct usb_ctrlrequest_t *request)
+{
+    return  ((dfu->attribute & 0x02) != 0)
+        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))
+        &&  (request->wLength > 0)
+        &&  (request->wLength <= dfu->transfer_size)
+        &&  (request->wValue == dfu->block_idx)
+        &&  (NULL != dfu->transfer_buffer);
+}
+
 // Last call to vsf_usbd_dfu_download() with parameter size 0.
 // DFU 1.1 P26:
 // After the zero length DFU_DNLOAD request terminates the Transfer phase, 
@@ -121,6 +131,12 @@ VSF_CAL_WEAK(vsf_usbd_dfu_download)
 vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t size)
 {
     return VSF_ERR_NONE;
+}
+
+VSF_CAL_WEAK(vsf_usbd_dfu_upload)
+vsf_err_t vsf_usbd_dfu_upload(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t *size)
+{
+    return VSF_ERR_NOT_SUPPORT;
 }
 
 void vk_usbd_dfu_downloaded(vk_usbd_dfu_t *dfu, vsf_err_t result)
@@ -203,9 +219,21 @@ static vsf_err_t __vk_usbd_dfu_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         }
         break;
     case USB_DFUREQ_UPLOAD:
+        if (__vk_usbd_dfu_is_upload_valid(dfu, request)) {
+            uint16_t upload_size = request->wLength;
+            if (    (VSF_ERR_NONE == vsf_usbd_dfu_upload(dfu, dfu->addr, dfu->transfer_buffer, &upload_size))
+                &&  (upload_size <= request->wLength)) {
+                dfu->cur_size = upload_size;
+                buffer = dfu->transfer_buffer;
+                size = upload_size;
+                result = VSF_ERR_NONE;
+            }
+        }
         break;
     case USB_DFUREQ_GETSTATUS:
-        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
+        if (    (0 == request->wValue)
+            &&  (sizeof(dfu->status) == request->wLength)
+            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
             if (DFU_dfuDNLOAD_SYNC == dfu->status.bState) {
                 dfu->status.bState = DFU_dfuDNBUSY;
             } else if (DFU_dfuMANIFEST_SYNC == dfu->status.bState) {
@@ -224,17 +252,23 @@ static vsf_err_t __vk_usbd_dfu_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         }
         break;
     case USB_DFUREQ_ABORT:
-        if (__vk_usbd_dfu_is_abort_legal_state(dfu->status.bState)) {
+        if (    (0 == request->wValue)
+            &&  (0 == request->wLength)
+            &&  __vk_usbd_dfu_is_abort_legal_state(dfu->status.bState)) {
             result = VSF_ERR_NONE;
         }
         break;
     case USB_DFUREQ_CLRSTATUS:
-        if (DFU_dfuERROR == dfu->status.bState) {
+        if (    (0 == request->wValue)
+            &&  (0 == request->wLength)
+            &&  (DFU_dfuERROR == dfu->status.bState)) {
             result = VSF_ERR_NONE;
         }
         break;
     case USB_DFUREQ_GETSTATE:
-        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
+        if (    (0 == request->wValue)
+            &&  (sizeof(dfu->status.bState) == request->wLength)
+            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
             buffer = (uint8_t *)&dfu->status.bState;
             size = sizeof(dfu->status.bState);
             result = VSF_ERR_NONE;
@@ -268,17 +302,34 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         vsf_usbd_dfu_download(dfu, dfu->addr, dfu->transfer_buffer, dfu->cur_size);
         break;
     case USB_DFUREQ_UPLOAD:
-        return VSF_ERR_FAIL;
+        if (    !__vk_usbd_dfu_is_upload_valid(dfu, request)
+            ||  (dfu->cur_size > request->wLength)) {
+            return VSF_ERR_FAIL;
+        }
+        if (dfu->cur_size < request->wLength) {
+            dfu->status.bState = DFU_dfuIDLE;
+            __vk_usbd_dfu_reset_transfer(dfu);
+        } else {
+            dfu->status.bState = DFU_dfuUPLOAD_IDLE;
+            dfu->addr += dfu->cur_size;
+            dfu->block_idx++;
+            dfu->cur_size = 0;
+        }
+        break;
     case USB_DFUREQ_GETSTATUS:
-        if (    !__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)
-            &&  (DFU_dfuDNBUSY != dfu->status.bState)
-            &&  (DFU_dfuMANIFEST != dfu->status.bState)
-            &&  (DFU_dfuMANIFEST_WAIT_RESET != dfu->status.bState)) {
+        if (    (0 != request->wValue)
+            ||  (sizeof(dfu->status) != request->wLength)
+            ||  (   !__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)
+                &&  (DFU_dfuDNBUSY != dfu->status.bState)
+                &&  (DFU_dfuMANIFEST != dfu->status.bState)
+                &&  (DFU_dfuMANIFEST_WAIT_RESET != dfu->status.bState))) {
             return VSF_ERR_FAIL;
         }
         break;
     case USB_DFUREQ_CLRSTATUS:
-        if (DFU_dfuERROR != dfu->status.bState) {
+        if (    (0 != request->wValue)
+            ||  (0 != request->wLength)
+            ||  (DFU_dfuERROR != dfu->status.bState)) {
             return VSF_ERR_FAIL;
         }
         dfu->status.bStatus = DFU_OK;
@@ -286,7 +337,9 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         __vk_usbd_dfu_reset_transfer(dfu);
         break;
     case USB_DFUREQ_ABORT:
-        if (!__vk_usbd_dfu_is_abort_legal_state(dfu->status.bState)) {
+        if (    (0 != request->wValue)
+            ||  (0 != request->wLength)
+            ||  !__vk_usbd_dfu_is_abort_legal_state(dfu->status.bState)) {
             return VSF_ERR_FAIL;
         }
         dfu->status.bStatus = DFU_OK;
@@ -294,7 +347,9 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         __vk_usbd_dfu_reset_transfer(dfu);
         break;
     case USB_DFUREQ_GETSTATE:
-        if (!__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
+        if (    (0 != request->wValue)
+            ||  (sizeof(dfu->status.bState) != request->wLength)
+            ||  !__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
             return VSF_ERR_FAIL;
         }
         break;

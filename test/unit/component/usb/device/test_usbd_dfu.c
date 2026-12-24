@@ -31,6 +31,11 @@ static struct {
     uint32_t    last_addr;
     uint16_t    last_size;
     uint8_t     last_data[DFU_XFER_SIZE];
+    bool        upload_supported;
+    uint16_t    upload_image_len;
+    uint8_t     upload_image[64];
+    uint32_t    upload_cnt;
+    uint16_t    force_oversize_reply;
 } __g_dfu_cb;
 
 vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t size)
@@ -42,6 +47,28 @@ vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buff
     if ((buffer != NULL) && (size > 0u) && (size <= sizeof(__g_dfu_cb.last_data))) {
         memcpy(__g_dfu_cb.last_data, buffer, size);
     }
+    return VSF_ERR_NONE;
+}
+
+vsf_err_t vsf_usbd_dfu_upload(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t *size)
+{
+    VSF_UNUSED_PARAM(dfu);
+    __g_dfu_cb.upload_cnt++;
+    if (!__g_dfu_cb.upload_supported) {
+        return VSF_ERR_NOT_SUPPORT;
+    }
+    if (__g_dfu_cb.force_oversize_reply > 0u) {
+        *size = __g_dfu_cb.force_oversize_reply;
+        return VSF_ERR_NONE;
+    }
+    if (addr >= __g_dfu_cb.upload_image_len) {
+        *size = 0u;
+        return VSF_ERR_NONE;
+    }
+    uint32_t rem = (uint32_t)__g_dfu_cb.upload_image_len - addr;
+    uint16_t n = (rem < *size) ? (uint16_t)rem : *size;
+    memcpy(buffer, &__g_dfu_cb.upload_image[addr], n);
+    *size = n;
     return VSF_ERR_NONE;
 }
 
@@ -318,6 +345,89 @@ static void __case_clrstatus_states(vsf_test_ctx_t *runner)
     __teardown_dfu_device(&f);
 }
 
+static void __case_req_wvalue_wlength_validation(vsf_test_ctx_t *runner)
+{
+    dfu_fixture_t f;
+    __setup_dfu_device(&f);
+    uint8_t buf[16] = { 0 };
+    uint32_t rlen = 0u;
+    struct usb_ctrlrequest_t clr_ok = __dfu_out_req(USB_DFUREQ_CLRSTATUS, 0u, 0u);
+
+    /* GETSTATE: valid (wValue=0, wLength=1) vs invalid */
+    struct usb_ctrlrequest_t gs_ok = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 1u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&gs_ok, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, buf[0], DFU_dfuIDLE);
+
+    struct usb_ctrlrequest_t gs_bad_wv = __dfu_in_req(USB_DFUREQ_GETSTATE, 1u, 1u);
+    struct usb_ctrlrequest_t gs_bad_wl0 = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 0u);
+    struct usb_ctrlrequest_t gs_bad_wl2 = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 2u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs_bad_wv, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs_bad_wl0, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs_bad_wl2, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    f.dev.ctrl_handler.request = gs_bad_wl2;
+    VSF_TEST_ASSERT_EQ_CTX(runner, vk_usbd_dfu.request_process(&f.dev, &f.ifs[0]), VSF_ERR_FAIL);
+
+    /* GETSTATUS: valid (wValue=0, wLength=6) vs invalid */
+    struct usb_ctrlrequest_t st_ok = __dfu_in_req(USB_DFUREQ_GETSTATUS, 0u, 6u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&st_ok, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, 6u);
+
+    struct usb_ctrlrequest_t st_bad_wv = __dfu_in_req(USB_DFUREQ_GETSTATUS, 1u, 6u);
+    struct usb_ctrlrequest_t st_bad_wl5 = __dfu_in_req(USB_DFUREQ_GETSTATUS, 0u, 5u);
+    struct usb_ctrlrequest_t st_bad_wl7 = __dfu_in_req(USB_DFUREQ_GETSTATUS, 0u, 7u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&st_bad_wv, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&st_bad_wl5, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&st_bad_wl7, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    f.dev.ctrl_handler.request = st_bad_wl5;
+    VSF_TEST_ASSERT_EQ_CTX(runner, vk_usbd_dfu.request_process(&f.dev, &f.ifs[0]), VSF_ERR_FAIL);
+
+    /* CLRSTATUS: valid (wValue=0, wLength=0) vs invalid */
+    f.dfu.status.bState = DFU_dfuERROR;
+    f.dfu.status.bStatus = DFU_errPROG;
+    struct usb_ctrlrequest_t clr_bad_wv = __dfu_out_req(USB_DFUREQ_CLRSTATUS, 1u, 0u);
+    struct usb_ctrlrequest_t clr_bad_wl = __dfu_out_req(USB_DFUREQ_CLRSTATUS, 0u, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_out(&clr_bad_wv, NULL, 0), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_out(&clr_bad_wl, buf, 1), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    f.dev.ctrl_handler.request = clr_bad_wv;
+    VSF_TEST_ASSERT_EQ_CTX(runner, vk_usbd_dfu.request_process(&f.dev, &f.ifs[0]), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuIDLE);
+
+    /* ABORT: valid (wValue=0, wLength=0) vs invalid */
+    f.dfu.status.bState = DFU_dfuDNLOAD_IDLE;
+    struct usb_ctrlrequest_t abt_bad_wv = __dfu_out_req(USB_DFUREQ_ABORT, 1u, 0u);
+    struct usb_ctrlrequest_t abt_bad_wl = __dfu_out_req(USB_DFUREQ_ABORT, 0u, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_out(&abt_bad_wv, NULL, 0), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    f.dfu.status.bState = DFU_dfuDNLOAD_IDLE;
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_out(&abt_bad_wl, buf, 1), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr_ok, NULL, 0));
+    f.dfu.status.bState = DFU_dfuDNLOAD_IDLE;
+    f.dev.ctrl_handler.request = abt_bad_wl;
+    VSF_TEST_ASSERT_EQ_CTX(runner, vk_usbd_dfu.request_process(&f.dev, &f.ifs[0]), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuDNLOAD_IDLE);
+
+    struct usb_ctrlrequest_t abt_ok = __dfu_out_req(USB_DFUREQ_ABORT, 0u, 0u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&abt_ok, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuIDLE);
+
+    __teardown_dfu_device(&f);
+}
+
 static void __case_abort_states(vsf_test_ctx_t *runner)
 {
     static const uint8_t legal_states[] = {
@@ -456,6 +566,116 @@ static void __case_download_error_and_stale_complete(vsf_test_ctx_t *runner)
     __teardown_dfu_device(&f);
 }
 
+static void __case_upload_lifecycle(vsf_test_ctx_t *runner)
+{
+    dfu_fixture_t f;
+    __setup_dfu_device(&f);
+    __g_dfu_cb.upload_supported = true;
+    __g_dfu_cb.upload_image_len = 48u;
+    for (uint32_t i = 0u; i < __g_dfu_cb.upload_image_len; i++) {
+        __g_dfu_cb.upload_image[i] = (uint8_t)(0x80u + i);
+    }
+
+    uint8_t buf[DFU_XFER_SIZE] = { 0 };
+    uint32_t rlen = 0u;
+
+    /* Block 0: full packet (32B) enters dfuUPLOAD_IDLE */
+    struct usb_ctrlrequest_t up0 = __dfu_in_req(USB_DFUREQ_UPLOAD, 0u, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_MEM_EQ_CTX(runner, buf, &__g_dfu_cb.upload_image[0], DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuUPLOAD_IDLE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.block_idx, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.addr, DFU_XFER_SIZE);
+
+    /* Block 1: short packet (16B < 32B) returns to dfuIDLE */
+    struct usb_ctrlrequest_t up1 = __dfu_in_req(USB_DFUREQ_UPLOAD, 1u, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&up1, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, 16u);
+    VSF_TEST_ASSERT_MEM_EQ_CTX(runner, buf, &__g_dfu_cb.upload_image[DFU_XFER_SIZE], 16u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuIDLE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.block_idx, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.addr, 0u);
+
+    /* Exact multiple (32B): block 0 full, block 1 ZLP returns to dfuIDLE */
+    __g_dfu_cb.upload_image_len = DFU_XFER_SIZE;
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuUPLOAD_IDLE);
+
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&up1, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, rlen, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuIDLE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.block_idx, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.addr, 0u);
+
+    __teardown_dfu_device(&f);
+}
+
+static void __case_upload_validation_and_abort(vsf_test_ctx_t *runner)
+{
+    dfu_fixture_t f;
+    __setup_dfu_device(&f);
+    uint8_t buf[DFU_XFER_SIZE] = { 0 };
+    uint32_t rlen = 0u;
+    struct usb_ctrlrequest_t clr = __dfu_out_req(USB_DFUREQ_CLRSTATUS, 0u, 0u);
+
+    /* Unsupported upload callback returns VSF_ERR_NOT_SUPPORT -> STALL -> dfuERROR */
+    __g_dfu_cb.upload_supported = false;
+    struct usb_ctrlrequest_t up0 = __dfu_in_req(USB_DFUREQ_UPLOAD, 0u, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_dfu_cb.upload_cnt, 1u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+
+    /* Enable upload and verify validation guards */
+    __g_dfu_cb.upload_supported = true;
+    __g_dfu_cb.upload_image_len = 64u;
+
+    /* bitCanUpload == 0 rejects without calling vsf_usbd_dfu_upload */
+    f.dfu.attribute = 0x05u;
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_dfu_cb.upload_cnt, 1u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+
+    f.dfu.attribute = 0x07u;
+    /* wLength == 0 and wLength > transfer_size and wValue != block_idx rejected */
+    struct usb_ctrlrequest_t up_zlp = __dfu_in_req(USB_DFUREQ_UPLOAD, 0u, 0u);
+    struct usb_ctrlrequest_t up_big = __dfu_in_req(USB_DFUREQ_UPLOAD, 0u, DFU_XFER_SIZE + 1u);
+    struct usb_ctrlrequest_t up_blk = __dfu_in_req(USB_DFUREQ_UPLOAD, 1u, DFU_XFER_SIZE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up_zlp, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up_big, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up_blk, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_dfu_cb.upload_cnt, 1u);
+
+    /* Invalid state rejects without calling callback */
+    f.dfu.status.bState = DFU_dfuDNLOAD_IDLE;
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, __g_dfu_cb.upload_cnt, 1u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+
+    /* Callback returning > wLength is rejected */
+    __g_dfu_cb.force_oversize_reply = DFU_XFER_SIZE + 1u;
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen), VSF_ERR_FAIL);
+    __g_dfu_cb.force_oversize_reply = 0u;
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&clr, NULL, 0));
+
+    /* ABORT mid-upload resets state, block_idx, and addr */
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&up0, buf, sizeof(buf), &rlen));
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuUPLOAD_IDLE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.block_idx, 1u);
+    struct usb_ctrlrequest_t abt = __dfu_out_req(USB_DFUREQ_ABORT, 0u, 0u);
+    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_out(&abt, NULL, 0));
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuIDLE);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.block_idx, 0u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.addr, 0u);
+
+    __teardown_dfu_device(&f);
+}
+
 static void __vsf_test_usbd_dfu_run(vsf_test_ctx_t *runner, uint16_t case_idx, const void *inst, const char *kv)
 {
     VSF_UNUSED_PARAM(inst);
@@ -470,6 +690,9 @@ static void __vsf_test_usbd_dfu_run(vsf_test_ctx_t *runner, uint16_t case_idx, c
     case 5u: __case_abort_states(runner); break;
     case 6u: __case_getstatus_fresh_and_illegal(runner); break;
     case 7u: __case_download_error_and_stale_complete(runner); break;
+    case 8u: __case_req_wvalue_wlength_validation(runner); break;
+    case 9u: __case_upload_lifecycle(runner); break;
+    case 10u: __case_upload_validation_and_abort(runner); break;
     default: VSF_TEST_SKIP_CTX(runner, "invalid_case"); break;
     }
 }
@@ -479,7 +702,7 @@ const vsf_test_suite_t vsf_test_usbd_dfu_unit = {
     .tags       = "unit,usb,usbd,dfu",
     .cap_req    = NULL,
     .exec_mode  = VSF_TEST_EXEC_SYNC,
-    .case_count = 8u,
+    .case_count = 11u,
     .run_fn     = __vsf_test_usbd_dfu_run,
 };
 VSF_TEST_SUITE_REGISTER(vsf_test_usbd_dfu_unit);

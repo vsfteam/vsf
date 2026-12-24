@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_dfu_base", "main": "vsf_usbd_dfu", "expect": "pass", "invariants": ["invAll"], "temporal": "propLiveness", "source": "test/spec/quint/README.md \u00a7USBD DFU 1.1 \u72b6\u6001\u673a\u68c0\u67e5"}, {"id": "vsf_usbd_dfu_inductive", "main": "vsf_usbd_dfu", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md \u00a7USBD DFU 1.1 \u5f52\u7eb3\u8bc1\u660e"}, {"id": "vsf_usbd_dfu_m_stale_getstatus", "main": "vsf_usbd_dfu_m_stale_getstatus", "expect": "violation", "invariants": ["invGetStatusRespMatchesState"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_abort_keep_block", "main": "vsf_usbd_dfu_m_abort_keep_block", "expect": "violation", "invariants": ["invIdleCountersZero"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_dnload_no_len_check", "main": "vsf_usbd_dfu_m_dnload_no_len_check", "expect": "violation", "invariants": ["invTransferBounds"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "main": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_stall_no_error", "main": "vsf_usbd_dfu_m_stall_no_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_safety", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "invariants": ["invBackendStartContract"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_liveness", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "temporal": "propLiveness", "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_complete_by_type_only", "main": "vsf_usbd_dfu_m_complete_by_type_only", "expect": "violation", "invariants": ["invOpGenAccounting"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_w_dnload_busy", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessDnloadBusy)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_manifest_tolerant", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessManifestTolerantIdle)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_backend_reject", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessBackendReject)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_two_ops_stale_drain", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessTwoOpsStaleDrain)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "main": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_dnload_in_error", "main": "vsf_usbd_dfu_m_dnload_in_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_clrstatus_any_state", "main": "vsf_usbd_dfu_m_clrstatus_any_state", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_abort_in_dfuerror", "main": "vsf_usbd_dfu_m_abort_in_dfuerror", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}, {"id": "vsf_usbd_dfu_m_status_in_busy", "main": "vsf_usbd_dfu_m_status_in_busy", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md \u00a7USBD DFU \u53d8\u5f02\u53cd\u4f8b"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_dfu_base", "main": "vsf_usbd_dfu", "expect": "pass", "invariants": ["invAll"], "temporal": "propLiveness", "source": "test/spec/quint/README.md §USBD DFU 1.1 状态机检查"}, {"id": "vsf_usbd_dfu_inductive", "main": "vsf_usbd_dfu", "expect": "pass", "init": "initDomain", "invariants": ["invAll"], "source": "test/spec/quint/README.md §USBD DFU 1.1 归纳证明"}, {"id": "vsf_usbd_dfu_m_stale_getstatus", "main": "vsf_usbd_dfu_m_stale_getstatus", "expect": "violation", "invariants": ["invGetStatusRespMatchesState"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_abort_keep_block", "main": "vsf_usbd_dfu_m_abort_keep_block", "expect": "violation", "invariants": ["invIdleCountersZero"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_dnload_no_len_check", "main": "vsf_usbd_dfu_m_dnload_no_len_check", "expect": "violation", "invariants": ["invTransferBounds"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "main": "vsf_usbd_dfu_m_manifest_to_dnload_idle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_stall_no_error", "main": "vsf_usbd_dfu_m_stall_no_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_ignore_ctrl_wvalue_wlength", "main": "vsf_usbd_dfu_m_ignore_ctrl_wvalue_wlength", "expect": "violation", "invariants": ["invReqValidation"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_upload_ignore_can_upload", "main": "vsf_usbd_dfu_m_upload_ignore_can_upload", "expect": "violation", "invariants": ["invReqValidation"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_upload_no_len_check", "main": "vsf_usbd_dfu_m_upload_no_len_check", "expect": "violation", "invariants": ["invReqValidation"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_upload_short_stays_upload_idle", "main": "vsf_usbd_dfu_m_upload_short_stays_upload_idle", "expect": "violation", "invariants": ["invReqValidation"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_safety", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "invariants": ["invBackendStartContract"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_reject_stuck_wait_liveness", "main": "vsf_usbd_dfu_m_reject_stuck_wait", "expect": "violation", "temporal": "propLiveness", "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_m_complete_by_type_only", "main": "vsf_usbd_dfu_m_complete_by_type_only", "expect": "violation", "invariants": ["invOpGenAccounting"], "source": "VSF spec vsf_usbd_DFU"}, {"id": "vsf_usbd_dfu_w_dnload_busy", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessDnloadBusy)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_manifest_tolerant", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessManifestTolerantIdle)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_backend_reject", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessBackendReject)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_w_two_ops_stale_drain", "main": "vsf_usbd_dfu", "expect": "violation", "invariants": ["not(witnessTwoOpsStaleDrain)"], "source": "VSF spec vsf_usbd_dfu"}, {"id": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "main": "vsf_usbd_dfu_m_zero_dnload_in_dfuidle", "expect": "violation", "invariants": ["invStateConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_dnload_in_error", "main": "vsf_usbd_dfu_m_dnload_in_error", "expect": "violation", "invariants": ["invErrorStatusConsistency"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_clrstatus_any_state", "main": "vsf_usbd_dfu_m_clrstatus_any_state", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_abort_in_dfuerror", "main": "vsf_usbd_dfu_m_abort_in_dfuerror", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}, {"id": "vsf_usbd_dfu_m_status_in_busy", "main": "vsf_usbd_dfu_m_status_in_busy", "expect": "violation", "invariants": ["invRequestLegality"], "source": "test/spec/quint/README.md §USBD DFU 变异反例"}]}
 module vsf_usbd_dfu_core {
   const MODE: str
 
@@ -61,6 +61,7 @@ module vsf_usbd_dfu_core {
     lastRespState: str,
     lastStalled: bool,
     lastReqViolation: bool,
+    lastReqValidationBug: bool,
     manifestedCount: int,
     nextGen: int,
     activeOpGen: int,
@@ -127,12 +128,14 @@ module vsf_usbd_dfu_core {
       lastRespState: "none",
       lastStalled: true,
       lastReqViolation: false,
+      lastReqValidationBug: false,
       lastStartOutcome: "none",
     } else {
       ...st,
       lastRespState: "none",
       lastStalled: true,
       lastReqViolation: false,
+      lastReqValidationBug: false,
       lastStartOutcome: "none",
     }
 
@@ -159,6 +162,7 @@ module vsf_usbd_dfu_core {
       lastRespState: "none",
       lastStalled: false,
       lastReqViolation: false,
+      lastReqValidationBug: false,
       manifestedCount: 0,
       nextGen: 1,
       activeOpGen: 0,
@@ -365,10 +369,13 @@ module vsf_usbd_dfu_core {
     }
   }
 
-  action reqUpload(wValue: int, wLength: int): bool =
+  action reqUpload(wValue: int, wLength: int): bool = {
+    val canUp = if (MODE == "mut_upload_ignore_can_upload") true else s.canUpload
+    val lenOk = if (MODE == "mut_upload_no_len_check") true else (wLength <= TRANSFER_SIZE)
     if ((s.bState == "dfuIDLE" or s.bState == "dfuUPLOAD_IDLE")
-        and s.canUpload and wLength > 0 and wLength <= TRANSFER_SIZE
+        and canUp and wLength > 0 and lenOk
         and wValue == s.uploadBlockIdx) {
+      val badUp = not(s.canUpload) or (wLength > TRANSFER_SIZE)
       val rem = UPLOAD_IMAGE_SIZE - s.uploadAddr
       if (rem > wLength and s.uploadBlockIdx + 1 < MAX_BLOCKS) {
         s' = {
@@ -378,6 +385,18 @@ module vsf_usbd_dfu_core {
           uploadAddr: s.uploadAddr + wLength,
           lastRespState: "none",
           lastStalled: false,
+          lastReqValidationBug: badUp,
+          lastStartOutcome: "none",
+        }
+      } else if (MODE == "mut_upload_short_stays_upload_idle") {
+        s' = {
+          ...s,
+          bState: "dfuUPLOAD_IDLE",
+          uploadBlockIdx: s.uploadBlockIdx + 1,
+          uploadAddr: s.uploadAddr,
+          lastRespState: "none",
+          lastStalled: false,
+          lastReqValidationBug: true,
           lastStartOutcome: "none",
         }
       } else {
@@ -388,26 +407,31 @@ module vsf_usbd_dfu_core {
           uploadAddr: 0,
           lastRespState: "none",
           lastStalled: false,
+          lastReqValidationBug: badUp,
           lastStartOutcome: "none",
         }
       }
     } else {
       s' = stallReq(s)
     }
+  }
 
-  action reqGetStatus =
-    if (STATUS_LEGAL_STATES.contains(s.bState)
-        or (MODE == "mut_status_in_busy" and (s.bState == "dfuDNBUSY" or s.bState == "dfuMANIFEST"))) {
+  action reqGetStatus(wValue: int, wLength: int): bool = {
+    val wlWvOk = if (MODE == "mut_ignore_ctrl_wvalue_wlength") true else (wValue == 0 and wLength == 6)
+    val stateOk = STATUS_LEGAL_STATES.contains(s.bState)
+        or (MODE == "mut_status_in_busy" and (s.bState == "dfuDNBUSY" or s.bState == "dfuMANIFEST"))
+    if (stateOk and wlWvOk) {
       val badState = not(STATUS_LEGAL_STATES.contains(s.bState))
+      val badWvWl = (wValue != 0) or (wLength != 6)
       if (s.bState == "dfuDNLOAD_SYNC") {
         val nextSt = if (s.opPending == "dnload") "dfuDNBUSY" else "dfuDNLOAD_IDLE"
         val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
-        s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
+        s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastReqValidationBug: badWvWl, lastStartOutcome: "none" }
       } else if (s.bState == "dfuMANIFEST_SYNC") {
         if (s.opPending == "manifest") {
           val nextSt = "dfuMANIFEST"
           val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
-          s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
+          s' = { ...s, bState: nextSt, lastRespState: respSt, lastStalled: false, lastReqViolation: badState, lastReqValidationBug: badWvWl, lastStartOutcome: "none" }
         } else if (s.manifestTolerant) {
           val nextSt = "dfuIDLE"
           val respSt = if (MODE == "mut_stale_getstatus_state") s.bState else nextSt
@@ -417,6 +441,7 @@ module vsf_usbd_dfu_core {
             lastRespState: respSt,
             lastStalled: false,
             lastReqViolation: badState,
+            lastReqValidationBug: badWvWl,
             lastStartOutcome: "none",
             manifestedCount: 1,
           }
@@ -429,26 +454,34 @@ module vsf_usbd_dfu_core {
             lastRespState: respSt,
             lastStalled: false,
             lastReqViolation: badState,
+            lastReqValidationBug: badWvWl,
             lastStartOutcome: "none",
           }
         }
       } else {
-        s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: badState, lastStartOutcome: "none" }
+        s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: badState, lastReqValidationBug: badWvWl, lastStartOutcome: "none" }
       }
     } else {
       s' = stallReq(s)
     }
+  }
 
-  action reqGetState =
-    if (STATUS_LEGAL_STATES.contains(s.bState)) {
-      s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: false, lastStartOutcome: "none" }
+  action reqGetState(wValue: int, wLength: int): bool = {
+    val wlWvOk = if (MODE == "mut_ignore_ctrl_wvalue_wlength") true else (wValue == 0 and wLength == 1)
+    if (STATUS_LEGAL_STATES.contains(s.bState) and wlWvOk) {
+      val badWvWl = (wValue != 0) or (wLength != 1)
+      s' = { ...s, lastRespState: s.bState, lastStalled: false, lastReqViolation: false, lastReqValidationBug: badWvWl, lastStartOutcome: "none" }
     } else {
       s' = stallReq(s)
     }
+  }
 
-  action reqClrStatus =
-    if (s.bState == "dfuERROR" or MODE == "mut_clrstatus_any_state") {
+  action reqClrStatus(wValue: int, wLength: int): bool = {
+    val wlWvOk = if (MODE == "mut_ignore_ctrl_wvalue_wlength") true else (wValue == 0 and wLength == 0)
+    val stateOk = s.bState == "dfuERROR" or MODE == "mut_clrstatus_any_state"
+    if (stateOk and wlWvOk) {
       val badState = s.bState != "dfuERROR"
+      val badWvWl = (wValue != 0) or (wLength != 0)
       val base = if (MODE == "mut_abort_keep_block") {
         ...cancelActive(s),
         uploadBlockIdx: 0,
@@ -464,16 +497,21 @@ module vsf_usbd_dfu_core {
         lastRespState: "none",
         lastStalled: false,
         lastReqViolation: badState,
+        lastReqValidationBug: badWvWl,
         lastStartOutcome: "none",
       }
     } else {
       s' = stallReq(s)
     }
+  }
 
-  action reqAbort =
-    if (ABORT_LEGAL_STATES.contains(s.bState)
-        or (MODE == "mut_abort_in_dfuerror" and s.bState == "dfuERROR")) {
+  action reqAbort(wValue: int, wLength: int): bool = {
+    val wlWvOk = if (MODE == "mut_ignore_ctrl_wvalue_wlength") true else (wValue == 0 and wLength == 0)
+    val stateOk = ABORT_LEGAL_STATES.contains(s.bState)
+        or (MODE == "mut_abort_in_dfuerror" and s.bState == "dfuERROR")
+    if (stateOk and wlWvOk) {
       val badState = not(ABORT_LEGAL_STATES.contains(s.bState))
+      val badWvWl = (wValue != 0) or (wLength != 0)
       val base = if (MODE == "mut_abort_keep_block") {
         ...cancelActive(s),
         curSize: 0,
@@ -490,11 +528,13 @@ module vsf_usbd_dfu_core {
         lastRespState: "none",
         lastStalled: false,
         lastReqViolation: badState,
+        lastReqValidationBug: badWvWl,
         lastStartOutcome: "none",
       }
     } else {
       s' = stallReq(s)
     }
+  }
 
   action completeOp(g: int, ok: bool): bool = {
     val kind = genKindOf(s, g)
@@ -654,17 +694,17 @@ module vsf_usbd_dfu_core {
 
   action legalGetStatus = all {
     STATUS_LEGAL_STATES.contains(s.bState),
-    reqGetStatus,
+    reqGetStatus(0, 6),
   }
 
   action legalClrStatus = all {
     s.bState == "dfuERROR",
-    reqClrStatus,
+    reqClrStatus(0, 0),
   }
 
   action legalAbort = all {
     ABORT_LEGAL_STATES.contains(s.bState),
-    reqAbort,
+    reqAbort(0, 0),
   }
 
   action completeActiveOk = all {
@@ -688,10 +728,26 @@ module vsf_usbd_dfu_core {
       nondet wl = oneOf(0.to(TRANSFER_SIZE + 1))
       reqUpload(wv, wl)
     },
-    reqGetStatus,
-    reqGetState,
-    reqClrStatus,
-    reqAbort,
+    {
+      nondet wv = oneOf(Set(0, 1))
+      nondet wl = oneOf(Set(5, 6))
+      reqGetStatus(wv, wl)
+    },
+    {
+      nondet wv = oneOf(Set(0, 1))
+      nondet wl = oneOf(Set(1, 2))
+      reqGetState(wv, wl)
+    },
+    {
+      nondet wv = oneOf(Set(0, 1))
+      nondet wl = oneOf(Set(0, 1))
+      reqClrStatus(wv, wl)
+    },
+    {
+      nondet wv = oneOf(Set(0, 1))
+      nondet wl = oneOf(Set(0, 1))
+      reqAbort(wv, wl)
+    },
     {
       nondet g = oneOf(1.to(MAX_GEN))
       nondet ok = oneOf(Bool)
@@ -783,6 +839,9 @@ module vsf_usbd_dfu_core {
   val invRequestLegality =
     not(s.lastReqViolation)
 
+  val invReqValidation =
+    not(s.lastReqValidationBug)
+
   val invBackendStartContract = and {
     s.lastStartOutcome == "reject" implies (
       s.bState == "dfuERROR" and s.bStatus != "DFU_OK" and s.opPending == "none" and s.activeOpGen == 0
@@ -817,6 +876,7 @@ module vsf_usbd_dfu_core {
     invErrorStatusConsistency,
     invGetStatusRespMatchesState,
     invRequestLegality,
+    invReqValidation,
     invBackendStartContract,
     invOpGenAccounting,
   }
@@ -872,6 +932,7 @@ module vsf_usbd_dfu_core {
       lastRespState: if (respTag == "same") bState else "none",
       lastStalled: lastStalled,
       lastReqViolation: false,
+      lastReqValidationBug: false,
       manifestedCount: manifestedCount,
       nextGen: nextGen,
       activeOpGen: activeOpGen,
@@ -979,4 +1040,20 @@ module vsf_usbd_dfu_m_abort_in_dfuerror {
 
 module vsf_usbd_dfu_m_status_in_busy {
   import vsf_usbd_dfu_core(MODE = "mut_status_in_busy").*
+}
+
+module vsf_usbd_dfu_m_ignore_ctrl_wvalue_wlength {
+  import vsf_usbd_dfu_core(MODE = "mut_ignore_ctrl_wvalue_wlength").*
+}
+
+module vsf_usbd_dfu_m_upload_ignore_can_upload {
+  import vsf_usbd_dfu_core(MODE = "mut_upload_ignore_can_upload").*
+}
+
+module vsf_usbd_dfu_m_upload_no_len_check {
+  import vsf_usbd_dfu_core(MODE = "mut_upload_no_len_check").*
+}
+
+module vsf_usbd_dfu_m_upload_short_stays_upload_idle {
+  import vsf_usbd_dfu_core(MODE = "mut_upload_short_stays_upload_idle").*
 }

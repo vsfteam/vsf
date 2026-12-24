@@ -1,10 +1,10 @@
-/* @cbmc-json {"name": "vsf_usbd_dfu", "group": "component", "sources": ["source/component/usb/device/class/DFU/vsf_usbd_DFU.c"], "flags": ["-DVSF_CBMC_USE_USBD=1", "-DVSF_CBMC_USE_USBD_DFU=1", "-std=gnu11"], "unwind": 4, "cfg": "usb_ext", "lower_plooc": true, "mutants": [{"name": "allow_zero_dnload_in_dfuidle", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return DFU_dfuDNLOAD_IDLE == dfu->status.bState;", "replace": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return (DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState);"}, {"name": "allow_clrstatus_any_state", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_CLRSTATUS:\n        if (DFU_dfuERROR == dfu->status.bState) {\n            result = VSF_ERR_NONE;\n        }\n        break;", "replace": "    case USB_DFUREQ_CLRSTATUS:\n        result = VSF_ERR_NONE;\n        break;"}, {"name": "allow_abort_in_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n        return true;", "replace": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n    case DFU_dfuERROR:\n        return true;"}, {"name": "stall_without_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (dfu->status.bState >= DFU_dfuIDLE) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;", "replace": "    if (false && (dfu->status.bState >= DFU_dfuIDLE)) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;"}]} */
+/* @cbmc-json {"name": "vsf_usbd_dfu", "group": "component", "sources": ["source/component/usb/device/class/DFU/vsf_usbd_DFU.c"], "flags": ["-DVSF_CBMC_USE_USBD=1", "-DVSF_CBMC_USE_USBD_DFU=1", "-std=gnu11"], "unwind": 4, "cfg": "usb_ext", "lower_plooc": true, "mutants": [{"name": "allow_zero_dnload_in_dfuidle", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return DFU_dfuDNLOAD_IDLE == dfu->status.bState;", "replace": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return (DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState);"}, {"name": "allow_clrstatus_any_state", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_CLRSTATUS:\n        if (    (0 == request->wValue)\n            &&  (0 == request->wLength)\n            &&  (DFU_dfuERROR == dfu->status.bState)) {\n            result = VSF_ERR_NONE;\n        }\n        break;", "replace": "    case USB_DFUREQ_CLRSTATUS:\n        if ((0 == request->wValue) && (0 == request->wLength)) {\n            result = VSF_ERR_NONE;\n        }\n        break;"}, {"name": "allow_abort_in_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n        return true;", "replace": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n    case DFU_dfuERROR:\n        return true;"}, {"name": "stall_without_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (dfu->status.bState >= DFU_dfuIDLE) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;", "replace": "    if (false && (dfu->status.bState >= DFU_dfuIDLE)) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;"}, {"name": "ignore_getstatus_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATUS:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATUS:\n        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "ignore_getstate_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "upload_ignore_can_upload", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    return  ((dfu->attribute & 0x02) != 0)\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))", "replace": "    return  true\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))"}, {"name": "upload_ignore_wlen_bound", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "        &&  (request->wLength > 0)\n        &&  (request->wLength <= dfu->transfer_size)", "replace": "        &&  (request->wLength > 0)"}]} */
 /* Direct-link CBMC proof for real VSF component/usb/device/class/DFU/vsf_usbd_DFU.c:
- * 1. Symbolic DNLOAD wLength > transfer_size, wLength == 0 in dfuIDLE, and invalid
- *    bState rejection + dfuERROR/errSTALLEDPKT transition on stall.
- * 2. Valid wLength <= transfer_size DNLOAD, block_idx mismatch rejection, 0-length
- *    manifest ladder, fresh GETSTATUS state transitions, CLRSTATUS/ABORT legality
- *    and transfer counter reset, and illegal-state GETSTATUS/GETSTATE rejection. */
+ * 1. Symbolic DNLOAD wLength > transfer_size, wLength == 0 in dfuIDLE, and stall transitions.
+ * 2. Symbolic wValue/wLength validation for GETSTATE, GETSTATUS, CLRSTATUS, ABORT.
+ * 3. Symbolic DFU_UPLOAD compliance: bitCanUpload, bState, wValue, wLength <= transfer_size,
+ *    unsupported callback rejection, and dfuIDLE <-> dfuUPLOAD_IDLE transitions.
+ * 4. Completed manifest cycle + CLRSTATUS/ABORT/DNLOAD/GETSTATE state-machine guards. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,17 +20,9 @@
 static uint32_t __dfu_cbmc_dl_cnt = 0u;
 static uint16_t __dfu_cbmc_last_size = 0u;
 static uint8_t *__dfu_cbmc_last_buf = NULL;
-
-vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t size)
-{
-    (void)dfu;
-    (void)addr;
-    __CPROVER_assert(size <= dfu->transfer_size, "download size never exceeds transfer_size");
-    __dfu_cbmc_dl_cnt++;
-    __dfu_cbmc_last_buf = buffer;
-    __dfu_cbmc_last_size = size;
-    return VSF_ERR_NONE;
-}
+static uint32_t __dfu_cbmc_up_cnt = 0u;
+static bool __dfu_cbmc_up_en = false;
+static uint16_t __dfu_cbmc_up_reply = 0u;
 
 static uint8_t __nondet_u8(void)
 {
@@ -44,6 +36,34 @@ static uint16_t __nondet_u16(void)
     uint16_t v;
     __CPROVER_havoc_object(&v);
     return v;
+}
+
+vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t size)
+{
+    (void)dfu;
+    (void)addr;
+    __CPROVER_assert(size <= dfu->transfer_size, "download size never exceeds transfer_size");
+    __dfu_cbmc_dl_cnt++;
+    __dfu_cbmc_last_buf = buffer;
+    __dfu_cbmc_last_size = size;
+    return VSF_ERR_NONE;
+}
+
+vsf_err_t vsf_usbd_dfu_upload(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buffer, uint16_t *size)
+{
+    (void)addr;
+    __dfu_cbmc_up_cnt++;
+    __CPROVER_assert((dfu->attribute & 0x02u) != 0u, "upload callback requires bitCanUpload");
+    __CPROVER_assert(*size > 0u && *size <= dfu->transfer_size, "upload size bounded by transfer_size");
+    if (!__dfu_cbmc_up_en) {
+        return VSF_ERR_NOT_SUPPORT;
+    }
+    uint16_t ret_sz = __dfu_cbmc_up_reply;
+    if (ret_sz <= *size && ret_sz > 0u) {
+        buffer[0] = 0x5Au;
+    }
+    *size = ret_sz;
+    return VSF_ERR_NONE;
 }
 
 static void __verify_dnload_wlength_bounds(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs, vk_usbd_dfu_t *dfu)
@@ -87,6 +107,138 @@ static void __verify_dnload_wlength_bounds(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
         __CPROVER_assert(dfu->cur_size == wlen, "cur_size tracks wLength");
         __CPROVER_assert(dfu->status.bState == DFU_dfuDNLOAD_SYNC,
                          "valid non-zero DNLOAD enters dfuDNLOAD_SYNC");
+    }
+}
+
+static void __verify_req_wvalue_wlength(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs, vk_usbd_dfu_t *dfu)
+{
+    struct usb_ctrlrequest_t *req = &dev->ctrl_handler.request;
+    uint16_t wval = __nondet_u16();
+    uint16_t wlen = __nondet_u16();
+
+    /* GETSTATE: wValue == 0 && wLength == 1 */
+    req->bRequestType = USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE;
+    req->bRequest = USB_DFUREQ_GETSTATE;
+    req->wValue = wval;
+    req->wLength = wlen;
+    vsf_err_t err = vk_usbd_dfu.request_prepare(dev, ifs);
+    if ((wval == 0u) && (wlen == 1u)) {
+        __CPROVER_assert(err == VSF_ERR_NONE, "valid GETSTATE prepare succeeds");
+        __CPROVER_assert(dev->ctrl_handler.trans.size == 1u, "GETSTATE size is 1");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE, "valid GETSTATE process succeeds");
+    } else {
+        __CPROVER_assert(err == VSF_ERR_FAIL, "invalid GETSTATE wValue/wLength rejected");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == NULL, "invalid GETSTATE clears buffer");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuERROR, "stalled GETSTATE enters dfuERROR");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL, "invalid GETSTATE process rejected");
+        dfu->status.bState = DFU_dfuIDLE;
+        dfu->status.bStatus = DFU_OK;
+    }
+
+    /* GETSTATUS: wValue == 0 && wLength == 6 */
+    req->bRequest = USB_DFUREQ_GETSTATUS;
+    req->wValue = wval;
+    req->wLength = wlen;
+    err = vk_usbd_dfu.request_prepare(dev, ifs);
+    if ((wval == 0u) && (wlen == sizeof(usb_dfu_status_t))) {
+        __CPROVER_assert(err == VSF_ERR_NONE, "valid GETSTATUS prepare succeeds");
+        __CPROVER_assert(dev->ctrl_handler.trans.size == 6u, "GETSTATUS size is 6");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE, "valid GETSTATUS process succeeds");
+    } else {
+        __CPROVER_assert(err == VSF_ERR_FAIL, "invalid GETSTATUS wValue/wLength rejected");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == NULL, "invalid GETSTATUS clears buffer");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuERROR, "stalled GETSTATUS enters dfuERROR");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL, "invalid GETSTATUS process rejected");
+    }
+
+    /* CLRSTATUS: wValue == 0 && wLength == 0 */
+    dfu->status.bState = DFU_dfuERROR;
+    dfu->status.bStatus = DFU_errPROG;
+    req->bRequestType = USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE;
+    req->bRequest = USB_DFUREQ_CLRSTATUS;
+    req->wValue = wval;
+    req->wLength = wlen;
+    err = vk_usbd_dfu.request_prepare(dev, ifs);
+    if ((wval == 0u) && (wlen == 0u)) {
+        __CPROVER_assert(err == VSF_ERR_NONE, "valid CLRSTATUS prepare succeeds");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE, "valid CLRSTATUS process succeeds");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuIDLE, "valid CLRSTATUS restores dfuIDLE");
+    } else {
+        __CPROVER_assert(err == VSF_ERR_FAIL, "invalid CLRSTATUS wValue/wLength rejected");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL, "invalid CLRSTATUS process rejected");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuERROR, "invalid CLRSTATUS preserves dfuERROR");
+    }
+
+    /* ABORT: wValue == 0 && wLength == 0 */
+    dfu->status.bState = DFU_dfuUPLOAD_IDLE;
+    dfu->block_idx = 2u;
+    req->bRequest = USB_DFUREQ_ABORT;
+    req->wValue = wval;
+    req->wLength = wlen;
+    err = vk_usbd_dfu.request_prepare(dev, ifs);
+    if ((wval == 0u) && (wlen == 0u)) {
+        __CPROVER_assert(err == VSF_ERR_NONE, "valid ABORT prepare succeeds");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE, "valid ABORT process succeeds");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuIDLE && dfu->block_idx == 0u, "valid ABORT resets to dfuIDLE");
+    } else {
+        __CPROVER_assert(err == VSF_ERR_FAIL, "invalid ABORT wValue/wLength rejected");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuERROR, "stalled ABORT enters dfuERROR");
+        dfu->status.bState = DFU_dfuUPLOAD_IDLE;
+        dfu->status.bStatus = DFU_OK;
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL, "invalid ABORT process rejected");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuUPLOAD_IDLE, "invalid ABORT preserves state");
+    }
+}
+
+static void __verify_upload_compliance(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs, vk_usbd_dfu_t *dfu)
+{
+    struct usb_ctrlrequest_t *req = &dev->ctrl_handler.request;
+    uint8_t attr = __nondet_u8();
+    uint8_t st = __nondet_u8();
+    uint16_t wval = __nondet_u16();
+    uint16_t wlen = __nondet_u16();
+    bool up_en = (__nondet_u8() & 1u) != 0u;
+    uint16_t reply = __nondet_u16();
+    __CPROVER_assume((st >= DFU_dfuIDLE) && (st <= DFU_dfuERROR));
+
+    dfu->attribute = attr;
+    dfu->status.bState = st;
+    dfu->block_idx = 0u;
+    dfu->addr = 0u;
+    __dfu_cbmc_up_en = up_en;
+    __dfu_cbmc_up_reply = reply;
+
+    req->bRequestType = USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE;
+    req->bRequest = USB_DFUREQ_UPLOAD;
+    req->wValue = wval;
+    req->wLength = wlen;
+
+    bool req_valid = ((attr & 0x02u) != 0u)
+                  && ((st == DFU_dfuIDLE) || (st == DFU_dfuUPLOAD_IDLE))
+                  && (wlen > 0u) && (wlen <= dfu->transfer_size)
+                  && (wval == dfu->block_idx);
+
+    vsf_err_t prep_err = vk_usbd_dfu.request_prepare(dev, ifs);
+    if (!req_valid) {
+        __CPROVER_assert(prep_err == VSF_ERR_FAIL, "invalid UPLOAD request rejected");
+        __CPROVER_assert(__dfu_cbmc_up_cnt == 0u, "invalid UPLOAD never invokes callback");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == NULL, "rejected UPLOAD clears buffer");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL, "invalid UPLOAD process fails");
+    } else if (!up_en || (reply > wlen)) {
+        __CPROVER_assert(prep_err == VSF_ERR_FAIL, "unsupported or oversized UPLOAD reply rejected");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == NULL, "failed UPLOAD clears buffer");
+    } else {
+        __CPROVER_assert(prep_err == VSF_ERR_NONE, "valid UPLOAD prepare succeeds");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == dfu->transfer_buffer, "UPLOAD uses transfer_buffer");
+        __CPROVER_assert(dev->ctrl_handler.trans.size == reply, "UPLOAD sets trans.size to actual reply");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE, "valid UPLOAD process succeeds");
+        if (reply < wlen) {
+            __CPROVER_assert(dfu->status.bState == DFU_dfuIDLE, "short UPLOAD packet returns to dfuIDLE");
+            __CPROVER_assert(dfu->block_idx == 0u && dfu->addr == 0u, "short UPLOAD resets block_idx/addr");
+        } else {
+            __CPROVER_assert(dfu->status.bState == DFU_dfuUPLOAD_IDLE, "full UPLOAD packet enters dfuUPLOAD_IDLE");
+            __CPROVER_assert(dfu->block_idx == 1u && dfu->addr == wlen, "full UPLOAD advances block_idx/addr");
+        }
     }
 }
 
@@ -201,10 +353,6 @@ static void __verify_state_machine_guards(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs
         __CPROVER_assert(dfu->status.bState == DFU_dfuERROR && dfu->status.bStatus == DFU_errSTALLEDPKT,
                          "invalid GETSTATE enters dfuERROR/errSTALLEDPKT");
     }
-
-    req->bRequest = USB_DFUREQ_UPLOAD;
-    req->wLength = 16u;
-    __CPROVER_assert(vk_usbd_dfu.request_prepare(dev, ifs) == VSF_ERR_FAIL, "UPLOAD rejected");
     __CPROVER_assert(vk_usbd_dfu.fini(dev, ifs) == VSF_ERR_NONE, "DFU fini succeeds");
 }
 
@@ -213,7 +361,7 @@ int main(void)
     uint8_t xfer_buf[64] = { 0 };
     vk_usbd_dfu_t dfu = {
         .protocol = 2u,
-        .attribute = 0x0Du,
+        .attribute = 0x0Fu,
         .transfer_size = sizeof(xfer_buf),
         .transfer_buffer = xfer_buf,
     };
@@ -228,13 +376,17 @@ int main(void)
     __CPROVER_assert(dfu.status.iString == 0u, "DFU init clears status");
 
     uint8_t scenario = __nondet_u8();
-    __CPROVER_assume(scenario <= 2u);
+    __CPROVER_assume(scenario <= 4u);
     if (scenario == 0u) {
         __verify_dnload_wlength_bounds(&dev, &ifs, &dfu);
     } else if (scenario == 1u) {
-        __verify_dnload_complete_and_manifest(&dev, &ifs, &dfu);
-    } else {
+        __verify_req_wvalue_wlength(&dev, &ifs, &dfu);
+    } else if (scenario == 2u) {
+        __verify_upload_compliance(&dev, &ifs, &dfu);
+    } else if (scenario == 3u) {
         __verify_state_machine_guards(&dev, &ifs, &dfu);
+    } else {
+        __verify_dnload_complete_and_manifest(&dev, &ifs, &dfu);
     }
     return 0;
 }
