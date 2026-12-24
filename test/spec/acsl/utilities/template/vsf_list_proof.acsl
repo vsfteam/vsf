@@ -1,0 +1,88 @@
+function __vsf_slist_get_index_imp:
+  contract:
+    requires this_ptr == \null || item == \null;
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count;
+    ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+    ensures \result == -1;
+
+function __vsf_slist_remove_imp:
+  contract:
+    requires this_ptr == \null || item == \null;
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count;
+    ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+    ensures \result == \null;
+
+function __vsf_slist_append_imp:
+  contract:
+    requires this_ptr == \null || item == \null;
+    requires vsf_acsl_assert_count < 255;
+    assigns vsf_acsl_assert_count;
+    ensures vsf_acsl_assert_count == \old(vsf_acsl_assert_count) + 1;
+    ensures \result == \null;
+
+function wp_slist_stack_init_check:
+  contract:
+    requires \valid(stack);
+    assigns stack->head;
+    ensures stack->head == \null;
+    ensures \result == 1;
+
+function wp_slist_foreach_two:
+  contract:
+    requires \valid(a) && \valid(b) && \separated(a, b);
+    requires a->key <= 1000000 && b->key <= 1000000;
+    assigns a->node.next, b->node.next;
+    ensures \result == a->key + b->key;
+  at loop 1:
+    loop invariant count == 0 ==> (cur == a && next == b && sum == 0);
+    loop invariant count == 1 ==> (cur == b && next == \null && sum == a->key);
+    loop invariant count == 2 ==> (cur == \null && next == \null && sum == a->key + b->key);
+    loop invariant 0 <= count <= 2;
+    loop assigns count, sum, cur, _, next;
+    loop variant 2 - count;
+
+function wp_dlist_remove_after_two:
+  contract:
+    requires \valid(list) && \valid(a) && \valid(b);
+    requires \separated(list, a, b);
+    assigns *list, a->node, b->node;
+    ensures \result == 1;
+    ensures list->head == &a->node && list->tail == &a->node;
+    ensures a->node.next == \null && a->node.prev == \null;
+    ensures b->node.next == \null && b->node.prev == \null;
+
+function wp_dlist_remove_before_two:
+  contract:
+    requires \valid(list) && \valid(a) && \valid(b);
+    requires \separated(list, a, b);
+    assigns *list, a->node, b->node;
+    ensures \result == 1;
+    ensures list->head == &b->node && list->tail == &b->node;
+    ensures b->node.next == \null && b->node.prev == \null;
+    ensures a->node.next == \null && a->node.prev == \null;
+
+function wp_dlist_insert_empty:
+  contract:
+    requires \valid(list) && \valid(a) && \separated(list, a);
+    assigns *list, a->node;
+    ensures \result == 1;
+    ensures list->head == &a->node && list->tail == &a->node;
+  at loop 1:
+    loop invariant node71 == \null;
+    loop assigns node71;
+    loop variant 0;
+
+function wp_dlist_insert_head_nonempty:
+  contract:
+    requires \valid(list) && \valid(a) && \valid(b) && \separated(list, a, b);
+    assigns *list, a->node, b->node;
+    ensures \result == 1;
+    ensures list->head == &b->node && list->tail == &a->node && b->node.next == &a->node;
+  at loop 1:
+    loop invariant node80 == &a->node;
+    loop invariant a->node.prev == \null && a->node.next == \null;
+    loop invariant list->head == &a->node && list->tail == &a->node;
+    loop assigns node80, *list, a->node, b->node;
+    loop variant 1;
