@@ -49,6 +49,7 @@ add_subdirectory(module/hal/spec)
 add_subdirectory(module/kernel/perf)
 add_subdirectory(module/kernel/spec)
 add_subdirectory(module/service/heap_perf)
+add_subdirectory(module/service/pool_perf)
 add_subdirectory(module/service/simple_stream/stream_mech)
 add_subdirectory(module/utilities/sim_clock)
 add_subdirectory(integration/component/ui/tgui_system)
@@ -182,6 +183,7 @@ set(VSF_COV_SOURCES_usb
         test_hal_fault_recovery_host
         test_kernel_perf_host
         test_heap_perf_host
+        test_pool_perf_host
         test_irq_eda_deadline_host
     )
         if(TARGET ${_opt_target})
