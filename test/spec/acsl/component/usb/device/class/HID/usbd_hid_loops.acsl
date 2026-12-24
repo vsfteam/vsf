@@ -1,0 +1,40 @@
+function __vk_usbd_hid_evthandler:
+  at loop 1:
+    loop invariant 0 <= i <= hid->num_of_report;
+    loop invariant hid == acsl_hid_ctx;
+    loop invariant hid->num_of_report == 1;
+    loop invariant hid->reports == acsl_hid_reports;
+    loop invariant \valid(hid) && \valid(acsl_hid_reports);
+    loop invariant hid->out_rearm_pending == \at(hid->out_rearm_pending, LoopEntry);
+    loop assigns i, report, acsl_hid_reports[0].idle_cnt, acsl_hid_reports[0].mem.buffer;
+    loop variant hid->num_of_report - i;
+  at loop 2:
+    loop invariant 0 <= i <= hid->num_of_report;
+    loop invariant hid == acsl_hid_ctx;
+    loop invariant hid->num_of_report == 1;
+    loop invariant hid->reports == acsl_hid_reports;
+    loop invariant \valid(hid) && \valid(acsl_hid_reports);
+    loop invariant hid->busy == \at(hid->busy, LoopEntry);
+    loop invariant hid->out_rearm_pending == \at(hid->out_rearm_pending, LoopEntry);
+    loop assigns i, report, acsl_hid_reports[0].idle_cnt;
+    loop variant hid->num_of_report - i;
+  at loop 3:
+    loop invariant 0 <= hid->cur_report <= hid->num_of_report;
+    loop invariant hid == acsl_hid_ctx;
+    loop invariant hid->num_of_report == 1;
+    loop invariant hid->reports == acsl_hid_reports;
+    loop invariant \valid(hid) && \valid(acsl_hid_reports);
+    loop invariant acsl_hid_ep_send_cnt == \at(acsl_hid_ep_send_cnt, Pre);
+    loop invariant acsl_hid_ep_recv_cnt == \at(acsl_hid_ep_recv_cnt, LoopEntry);
+    loop invariant hid->cur_in_id == \at(hid->cur_in_id, LoopEntry);
+    loop invariant hid->busy == \at(hid->busy, LoopEntry);
+    loop invariant hid->out_rearm_pending == \at(hid->out_rearm_pending, LoopEntry);
+    loop invariant acsl_hid_reports[0].changed == \at(acsl_hid_reports[0].changed, LoopEntry);
+    loop invariant acsl_hid_reports[0].idle_cnt == \at(acsl_hid_reports[0].idle_cnt, LoopEntry);
+    loop invariant hid->cur_report > 0 ==> (acsl_hid_reports[0].type != USB_HID_REPORT_INPUT || acsl_hid_reports[0].changed == 0);
+    loop assigns report, hid->cur_report, hid->cur_in_id, hid->busy,
+                 hid->transact_in.ep, hid->transact_in.use_as__vsf_mem_t,
+                 hid->transact_in.zlp, hid->transact_in.eda, hid->transact_in.notify_eda,
+                 acsl_hid_reports[0].changed, acsl_hid_reports[0].idle_cnt,
+                 acsl_hid_ep_send_cnt;
+    loop variant hid->num_of_report - hid->cur_report;

@@ -190,6 +190,7 @@ vsf_class(vk_usbd_hid_t) {
 
         uint8_t busy : 1;
         uint8_t report_from_control : 1;
+        uint8_t out_rearm_pending : 1;
 
         vk_usbd_trans_t transact_in;
         vk_usbd_trans_t transact_out;
