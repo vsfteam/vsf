@@ -1,0 +1,138 @@
+function __vsf_arch_irq_request_send:
+  contract:
+    requires acsl_libusb_irq_send_cnt < 1000000;
+    assigns acsl_libusb_irq_send_cnt;
+    ensures acsl_libusb_irq_send_cnt == \old(acsl_libusb_irq_send_cnt) + 1;
+
+function vk_usbh_hcd_urb_free_buffer:
+  contract:
+    requires acsl_libusb_free_buf_cnt < 1000000;
+    assigns acsl_libusb_free_buf_cnt;
+    ensures acsl_libusb_free_buf_cnt == \old(acsl_libusb_free_buf_cnt) + 1;
+
+function acsl_libusb_free:
+  contract:
+    requires acsl_libusb_free_urb_mem_cnt < 1000000;
+    assigns acsl_libusb_free_urb_mem_cnt;
+    ensures acsl_libusb_free_urb_mem_cnt == \old(acsl_libusb_free_urb_mem_cnt) + 1;
+
+function vk_usbh_hcd_urb_complete:
+  contract:
+    requires acsl_libusb_complete_cnt < 1000000;
+    assigns acsl_libusb_complete_cnt;
+    ensures acsl_libusb_complete_cnt == \old(acsl_libusb_complete_cnt) + 1;
+
+function __vsf_dlist_add_to_tail_imp:
+  contract:
+    requires acsl_libusb_dlist_add_cnt < 1000000;
+    assigns acsl_libusb_dlist_add_cnt;
+    ensures acsl_libusb_dlist_add_cnt == \old(acsl_libusb_dlist_add_cnt) + 1;
+
+function vsf_eda_sync_increase:
+  contract:
+    requires acsl_libusb_sem_post_cnt < 1000000;
+    assigns acsl_libusb_sem_post_cnt;
+    ensures acsl_libusb_sem_post_cnt == \old(acsl_libusb_sem_post_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_libusb_hcd_free_urb_do:
+  contract:
+    requires \valid(&urb->status);
+    requires \valid_read(&urb->transfer_flags);
+    requires \valid((vk_libusb_hcd_urb_t *)&urb->priv[0]);
+    requires acsl_libusb_irq_send_cnt < 1000000 && acsl_libusb_free_buf_cnt < 1000000 &&
+             acsl_libusb_free_urb_mem_cnt < 1000000 && acsl_libusb_complete_cnt < 1000000;
+    requires \separated(&urb->status, &urb->transfer_flags,
+                        (vk_libusb_hcd_urb_t *)&urb->priv[0],
+                        &acsl_libusb_irq_send_cnt, &acsl_libusb_free_buf_cnt,
+                        &acsl_libusb_free_urb_mem_cnt, &acsl_libusb_complete_cnt);
+    requires ((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled != 0 ==>
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state == VSF_LIBUSB_HCD_URB_STATE_TO_FREE;
+    assigns urb->status, acsl_libusb_irq_send_cnt, acsl_libusb_free_buf_cnt,
+            acsl_libusb_free_urb_mem_cnt, acsl_libusb_complete_cnt;
+    ensures ((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled != 0 ==>
+            (\result == 0 && acsl_libusb_irq_send_cnt == \old(acsl_libusb_irq_send_cnt) + 1);
+    ensures (((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled == 0 &&
+             (\old(urb->transfer_flags) & __URB_NEED_FREE) != 0) ==>
+            (\result != 0 &&
+             acsl_libusb_free_buf_cnt == \old(acsl_libusb_free_buf_cnt) + 1 &&
+             acsl_libusb_free_urb_mem_cnt == \old(acsl_libusb_free_urb_mem_cnt) + 1);
+    ensures (((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled == 0 &&
+             (\old(urb->transfer_flags) & __URB_NEED_FREE) == 0) ==>
+            (\result != 0 &&
+             urb->status == URB_CANCELED &&
+             acsl_libusb_complete_cnt == \old(acsl_libusb_complete_cnt) + 1);
+
+function __vk_libusb_hcd_free_urb:
+  contract:
+    requires \valid(&urb->status);
+    requires \valid_read(&urb->transfer_flags);
+    requires \valid((vk_libusb_hcd_urb_t *)&urb->priv[0]);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires acsl_libusb_irq_send_cnt < 999990 && acsl_libusb_free_buf_cnt < 999990 &&
+             acsl_libusb_free_urb_mem_cnt < 999990 && acsl_libusb_complete_cnt < 999990;
+    requires \separated(&urb->status, &urb->transfer_flags,
+                        (vk_libusb_hcd_urb_t *)&urb->priv[0],
+                        &acsl_libusb_irq_send_cnt, &acsl_libusb_free_buf_cnt,
+                        &acsl_libusb_free_urb_mem_cnt, &acsl_libusb_complete_cnt);
+    assigns vsf_acsl_mask_prio,
+            ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state, urb->status,
+            acsl_libusb_irq_send_cnt, acsl_libusb_free_buf_cnt,
+            acsl_libusb_free_urb_mem_cnt, acsl_libusb_complete_cnt;
+    ensures (\old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) != VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled != 0) ==>
+            (((vk_libusb_hcd_urb_t *)&urb->priv[0])->state == VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             acsl_libusb_irq_send_cnt == \old(acsl_libusb_irq_send_cnt) + 1);
+    ensures (\old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) != VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled == 0 &&
+             (\old(urb->transfer_flags) & __URB_NEED_FREE) != 0) ==>
+            (acsl_libusb_free_buf_cnt == \old(acsl_libusb_free_buf_cnt) + 1 &&
+             acsl_libusb_free_urb_mem_cnt == \old(acsl_libusb_free_urb_mem_cnt) + 1);
+    ensures (\old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) != VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->is_irq_enabled == 0 &&
+             (\old(urb->transfer_flags) & __URB_NEED_FREE) == 0) ==>
+            (urb->status == URB_CANCELED &&
+             acsl_libusb_complete_cnt == \old(acsl_libusb_complete_cnt) + 1);
+
+function __vk_libusb_hcd_submit_urb:
+  contract:
+    requires \valid((vk_libusb_hcd_urb_t *)&urb->priv[0]);
+    requires acsl_libusb_dlist_add_cnt < 1000000 && acsl_libusb_sem_post_cnt < 1000000;
+    requires \separated((vk_libusb_hcd_urb_t *)&urb->priv[0],
+                        &acsl_libusb_dlist_add_cnt, &acsl_libusb_sem_post_cnt);
+    assigns ((vk_libusb_hcd_urb_t *)&urb->priv[0])->urb_node,
+            ((vk_libusb_hcd_urb_t *)&urb->priv[0])->urb_pending_node,
+            ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state,
+            acsl_libusb_dlist_add_cnt, acsl_libusb_sem_post_cnt;
+    ensures \old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) == VSF_LIBUSB_HCD_URB_STATE_TO_FREE ==>
+            (\result == VSF_ERR_FAIL &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state == VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             acsl_libusb_dlist_add_cnt == \old(acsl_libusb_dlist_add_cnt) &&
+             acsl_libusb_sem_post_cnt == \old(acsl_libusb_sem_post_cnt));
+    ensures \old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) != VSF_LIBUSB_HCD_URB_STATE_TO_FREE ==>
+            (\result == VSF_ERR_NONE &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state == VSF_LIBUSB_HCD_URB_STATE_QUEUED &&
+             acsl_libusb_dlist_add_cnt == \old(acsl_libusb_dlist_add_cnt) + 1 &&
+             acsl_libusb_sem_post_cnt == \old(acsl_libusb_sem_post_cnt) + 1);
+
+function __vk_libusb_hcd_relink_urb:
+  contract:
+    requires \valid((vk_libusb_hcd_urb_t *)&urb->priv[0]);
+    requires acsl_libusb_dlist_add_cnt < 1000000 && acsl_libusb_sem_post_cnt < 1000000;
+    requires \separated((vk_libusb_hcd_urb_t *)&urb->priv[0],
+                        &acsl_libusb_dlist_add_cnt, &acsl_libusb_sem_post_cnt);
+    assigns ((vk_libusb_hcd_urb_t *)&urb->priv[0])->urb_node,
+            ((vk_libusb_hcd_urb_t *)&urb->priv[0])->urb_pending_node,
+            ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state,
+            acsl_libusb_dlist_add_cnt, acsl_libusb_sem_post_cnt;
+    ensures \old(((vk_libusb_hcd_urb_t *)&urb->priv[0])->state) == VSF_LIBUSB_HCD_URB_STATE_TO_FREE ==>
+            (\result == VSF_ERR_FAIL &&
+             ((vk_libusb_hcd_urb_t *)&urb->priv[0])->state == VSF_LIBUSB_HCD_URB_STATE_TO_FREE &&
+             acsl_libusb_dlist_add_cnt == \old(acsl_libusb_dlist_add_cnt) &&
+             acsl_libusb_sem_post_cnt == \old(acsl_libusb_sem_post_cnt));
+
+function acsl_libusb_has_ops:
+  contract:
+    assigns \nothing;
+    ensures \result != 0;

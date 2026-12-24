@@ -1470,6 +1470,8 @@ static void __vk_libusb_hcd_free_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *urb)
             return;
         }
         vsf_unprotect_int(orig);
+
+        __vk_libusb_hcd_free_urb_do(urb);
     }
 }
 
@@ -1477,9 +1479,13 @@ static vsf_err_t __vk_libusb_hcd_submit_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_
 {
     // LLCM "-Wcast-align"
     vk_libusb_hcd_urb_t *libusb_urb = (vk_libusb_hcd_urb_t *)urb->priv;
-    vsf_dlist_init_node(vk_libusb_hcd_urb_t, urb_node, libusb_urb);
-    vsf_dlist_init_node(vk_libusb_hcd_urb_t, urb_pending_node, libusb_urb);
     vsf_protect_t orig = vsf_protect_sched();
+        if (VSF_LIBUSB_HCD_URB_STATE_TO_FREE == libusb_urb->state) {
+            vsf_unprotect_sched(orig);
+            return VSF_ERR_FAIL;
+        }
+        vsf_dlist_init_node(vk_libusb_hcd_urb_t, urb_node, libusb_urb);
+        vsf_dlist_init_node(vk_libusb_hcd_urb_t, urb_pending_node, libusb_urb);
         vsf_dlist_add_to_tail(vk_libusb_hcd_urb_t, urb_node, &__vk_libusb_hcd.urb_list, libusb_urb);
         libusb_urb->state = VSF_LIBUSB_HCD_URB_STATE_QUEUED;
 #if VSF_LIBUSB_HCD_CFG_TRACE_URB_EN == ENABLED
