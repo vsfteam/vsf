@@ -31,6 +31,10 @@
 #include "./__vsf_musb_fdrc_common.h"
 
 /*============================ MACROS ========================================*/
+
+#ifndef VSF_MUSB_FDRC_HCD_RESET_RETRY_MAX
+#   define VSF_MUSB_FDRC_HCD_RESET_RETRY_MAX        10
+#endif
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -46,6 +50,7 @@ typedef struct vk_musb_fdrc_hcd_t {
     } state;
     uint8_t epnum;
     uint8_t speed;
+    uint8_t reset_retry;
 
     // ep_in_mask and ep_out_mask is used to mask the ep_idx used
     uint16_t ep_in_mask;
@@ -413,6 +418,7 @@ static void __vk_musb_fdrc_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             ||  (MUSB_FDRC_HCD_STATE_CONNECTED == musb->state)) {
             reg->Common->FAddr = 0;
             reg->Common->Power |= MUSB_POWER_RESET;
+            musb->reset_retry = 0;
             vsf_teda_cancel_timer();
             vsf_teda_set_timer_ms(100);
             musb->state = MUSB_FDRC_HCD_STATE_WAIT_RESET;
@@ -431,10 +437,18 @@ static void __vk_musb_fdrc_hcd_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 musb->speed = USB_SPEED_LOW;
             } else if (reg->Common->DevCtl & MUSB_DEVCTL_FSDEV) {
                 musb->speed = USB_SPEED_FULL;
-            } else {
-                // some device need a really long delay
-                // TODO: add a timeout here
+            } else if (musb->reset_retry < VSF_MUSB_FDRC_HCD_RESET_RETRY_MAX) {
+                musb->reset_retry++;
                 goto delay_another_100ms;
+            } else {
+                if (musb->dev != NULL) {
+                    vk_usbh_disconnect_device((vk_usbh_t *)musb->hcd, musb->dev);
+                    musb->dev = NULL;
+                }
+                reg->Common->FAddr = 0;
+                musb->state = MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+                reg->Common->IntrUSBE = MUSB_INTRUSBE_CONN;
+                break;
             }
 
             musb->state = MUSB_FDRC_HCD_STATE_CONNECTED;
@@ -514,9 +528,9 @@ static void __vk_musb_fdrc_hcd_isrhandler(void *param)
 
 static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t evt, vk_usbh_hcd_t *hcd)
 {
-    vk_musb_fdrc_hcd_t *musb;
+    vk_musb_fdrc_hcd_t *musb = NULL;
     vk_musb_fdrc_hcd_param_t *param;
-    vk_musb_fdrc_reg_t *reg;
+    vk_musb_fdrc_reg_t *reg = NULL;
 
     VSF_USB_ASSERT(hcd != NULL);
     if (hcd->priv != NULL) {
@@ -567,7 +581,10 @@ static vsf_err_t __vk_musb_fdrc_hcd_init_evthandler(vsf_eda_t *eda, vsf_evt_t ev
         musb->state = MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE;
         // fall through
     case VSF_EVT_TIMER:
-        VSF_USB_ASSERT(MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE == musb->state);
+        VSF_USB_ASSERT((musb != NULL) && (reg != NULL) && (MUSB_FDRC_HCD_STATE_WAIT_HOSTMODE == musb->state));
+        if ((NULL == musb) || (NULL == reg)) {
+            return VSF_ERR_FAIL;
+        }
         if (!(reg->Common->DevCtl & MUSB_DEVCTL_HOSTMODE)) {
             vsf_teda_set_timer_ms(1);
         } else {

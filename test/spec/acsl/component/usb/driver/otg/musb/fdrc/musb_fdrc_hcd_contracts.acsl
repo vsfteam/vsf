@@ -1,0 +1,88 @@
+function vsf_teda_set_timer_ms:
+  contract:
+    requires vsf_acsl_timer_set_cnt < 0xFFFFFFFFu;
+    assigns vsf_acsl_timer_set_cnt;
+    ensures vsf_acsl_timer_set_cnt == \old(vsf_acsl_timer_set_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_musb_fdrc_hcd_init_evthandler:
+  contract:
+    requires evt == VSF_EVT_TIMER;
+    requires \valid(hcd);
+    requires vsf_acsl_timer_set_cnt < 0xFFFFFFFFu;
+    requires hcd->priv != \null ==>
+             (\valid((vk_musb_fdrc_hcd_t *)hcd->priv) &&
+              \valid(((vk_musb_fdrc_hcd_t *)hcd->priv)->reg.Common) &&
+              \separated(hcd,
+                         (vk_musb_fdrc_hcd_t *)hcd->priv,
+                         ((vk_musb_fdrc_hcd_t *)hcd->priv)->reg.Common,
+                         &vsf_acsl_timer_set_cnt));
+    behavior null_priv:
+      assumes hcd->priv == \null;
+      assigns \nothing;
+      ensures \result == VSF_ERR_FAIL;
+    behavior wait_hostmode:
+      assumes hcd->priv != \null;
+      assumes (((vk_musb_fdrc_hcd_t *)hcd->priv)->reg.Common->DevCtl & 0x04) == 0;
+      assigns vsf_acsl_timer_set_cnt;
+      ensures \result == VSF_ERR_NOT_READY;
+      ensures vsf_acsl_timer_set_cnt == \old(vsf_acsl_timer_set_cnt) + 1;
+    behavior ready_hostmode:
+      assumes hcd->priv != \null;
+      assumes (((vk_musb_fdrc_hcd_t *)hcd->priv)->reg.Common->DevCtl & 0x04) != 0;
+      assigns ((vk_musb_fdrc_hcd_t *)hcd->priv)->state,
+              ((vk_musb_fdrc_hcd_t *)hcd->priv)->teda.fn.evthandler;
+      ensures \result == VSF_ERR_NONE;
+      ensures ((vk_musb_fdrc_hcd_t *)hcd->priv)->state == MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+    complete behaviors;
+    disjoint behaviors;
+
+function __vk_musb_fdrc_hcd_evthandler:
+  contract:
+    requires evt == VSF_EVT_TIMER;
+    requires \valid((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd);
+    requires eda == &((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->teda.use_as__vsf_eda_t;
+    requires \valid(((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common);
+    requires \separated((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd,
+                        ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common,
+                        &vsf_acsl_musb_hcd,
+                        &vsf_acsl_timer_set_cnt,
+                        &vsf_acsl_disconnect_cnt,
+                        &vsf_acsl_new_dev_cnt);
+    requires ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state == MUSB_FDRC_HCD_STATE_WAIT_RESET_CLEAR;
+    requires (((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->DevCtl & 0x20) == 0;
+    requires (((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->DevCtl & 0x40) == 0;
+    requires vsf_acsl_timer_set_cnt < 0xFFFFFFFFu;
+    requires vsf_acsl_disconnect_cnt < 0xFFFFFFFFu;
+    behavior retry_step:
+      assumes ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry < 10;
+      assigns ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry, vsf_acsl_timer_set_cnt;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry == \old(((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry) + 1;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state == MUSB_FDRC_HCD_STATE_WAIT_RESET_CLEAR;
+      ensures vsf_acsl_timer_set_cnt == \old(vsf_acsl_timer_set_cnt) + 1;
+    behavior timeout_with_dev:
+      assumes ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry >= 10;
+      assumes ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->dev != \null;
+      assigns ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->dev,
+              ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state,
+              ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->FAddr,
+              ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->IntrUSBE,
+              vsf_acsl_disconnect_cnt;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->dev == \null;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->FAddr == 0;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state == MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->IntrUSBE == 0x10;
+      ensures vsf_acsl_disconnect_cnt == \old(vsf_acsl_disconnect_cnt) + 1;
+    behavior timeout_no_dev:
+      assumes ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reset_retry >= 10;
+      assumes ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->dev == \null;
+      assigns ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state,
+              ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->FAddr,
+              ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->IntrUSBE;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->dev == \null;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->FAddr == 0;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->state == MUSB_FDRC_HCD_STATE_WAIT_CONNECT;
+      ensures ((vk_musb_fdrc_hcd_t *)vsf_acsl_musb_hcd)->reg.Common->IntrUSBE == 0x10;
+      ensures vsf_acsl_disconnect_cnt == \old(vsf_acsl_disconnect_cnt);
+    complete behaviors;
+    disjoint behaviors;
