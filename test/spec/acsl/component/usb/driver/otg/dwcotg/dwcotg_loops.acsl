@@ -1,0 +1,60 @@
+function vk_dwcotg_dcd_reset:
+  at loop 1:
+    loop invariant 0 <= i <= dwcotg_dcd->ep_num;
+    loop invariant dwcotg_dcd->ep_num == 2;
+    loop invariant dwcotg_dcd->reg.dev.ep.out_regs == \at(dwcotg_dcd->reg.dev.ep.out_regs, LoopEntry);
+    loop invariant \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    loop assigns i, dwcotg_dcd->reg.dev.ep.out_regs[0].doepctl,
+                 dwcotg_dcd->reg.dev.ep.out_regs[1].doepctl;
+    loop variant dwcotg_dcd->ep_num - i;
+
+function __vk_dwcotg_dcd_ep_write:
+  at loop 1:
+    loop invariant 0 <= i <= 1;
+    loop invariant buffer == \at(dwcotg_dcd->trans[3].buffer, Pre) + 4 * i;
+    loop invariant size == 5;
+    loop assigns i, data, buffer, *(dwcotg_dcd->reg.dfifo[1]);
+    loop variant 1 - i;
+
+function __vk_dwcotg_dcd_ep_read:
+  at loop 1:
+    loop invariant 0 <= i <= words;
+    loop invariant buffer == \at(dwcotg_dcd->trans[1].buffer, Pre) + 4 * i;
+    loop invariant words == 1;
+    loop invariant \valid(\at(dwcotg_dcd->trans[1].buffer, Pre) + (0 .. 6));
+    loop assigns i, data, buffer, \at(dwcotg_dcd->trans[1].buffer, Pre)[0 .. 6];
+    loop variant words - i;
+
+function vk_dwcotg_dcd_irq:
+  at loop 1:
+    loop invariant 0 <= ep_idx <= 2;
+    loop invariant (ep_int & 1) != 0 ==> ep_idx == 1;
+    loop invariant (ep_idx == 0 && ep_int == 2 &&
+                    dwcotg_dcd->reg.dev.ep.in_regs[1].diepint == 1 &&
+                    dwcotg_dcd->trans[3].armed == \at(dwcotg_dcd->trans[3].armed, Pre) &&
+                    acsl_dwcotg_in_cnt == \at(acsl_dwcotg_in_cnt, Pre)) ||
+                   (ep_idx == 1 && ep_int == 1 &&
+                    dwcotg_dcd->reg.dev.ep.in_regs[1].diepint == 1 &&
+                    dwcotg_dcd->trans[3].armed == \at(dwcotg_dcd->trans[3].armed, Pre) &&
+                    acsl_dwcotg_in_cnt == \at(acsl_dwcotg_in_cnt, Pre)) ||
+                   (ep_idx == 2 && ep_int == 0 &&
+                    (\at(dwcotg_dcd->trans[3].armed, Pre) == 0 ==>
+                     acsl_dwcotg_in_cnt == \at(acsl_dwcotg_in_cnt, Pre)) &&
+                    (\at(dwcotg_dcd->trans[3].armed, Pre) != 0 ==>
+                     (dwcotg_dcd->trans[3].armed == 0 &&
+                      acsl_dwcotg_in_cnt == \at(acsl_dwcotg_in_cnt, Pre) + 1)));
+    loop invariant acsl_dwcotg_out_cnt == \at(acsl_dwcotg_out_cnt, Pre);
+    loop assigns ep_idx, ep_int, trans,
+                 dwcotg_dcd->reg.dev.ep.in_regs[1].diepint,
+                 dwcotg_dcd->trans[3].armed,
+                 acsl_dwcotg_in_cnt, acsl_dwcotg_out_cnt;
+    loop variant ep_int;
+  at loop 2:
+    loop invariant 0 <= ep_idx <= 2;
+    loop invariant ep_int == 0 || (ep_idx == 0 && ep_int == 2) || (ep_idx == 1 && ep_int == 1);
+    loop assigns ep_idx, ep_int, trans,
+                 dwcotg_dcd->reg.dev.ep.out_regs[1].doepint,
+                 dwcotg_dcd->trans[1].armed,
+                 dwcotg_dcd->trans[1].remain,
+                 acsl_dwcotg_out_cnt;
+    loop variant ep_int;

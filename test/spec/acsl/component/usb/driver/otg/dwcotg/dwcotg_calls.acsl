@@ -1,0 +1,5 @@
+function vk_dwcotg_dcd_reset:
+  at indirect_call 1: calls acsl_dwcotg_get_info;
+
+function __vk_dwcotg_dcd_notify:
+  at indirect_call 1: calls acsl_dwcotg_evthandler;

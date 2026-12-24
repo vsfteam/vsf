@@ -184,6 +184,7 @@ void vk_dwcotg_dcd_reset(vk_dwcotg_dcd_t *dwcotg_dcd, usb_dc_cfg_t *cfg)
     for (uint_fast8_t i = 0; i < dwcotg_dcd->ep_num; i++) {
         dwcotg_dcd->reg.dev.ep.out_regs[i].doepctl |= USB_OTG_DOEPCTL_SNAK;
     }
+    dev_global_regs->daintmsk = 0;
     dev_global_regs->dcfg &= ~USB_OTG_DCFG_DAD;
     memset(dwcotg_dcd->trans, 0, sizeof(dwcotg_dcd->trans));
 }
@@ -320,6 +321,9 @@ vsf_err_t vk_dwcotg_dcd_ep_add(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8_t ep, usb
         size = (size + 3) & ~3;
         size = vsf_dwcotg_dcd_get_fifo_size(ep | 0x80, type, size);
         size >>= 2;
+        if (dwcotg_dcd->buffer_word_pos < size) {
+            return VSF_ERR_NOT_ENOUGH_RESOURCES;
+        }
         dwcotg_dcd->buffer_word_pos -= size;
 
         if (!ep) {
@@ -449,13 +453,21 @@ static void __vk_dwcotg_dcd_ep_write(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8_t e
         // as test, protection should include the data copy
         // to optimize it, please use dma or find out the reason why the data copy should be protected
         vsf_protect_t orig = vsf_protect_int();
-        for (uint_fast16_t i = 0; i < size; i += 4, buffer += 4) {
+        uint_fast16_t words = size >> 2;
+        uint_fast16_t tail = size & 3;
+        for (uint_fast16_t i = 0; i < words; i++, buffer += 4) {
 #ifndef UNALIGNED
             data = get_unaligned_cpu32(buffer);
 #else
             data = *(uint32_t UNALIGNED *)buffer;
 #endif
             *dwcotg_dcd->reg.dfifo[ep_idx] = data;
+        }
+        if (tail > 0) {
+            data = 0;
+            memcpy(&data, buffer, tail);
+            *dwcotg_dcd->reg.dfifo[ep_idx] = data;
+            buffer += tail;
         }
         trans->buffer = buffer;
 
@@ -480,13 +492,20 @@ static void __vk_dwcotg_dcd_ep_read(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8_t ep
             VSF_USB_ASSERT(buffer != NULL);
         }
 
-        for (uint_fast16_t i = 0; i < size; i += 4, buffer += 4) {
+        uint_fast16_t words = size >> 2;
+        uint_fast16_t tail = size & 3;
+        for (uint_fast16_t i = 0; i < words; i++, buffer += 4) {
             data = *dwcotg_dcd->reg.dfifo[0];
 #ifndef UNALIGNED
             put_unaligned_cpu32(data, buffer);
 #else
             *(uint32_t UNALIGNED *)buffer = data;
 #endif
+        }
+        if (tail > 0) {
+            data = *dwcotg_dcd->reg.dfifo[0];
+            memcpy(buffer, &data, tail);
+            buffer += tail;
         }
         trans->remain -= size;
         trans->buffer = buffer;
@@ -574,6 +593,7 @@ vsf_err_t vk_dwcotg_dcd_ep_transfer_recv(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8
     trans->size = size;
     trans->zlp = false;
     trans->use_dma = dwcotg_dcd->dma_en && !((uint32_t)trans->buffer & 0x03);
+    trans->armed = 1;
 
     return __vk_dwcotg_dcd_ep_out_transfer(dwcotg_dcd, ep);
 }
@@ -659,6 +679,7 @@ vsf_err_t vk_dwcotg_dcd_ep_transfer_send(vk_dwcotg_dcd_t *dwcotg_dcd, uint_fast8
     trans->zlp = zlp;
     // if fifo transfer is not supported in dma mode(for unaligned buffer), add assert here
     trans->use_dma = dwcotg_dcd->dma_en && !((uint32_t)trans->buffer & 0x03);
+    trans->armed = 1;
 
     return __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep);
 }
@@ -749,18 +770,21 @@ void vk_dwcotg_dcd_irq(vk_dwcotg_dcd_t *dwcotg_dcd)
                         __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_STATUS, 0);
                     } else {
                         trans = &dwcotg_dcd->trans[VSF_DWCOTG_DCD_CFG_EP_NUM + ep_idx];
-                        if (trans->remain) {
-                            __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
-                        } else if (trans->zlp) {
-                            // OTG Programmer's Guild, 8.4:
-                            // To transmit a few maximum-packet-size packets and a zero-length
-                            //  data packet at the end of the transfer, the application must split
-                            //  the transfer in two parts. The first sends maximum-packet-sizedata
-                            //  packets and the second sends the zero-length data packet alone.
-                            trans->zlp = false;
-                            __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
-                        } else {
-                            __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_IN, ep_idx);
+                        if (trans->armed) {
+                            if (trans->remain) {
+                                __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
+                            } else if (trans->zlp) {
+                                // OTG Programmer's Guild, 8.4:
+                                // To transmit a few maximum-packet-size packets and a zero-length
+                                //  data packet at the end of the transfer, the application must split
+                                //  the transfer in two parts. The first sends maximum-packet-sizedata
+                                //  packets and the second sends the zero-length data packet alone.
+                                trans->zlp = false;
+                                __vk_dwcotg_dcd_ep_in_transfer(dwcotg_dcd, ep_idx);
+                            } else {
+                                trans->armed = 0;
+                                __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_IN, ep_idx);
+                            }
                         }
                     }
                 }
@@ -805,13 +829,17 @@ void vk_dwcotg_dcd_irq(vk_dwcotg_dcd_t *dwcotg_dcd)
                         }
                     } else if (((ep_idx == 0) && dwcotg_dcd->ctrl_transfer_state == DWCOTG_DATA_STAGE) || (ep_idx > 0)) {
                         trans = &dwcotg_dcd->trans[ep_idx];
-                        if (trans->use_dma) {
-                            trans->remain = out_regs[ep_idx].doeptsiz & USB_OTG_DOEPTSIZ_XFRSIZ;
-                            __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_OUT, ep_idx);
-                        } else if (!trans->zlp) {
-                            __vk_dwcotg_dcd_ep_out_transfer(dwcotg_dcd, ep_idx);
-                        } else if (!(int_status & USB_OTG_DOEPINT_STSPHSERCVD)) {
-                            __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_OUT, ep_idx);
+                        if (trans->armed) {
+                            if (trans->use_dma) {
+                                trans->remain = out_regs[ep_idx].doeptsiz & USB_OTG_DOEPTSIZ_XFRSIZ;
+                                trans->armed = 0;
+                                __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_OUT, ep_idx);
+                            } else if (!trans->zlp) {
+                                __vk_dwcotg_dcd_ep_out_transfer(dwcotg_dcd, ep_idx);
+                            } else if (!(int_status & USB_OTG_DOEPINT_STSPHSERCVD)) {
+                                trans->armed = 0;
+                                __vk_dwcotg_dcd_notify(dwcotg_dcd, USB_ON_OUT, ep_idx);
+                            }
                         }
                     }
                 }

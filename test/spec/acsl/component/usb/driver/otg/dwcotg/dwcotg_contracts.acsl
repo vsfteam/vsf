@@ -1,0 +1,284 @@
+function get_unaligned_cpu32:
+  contract:
+    requires \valid_read(((const uint8_t *)p) + (0 .. 3));
+    assigns \nothing;
+
+function put_unaligned_cpu32:
+  contract:
+    requires \valid(((uint8_t *)p) + (0 .. 3));
+    assigns ((uint8_t *)p)[0 .. 3];
+
+function acsl_dwcotg_get_info:
+  contract:
+    requires \valid((vk_dwcotg_dc_ip_info_t *)info);
+    assigns *((vk_dwcotg_dc_ip_info_t *)info);
+    ensures ((vk_dwcotg_dc_ip_info_t *)info)->ep_num == 4;
+    ensures ((vk_dwcotg_dc_ip_info_t *)info)->buffer_word_size == acsl_dwcotg_buf_words;
+
+function acsl_dwcotg_evthandler:
+  contract:
+    requires acsl_dwcotg_in_cnt < 1000000 && acsl_dwcotg_out_cnt < 1000000;
+    assigns acsl_dwcotg_in_cnt, acsl_dwcotg_out_cnt;
+    ensures evt == USB_ON_IN ==>
+            (acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt) + 1 &&
+             acsl_dwcotg_out_cnt == \old(acsl_dwcotg_out_cnt));
+    ensures evt == USB_ON_OUT ==>
+            (acsl_dwcotg_out_cnt == \old(acsl_dwcotg_out_cnt) + 1 &&
+             acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt));
+
+function __vk_dwcotg_reset:
+  contract:
+    requires \valid(dwcotg);
+    requires \valid(dwcotg->reg.global_regs);
+    assigns dwcotg->reg.global_regs->grstctl;
+
+function vk_dwcotg_phy_init:
+  contract:
+    requires \valid(dwcotg) && \valid(dwcotg->reg.global_regs);
+    requires \valid_read(param) && \valid_read(hw_info);
+    requires hw_info->speed >= param->speed;
+    requires param->ulpi_en != 0 ==> hw_info->ulpi_en != 0;
+    requires (param->ulpi_en == 0 && param->utmi_en != 0) ==> hw_info->utmi_en != 0;
+    requires param->ulpi_en != 0 || param->utmi_en != 0;
+    requires \separated(dwcotg, dwcotg->reg.global_regs, param, hw_info);
+    assigns dwcotg->reg.global_regs->gccfg,
+            dwcotg->reg.global_regs->gusbcfg,
+            dwcotg->reg.global_regs->grstctl;
+    ensures dwcotg->reg.global_regs->gccfg ==
+            (\old(dwcotg->reg.global_regs->gccfg) & ~((uint32_t)0x00010000));
+
+function vsf_dwcotg_dcd_get_fifo_size:
+  contract:
+    assigns \nothing;
+    ensures \result == size;
+
+function __vk_dwcotg_dcd_flush_txfifo:
+  contract:
+    requires \valid(dwcotg_dcd) && \valid(dwcotg_dcd->reg.global_regs);
+    assigns dwcotg_dcd->reg.global_regs->grstctl;
+
+function __vk_dwcotg_dcd_flush_rxfifo:
+  contract:
+    requires \valid(dwcotg_dcd) && \valid(dwcotg_dcd->reg.global_regs);
+    assigns dwcotg_dcd->reg.global_regs->grstctl;
+
+function vk_dwcotg_dcd_reset:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires \valid_read(dwcotg_dcd->param) && \valid_read(dwcotg_dcd->param->op);
+    requires dwcotg_dcd->param->op->GetInfo == &acsl_dwcotg_get_info;
+    requires \valid(dwcotg_dcd->reg.dev.global_regs);
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    requires \separated(dwcotg_dcd, dwcotg_dcd->param, dwcotg_dcd->param->op,
+                        dwcotg_dcd->reg.dev.global_regs,
+                        dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    assigns dwcotg_dcd->buffer_word_pos, dwcotg_dcd->ep_num, dwcotg_dcd->dma_en,
+            dwcotg_dcd->ctrl_transfer_state,
+            dwcotg_dcd->reg.dev.ep.out_regs[0].doepctl,
+            dwcotg_dcd->reg.dev.ep.out_regs[1].doepctl,
+            dwcotg_dcd->reg.dev.global_regs->daintmsk,
+            dwcotg_dcd->reg.dev.global_regs->dcfg,
+            dwcotg_dcd->trans[0 .. 3];
+    ensures dwcotg_dcd->reg.dev.global_regs->daintmsk == 0;
+    ensures dwcotg_dcd->buffer_word_pos == acsl_dwcotg_buf_words;
+
+function __vk_dwcotg_dcd_get_ep_ctrl:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires (ep & 0x0F) < 2;
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    assigns \nothing;
+    ensures (ep & 0x80) != 0 ==>
+            \result == &dwcotg_dcd->reg.dev.ep.in_regs[ep & 0x0F].diepctl;
+    ensures (ep & 0x80) == 0 ==>
+            \result == &dwcotg_dcd->reg.dev.ep.out_regs[ep & 0x0F].doepctl;
+
+function __acsl_memcpy_to_u32:
+  contract:
+    requires 1 <= n <= 3;
+    requires \valid(dst);
+    requires \valid_read(src + (0 .. n - 1));
+    requires \separated(dst, src + (0 .. n - 1));
+    assigns *dst;
+
+function __acsl_memcpy_from_u32:
+  contract:
+    requires 1 <= n <= 3;
+    requires \valid(dst + (0 .. n - 1));
+    requires \valid_read(src);
+    requires \separated(dst + (0 .. n - 1), src);
+    assigns dst[0 .. n - 1];
+
+function vk_dwcotg_dcd_ep_get_size:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires dwcotg_dcd->ep_num == 2;
+    requires (ep & 0x0F) < 2;
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    requires \separated(dwcotg_dcd,
+                        dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    assigns \nothing;
+    ensures (ep & 0x0F) == 0 ==> (\result == 0 || \result == 8 || \result == 16 || \result == 32 || \result == 64);
+
+function __vk_dwcotg_dcd_get_trans:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires (ep & 0x0F) < 2;
+    assigns \nothing;
+    ensures (ep & 0x80) != 0 ==>
+            \result == &dwcotg_dcd->trans[2 + (ep & 0x0F)];
+    ensures (ep & 0x80) == 0 ==>
+            \result == &dwcotg_dcd->trans[ep & 0x0F];
+
+function vk_dwcotg_dcd_get_address:
+  contract:
+    requires \valid_read(dwcotg_dcd);
+    requires \valid_read(dwcotg_dcd->reg.dev.global_regs);
+    assigns \nothing;
+
+function vk_dwcotg_dcd_get_frame_number:
+  contract:
+    requires \valid_read(dwcotg_dcd);
+    requires \valid_read(dwcotg_dcd->reg.dev.global_regs);
+    assigns \nothing;
+
+function vk_dwcotg_dcd_ep_add:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires dwcotg_dcd->ep_num == 2;
+    requires (ep & 0x80) != 0;
+    requires (ep & 0x0F) == 1;
+    requires type == USB_EP_TYPE_BULK;
+    requires size == 64;
+    requires \valid(dwcotg_dcd->reg.global_regs) && \valid(dwcotg_dcd->reg.dev.global_regs);
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    requires \separated(dwcotg_dcd, dwcotg_dcd->reg.global_regs, dwcotg_dcd->reg.dev.global_regs,
+                        dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    assigns dwcotg_dcd->reg.dev.ep.in_regs[1].diepctl,
+            dwcotg_dcd->buffer_word_pos,
+            dwcotg_dcd->reg.global_regs->dtxfsiz[0],
+            dwcotg_dcd->reg.global_regs->grxfsiz,
+            dwcotg_dcd->reg.global_regs->grstctl,
+            dwcotg_dcd->reg.dev.global_regs->daintmsk;
+    ensures \old(dwcotg_dcd->buffer_word_pos) < (size >> 2) ==>
+            (\result == VSF_ERR_NOT_ENOUGH_RESOURCES &&
+             dwcotg_dcd->buffer_word_pos == \old(dwcotg_dcd->buffer_word_pos) &&
+             dwcotg_dcd->reg.dev.global_regs->daintmsk == \old(dwcotg_dcd->reg.dev.global_regs->daintmsk));
+    ensures \old(dwcotg_dcd->buffer_word_pos) >= (size >> 2) ==>
+            (\result == VSF_ERR_NONE &&
+             dwcotg_dcd->buffer_word_pos == \old(dwcotg_dcd->buffer_word_pos) - (size >> 2));
+
+function __vk_dwcotg_dcd_ep_write:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires ep_idx == 1;
+    requires \valid(dwcotg_dcd->reg.dev.global_regs);
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dfifo[1]);
+    requires dwcotg_dcd->trans[3].use_dma == 0;
+    requires dwcotg_dcd->reg.dev.ep.in_regs[1].dieptsiz == 5;
+    requires dwcotg_dcd->reg.dev.ep.in_regs[1].dtxfsts == 2;
+    requires dwcotg_dcd->trans[3].buffer != \null;
+    requires \valid_read(dwcotg_dcd->trans[3].buffer + (0 .. 4));
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(dwcotg_dcd, dwcotg_dcd->reg.dev.global_regs,
+                        dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dfifo[1],
+                        dwcotg_dcd->trans[3].buffer + (0 .. 6));
+    assigns vsf_acsl_mask_prio,
+            *(dwcotg_dcd->reg.dfifo[1]),
+            dwcotg_dcd->trans[3].buffer,
+            dwcotg_dcd->reg.dev.global_regs->dtknqr4_fifoemptymsk;
+    ensures dwcotg_dcd->trans[3].buffer ==
+            \old(dwcotg_dcd->trans[3].buffer) + 5;
+
+function __vk_dwcotg_dcd_ep_read:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires dwcotg_dcd->ep_num == 2;
+    requires ep_idx == 1;
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dfifo[0]);
+    requires dwcotg_dcd->trans[1].use_dma == 0;
+    requires size == 5;
+    requires dwcotg_dcd->trans[1].remain >= 5;
+    requires dwcotg_dcd->trans[1].buffer != \null;
+    requires \valid(dwcotg_dcd->trans[1].buffer + (0 .. 6));
+    requires \separated(dwcotg_dcd,
+                        dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dfifo[0],
+                        dwcotg_dcd->trans[1].buffer + (0 .. 6));
+    assigns dwcotg_dcd->trans[1].remain,
+            dwcotg_dcd->trans[1].buffer,
+            dwcotg_dcd->trans[1].zlp,
+            dwcotg_dcd->trans[1].buffer[0 .. 6];
+    ensures dwcotg_dcd->trans[1].remain == \old(dwcotg_dcd->trans[1].remain) - size;
+    ensures dwcotg_dcd->trans[1].buffer == \old(dwcotg_dcd->trans[1].buffer) + size;
+
+function __vk_dwcotg_dcd_notify:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires dwcotg_dcd->callback.evthandler == \null ||
+             dwcotg_dcd->callback.evthandler == &acsl_dwcotg_evthandler;
+    requires acsl_dwcotg_in_cnt < 1000000 && acsl_dwcotg_out_cnt < 1000000;
+    assigns acsl_dwcotg_in_cnt, acsl_dwcotg_out_cnt;
+    ensures (dwcotg_dcd->callback.evthandler != \null && evt == USB_ON_IN) ==>
+            (acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt) + 1 &&
+             acsl_dwcotg_out_cnt == \old(acsl_dwcotg_out_cnt));
+    ensures (dwcotg_dcd->callback.evthandler != \null && evt == USB_ON_OUT) ==>
+            (acsl_dwcotg_out_cnt == \old(acsl_dwcotg_out_cnt) + 1 &&
+             acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt));
+
+function __vk_dwcotg_dcd_ep_in_transfer:
+  contract:
+    requires \valid(dwcotg_dcd);
+    assigns dwcotg_dcd->trans[2 + ep_idx].remain,
+            dwcotg_dcd->trans[2 + ep_idx].zlp;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_dwcotg_dcd_ep_out_transfer:
+  contract:
+    requires \valid(dwcotg_dcd);
+    assigns dwcotg_dcd->trans[ep_idx].zlp;
+    ensures \result == VSF_ERR_NONE;
+
+function vk_dwcotg_dcd_irq:
+  contract:
+    requires \valid(dwcotg_dcd);
+    requires dwcotg_dcd->ep_num == 2;
+    requires \valid(dwcotg_dcd->reg.global_regs) && \valid(dwcotg_dcd->reg.dev.global_regs);
+    requires \valid(dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1));
+    requires \valid(dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1));
+    requires dwcotg_dcd->callback.evthandler == &acsl_dwcotg_evthandler;
+    requires acsl_dwcotg_in_cnt < 999990 && acsl_dwcotg_out_cnt < 999990;
+    requires dwcotg_dcd->reg.global_regs->gintmsk == 0x00040000;
+    requires dwcotg_dcd->reg.global_regs->gintsts == 0x00040000;
+    requires dwcotg_dcd->reg.dev.global_regs->daint == 2;
+    requires dwcotg_dcd->reg.dev.global_regs->daintmsk == 2;
+    requires dwcotg_dcd->reg.dev.global_regs->diepmsk == 1;
+    requires dwcotg_dcd->reg.dev.ep.in_regs[1].diepint == 1;
+    requires dwcotg_dcd->trans[3].remain == 0;
+    requires dwcotg_dcd->trans[3].zlp == 0;
+    requires \separated(dwcotg_dcd, dwcotg_dcd->reg.global_regs, dwcotg_dcd->reg.dev.global_regs,
+                        dwcotg_dcd->reg.dev.ep.in_regs + (0 .. 1),
+                        dwcotg_dcd->reg.dev.ep.out_regs + (0 .. 1),
+                        &acsl_dwcotg_in_cnt, &acsl_dwcotg_out_cnt);
+    assigns dwcotg_dcd->reg.dev.ep.in_regs[1].diepint,
+            dwcotg_dcd->reg.dev.ep.out_regs[1].doepint,
+            dwcotg_dcd->trans[3].armed,
+            dwcotg_dcd->trans[1].armed,
+            dwcotg_dcd->trans[1].remain,
+            acsl_dwcotg_in_cnt, acsl_dwcotg_out_cnt;
+    ensures \old(dwcotg_dcd->trans[3].armed) == 0 ==>
+            acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt);
+    ensures \old(dwcotg_dcd->trans[3].armed) != 0 ==>
+            (dwcotg_dcd->trans[3].armed == 0 &&
+             acsl_dwcotg_in_cnt == \old(acsl_dwcotg_in_cnt) + 1);

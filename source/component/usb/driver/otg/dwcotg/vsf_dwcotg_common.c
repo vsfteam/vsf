@@ -49,7 +49,7 @@ void vk_dwcotg_phy_init(vk_dwcotg_t *dwcotg,
     if (param->ulpi_en) {
         VSF_USB_ASSERT(hw_info->ulpi_en);
 
-        global_regs->gccfg &= USB_OTG_GCCFG_PWRDWN;
+        global_regs->gccfg &= ~USB_OTG_GCCFG_PWRDWN;
 
         // init ulpi
         global_regs->gusbcfg &= ~(USB_OTG_GUSBCFG_TSDPS | USB_OTG_GUSBCFG_ULPIFSLS | USB_OTG_GUSBCFG_PHYSEL);
@@ -63,7 +63,7 @@ void vk_dwcotg_phy_init(vk_dwcotg_t *dwcotg,
     } else if (param->utmi_en) {
         VSF_USB_ASSERT(hw_info->utmi_en);
 
-        global_regs->gccfg &= USB_OTG_GCCFG_PWRDWN;
+        global_regs->gccfg &= ~USB_OTG_GCCFG_PWRDWN;
 
         // init utmi
         global_regs->gusbcfg &= ~(USB_OTG_GUSBCFG_PHYSEL | USB_OTG_GUSBCFG_ULPI_UTMI_SEL |

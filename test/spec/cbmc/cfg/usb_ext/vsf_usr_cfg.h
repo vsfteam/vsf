@@ -63,6 +63,12 @@
 #define VSF_USBD_USE_DFU ENABLED
 #endif
 
+#if defined(VSF_CBMC_USE_DWCOTG_DCD)
+#define VSF_USE_USB_DEVICE        ENABLED
+#define VSF_USBD_USE_DCD_DWCOTG   ENABLED
+#define VSF_DWCOTG_DCD_CFG_EP_NUM 2
+#endif
+
 #if defined(VSF_CBMC_USE_MUSB_DCD)
 #define VSF_USE_USB_DEVICE                 ENABLED
 #define VSF_USBD_USE_DCD_MUSB_FDRC         ENABLED
@@ -110,5 +116,6 @@ typedef uint64_t vsf_systimer_tick_t;
 
 #define VSF_ASSERT(c)     __CPROVER_assert((c), #c)
 #define VSF_USB_ASSERT(c) __CPROVER_assert((c), #c)
+#define VSF_HAL_ASSERT(c) __CPROVER_assert((c), #c)
 
 #endif

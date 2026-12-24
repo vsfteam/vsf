@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_dwcotg_mut_reset_keeps_daintmsk", "vsf_dwcotg_mut_fifo_underflow", "vsf_dwcotg_mut_pio_out_stays_armed", "vsf_dwcotg_mut_spurious_xfrc_notify", "vsf_dwcotg_mut_dma_no_setup_rearm", "vsf_dwcotg_mut_zero_ep_size_div"], "entries": [{"id": "vsf_dwcotg_base", "main": "vsf_dwcotg", "expect": "pass", "invariants": ["invAll"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_pio_unaligned_overrun", "main": "vsf_dwcotg_mut_pio_unaligned_overrun", "expect": "violation", "invariants": ["invNoBufferOverrun"], "source": "vsf_dwcotg"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_dwcotg_mut_dma_no_setup_rearm", "vsf_dwcotg_mut_zero_ep_size_div"], "entries": [{"id": "vsf_dwcotg_base", "main": "vsf_dwcotg", "expect": "pass", "invariants": ["invAll"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_pio_unaligned_overrun", "main": "vsf_dwcotg_mut_pio_unaligned_overrun", "expect": "violation", "invariants": ["invNoBufferOverrun"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_pwrdwn_mask", "main": "vsf_dwcotg_mut_pwrdwn_mask", "expect": "violation", "invariants": ["invPhyPwrdwnMask"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_reset_keeps_daintmsk", "main": "vsf_dwcotg_mut_reset_keeps_daintmsk", "expect": "violation", "invariants": ["invResetClean"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_fifo_underflow", "main": "vsf_dwcotg_mut_fifo_underflow", "expect": "violation", "invariants": ["invFifoNoUnderflow"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_spurious_xfrc_notify", "main": "vsf_dwcotg_mut_spurious_xfrc_notify", "expect": "violation", "invariants": ["invNoSpuriousNotify"], "source": "vsf_dwcotg"}, {"id": "vsf_dwcotg_mut_pio_out_stays_armed", "main": "vsf_dwcotg_mut_pio_out_stays_armed", "expect": "violation", "invariants": ["invPioOutDisarmedOnDone"], "source": "vsf_dwcotg"}]}
 module vsf_dwcotg_core {
   const MODE: str
 
@@ -29,6 +29,7 @@ module vsf_dwcotg_core {
     pioOverrun: bool,
     pioOutLeftArmed: bool,
     resetDirty: bool,
+    pwrdwnCorrupt: bool,
     divByZero: bool,
     lastTransferErr: bool,
     lastOp: str,
@@ -62,6 +63,7 @@ module vsf_dwcotg_core {
     pioOverrun: false,
     pioOutLeftArmed: false,
     resetDirty: false,
+    pwrdwnCorrupt: false,
     divByZero: false,
     lastTransferErr: false,
     lastOp: "init",
@@ -294,6 +296,7 @@ module vsf_dwcotg_core {
           pioOverrun: s.pioOverrun,
           pioOutLeftArmed: s.pioOutLeftArmed,
           resetDirty: s.resetDirty,
+          pwrdwnCorrupt: s.pwrdwnCorrupt,
           divByZero: s.divByZero,
           lastOp: "usb_reset_clean",
         }
@@ -327,7 +330,26 @@ module vsf_dwcotg_core {
     }
   }
 
+  action phyInit = {
+    nondet ulpi = oneOf(Bool)
+    all {
+      if (MODE == "pwrdwn_mask") {
+        s' = {
+          ...s,
+          pwrdwnCorrupt: true,
+          lastOp: if (ulpi) "phy_ulpi_bad_pwrdwn" else "phy_utmi_bad_pwrdwn",
+        }
+      } else {
+        s' = {
+          ...s,
+          lastOp: if (ulpi) "phy_ulpi_init" else "phy_utmi_init",
+        }
+      }
+    }
+  }
+
   action step = any {
+    phyInit,
     epAdd,
     ep0SetupIrq,
     ep0StatusStart,
@@ -357,6 +379,9 @@ module vsf_dwcotg_core {
   val invResetClean =
     not(s.resetDirty)
 
+  val invPhyPwrdwnMask =
+    not(s.pwrdwnCorrupt)
+
   val invPioOutDisarmedOnDone =
     not(s.pioOutLeftArmed)
 
@@ -374,6 +399,7 @@ module vsf_dwcotg_core {
     and invFifoNoUnderflow
     and invNoSpuriousNotify
     and invResetClean
+    and invPhyPwrdwnMask
     and invPioOutDisarmedOnDone
     and invNoBufferOverrun
     and invDmaEp0SetupArmed
@@ -420,4 +446,8 @@ module vsf_dwcotg_mut_dma_no_setup_rearm {
 
 module vsf_dwcotg_mut_zero_ep_size_div {
   import vsf_dwcotg_core(MODE = "zero_ep_size_div").*
+}
+
+module vsf_dwcotg_mut_pwrdwn_mask {
+  import vsf_dwcotg_core(MODE = "pwrdwn_mask").*
 }
