@@ -1,0 +1,132 @@
+function vsf_usbh_uac_get_stream_info:
+  contract:
+    requires \valid((vk_usbh_uac_t *)param);
+    requires stream_idx < ((vk_usbh_uac_t *)param)->stream_num;
+    requires ((vk_usbh_uac_t *)param)->stream_num <= 1;
+    assigns \nothing;
+    ensures \result == &((vk_usbh_uac_t *)param)->streams[stream_idx];
+
+function __vk_usbh_uac_free_urb:
+  contract:
+    requires \valid(uac);
+    requires uac->stream_num <= 1;
+    requires vsf_acsl_uac_free_urb_cnt < 90;
+    requires \separated(uac, &vsf_acsl_uac_free_urb_cnt);
+    assigns vsf_acsl_uac_free_urb_cnt;
+    ensures vsf_acsl_uac_free_urb_cnt == \old(vsf_acsl_uac_free_urb_cnt) + 2 * uac->stream_num;
+
+function __vk_usbh_uac_submit_urb_iso:
+  contract:
+    requires \valid(uac);
+    requires \valid(uac_stream);
+    requires uac_stream->is_in != 0;
+    requires vsf_acsl_uac_iso_submit_cnt < 90;
+    requires \separated(uac, &vsf_acsl_uac_iso_submit_cnt);
+    requires \separated(uac_stream, &vsf_acsl_uac_iso_submit_cnt);
+    assigns uac_stream->next_frame, uac_stream->urb_mask, vsf_acsl_uac_iso_submit_cnt;
+    behavior oob_idx:
+      assumes urb_idx >= 2;
+      assigns \nothing;
+      ensures \result == 0;
+    behavior valid_idx_ready:
+      assumes urb_idx < 2 && vsf_acsl_uac_stream_size >= vsf_acsl_uac_pipe.size;
+      assigns uac_stream->next_frame, uac_stream->urb_mask, vsf_acsl_uac_iso_submit_cnt;
+      ensures \result == 1;
+      ensures uac_stream->urb_mask == (uint8_t)(\old(uac_stream->urb_mask) | (uint8_t)(1u << urb_idx));
+      ensures vsf_acsl_uac_iso_submit_cnt == \old(vsf_acsl_uac_iso_submit_cnt) + 1;
+
+function __vk_usbh_uac_evthandler:
+  contract:
+    requires \valid(vsf_acsl_uac_obj);
+    requires eda == &vsf_acsl_uac_obj->task;
+    requires \valid(vsf_acsl_uac_usbh) && \valid(vsf_acsl_uac_dev) && \valid(vsf_acsl_uac_ifs);
+    requires vsf_acsl_uac_obj->usbh == vsf_acsl_uac_usbh;
+    requires vsf_acsl_uac_obj->dev == vsf_acsl_uac_dev;
+    requires vsf_acsl_uac_obj->ifs == vsf_acsl_uac_ifs;
+    requires vsf_acsl_uac_obj->stream_num == 0;
+    requires vsf_acsl_uac_obj->is_req_pending != 0;
+    requires vsf_acsl_uac_obj->req_callback.on_finish == &__vsf_acsl_uac_on_finish;
+    requires vsf_acsl_uac_obj->streams[0].is_in != 0;
+    requires vsf_acsl_uac_obj->streams[0].channel_num == 1;
+    requires vsf_acsl_uac_obj->streams[0].sample_size == 2;
+    requires vsf_acsl_uac_obj->streams[0].sample_rate == 8000;
+    requires vsf_acsl_uac_pipe.size == 16 && vsf_acsl_uac_stream_size >= 16;
+    requires evt == VSF_EVT_SYNC || evt == VSF_USBH_UAC_EVT_STREAM;
+    requires vsf_acsl_uac_on_finish_cnt < 90 && vsf_acsl_uac_iso_submit_cnt < 90;
+    requires \separated(vsf_acsl_uac_obj, vsf_acsl_uac_usbh,
+                        vsf_acsl_uac_dev, vsf_acsl_uac_ifs,
+                        &vsf_acsl_uac_ep0_crit_held, &vsf_acsl_uac_on_finish_cnt,
+                        &vsf_acsl_uac_iso_submit_cnt);
+    behavior ctrl_req_fail_notifies:
+      assumes evt == VSF_EVT_SYNC &&
+              vsf_acsl_uac_ctrl_ret != VSF_ERR_NONE;
+      assigns *vsf_acsl_uac_obj,
+              vsf_acsl_uac_ep0_crit_held,
+              vsf_acsl_uac_on_finish_cnt;
+      ensures !vsf_acsl_uac_obj->is_req_pending;
+      ensures !vsf_acsl_uac_obj->is_cur_req;
+      ensures vsf_acsl_uac_obj->req_status == (int16_t)vsf_acsl_uac_ctrl_ret;
+      ensures !vsf_acsl_uac_obj->is_ep0_locked;
+      ensures !vsf_acsl_uac_obj->is_ep0_busy;
+      ensures vsf_acsl_uac_ep0_crit_held == 0;
+      ensures vsf_acsl_uac_on_finish_cnt == \old(vsf_acsl_uac_on_finish_cnt) + 1;
+    behavior stream_urb1_slot_pick:
+      assumes evt == VSF_USBH_UAC_EVT_STREAM &&
+              vsf_acsl_uac_obj->streams[0].urb_mask == 0xFD;
+      assigns vsf_acsl_uac_obj->streams[0].next_frame,
+              vsf_acsl_uac_obj->streams[0].urb_mask,
+              vsf_acsl_uac_iso_submit_cnt;
+      ensures vsf_acsl_uac_obj->streams[0].urb_mask == 0xFF;
+      ensures vsf_acsl_uac_iso_submit_cnt == \old(vsf_acsl_uac_iso_submit_cnt) + 1;
+
+function __vk_usbh_uac_probe:
+  contract:
+    requires \valid(usbh) && \valid(dev) && \valid(parser_ifs);
+    requires \valid(parser_ifs->ifs);
+    requires parser_ifs->ifs->cur_alt == 0;
+    requires \valid(parser_ifs->parser_alt);
+    requires usbh->parser != \null && \valid_read(usbh->parser);
+    requires usbh->parser->desc_config != \null && \valid_read(usbh->parser->desc_config);
+    requires 18 <= usbh->parser->desc_config->wTotalLength <= 64;
+    requires \valid_read((uint8_t *)usbh->parser->desc_config + (0 .. usbh->parser->desc_config->wTotalLength - 1));
+    requires parser_ifs->parser_alt[0].desc_ifs ==
+             (struct usb_interface_desc_t *)((uint8_t *)usbh->parser->desc_config + 9);
+    requires parser_ifs->parser_alt[0].desc_ifs->bLength == 9;
+    requires vsf_acsl_uac_malloc_cnt < 90;
+    requires \separated(usbh, dev, parser_ifs, parser_ifs->ifs, parser_ifs->parser_alt,
+                        usbh->parser,
+                        (uint8_t *)usbh->parser->desc_config + (0 .. usbh->parser->desc_config->wTotalLength - 1),
+                        &vsf_acsl_uac_malloc_cnt);
+    behavior non_ac_subclass:
+      assumes parser_ifs->parser_alt[0].desc_ifs->bInterfaceSubClass != USB_AUDIO_SUBCLASS_AUDIOCONTROL;
+      assigns \nothing;
+      ensures \result == \null;
+      ensures vsf_acsl_uac_malloc_cnt == \old(vsf_acsl_uac_malloc_cnt);
+    behavior ac_header_oob:
+      assumes parser_ifs->parser_alt[0].desc_ifs->bInterfaceSubClass == USB_AUDIO_SUBCLASS_AUDIOCONTROL &&
+              (usbh->parser->desc_config->wTotalLength - 18 < 9 ||
+               ((usb_uac_ac_interface_header_desc_t *)((uint8_t *)usbh->parser->desc_config + 18))->wTotalLength < 9 ||
+               ((usb_uac_ac_interface_header_desc_t *)((uint8_t *)usbh->parser->desc_config + 18))->wTotalLength >
+                 usbh->parser->desc_config->wTotalLength - 18);
+      assigns \nothing;
+      ensures \result == \null;
+      ensures vsf_acsl_uac_malloc_cnt == \old(vsf_acsl_uac_malloc_cnt);
+
+function __vk_usbh_uac_disconnect:
+  contract:
+    requires \valid((vk_usbh_uac_t *)param);
+    requires dev == vsf_acsl_uac_dev && \valid(vsf_acsl_uac_dev);
+    requires ((vk_usbh_uac_t *)param)->dev == dev;
+    requires ((vk_usbh_uac_t *)param)->stream_num <= 1;
+    requires vsf_acsl_uac_free_urb_cnt < 90 && vsf_acsl_uac_eda_fini_cnt < 100;
+    requires \separated((vk_usbh_uac_t *)param, vsf_acsl_uac_dev,
+                        &vsf_acsl_uac_ep0_crit_held, &vsf_acsl_uac_free_urb_cnt,
+                        &vsf_acsl_uac_eda_fini_cnt);
+    assigns ((vk_usbh_uac_t *)param)->is_ep0_locked,
+            vsf_acsl_uac_ep0_crit_held,
+            vsf_acsl_uac_free_urb_cnt,
+            vsf_acsl_uac_eda_fini_cnt;
+    ensures !((vk_usbh_uac_t *)param)->is_ep0_locked;
+    ensures \old(((vk_usbh_uac_t *)param)->is_ep0_locked) != 0 ==> vsf_acsl_uac_ep0_crit_held == 0;
+    ensures vsf_acsl_uac_free_urb_cnt == \old(vsf_acsl_uac_free_urb_cnt) + 2 * ((vk_usbh_uac_t *)param)->stream_num;
+    ensures vsf_acsl_uac_eda_fini_cnt == \old(vsf_acsl_uac_eda_fini_cnt) + 1;

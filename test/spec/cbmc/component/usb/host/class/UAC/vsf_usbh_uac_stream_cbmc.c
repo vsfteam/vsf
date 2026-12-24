@@ -1,0 +1,2 @@
+/* @cbmc-json {"name": "vsf_usbh_uac_stream", "group": "component", "sources": ["source/component/usb/host/class/UAC/vsf_usbh_uac.c"], "flags": ["-DVSF_CBMC_UAC_MODE=2", "-DVSF_CBMC_USE_USBH_UAC=1", "-DVSF_USBH_UAC_CFG_STREAM_NUM=1", "-DVSF_USBH_UAC_CFG_URB_NUM_PER_STREAM=2", "-DVSF_USBH_UAC_CFG_URB_WITH_BUFFER=1", "-DVSF_CBMC_USE_KERNEL=1", "-std=gnu11"], "unwind": 3, "cfg": "usb_ext", "lower_plooc": true} */
+#include "vsf_usbh_uac_common.inc"

@@ -1,0 +1,3 @@
+function __vk_usbh_uac_evthandler:
+  at indirect_call 1: calls __vsf_acsl_uac_on_finish;
+  at indirect_call 2: calls __vsf_acsl_uac_on_finish;
