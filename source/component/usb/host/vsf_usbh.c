@@ -1036,8 +1036,10 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
         STAGE_PROBE_ALT,
     } stage;
 
-    if (desc_header->bDescriptorType != USB_DT_CONFIG) {
-        return VSF_ERR_NONE;
+    if (    (desc_header->bDescriptorType != USB_DT_CONFIG)
+        ||  (desc_header->bLength < sizeof(*desc_config))
+        ||  (size < desc_header->bLength)) {
+        return VSF_ERR_FAIL;
     }
 
     parser->num_of_ifs = dev->num_of_ifs = desc_config->bNumInterfaces;
@@ -1241,6 +1243,15 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             break;
         case VSF_USBH_PROBE_WAIT_CONFIG_DESC_SIZE:
             parser->desc_config = vk_usbh_urb_take_buffer(urb);
+            if (    (NULL == parser->desc_config)
+                ||  (vk_usbh_urb_get_actual_length(urb) < sizeof(*parser->desc_config))
+                ||  (parser->desc_config->bDescriptorType != USB_DT_CONFIG)
+                ||  (parser->desc_config->bLength < sizeof(*parser->desc_config))
+                ||  (parser->desc_config->wTotalLength < sizeof(*parser->desc_config))) {
+                __vk_usbh_reset_parser(parser);
+                dev->cur_config++;
+                goto parse_next_config;
+            }
             // get full configuration
             err = vk_usbh_get_descriptor(usbh, dev, USB_DT_CONFIG,
                     dev->cur_config, parser->desc_config->wTotalLength);
