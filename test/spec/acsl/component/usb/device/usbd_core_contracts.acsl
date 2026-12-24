@@ -1,0 +1,206 @@
+function acsl_usbd_cfg_init:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function acsl_usbd_ifs_init:
+  contract:
+    requires acsl_usbd_ifs_init_cnt < 1000000;
+    assigns acsl_usbd_ifs_init_cnt;
+    ensures acsl_usbd_ifs_init_cnt == \old(acsl_usbd_ifs_init_cnt) + 1;
+    ensures \old(acsl_usbd_ifs_init_cnt) == acsl_usbd_ifs_fail_idx ==> \result != VSF_ERR_NONE;
+    ensures \old(acsl_usbd_ifs_init_cnt) != acsl_usbd_ifs_fail_idx ==> \result == VSF_ERR_NONE;
+
+function acsl_usbd_ifs_fini:
+  contract:
+    requires acsl_usbd_ifs_fini_cnt < 1000000;
+    assigns acsl_usbd_ifs_fini_cnt;
+    ensures acsl_usbd_ifs_fini_cnt == \old(acsl_usbd_ifs_fini_cnt) + 1;
+    ensures \result == VSF_ERR_NONE;
+
+function acsl_usbd_class_get_desc:
+  contract:
+    assigns \nothing;
+    ensures \result == acsl_usbd_desc_ret;
+
+function acsl_usbd_class_req_prepare:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function acsl_usbd_drv_ep_get_size:
+  contract:
+    assigns \nothing;
+    ensures \result == acsl_usbd_ep_size;
+
+function acsl_usbd_drv_ep_transaction_write_buffer:
+  contract:
+    requires acsl_usbd_write_buf_cnt < 1000000;
+    assigns acsl_usbd_write_buf_cnt;
+    ensures acsl_usbd_write_buf_cnt == \old(acsl_usbd_write_buf_cnt) + 1;
+    ensures \result == acsl_usbd_write_buf_ret;
+
+function acsl_usbd_drv_ep_transaction_set_data_size:
+  contract:
+    requires acsl_usbd_set_data_size_cnt < 1000000;
+    assigns acsl_usbd_last_data_size, acsl_usbd_set_data_size_cnt;
+    ensures acsl_usbd_last_data_size == size;
+    ensures acsl_usbd_set_data_size_cnt == \old(acsl_usbd_set_data_size_cnt) + 1;
+    ensures \result == acsl_usbd_set_data_size_ret;
+
+function acsl_usbd_drv_ep_set_stall:
+  contract:
+    requires acsl_usbd_stall_in_cnt < 1000000 && acsl_usbd_stall_out_cnt < 1000000;
+    assigns acsl_usbd_stall_in_cnt, acsl_usbd_stall_out_cnt;
+    ensures ((ep & USB_DIR_MASK) == USB_DIR_IN) ==>
+            (acsl_usbd_stall_in_cnt == \old(acsl_usbd_stall_in_cnt) + 1 &&
+             acsl_usbd_stall_out_cnt == \old(acsl_usbd_stall_out_cnt));
+    ensures ((ep & USB_DIR_MASK) != USB_DIR_IN) ==>
+            (acsl_usbd_stall_out_cnt == \old(acsl_usbd_stall_out_cnt) + 1 &&
+             acsl_usbd_stall_in_cnt == \old(acsl_usbd_stall_in_cnt));
+    ensures \result == VSF_ERR_NONE;
+
+function vk_usbd_get_cur_cfg:
+  contract:
+    requires \valid(dev);
+    requires dev->num_of_config == 1;
+    requires dev->configuration == 0;
+    requires \valid(dev->config);
+    assigns \nothing;
+    ensures \result == &dev->config[0];
+
+function __vk_usbd_get_config:
+  contract:
+    requires \valid_read(dev);
+    requires dev->num_of_config <= 4;
+    requires dev->num_of_config == 0 || \valid_read(dev->config + (0 .. dev->num_of_config - 1));
+    assigns \nothing;
+    ensures -1 <= \result < dev->num_of_config;
+    ensures (dev->num_of_config == 1 && value == dev->config[0].configuration_value) ==> \result == 0;
+
+function __vk_usbd_cfg_fini:
+  contract:
+    requires \valid(dev);
+    requires dev->num_of_config == 1;
+    requires dev->configuration == 0;
+    requires dev->config == acsl_usbd_cur_cfg;
+    requires \valid(acsl_usbd_cur_cfg);
+    requires acsl_usbd_cur_cfg->num_of_ifs <= 2;
+    requires acsl_usbd_cur_cfg->ifs == acsl_usbd_ifs_arr;
+    requires \valid(acsl_usbd_ifs_arr + (0 .. 1));
+    requires acsl_usbd_ifs_arr[0].class_op == \null ||
+             (\valid_read(acsl_usbd_ifs_arr[0].class_op) &&
+              (acsl_usbd_ifs_arr[0].class_op->fini == \null || acsl_usbd_ifs_arr[0].class_op->fini == &acsl_usbd_ifs_fini));
+    requires acsl_usbd_ifs_arr[1].class_op == \null ||
+             (\valid_read(acsl_usbd_ifs_arr[1].class_op) &&
+              (acsl_usbd_ifs_arr[1].class_op->fini == \null || acsl_usbd_ifs_arr[1].class_op->fini == &acsl_usbd_ifs_fini));
+    requires acsl_usbd_ifs_fini_cnt < 999990;
+    requires \separated(dev, acsl_usbd_cur_cfg, acsl_usbd_ifs_arr + (0 .. 1), &acsl_usbd_ifs_fini_cnt,
+                        &acsl_usbd_cur_cfg, &acsl_usbd_ifs_arr);
+    assigns acsl_usbd_ifs_arr[0].is_inited, acsl_usbd_ifs_arr[1].is_inited, acsl_usbd_ifs_fini_cnt;
+    ensures acsl_usbd_cur_cfg->num_of_ifs == 2 ==>
+            (acsl_usbd_ifs_arr[0].is_inited == 0 && acsl_usbd_ifs_arr[1].is_inited == 0);
+    ensures (acsl_usbd_cur_cfg->num_of_ifs == 2 && \old(acsl_usbd_ifs_arr[0].is_inited) != 0 &&
+             \old(acsl_usbd_ifs_arr[1].is_inited) == 0 &&
+             acsl_usbd_ifs_arr[0].class_op != \null && acsl_usbd_ifs_arr[0].class_op->fini != \null) ==>
+            acsl_usbd_ifs_fini_cnt == \old(acsl_usbd_ifs_fini_cnt) + 1;
+    ensures (acsl_usbd_cur_cfg->num_of_ifs == 2 && \old(acsl_usbd_ifs_arr[0].is_inited) == 0 &&
+             \old(acsl_usbd_ifs_arr[1].is_inited) == 0) ==>
+            acsl_usbd_ifs_fini_cnt == \old(acsl_usbd_ifs_fini_cnt);
+
+function __vk_usbd_ep_send_imp:
+  contract:
+    requires \valid(dev);
+    requires \valid(trans);
+    requires acsl_usbd_ep_size > 0;
+    requires acsl_usbd_write_buf_cnt < 1000000 && acsl_usbd_set_data_size_cnt < 1000000;
+    requires \separated(dev, trans, &acsl_usbd_ep_size, &acsl_usbd_write_buf_ret,
+                        &acsl_usbd_write_buf_cnt, &acsl_usbd_set_data_size_ret,
+                        &acsl_usbd_set_data_size_cnt, &acsl_usbd_last_data_size);
+    assigns trans->cur, trans->use_as__vsf_mem_t.size, trans->zlp,
+            acsl_usbd_write_buf_cnt, acsl_usbd_last_data_size, acsl_usbd_set_data_size_cnt;
+    ensures acsl_usbd_write_buf_ret != VSF_ERR_NONE ==>
+            (\result == acsl_usbd_write_buf_ret &&
+             trans->cur == \old(trans->cur) &&
+             trans->use_as__vsf_mem_t.size == \old(trans->use_as__vsf_mem_t.size) &&
+             trans->zlp == \old(trans->zlp) &&
+             acsl_usbd_set_data_size_cnt == \old(acsl_usbd_set_data_size_cnt));
+    ensures acsl_usbd_write_buf_ret == VSF_ERR_NONE ==>
+            (acsl_usbd_set_data_size_cnt == \old(acsl_usbd_set_data_size_cnt) + 1 &&
+             \result == acsl_usbd_set_data_size_ret);
+
+function vk_usbd_ep_recv:
+  contract:
+    requires \valid(dev) && \valid(trans);
+    assigns trans->ep, trans->cur, trans->node, dev->trans_list;
+    ensures \result == acsl_usbd_ep_recv_ret;
+
+function vk_usbd_ep_send:
+  contract:
+    requires \valid(dev) && \valid(trans);
+    assigns trans->ep, trans->cur, trans->use_as__vsf_mem_t.size, trans->zlp, trans->node, dev->trans_list;
+    ensures \result == acsl_usbd_ep_send_ret;
+
+function __vk_usbd_setup_status_callback:
+  contract:
+    assigns \nothing;
+
+function vk_usbd_stdreq_data_stage:
+  contract:
+    requires \valid(dev);
+    requires acsl_usbd_stall_in_cnt < 999990 && acsl_usbd_stall_out_cnt < 999990;
+    requires \separated(dev, &acsl_usbd_ep_recv_ret, &acsl_usbd_ep_send_ret,
+                        &acsl_usbd_stall_in_cnt, &acsl_usbd_stall_out_cnt);
+    assigns dev->ctrl_handler.trans, dev->trans_list, acsl_usbd_stall_in_cnt, acsl_usbd_stall_out_cnt;
+    ensures ((dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) == USB_DIR_OUT &&
+             dev->ctrl_handler.request.wLength > 0 && acsl_usbd_ep_recv_ret != VSF_ERR_NONE) ==>
+            (acsl_usbd_stall_out_cnt == \old(acsl_usbd_stall_out_cnt) + 1 &&
+             acsl_usbd_stall_in_cnt == \old(acsl_usbd_stall_in_cnt) + 1);
+    ensures ((dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) != USB_DIR_OUT &&
+             acsl_usbd_ep_send_ret != VSF_ERR_NONE) ==>
+            (acsl_usbd_stall_out_cnt == \old(acsl_usbd_stall_out_cnt) + 1 &&
+             acsl_usbd_stall_in_cnt == \old(acsl_usbd_stall_in_cnt) + 1);
+    ensures (((dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) == USB_DIR_OUT &&
+              (dev->ctrl_handler.request.wLength == 0 || acsl_usbd_ep_recv_ret == VSF_ERR_NONE)) ||
+             ((dev->ctrl_handler.request.bRequestType & USB_DIR_MASK) != USB_DIR_OUT &&
+              acsl_usbd_ep_send_ret == VSF_ERR_NONE)) ==>
+            (acsl_usbd_stall_out_cnt == \old(acsl_usbd_stall_out_cnt) &&
+             acsl_usbd_stall_in_cnt == \old(acsl_usbd_stall_in_cnt));
+
+function __vk_usbd_stdctrl_prepare:
+  contract:
+    requires \valid(dev);
+    requires dev->num_of_config == 1;
+    requires dev->configuration == 0;
+    requires dev->config == acsl_usbd_cur_cfg;
+    requires \valid(acsl_usbd_cur_cfg);
+    requires acsl_usbd_cur_cfg->init == \null;
+    requires acsl_usbd_cur_cfg->num_of_ifs == 2;
+    requires acsl_usbd_cur_cfg->ifs == acsl_usbd_ifs_arr;
+    requires \valid(acsl_usbd_ifs_arr + (0 .. 1));
+    requires (dev->ctrl_handler.request.bRequestType & USB_RECIP_MASK) == USB_RECIP_DEVICE;
+    requires dev->ctrl_handler.request.bRequest == USB_REQ_SET_CONFIGURATION;
+    requires dev->ctrl_handler.request.wIndex == 0;
+    requires acsl_usbd_ifs_arr[0].is_inited == 0 && acsl_usbd_ifs_arr[1].is_inited == 0;
+    requires acsl_usbd_ifs_arr[0].class_op != \null && acsl_usbd_ifs_arr[1].class_op != \null;
+    requires \valid_read(acsl_usbd_ifs_arr[0].class_op) && \valid_read(acsl_usbd_ifs_arr[1].class_op);
+    requires acsl_usbd_ifs_arr[0].class_op->init == &acsl_usbd_ifs_init && acsl_usbd_ifs_arr[0].class_op->fini == &acsl_usbd_ifs_fini;
+    requires acsl_usbd_ifs_arr[1].class_op->init == &acsl_usbd_ifs_init && acsl_usbd_ifs_arr[1].class_op->fini == &acsl_usbd_ifs_fini;
+    requires acsl_usbd_ifs_fail_idx == 1;
+    requires acsl_usbd_ifs_init_cnt == 0 && acsl_usbd_ifs_fini_cnt == 0;
+    requires \separated(dev, acsl_usbd_cur_cfg, acsl_usbd_ifs_arr + (0 .. 1),
+                        acsl_usbd_ifs_arr[0].class_op, acsl_usbd_ifs_arr[1].class_op,
+                        &acsl_usbd_cur_cfg, &acsl_usbd_ifs_arr,
+                        &acsl_usbd_ifs_init_cnt, &acsl_usbd_ifs_fini_cnt, &acsl_usbd_ifs_fail_idx);
+    assigns dev->configured, dev->configuration,
+            acsl_usbd_ifs_arr[0].alternate_setting, acsl_usbd_ifs_arr[1].alternate_setting,
+            acsl_usbd_ifs_arr[0].is_inited, acsl_usbd_ifs_arr[1].is_inited,
+            acsl_usbd_ifs_init_cnt, acsl_usbd_ifs_fini_cnt,
+            dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+            dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+    ensures dev->ctrl_handler.request.wValue == acsl_usbd_cur_cfg->configuration_value ==>
+            (\result != VSF_ERR_NONE &&
+             acsl_usbd_ifs_init_cnt == 2 &&
+             acsl_usbd_ifs_fini_cnt == 1 &&
+             acsl_usbd_ifs_arr[0].is_inited == 0 &&
+             acsl_usbd_ifs_arr[1].is_inited == 0);

@@ -266,8 +266,11 @@ static vsf_err_t __vk_usbd_ep_send_imp(vk_usbd_dev_t *dev, vk_usbd_trans_t *tran
     VSF_USBD_DRV_PREPARE(dev);
     uint_fast16_t ep_size = vk_usbd_drv_ep_get_size(ep);
     uint_fast16_t pkg_size = vsf_min(ep_size, trans->use_as__vsf_mem_t.size);
+    vsf_err_t err = vk_usbd_drv_ep_transaction_write_buffer(ep, trans->cur, pkg_size);
+    if (VSF_ERR_NONE != err) {
+        return err;
+    }
 
-    vk_usbd_drv_ep_transaction_write_buffer(ep, trans->cur, pkg_size);
     trans->cur += pkg_size;
     trans->use_as__vsf_mem_t.size -= pkg_size;
     if (!trans->use_as__vsf_mem_t.size && (pkg_size < ep_size)) {
@@ -482,6 +485,7 @@ static vsf_err_t __vk_usbd_stdctrl_prepare(vk_usbd_dev_t *dev)
                 if (    (ifs->class_op != NULL)
                     &&  (ifs->class_op->init != NULL)
                     &&  (VSF_ERR_NONE != ifs->class_op->init(dev, ifs))) {
+                    __vk_usbd_cfg_fini(dev);
                     return VSF_ERR_FAIL;
                 }
                 ifs->is_inited = true;
@@ -751,8 +755,10 @@ static void __vk_usbd_setup_status_callback(void *param)
 
 void vk_usbd_stdreq_data_stage(vk_usbd_dev_t *dev)
 {
+    VSF_USBD_DRV_PREPARE(dev);
     struct usb_ctrlrequest_t *request = &dev->ctrl_handler.request;
     vk_usbd_trans_t *trans = &dev->ctrl_handler.trans;
+    vsf_err_t err = VSF_ERR_NONE;
 
     if (trans->use_as__vsf_mem_t.size > request->wLength) {
         trans->use_as__vsf_mem_t.size = request->wLength;
@@ -763,13 +769,18 @@ void vk_usbd_stdreq_data_stage(vk_usbd_dev_t *dev)
             __vk_usbd_setup_status_callback((void *)dev);
         } else {
             trans->on_finish = __vk_usbd_setup_status_callback;
-            vk_usbd_ep_recv(dev, trans);
+            err = vk_usbd_ep_recv(dev, trans);
         }
     } else {
         trans->on_finish = __vk_usbd_setup_status_callback;
         trans->zlp =    (trans->use_as__vsf_mem_t.size > 0)
                     &&  (trans->use_as__vsf_mem_t.size < request->wLength);
-        vk_usbd_ep_send(dev, trans);
+        err = vk_usbd_ep_send(dev, trans);
+    }
+
+    if (VSF_ERR_NONE != err) {
+        vk_usbd_drv_ep_set_stall(0 | USB_DIR_OUT);
+        vk_usbd_drv_ep_set_stall(0 | USB_DIR_IN);
     }
 }
 

@@ -1,0 +1,56 @@
+function __vk_usbd_get_config:
+  at loop 1:
+    loop invariant 0 <= i <= dev->num_of_config;
+    loop invariant (\forall integer k; 0 <= k < i ==> value != dev->config[k].configuration_value);
+    loop assigns i;
+    loop variant dev->num_of_config - i;
+
+function __vk_usbd_cfg_fini:
+  at loop 1:
+    loop invariant 0 <= i <= config->num_of_ifs;
+    loop invariant config == acsl_usbd_cur_cfg;
+    loop invariant ifs == acsl_usbd_ifs_arr + i;
+    loop invariant config->ifs == acsl_usbd_ifs_arr;
+    loop invariant config->num_of_ifs == \at(acsl_usbd_cur_cfg->num_of_ifs, Pre);
+    loop invariant \valid(config) && \valid(acsl_usbd_ifs_arr + (0 .. 1));
+    loop invariant acsl_usbd_ifs_arr[0].class_op == \null ||
+                   (\valid_read(acsl_usbd_ifs_arr[0].class_op) &&
+                    (acsl_usbd_ifs_arr[0].class_op->fini == \null || acsl_usbd_ifs_arr[0].class_op->fini == &acsl_usbd_ifs_fini));
+    loop invariant acsl_usbd_ifs_arr[1].class_op == \null ||
+                   (\valid_read(acsl_usbd_ifs_arr[1].class_op) &&
+                    (acsl_usbd_ifs_arr[1].class_op->fini == \null || acsl_usbd_ifs_arr[1].class_op->fini == &acsl_usbd_ifs_fini));
+    loop invariant \at(acsl_usbd_ifs_fini_cnt, Pre) <= acsl_usbd_ifs_fini_cnt <= \at(acsl_usbd_ifs_fini_cnt, Pre) + i;
+    loop invariant (\forall integer k; 0 <= k < i ==> acsl_usbd_ifs_arr[k].is_inited == 0);
+    loop invariant i == 0 ==> acsl_usbd_ifs_arr[0].is_inited == \at(acsl_usbd_ifs_arr[0].is_inited, Pre);
+    loop invariant i < 2 ==> acsl_usbd_ifs_arr[1].is_inited == \at(acsl_usbd_ifs_arr[1].is_inited, Pre);
+    loop invariant (i >= 1 && \at(acsl_usbd_ifs_arr[0].is_inited, Pre) != 0 &&
+                    acsl_usbd_ifs_arr[0].class_op != \null && acsl_usbd_ifs_arr[0].class_op->fini != \null &&
+                    (i < 2 || \at(acsl_usbd_ifs_arr[1].is_inited, Pre) == 0)) ==>
+                   acsl_usbd_ifs_fini_cnt == \at(acsl_usbd_ifs_fini_cnt, Pre) + 1;
+    loop invariant (\at(acsl_usbd_ifs_arr[0].is_inited, Pre) == 0 && \at(acsl_usbd_ifs_arr[1].is_inited, Pre) == 0) ==>
+                   acsl_usbd_ifs_fini_cnt == \at(acsl_usbd_ifs_fini_cnt, Pre);
+    loop assigns i, ifs, acsl_usbd_ifs_arr[0].is_inited, acsl_usbd_ifs_arr[1].is_inited, acsl_usbd_ifs_fini_cnt;
+    loop variant config->num_of_ifs - i;
+
+function __vk_usbd_stdctrl_prepare:
+  at loop 1:
+    loop invariant 0 <= i <= 1;
+    loop invariant config == acsl_usbd_cur_cfg;
+    loop invariant ifs == acsl_usbd_ifs_arr + i;
+    loop invariant config->ifs == acsl_usbd_ifs_arr;
+    loop invariant config->num_of_ifs == 2;
+    loop invariant dev->num_of_config == 1 && dev->configuration == 0 && dev->config == acsl_usbd_cur_cfg;
+    loop invariant \valid(dev) && \valid(config) && \valid(acsl_usbd_ifs_arr + (0 .. 1));
+    loop invariant acsl_usbd_ifs_arr[0].class_op != \null && acsl_usbd_ifs_arr[1].class_op != \null;
+    loop invariant \valid_read(acsl_usbd_ifs_arr[0].class_op) && \valid_read(acsl_usbd_ifs_arr[1].class_op);
+    loop invariant acsl_usbd_ifs_arr[0].class_op->init == &acsl_usbd_ifs_init && acsl_usbd_ifs_arr[0].class_op->fini == &acsl_usbd_ifs_fini;
+    loop invariant acsl_usbd_ifs_arr[1].class_op->init == &acsl_usbd_ifs_init && acsl_usbd_ifs_arr[1].class_op->fini == &acsl_usbd_ifs_fini;
+    loop invariant acsl_usbd_ifs_init_cnt == \at(acsl_usbd_ifs_init_cnt, LoopEntry) + i;
+    loop invariant acsl_usbd_ifs_fini_cnt == \at(acsl_usbd_ifs_fini_cnt, LoopEntry);
+    loop invariant (i >= 1 ==> acsl_usbd_ifs_arr[0].is_inited != 0) && (i == 0 ==> acsl_usbd_ifs_arr[0].is_inited == 0);
+    loop invariant acsl_usbd_ifs_arr[1].is_inited == 0;
+    loop assigns i, ifs,
+                 acsl_usbd_ifs_arr[0].alternate_setting, acsl_usbd_ifs_arr[1].alternate_setting,
+                 acsl_usbd_ifs_arr[0].is_inited, acsl_usbd_ifs_arr[1].is_inited,
+                 acsl_usbd_ifs_init_cnt;
+    loop variant 1 - i;

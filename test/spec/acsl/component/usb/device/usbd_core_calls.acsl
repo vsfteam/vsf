@@ -1,0 +1,9 @@
+function __vk_usbd_cfg_fini:
+  at indirect_call 1: calls acsl_usbd_ifs_fini;
+
+function __vk_usbd_stdctrl_prepare:
+  at indirect_call 1: calls acsl_usbd_cfg_init;
+  at indirect_call 2: calls acsl_usbd_ifs_init;
+  at indirect_call 3: calls acsl_usbd_class_get_desc;
+  at indirect_call 4: calls acsl_usbd_class_req_prepare;
+  at indirect_call 5: calls acsl_usbd_class_req_prepare;
