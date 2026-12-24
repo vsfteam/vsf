@@ -1,0 +1,56 @@
+function vsf_arch_heap_malloc:
+  contract:
+    requires acsl_alloc_calls < 0xFFFFFFFF;
+    assigns acsl_alloc_calls;
+    ensures oom_null: \result == \null;
+    ensures counted: acsl_alloc_calls == \old(acsl_alloc_calls) + 1;
+
+function vsf_heap_malloc_imp:
+  contract:
+    requires acsl_alloc_calls < 0xFFFFFFFF;
+    assigns acsl_alloc_calls;
+    ensures oom_null: \result == \null;
+    ensures counted: acsl_alloc_calls == \old(acsl_alloc_calls) + 1;
+
+function vsf_msb32:
+  contract:
+    assigns \nothing;
+    ensures range: -1 <= \result <= 31;
+    ensures zero_iff_neg1: ((uint32_t)a == 0) <==> (\result == -1);
+    ensures msb_top: (uint32_t)a >= 0x80000000 ==> \result == 31;
+
+function vsf_heap_get_freelist:
+  contract:
+    requires valid_heap: \valid_read(heap);
+    requires positive_num: 0 < heap->freelist_num <= 29;
+    requires valid_table: \valid_read(heap->freelist + (0 .. heap->freelist_num - 1));
+    assigns \nothing;
+    ensures in_bounds:
+        \exists integer k; 0 <= k < heap->freelist_num && \result == &heap->freelist[k];
+    ensures zero_to_first: size == 0 ==> \result == &heap->freelist[0];
+    ensures huge_clamped: (is_alloc && size >= 0x80000001) ==>
+        \result == &heap->freelist[heap->freelist_num - 1];
+
+function vsf_heap_calloc:
+  contract:
+    requires acsl_alloc_calls < 0xFFFFFFFF;
+    behavior overflow:
+      assumes n != 0 && size > 0xFFFFFFFFFFFFFFFF / n;
+      assigns \nothing;
+      ensures overflow_null: \result == \null;
+      ensures no_alloc_on_overflow: acsl_alloc_calls == \old(acsl_alloc_calls);
+    behavior non_overflow_oom:
+      assumes n == 0 || size <= 0xFFFFFFFFFFFFFFFF / n;
+      assigns acsl_alloc_calls;
+      ensures oom_null: \result == \null;
+      ensures alloc_called: acsl_alloc_calls == \old(acsl_alloc_calls) + 1;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_heap_strdup:
+  contract:
+    requires acsl_alloc_calls < 0xFFFFFFFF;
+    requires null_or_valid: str == \null || valid_read_string(str);
+    assigns acsl_alloc_calls;
+    ensures null_ret: str == \null ==> \result == \null;
+    ensures oom_safe_null: \result == \null;
