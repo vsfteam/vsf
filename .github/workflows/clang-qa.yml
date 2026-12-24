@@ -4,23 +4,16 @@ on:
   push:
     branches: [ master ]
     paths:
-      - 'source/hal/driver/**'
-      - 'script/qa/**'
-      - 'test/qa/**'
+      - 'source/**'
+      - 'example/**'
+      - 'script/**'
+      - 'test/**'
       - '.clang-tidy'
       - '.clang-query'
       - '.clang-qa.json'
       - '.github/workflows/clang-qa.yml'
   pull_request:
     branches: [ master ]
-    paths:
-      - 'source/hal/driver/**'
-      - 'script/qa/**'
-      - 'test/qa/**'
-      - '.clang-tidy'
-      - '.clang-query'
-      - '.clang-qa.json'
-      - '.github/workflows/clang-qa.yml'
   workflow_dispatch:
 
 jobs:
@@ -43,8 +36,13 @@ jobs:
           python3 test/qa/test_qa.py
           python3 test/qa/test_test_quality_gate.py --selftest-eol-encoding
           python3 test/qa/test_evidence_gate.py --selftest
+          if ! python3 -m pytest --version >/dev/null 2>&1; then
+            python3 -m pip install --quiet pytest
+          fi
+          python3 -m pytest test/qa/test_evidence_gate.py test/spec/test_spec_auto_discovery.py -q -p no:cacheprovider
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python3 test/qa/test_test_quality_gate.py --check-eol-encoding --base "origin/${{ github.base_ref }}" --target HEAD
+            python3 script/qa/evidence_gate.py --root . --base "origin/${{ github.base_ref }}" --target HEAD --show-boundaries
           fi
 
       - name: Generate compile_commands.json for host build
