@@ -41,6 +41,11 @@ extern "C" {
 #ifndef VSF_TEST_ADC_ONESHOT_SUITE_TIMEOUT_MS
 #define VSF_TEST_ADC_ONESHOT_SUITE_TIMEOUT_MS 5000u
 #endif
+
+#ifndef VSF_TEST_ADC_ONESHOT_TIMEOUT_MS
+#define VSF_TEST_ADC_ONESHOT_TIMEOUT_MS 500
+#endif
+
 #ifndef VSF_TEST_ADC_ONESHOT_EXPECTED_RESOLUTION_BITS
 #define VSF_TEST_ADC_ONESHOT_EXPECTED_RESOLUTION_BITS 12
 #endif
@@ -61,6 +66,14 @@ extern "C" {
 #define VSF_TEST_ADC_ONESHOT_SAMPLE_CYCLES 0
 #endif
 
+#ifndef VSF_TEST_ADC_ONESHOT_PRIO
+#if defined(VSF_ARCH_PRI_NUM) && (VSF_ARCH_PRI_NUM > 1)
+#define VSF_TEST_ADC_ONESHOT_PRIO vsf_arch_prio_1
+#else
+#define VSF_TEST_ADC_ONESHOT_PRIO vsf_arch_prio_0
+#endif
+#endif
+
 #ifndef VSF_TEST_ADC_CLOCK_HZ
 #define VSF_TEST_ADC_CLOCK_HZ 48000000
 #endif
@@ -70,6 +83,12 @@ extern "C" {
 #endif
 
 /*============================ TYPES =========================================*/
+
+#if (VSF_TEST_ADC_ONESHOT_ENABLE == ENABLED) && (VSF_HAL_USE_ADC == ENABLED)
+typedef struct vsf_test_adc_oneshot_data_t {
+    volatile bool completed;
+} vsf_test_adc_oneshot_data_t;
+#endif
 
 typedef struct vsf_test_adc_oneshot_params_t {
     uint8_t idx;

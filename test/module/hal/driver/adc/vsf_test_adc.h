@@ -49,6 +49,9 @@ typedef union {
 #if VSF_TEST_ADC_STREAM_ENABLE == ENABLED
     vsf_test_adc_stream_data_t adc_stream;
 #endif
+#if VSF_TEST_ADC_ONESHOT_ENABLE == ENABLED
+    vsf_test_adc_oneshot_data_t adc_oneshot;
+#endif
 } vsf_test_adc_data_t;
 #ifdef __cplusplus
 }
