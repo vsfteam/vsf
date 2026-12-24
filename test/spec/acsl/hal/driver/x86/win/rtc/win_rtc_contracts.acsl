@@ -1,0 +1,62 @@
+function vsf_hostos_rtc_init:
+  contract:
+    requires \valid(rtc_ptr);
+    assigns rtc_ptr->is_enabled;
+    ensures !rtc_ptr->is_enabled;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_hostos_rtc_fini:
+  contract:
+    assigns \nothing;
+
+function vsf_hostos_rtc_enable:
+  contract:
+    requires \valid(rtc_ptr);
+    assigns rtc_ptr->is_enabled;
+    ensures rtc_ptr->is_enabled;
+    ensures \result == fsm_rt_cpl;
+
+function vsf_hostos_rtc_disable:
+  contract:
+    requires \valid(rtc_ptr);
+    assigns rtc_ptr->is_enabled;
+    ensures !rtc_ptr->is_enabled;
+    ensures \result == fsm_rt_cpl;
+
+function vsf_hostos_rtc_get:
+  contract:
+    requires \valid_read(rtc_ptr);
+    requires rtc_tm == \null || (\valid(rtc_tm) && \separated(rtc_ptr, rtc_tm, &vsf_acsl_win_systime));
+    requires 1900 <= vsf_acsl_win_systime.wYear <= 9999;
+    requires 1 <= vsf_acsl_win_systime.wMonth <= 12;
+    requires 1 <= vsf_acsl_win_systime.wDay <= 31;
+    requires 0 <= vsf_acsl_win_systime.wDayOfWeek <= 6;
+    requires 0 <= vsf_acsl_win_systime.wHour <= 23;
+    requires 0 <= vsf_acsl_win_systime.wMinute <= 59;
+    requires 0 <= vsf_acsl_win_systime.wSecond <= 59;
+    requires 0 <= vsf_acsl_win_systime.wMilliseconds <= 999;
+    behavior non_null:
+      assumes rtc_tm != \null;
+      assigns *rtc_tm;
+      ensures \result == VSF_ERR_NONE;
+      ensures rtc_tm->tm_sec == vsf_acsl_win_systime.wSecond;
+      ensures rtc_tm->tm_min == vsf_acsl_win_systime.wMinute;
+      ensures rtc_tm->tm_hour == vsf_acsl_win_systime.wHour;
+      ensures rtc_tm->tm_mday == vsf_acsl_win_systime.wDay;
+      ensures rtc_tm->tm_wday == vsf_acsl_win_systime.wDayOfWeek + 1;
+      ensures 1 <= rtc_tm->tm_wday <= 7;
+      ensures rtc_tm->tm_wday - 1 == vsf_acsl_win_systime.wDayOfWeek;
+      ensures rtc_tm->tm_mon == vsf_acsl_win_systime.wMonth;
+      ensures rtc_tm->tm_year == vsf_acsl_win_systime.wYear;
+      ensures rtc_tm->tm_ms == vsf_acsl_win_systime.wMilliseconds;
+    behavior null_tm:
+      assumes rtc_tm == \null;
+      assigns \nothing;
+      ensures \result == VSF_ERR_NONE;
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_hostos_rtc_set:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
