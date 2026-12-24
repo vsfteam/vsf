@@ -87,12 +87,12 @@ static vk_usbip_urb_t * __vk_usbip_usbd_peek_urb(vk_usbip_dcd_ep_t *dcd_ep)
     return urb;
 }
 
-static void __vk_usbip_usbd_transfer_done(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_t *dcd_ep)
+static void __vk_usbip_usbd_transfer_done(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_t *dcd_ep, bool is_in)
 {
     uint_fast8_t ep = dcd_ep->ep & 0x0F;
 
     dcd_ep->transfer.pending = false;
-    if ((dcd_ep->ep & USB_DIR_MASK) == USB_DIR_IN) {
+    if (is_in) {
         __vk_usbip_usbd_notify(usbd, USB_ON_IN, ep);
     } else {
         __vk_usbip_usbd_notify(usbd, USB_ON_OUT, ep);
@@ -129,7 +129,7 @@ static void __vk_usbip_usbd_transfer_send(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
         }
 
         if (!dcd_ep->transfer.mem.size) {
-            __vk_usbip_usbd_transfer_done(usbd, dcd_ep);
+            __vk_usbip_usbd_transfer_done(usbd, dcd_ep, true);
         }
     }
 }
@@ -157,7 +157,7 @@ static void __vk_usbip_usbd_transfer_recv(vk_usbip_dcd_t *usbd, vk_usbip_dcd_ep_
 
         // TODO: check urb->req.transfer_flags for URB_ZERO_PACKET
         if (!dcd_ep->transfer.mem.size || __vk_usbip_usbd_is_short(dcd_ep, real_size)) {
-            __vk_usbip_usbd_transfer_done(usbd, dcd_ep);
+            __vk_usbip_usbd_transfer_done(usbd, dcd_ep, false);
         }
     }
 }
