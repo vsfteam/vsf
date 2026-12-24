@@ -101,7 +101,7 @@ static vsf_err_t __vsf_eda_bmpevt_adapter_sync_reset(vsf_bmpevt_adapter_t *this_
     vsf_sync_t *sync = adapter_sync->sync;
 
     if (sync->max_union.bits.manual_rst) {
-        return vsf_eda_sync_decrease(sync, -1);
+        vsf_eda_sync_force_reset(sync);
     }
     return __vsf_eda_bmpevt_adapter_eda_init((vsf_bmpevt_adapter_eda_t *)adapter_sync);
 }
@@ -122,11 +122,15 @@ static void __vsf_eda_bmpevt_adapter_bmpevt_evthander(vsf_eda_t *eda, vsf_evt_t 
 
     switch (evt) {
         case VSF_EVT_INIT:
-            if (vsf_eda_bmpevt_pend(adapter_bmpevt->bmpevt, &adapter_bmpevt->pender, -1)) {
-                break;
+            if (VSF_ERR_NONE == vsf_eda_bmpevt_pend(adapter_bmpevt->bmpevt, &adapter_bmpevt->pender, -1)) {
+                __vsf_eda_bmpevt_adapter_set((vsf_bmpevt_adapter_t *)adapter_bmpevt);
             }
-        case VSF_EVT_SYNC:
-            __vsf_eda_bmpevt_adapter_set((vsf_bmpevt_adapter_t *)adapter_bmpevt);
+            break;
+        case VSF_EVT_SYNC_POLL:
+        case VSF_EVT_SYNC_CANCEL:
+            if (VSF_SYNC_GET == vsf_eda_bmpevt_poll(adapter_bmpevt->bmpevt, &adapter_bmpevt->pender, evt)) {
+                __vsf_eda_bmpevt_adapter_set((vsf_bmpevt_adapter_t *)adapter_bmpevt);
+            }
             break;
     }
 }
@@ -164,39 +168,66 @@ const vsf_bmpevt_adapter_op_t vsf_eda_bmpevt_adapter_bmpevt_op = {
     .reset = __vsf_eda_bmpevt_adapter_bmpevt_reset,
 };
 
-VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_remove_pender")
-static void __vsf_eda_bmpevt_remove_pender(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pender)
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_reset_adapters")
+static void __vsf_eda_bmpevt_reset_adapters(vsf_bmpevt_t *this_ptr, uint_fast32_t mask)
 {
-    VSF_KERNEL_ASSERT((this_ptr != NULL) && (pender != NULL) && (pender->eda_pending != NULL));
+    vsf_bmpevt_adapter_t *adapter;
+    uint_fast8_t i;
 
-    vsf_protect_t lock_status = vsf_protect_sched();
-        __vsf_dlist_remove_imp(&this_ptr->pending_list, &pender->eda_pending->pending_node);
-    vsf_unprotect_sched(lock_status);
+    if (!mask) {
+        return;
+    }
+    for (i = 0; i < this_ptr->state.bits.adapter_count; i++) {
+        adapter = this_ptr->adapters[i];
+        if ((adapter != NULL) && (mask & adapter->mask)) {
+            if (adapter->op->reset != NULL) {
+                adapter->op->reset(adapter);
+            }
+        }
+    }
 }
 
-VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_poll")
-static bool __vsf_eda_bmpevt_poll(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pender)
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_poll_locked")
+static bool __vsf_eda_bmpevt_poll_locked(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pender, uint_fast32_t *reset_mask_ptr)
 {
     uint_fast32_t cur_mask;
-    vsf_err_t err = VSF_ERR_FAIL;
+    bool matched = false;
 
     VSF_KERNEL_ASSERT((this_ptr != NULL) && (pender != NULL));
 
     cur_mask = this_ptr->value & pender->mask;
     if (pender->op == VSF_BMPEVT_AND) {
         if (cur_mask == pender->mask) {
-            err = VSF_ERR_NONE;
+            matched = true;
         }
     } else {
         if (cur_mask) {
-            err = VSF_ERR_NONE;
+            matched = true;
         }
     }
 
-    if (!err) {
-        vsf_eda_bmpevt_reset(this_ptr, cur_mask & this_ptr->auto_reset);
+    if (matched) {
+        uint_fast32_t reset_mask = cur_mask & this_ptr->auto_reset;
+        this_ptr->value &= ~reset_mask;
+        *reset_mask_ptr = reset_mask;
+    } else {
+        *reset_mask_ptr = 0;
     }
-    return (err == VSF_ERR_NONE);
+    return matched;
+}
+
+VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_poll")
+static bool __vsf_eda_bmpevt_poll(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pender)
+{
+    uint_fast32_t reset_mask;
+    vsf_protect_t lock_status = vsf_protect_sched();
+        bool matched = __vsf_eda_bmpevt_poll_locked(this_ptr, pender, &reset_mask);
+    vsf_unprotect_sched(lock_status);
+
+    if (matched) {
+        __vsf_eda_bmpevt_reset_adapters(this_ptr, reset_mask);
+    }
+    return matched;
 }
 
 VSF_CAL_SECTION(".text.vsf.kernel.__vsf_eda_bmpevt_post_evt")
@@ -212,6 +243,7 @@ static void __vsf_eda_bmpevt_post_evt(vsf_bmpevt_t *this_ptr, vsf_dlist_node_t *
                 is_to_repoll = this_ptr->state.bits.is_to_repoll;
                 if (!is_to_repoll) {
                     this_ptr->state.bits.is_polling = false;
+                    this_ptr->eda_polling = NULL;
                 }
             vsf_unprotect_sched(lock_status);
 
@@ -229,9 +261,15 @@ static void __vsf_eda_bmpevt_post_evt(vsf_bmpevt_t *this_ptr, vsf_dlist_node_t *
             }
 
             vsf_eda_t *eda = __vsf_dlist_get_host(vsf_eda_t, pending_node, node);
+            if (is_poll_event) {
+                this_ptr->eda_polling = eda;
+            }
             if (!vsf_eda_post_evt(eda, evt)) {
                 break;
             } else {
+                if (is_poll_event) {
+                    this_ptr->eda_polling = NULL;
+                }
                 node = node->next;
             }
         }
@@ -282,6 +320,7 @@ vsf_err_t vsf_eda_bmpevt_init(vsf_bmpevt_t *this_ptr, uint_fast8_t adapter_count
     VSF_KERNEL_ASSERT(this_ptr != NULL && adapter_count <= 32);
 
     vsf_dlist_init(&this_ptr->pending_list);
+    this_ptr->eda_polling = NULL;
     this_ptr->state.flag = 0;
     this_ptr->value = 0;
     this_ptr->cancelled_value = 0;
@@ -302,23 +341,14 @@ vsf_err_t vsf_eda_bmpevt_init(vsf_bmpevt_t *this_ptr, uint_fast8_t adapter_count
 VSF_CAL_SECTION(".text.vsf.kernel.vsf_eda_bmpevt_reset")
 vsf_err_t vsf_eda_bmpevt_reset(vsf_bmpevt_t *this_ptr, uint_fast32_t mask)
 {
-    vsf_bmpevt_adapter_t *adapter;
-    uint_fast8_t i;
     VSF_KERNEL_ASSERT(this_ptr != NULL);
 
-    mask &= this_ptr->value;
     vsf_protect_t lock_status = vsf_protect_sched();
+        mask &= this_ptr->value;
         this_ptr->value &= ~mask;
     vsf_unprotect_sched(lock_status);
 
-    for (i = 0; i < this_ptr->state.bits.adapter_count; i++) {
-        adapter = this_ptr->adapters[i];
-        if ((mask & (1 << i)) && (adapter != NULL)) {
-            if (adapter->op->reset != NULL) {
-                adapter->op->reset(adapter);
-            }
-        }
-    }
+    __vsf_eda_bmpevt_reset_adapters(this_ptr, mask);
     return VSF_ERR_NONE;
 }
 
@@ -353,21 +383,9 @@ vsf_err_t vsf_eda_bmpevt_pend(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pende
 {
     vsf_protect_t orig;
     vsf_eda_t *eda;
+    uint_fast32_t reset_mask;
 
     VSF_KERNEL_ASSERT((this_ptr != NULL) && (pender != NULL));
-
-    if (0 == timeout) {
-        if (__vsf_eda_bmpevt_poll(this_ptr, pender)) {
-            return VSF_ERR_NONE;
-        } else {
-            return VSF_ERR_NOT_READY;
-        }
-    }
-
-    eda = pender->eda_pending = vsf_eda_get_cur();
-    VSF_KERNEL_ASSERT(eda != NULL);
-
-    vsf_dlist_init_node(vsf_eda_t, pending_node, eda);
 
     orig = vsf_protect_sched();
     if (pender->mask & this_ptr->cancelled_value) {
@@ -375,11 +393,34 @@ vsf_err_t vsf_eda_bmpevt_pend(vsf_bmpevt_t *this_ptr, vsf_bmpevt_pender_t *pende
         return VSF_ERR_FAIL;
     }
 
+    if (0 == timeout) {
+        bool matched = __vsf_eda_bmpevt_poll_locked(this_ptr, pender, &reset_mask);
+        vsf_unprotect_sched(orig);
+        if (matched) {
+            __vsf_eda_bmpevt_reset_adapters(this_ptr, reset_mask);
+            return VSF_ERR_NONE;
+        } else {
+            return VSF_ERR_NOT_READY;
+        }
+    }
+
+    if (!this_ptr->state.bits.is_polling && __vsf_eda_bmpevt_poll_locked(this_ptr, pender, &reset_mask)) {
+        vsf_unprotect_sched(orig);
+        __vsf_eda_bmpevt_reset_adapters(this_ptr, reset_mask);
+        return VSF_ERR_NONE;
+    }
+
+    eda = pender->eda_pending = vsf_eda_get_cur();
+    VSF_KERNEL_ASSERT(eda != NULL);
+
+    vsf_dlist_init_node(vsf_eda_t, pending_node, eda);
     __vsf_dlist_add_to_tail_imp(&this_ptr->pending_list, &eda->pending_node);
     __vsf_eda_sync_set_timeout(eda, timeout);
+    if (this_ptr->state.bits.is_polling) {
+        this_ptr->state.bits.is_to_repoll = true;
+    }
     vsf_unprotect_sched(orig);
 
-    __vsf_eda_bmpevt_poll_start(this_ptr);
     return VSF_ERR_NOT_READY;
 }
 
@@ -400,6 +441,8 @@ vsf_sync_reason_t vsf_eda_bmpevt_poll(  vsf_bmpevt_t *this_ptr,
 {
     vsf_sync_reason_t reason = VSF_SYNC_FAIL;
     vsf_eda_t *eda;
+    vsf_dlist_node_t *next = NULL;
+    bool was_polling = false;
 
     VSF_KERNEL_ASSERT(  (this_ptr != NULL)
                     &&  (pender != NULL)
@@ -408,26 +451,57 @@ vsf_sync_reason_t vsf_eda_bmpevt_poll(  vsf_bmpevt_t *this_ptr,
 
 #if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
     if (evt == VSF_EVT_TIMER) {
-        __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
+        vsf_protect_t lock_status = vsf_protect_sched();
+            __vsf_dlist_remove_imp(&this_ptr->pending_list, &eda->pending_node);
+            if (this_ptr->eda_polling == eda) {
+                this_ptr->eda_polling = NULL;
+                was_polling = true;
+            }
+        vsf_unprotect_sched(lock_status);
         reason = VSF_SYNC_TIMEOUT;
+        if (was_polling) {
+            __vsf_eda_bmpevt_post_evt(this_ptr, this_ptr->pending_list.head, VSF_EVT_SYNC_POLL);
+        }
     } else
 #endif
     if (evt == VSF_EVT_SYNC_CANCEL) {
-        if (this_ptr->cancelled_value && pender->mask) {
-            __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
-            reason = VSF_SYNC_CANCEL;
-        } else {
-            reason = VSF_SYNC_PENDING;
+        vsf_protect_t lock_status = vsf_protect_sched();
+            next = eda->pending_node.next;
+            if (this_ptr->cancelled_value & pender->mask) {
+                __vsf_dlist_remove_imp(&this_ptr->pending_list, &eda->pending_node);
+                if (this_ptr->eda_polling == eda) {
+                    this_ptr->eda_polling = NULL;
+                    was_polling = true;
+                }
+                reason = VSF_SYNC_CANCEL;
+            } else {
+                reason = VSF_SYNC_PENDING;
+            }
+        vsf_unprotect_sched(lock_status);
+        __vsf_eda_bmpevt_post_evt(this_ptr, next, evt);
+        if (was_polling) {
+            __vsf_eda_bmpevt_post_evt(this_ptr, this_ptr->pending_list.head, VSF_EVT_SYNC_POLL);
         }
-        __vsf_eda_bmpevt_post_evt(this_ptr, eda->pending_node.next, evt);
     } else if (evt == VSF_EVT_SYNC_POLL) {
         if (__vsf_eda_bmpevt_poll(this_ptr, pender)) {
-            __vsf_eda_bmpevt_remove_pender(this_ptr, pender);
+            vsf_protect_t lock_status = vsf_protect_sched();
+                next = eda->pending_node.next;
+                __vsf_dlist_remove_imp(&this_ptr->pending_list, &eda->pending_node);
+                if (this_ptr->eda_polling == eda) {
+                    this_ptr->eda_polling = NULL;
+                }
+            vsf_unprotect_sched(lock_status);
             reason = VSF_SYNC_GET;
         } else {
+            vsf_protect_t lock_status = vsf_protect_sched();
+                next = eda->pending_node.next;
+                if (this_ptr->eda_polling == eda) {
+                    this_ptr->eda_polling = NULL;
+                }
+            vsf_unprotect_sched(lock_status);
             reason = VSF_SYNC_PENDING;
         }
-        __vsf_eda_bmpevt_post_evt(this_ptr, eda->pending_node.next, evt);
+        __vsf_eda_bmpevt_post_evt(this_ptr, next, evt);
     } else {
         VSF_KERNEL_ASSERT(false);
     }

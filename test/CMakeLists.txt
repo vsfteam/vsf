@@ -54,6 +54,7 @@ add_subdirectory(module/utilities/sim_clock)
 add_subdirectory(integration/component/ui/tgui_system)
 add_subdirectory(fuzz/tgui)
 add_subdirectory(integration/hal)
+add_subdirectory(integration/kernel/bmpevt)
 add_subdirectory(integration/kernel/irq_eda_deadline)
 add_subdirectory(spec/diff/hal)
 
@@ -156,6 +157,7 @@ set(VSF_COV_SOURCES_usb
         test_crc
         test_dynarr
         test_evtq_list_no_timer
+        test_bmpevt
         test_json
         test_mem_stream_unit
         test_pool
@@ -186,6 +188,7 @@ set(VSF_COV_SOURCES_usb
         test_hal_fault_recovery_host
         test_kernel_perf_host
         test_heap_perf_host
+        test_bmpevt_integ
         test_irq_eda_deadline_host
     )
         if(TARGET ${_opt_target})

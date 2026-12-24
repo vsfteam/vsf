@@ -42,6 +42,9 @@ extern void vsf_systimer_on_tick(void);
 
 void vsf_kernel_unit_host_pump(void);
 void vsf_kernel_unit_host_boot(void);
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+void vsf_kernel_unit_host_advance_ms(uint32_t ms);
+#endif
 
 /*============================ LOCAL VARIABLES ===============================*/
 
@@ -176,8 +179,24 @@ void vsf_kernel_unit_host_pump(void)
     }
 }
 
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+void vsf_kernel_unit_host_advance_ms(uint32_t ms)
+{
+    for (uint32_t i = 0u; i < ms; i++) {
+        __clock_tick++;
+        vsf_systimer_on_tick();
+        vsf_kernel_unit_host_pump();
+    }
+}
+#endif
+
 void vsf_kernel_unit_host_boot(void)
 {
+    __irq_depth = 0u;
+    __sched_depth = 0u;
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+    __clock_tick = 1u;
+#endif
     __free_evt_node = NULL;
     for (uint32_t i = 0u; i < __KERNEL_UNIT_EVT_NODES; i++) {
         __vsf_os_free_evt_node(&__evt_nodes[i]);
