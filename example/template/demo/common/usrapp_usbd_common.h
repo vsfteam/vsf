@@ -23,6 +23,7 @@
 #include "vsf.h"
 
 #if     VSF_USE_USB_DEVICE == ENABLED                                           \
+    &&  !defined(VSF_USBD_CFG_DRV_LV0_OO)                                       \
     &&  (   VSF_USBD_USE_DCD_MUSB_FDRC == ENABLED                               \
         ||  VSF_USBD_USE_DCD_DWCOTG == ENABLED                                  \
         ||  VSF_USBD_USE_DCD_USBIP == ENABLED                                   \

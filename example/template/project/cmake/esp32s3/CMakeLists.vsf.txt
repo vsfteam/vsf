@@ -1,0 +1,98 @@
+idf_component_register(
+    SRCS
+        "source/vsf.c"
+    REQUIRES
+        freertos
+        soc
+        esp_system
+        esp_timer
+        esp_hw_support
+        esp_driver_gpio
+        esp_driver_uart
+        esp_driver_spi
+        esp_driver_i2c
+        esp_driver_ledc
+        esp_adc
+        esp_driver_dac
+        esp_wifi
+        nvs_flash
+        esp_event
+        spi_flash
+    INCLUDE_DIRS
+        "source"
+        "example/template/config"
+)
+
+cmake_minimum_required(VERSION 3.13)
+cmake_policy(SET CMP0076 NEW)
+
+idf_component_get_property(FREERTOS_ORIG_INCLUDE_PATH freertos ORIG_INCLUDE_PATH)
+
+set(_vsf_root "${CMAKE_CURRENT_LIST_DIR}")
+set(VSF_HAL_CHIP_VENDOR     Espressif)
+set(VSF_HAL_CHIP_NAME       ESP32S3)
+set(VSF_ARCH_SERIES         rtos)
+set(VSF_ARCH_NAME           freertos)
+set(VSF_LIB_NAME            ${COMPONENT_LIB})
+
+function(vsf_add_sources)
+    foreach(_src ${ARGN})
+        if(IS_ABSOLUTE "${_src}")
+            set(_abs_src "${_src}")
+        else()
+            set(_abs_src "${CMAKE_CURRENT_SOURCE_DIR}/${_src}")
+        endif()
+        if(NOT "${_abs_src}" STREQUAL "${_vsf_root}/source/vsf.c")
+            target_sources(${VSF_LIB_NAME} PRIVATE "${_abs_src}")
+        endif()
+    endforeach()
+endfunction()
+
+function(vsf_add_include_directories)
+    foreach(_dir ${ARGN})
+        if(IS_ABSOLUTE "${_dir}")
+            target_include_directories(${VSF_LIB_NAME} PUBLIC "${_dir}")
+        else()
+            target_include_directories(${VSF_LIB_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/${_dir}")
+        endif()
+    endforeach()
+endfunction()
+
+function(vsf_add_compile_definitions)
+    target_compile_definitions(${VSF_LIB_NAME} PUBLIC ${ARGN})
+endfunction()
+
+function(vsf_add_libraries)
+    target_link_libraries(${VSF_LIB_NAME} PUBLIC ${ARGN})
+endfunction()
+
+include(script/cmake/extensions.cmake)
+
+add_subdirectory(source)
+
+target_compile_definitions(${VSF_LIB_NAME} PUBLIC
+    __VSF__
+    __Espressif__
+    __ESP32S3__
+    __OOC_DEBUG__=1
+)
+
+target_include_directories(${VSF_LIB_NAME} PUBLIC
+    "${FREERTOS_ORIG_INCLUDE_PATH}"
+)
+
+target_compile_options(${VSF_LIB_NAME} PRIVATE
+    "-std=gnu11"
+    "-fno-strict-aliasing"
+    "-Wno-comment"
+    "-Wno-type-limits"
+)
+
+target_compile_options(${VSF_LIB_NAME} PUBLIC
+    "-fms-extensions"
+    "-Wno-unterminated-string-initialization"
+)
+
+target_link_options(${VSF_LIB_NAME} INTERFACE
+    "-Wl,-u,vsf_main"
+)
