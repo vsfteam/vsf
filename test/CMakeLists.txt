@@ -19,6 +19,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/vsf_test_helpers.cmake")
 
 add_subdirectory(unit/component/av/audio)
 add_subdirectory(unit/component/crypto/hash/crc)
+add_subdirectory(unit/component/input/touchscreen)
 add_subdirectory(unit/component/test/vsf_test)
 add_subdirectory(unit/component/ui/tgui_sv_no_corner)
 add_subdirectory(unit/component/usb/device)

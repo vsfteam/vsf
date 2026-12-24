@@ -42,9 +42,11 @@ extern "C" {
                 __evt, __id, __is_down, __pressure, __x, __y, true)
 #define __vsf_input_touchscreen_set7(__evt, __id, __is_down, __pressure, __x, __y, __xy_valid) \
             do {                                                                \
-                (__evt)->id = ((__id) | (!!(__is_down) << 8));                  \
-                (__evt)->cur.valu64 = (__x) | ((__y) << 16)                     \
-                    | ((uint64_t)(__pressure) << 32)                            \
+                (__evt)->id = ((uint32_t)(uint8_t)(__id)                        \
+                    | ((uint32_t)(!!(__is_down)) << 8));                        \
+                (__evt)->cur.valu64 = (uint64_t)(uint16_t)(__x)                 \
+                    | ((uint64_t)(uint16_t)(__y) << 16)                         \
+                    | ((uint64_t)(uint16_t)(__pressure) << 32)                  \
                     | ((uint64_t)(!!(__xy_valid)) << 48);                       \
             } while (0)
 #define vsf_input_touchscreen_set(__evt, __id, __is_down, __pressure, __x, __y, ...) \
