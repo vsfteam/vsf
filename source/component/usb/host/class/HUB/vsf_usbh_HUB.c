@@ -82,7 +82,8 @@ typedef struct vk_usbh_hub_t {
     uint8_t is_child_connecting     : 1;
     uint8_t is_waiting_next_round   : 1;
     uint8_t is_go_on_next_round     : 1;
-    uint8_t retry                   : 4;
+    uint8_t is_ep0_locked           : 1;
+    uint8_t retry                   : 3;
     uint8_t cur_dev_idx;            /* start from 1 */
     uint16_t reset_mask;
 } vk_usbh_hub_t;
@@ -131,12 +132,12 @@ static vk_usbh_hub_t *__vk_usbh_hub_dev_gethub(vk_usbh_dev_t *dev_hub)
 static vk_usbh_dev_t *__vk_usbh_hub_getdev(vk_usbh_hub_t *hub, uint_fast8_t index)
 {
     vk_usbh_dev_t *dev = hub->dev->children_list.head;
-    do {
+    while (dev != NULL) {
         if (dev->index == index) {
             return dev;
         }
         vsf_slist_peek_next(vk_usbh_dev_t, child_node, &dev->child_node, dev);
-    } while (dev != NULL);
+    }
     return NULL;
 }
 
@@ -220,6 +221,7 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
         }
         // fall through
     case VSF_EVT_SYNC:
+        hub->is_ep0_locked = true;
         hub->state = HUB_STAT_ENUM_START;
         vk_usbh_urb_set_buffer(urb, &hub->desc_hub, 4);
         err = __vk_usbh_hub_get_descriptor(hub->usbh, dev, 4);
@@ -275,7 +277,11 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     goto scan_check_port_status;
                 }
             } else if (++hub->retry > 3) {
-                // todo: reset failed
+                hub->reset_mask &= ~(1U << (hub->cur_dev_idx - 1));
+                hub->is_child_connecting = false;
+                hub->retry = 0;
+                hub->state = HUB_STAT_SCAN_WAIT_GET_PORT_STATUS;
+                goto scan_next_port;
             } else {
                 // delay 200ms for next retry
                 vsf_teda_set_timer_ms(200);
@@ -300,7 +306,7 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         USB_PORT_FEAT_C_SUSPEND);
                 retain_state = true;
             } else if (hub->hub_portsts.wPortChange & USB_PORT_STAT_C_OVERCURRENT) {
-                hub->hub_portsts.wPortChange &= ~USB_PORT_FEAT_C_OVER_CURRENT;
+                hub->hub_portsts.wPortChange &= ~USB_PORT_STAT_C_OVERCURRENT;
                 err = __vk_usbh_hub_clear_port_feature(hub->usbh, dev, hub->cur_dev_idx,
                         USB_PORT_FEAT_C_OVER_CURRENT);
                 retain_state = true;
@@ -313,29 +319,32 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 vsf_teda_set_timer_ms(10);
                 hub->state = HUB_STAT_SCAN_DELAY_FOR_RESCAN_CURRENT_PORT;
                 retain_state = true;
-            } else if (hub->cur_dev_idx++ < dev->maxchild) {
-            scan_current_child:
-                hub->state = HUB_STAT_SCAN_START;
-                goto scan_next_child;
             } else {
-                if (hub->is_go_on_next_round) {
-                    hub->is_go_on_next_round = false;
+            scan_next_port:
+                if (hub->cur_dev_idx++ < dev->maxchild) {
+                scan_current_child:
                     hub->state = HUB_STAT_SCAN_START;
-                    goto scan_next_round;
+                    goto scan_next_child;
                 } else {
-                    // sleed 200ms for next scan round
-                    hub->is_waiting_next_round = true;
-                    vsf_teda_set_timer_ms(200);
+                    if (hub->is_go_on_next_round) {
+                        hub->is_go_on_next_round = false;
+                        hub->state = HUB_STAT_SCAN_START;
+                        goto scan_next_round;
+                    } else {
+                        // sleed 200ms for next scan round
+                        hub->is_waiting_next_round = true;
+                        vsf_teda_set_timer_ms(200);
+                    }
                 }
             }
             break;
         case HUB_STAT_CONNECT_WAIT_PORT_CLEAR_CONNECT_CHANGE:
             if (!(hub->hub_portsts.wPortStatus & USB_PORT_STAT_CONNECTION)) {
                 // child removed
-                vk_usbh_dev_t *dev = __vk_usbh_hub_getdev(hub, hub->cur_dev_idx - 1);
+                vk_usbh_dev_t *dev_child = __vk_usbh_hub_getdev(hub, hub->cur_dev_idx - 1);
 
-                if (dev != NULL) {
-                    vk_usbh_disconnect_device(hub->usbh, dev);
+                if (dev_child != NULL) {
+                    vk_usbh_disconnect_device(hub->usbh, dev_child);
                 }
 
                 hub->state = HUB_STAT_SCAN_WAIT_GET_PORT_STATUS;
@@ -383,9 +392,9 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 hub->cur_dev_idx = 1;
             scan_next_child:
                 if (hub->reset_mask & (1 << (hub->cur_dev_idx - 1))) {
+                    hub->retry = 0;
                 reset_child:
                     hub->state = HUB_STAT_RESET_CHILD_START;
-                    hub->retry = 0;
                     // send command to reset port
                     err = __vk_usbh_hub_set_port_feature(hub->usbh, dev, hub->cur_dev_idx,
                             USB_PORT_FEAT_RESET);
@@ -412,6 +421,7 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             hub->state = HUB_STAT_SCAN_START;
             goto scan_next_round;
         case HUB_STAT_CONNECT_WAIT_PORT_STABLE:
+            hub->retry = 0;
             goto reset_child;
         case HUB_STAT_CONNECT_WAIT_PORT_RESET_STABLE:
             if (hub->usbh->dev_new != NULL) {
@@ -447,6 +457,10 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
 fail:
     if (hub->state < HUB_STAT_ENUM_END) {
+        if (hub->is_ep0_locked) {
+            hub->is_ep0_locked = false;
+            __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+        }
         vk_usbh_remove_interface(hub->usbh, dev, hub->ifs);
     } else {
         // hub running, ignore errors and reset
@@ -500,6 +514,10 @@ static void __vk_usbh_hub_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *
 {
     vk_usbh_hub_t *hub = param;
 
+    if (hub->is_ep0_locked) {
+        hub->is_ep0_locked = false;
+        __vsf_eda_crit_npb_leave(&dev->ep0.crit);
+    }
     vsf_eda_fini(&hub->teda.use_as__vsf_eda_t);
 }
 

@@ -51,7 +51,6 @@
     "test/module/hal/spec/vsf_test_hal_spec_spi.c::__vsf_hal_spec_spi_exec": 177,
     "test/module/hal/spec/vsf_test_hal_spec_usart.c::__vsf_hal_spec_usart_exec": 279,
     "test/module/kernel/spec/vsf_test_kernel_spec.c::__vsf_kernel_eda_queue_exec": 160,
-    "test/spec/cbmc/component/usb/host/class/HUB/vsf_usbh_hub_cbmc.c::main": 205,
     "test/spec/cbmc/component/usb/host/vsf_usbh_desc_cbmc.c::main": 151,
     "test/spec/cbmc/hal/common/vsf_hal_core_dispatch_cbmc.c::main": 121,
     "test/spec/cbmc/kernel/vsf_eda_sync_cbmc.c::main": 125,
