@@ -252,6 +252,15 @@ target_compile_definitions(test_usart_stream PRIVATE
 add_test(NAME usart_stream_enable_poll COMMAND test_usart_stream enable_poll)
 add_test(NAME usart_stream_init_error COMMAND test_usart_stream init_error)
 
+add_hal_reg_target(test_timer_gpio_pwm
+    test_timer_gpio_pwm.c
+    "${VSF_ROOT}/source/hal/driver/vsf/pwm/timer_gpio/vsf_timer_gpio_pwm.c"
+    ${COMMON_SOURCES}
+)
+target_compile_definitions(test_timer_gpio_pwm PRIVATE VSF_HAL_USE_TIMER_GPIO_PWM=ENABLED)
+add_test(NAME timer_gpio_pwm_single COMMAND test_timer_gpio_pwm single)
+add_test(NAME timer_gpio_pwm_multi COMMAND test_timer_gpio_pwm multi)
+
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
