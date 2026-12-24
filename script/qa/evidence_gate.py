@@ -642,6 +642,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Explicit attestation JSON file or directory (repeatable)",
     )
     ap.add_argument("--allow-dirty", action="store_true", help="Allow uncommitted tracked changes")
+    ap.add_argument("--show-boundaries", action="store_true", help="Print required boundaries for <base>..HEAD and exit 0")
     ap.add_argument("--json", action="store_true", help="Emit JSON report")
     ap.add_argument("--promote-pr", type=int, default=None, help="Run gate first; run `gh pr ready <N>` only on PASS")
     ap.add_argument("--gh-repo", default=None, help="Optional owner/repo passed to `gh pr ready --repo`")
@@ -669,6 +670,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.boundary:
             ap.error("--record requires --boundary")
         return _handle_record_cli(args)
+
+    if args.show_boundaries:
+        repo_root = args.root.resolve()
+        eff_base = args.base or resolve_default_base_ref(repo_root, args.target)
+        changed = get_changed_files(repo_root, eff_base, args.target)
+        req, reasons = classify_required_boundaries_with_reasons(changed)
+        payload = {
+            "head_tree_hash": get_head_tree_hash(repo_root, args.target),
+            "base_ref": eff_base,
+            "target_ref": args.target,
+            "changed_files": changed,
+            "required_boundaries": sorted(req),
+            "boundary_reasons": reasons,
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(
+                f"[evidence-gate] boundaries: tree={payload['head_tree_hash']} "
+                f"changed={len(changed)} required=[{','.join(sorted(req)) or 'none'}]"
+            )
+        return 0
 
     if args.promote_pr is not None:
         report, rc = promote_pr(
