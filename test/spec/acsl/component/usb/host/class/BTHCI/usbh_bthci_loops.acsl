@@ -1,0 +1,67 @@
+function __vk_usbh_bthci_get_iocb:
+  at loop 1:
+    loop invariant 0 <= i <= 4;
+    loop invariant iocb == &bthci->iocb[i];
+    loop assigns i, iocb;
+    loop variant 4 - i;
+
+function __vk_usbh_bthci_get_ocb:
+  at loop 1:
+    loop invariant 0 <= i <= 2;
+    loop invariant i == 0;
+    loop invariant ocb == &bthci->ocb[i];
+    loop assigns i, ocb;
+    loop variant 2 - i;
+
+function __vk_usbh_bthci_evthandler:
+  at loop 1:
+    loop invariant 0 <= i <= 1;
+    loop assigns i;
+    loop variant 1 - i;
+
+function __vk_usbh_bthci_free_all:
+  at loop 1:
+    loop invariant 0 <= i <= 4;
+    loop invariant iocb == &bthci->iocb[i];
+    loop invariant vsf_acsl_bthci_free_urb_cnt <= \at(vsf_acsl_bthci_free_urb_cnt, Pre) + i;
+    loop assigns i, iocb, vsf_acsl_bthci_free_urb_cnt;
+    loop variant 4 - i;
+
+function __vk_usbh_bthci_probe:
+  at loop 1:
+    loop invariant 0 <= i <= 1;
+    loop invariant bthci == vsf_acsl_bthci_obj;
+    loop invariant \valid(bthci);
+    loop invariant \valid_read(desc_ifs) && \valid_read(usbh) && \valid_read(dev);
+    loop invariant desc_ifs->bNumEndpoints == 1;
+    loop invariant i == 0 ==> \valid_read(desc_ep);
+    loop invariant i == 0 ==> (desc_ep->bLength != 7 ||
+                                ((desc_ep->bEndpointAddress & 0x80) != 0 &&
+                                 desc_ep->bmAttributes == 0x05 &&
+                                 (desc_ep->bmAttributes & 0x03) == 1));
+    loop invariant !bthci->event_icb.is_supported;
+    for iso_masked_no_event_cleans_up:
+      loop invariant i == 0 ==> (desc_ep->bLength == 7 &&
+                                 (desc_ep->bEndpointAddress & 0x80) != 0 &&
+                                 desc_ep->bmAttributes == 0x05 &&
+                                 (desc_ep->bmAttributes & 0x03) == 1);
+      loop invariant i > 0 ==> bthci->sco_icb[0].type == 3;
+    loop invariant bthci->usbh == usbh && bthci->dev == dev && bthci->ifs == ifs;
+    loop invariant vsf_acsl_bthci_free_urb_cnt < 80 && vsf_acsl_bthci_free_cnt < 90;
+    loop invariant vsf_acsl_bthci_free_cnt == \at(vsf_acsl_bthci_free_cnt, Pre);
+    loop assigns i, desc_ep, epaddr, is_in,
+                 bthci->sco_icb[0].type, bthci->sco_icb[0].is_supported, bthci->sco_icb[0].is_icb,
+                 bthci->sco_ocb[0].type, bthci->sco_ocb[0].is_supported, bthci->sco_ocb[0].is_icb,
+                 bthci->event_icb.type, bthci->event_icb.is_supported, bthci->event_icb.is_icb;
+    loop variant 1 - i;
+  at loop 2:
+    loop invariant 0 <= i <= 1;
+    loop invariant !bthci->event_icb.is_supported;
+    loop invariant i > 0 ==> bthci->sco_icb[0].type == 3;
+    loop assigns i, bthci->sco_icb[0].type, bthci->sco_icb[0].is_supported, bthci->sco_icb[0].is_icb;
+    loop variant 1 - i;
+  at loop 3:
+    loop invariant 0 <= i <= 1;
+    loop invariant !bthci->event_icb.is_supported;
+    loop assigns i, bthci->sco_ocb[0].type, bthci->sco_ocb[0].is_supported, bthci->sco_ocb[0].is_icb;
+    loop variant 1 - i;
