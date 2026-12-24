@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_sdio_probe_conc_fixed", "main": "sdio_probe_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 6"}, {"id": "hal_sdio_probe_conc_current", "main": "sdio_probe_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 6"}]}
 module sdio_probe_conc_core {
   const MODE: str   // "current" (0 vsf_protect in sdio_probe.c) | "fixed" (protected)
 

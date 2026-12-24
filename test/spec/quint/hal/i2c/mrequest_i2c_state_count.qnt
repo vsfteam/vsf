@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mreq_i2c_state_count_reach", "main": "mrequest_i2c_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 19"}, {"id": "hal_mreq_i2c_state_count_inv", "main": "mrequest_i2c_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 19"}]}
 module mrequest_i2c_state_count {
   import mrequest_i2c_core(MODE = "fixed", MUT_ID = 0).* from "./mrequest_i2c"
 

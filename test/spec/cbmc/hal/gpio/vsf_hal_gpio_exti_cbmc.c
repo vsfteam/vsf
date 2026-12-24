@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=2 lower_plooc=true extra_args=-DVSF_GPIO_CFG_PREFIX=mock,-std=gnu11 sources=source/hal/driver/common/gpio/exti_gpio.c,source/hal/utilities/remap/gpio/vsf_remapped_gpio.c,source/utilities/template/vsf_bitmap.c,source/hal/arch/vsf_arch_abstraction.c */
 /* Direct-link CBMC proof for real VSF HAL GPIO forwarding layers:
  *   - hal/driver/common/gpio/gpio_common.c
  *   - hal/driver/common/gpio/exti_gpio.c

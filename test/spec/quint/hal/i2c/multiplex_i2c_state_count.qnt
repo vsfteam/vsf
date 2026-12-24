@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_mux_i2c_state_count_reach", "main": "multiplex_i2c_state_count", "expect": "pass", "step": "stepNoIrq", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 03"}, {"id": "hal_mux_i2c_state_count_inv", "main": "multiplex_i2c_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 03"}, {"id": "hal_mux_i2c_state_count_cover", "main": "multiplex_i2c_state_count", "expect": "pass", "init": "initAllRaw", "step": "stepNoop", "invariants": ["invHandCover"], "source": "verification_records.md 记录 03（反向包含 9,474,084 态，约 155 s）"}]}
 module multiplex_i2c_state_count {
   import i2c_abstract_bus_types.* from "./i2c_abstract_bus"
   import multiplex_i2c_core(MODE = "fixed", HW_DISABLE_STOP = false, HW_ERR_AUTO_STOP = false, MUT_ID = 0, SAME_CFG = false).* from "./multiplex_i2c"

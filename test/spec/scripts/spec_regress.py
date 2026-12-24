@@ -112,6 +112,7 @@ def _split_kv(text):
 
 
 _SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+DEFAULT_QUINT_ROOT = _SCRIPTS_DIR.parent / "quint"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
@@ -125,7 +126,7 @@ from spec_autodiscover import (  # noqa: E402
 _KNOWN_QUINT_KEYS = frozenset({
     "module", "expect", "invariant", "invariants", "inductive_invariant",
     "temporal", "init", "step", "backend", "max_steps", "smoke", "skip",
-    "id", "repo", "source",
+    "id", "repo", "source", "suite",
 })
 _PREFERRED_INVARIANT_NAMES = (
     "invAll",
@@ -138,11 +139,12 @@ _RE_MUT_MODULE = re.compile(r"(?:^|_)mut\d*_|_m_")
 
 
 def _parse_quint_directives(raw_text):
-    """Parse // @quint and /* @quint ... */ directives into per-module overrides."""
+    """Parse // @quint, // @quint-json, and /* @quint ... */ directives."""
     lines = raw_text.splitlines()
     explicit = {}
     adjacent = {}
     pending = []
+    file_meta = {"entries": [], "skip_modules": set()}
 
     def _apply_kv(target, pairs):
         for k, v in pairs:
@@ -161,6 +163,17 @@ def _parse_quint_directives(raw_text):
                 target[k] = v
 
     def _consume_directive_line(body):
+        if body.startswith("@quint-json") and (len(body) == 11 or body[11].isspace() or body[11] == "{"):
+            payload = json.loads(body[len("@quint-json") :].strip())
+            if isinstance(payload, dict):
+                for fk in ("suite", "repo", "source"):
+                    if fk in payload:
+                        file_meta[fk] = payload[fk]
+                for sk in payload.get("skip", []):
+                    file_meta["skip_modules"].add(str(sk))
+                for ent in payload.get("entries", []):
+                    file_meta["entries"].append(dict(ent))
+            return
         if body == "@quint" or (body.startswith("@quint") and body[6].isspace()):
             rest = body[len("@quint") :].strip()
             if rest:
@@ -213,7 +226,7 @@ def _parse_quint_directives(raw_text):
     merged = {}
     for mod_name in set(adjacent) | set(explicit):
         merged[mod_name] = {**adjacent.get(mod_name, {}), **explicit.get(mod_name, {})}
-    return merged, explicit
+    return merged, explicit, file_meta
 
 
 def _extract_qnt_modules(cleaned_text):
@@ -281,7 +294,7 @@ def _collect_visible_invariants(mod_name, modules):
 
 
 def discover_quint_entries(spec_root, repo_root):
-    """Auto-discover **/*.qnt modules under spec_root with @quint overrides."""
+    """Auto-discover **/*.qnt modules under spec_root with @quint / @quint-json overrides."""
     spec_root_res = pathlib.Path(spec_root).resolve()
     repo_root_res = pathlib.Path(repo_root).resolve()
     default_repo = repo_root_res.name
@@ -291,15 +304,34 @@ def discover_quint_entries(spec_root, repo_root):
     for qnt_path in sorted(spec_root_res.rglob("*.qnt")):
         if not qnt_path.is_file():
             continue
-        if is_excluded_rel(qnt_path.relative_to(spec_root_res)):
+        rel_spec = qnt_path.relative_to(spec_root_res)
+        if is_excluded_rel(rel_spec):
             continue
         raw_text = qnt_path.read_text(encoding="utf-8", errors="replace")
-        overrides, explicit_overrides = _parse_quint_directives(raw_text)
+        overrides, explicit_overrides, file_meta = _parse_quint_directives(raw_text)
         cleaned = _strip_qnt_comments(raw_text)
         modules = _extract_qnt_modules(cleaned)
         file_ref = format_path_ref(qnt_path, repo_root_res)
+        default_suite = str(file_meta.get("suite") or (rel_spec.parts[0] if len(rel_spec.parts) > 1 else "default"))
+
+        covered_modules = set()
+        for raw_ent in file_meta["entries"]:
+            ent = dict(raw_ent)
+            ent.setdefault("file", file_ref)
+            ent.setdefault("suite", default_suite)
+            ent.setdefault("source", file_meta.get("source", file_ref))
+            ent.setdefault("smoke", False)
+            norm = normalize_entry(ent, str(file_meta.get("repo", default_repo)))
+            if norm.get("main"):
+                covered_modules.add(norm["main"])
+            if norm["id"] in used_ids:
+                raise ValueError(f"duplicate entry id: {norm['id']}")
+            used_ids.add(norm["id"])
+            entries.append(norm)
 
         for mod_name, info in modules.items():
+            if mod_name in covered_modules or mod_name in file_meta["skip_modules"]:
+                continue
             ov = overrides.get(mod_name, {})
             if ov.get("skip"):
                 continue
@@ -316,8 +348,9 @@ def discover_quint_entries(spec_root, repo_root):
                 "file": file_ref,
                 "main": mod_name,
                 "expect": expect,
-                "source": ov.get("source", file_ref),
+                "source": ov.get("source", file_meta.get("source", file_ref)),
                 "smoke": bool(ov.get("smoke", False)),
+                "suite": str(ov.get("suite", default_suite)),
             }
             for k in ("id", "repo", "init", "step", "backend", "max_steps", "inductive_invariant", "invariant", "invariants", "temporal"):
                 if k in ov:
@@ -328,7 +361,7 @@ def discover_quint_entries(spec_root, repo_root):
                 if invs:
                     entry["invariants"] = invs
 
-            norm = normalize_entry(entry, default_repo)
+            norm = normalize_entry(entry, str(file_meta.get("repo", default_repo)))
             if norm["id"] in used_ids and "id" not in ov:
                 base_id = f"{qnt_path.stem}_{norm['id']}"
                 cand_id = base_id
@@ -378,7 +411,6 @@ def load_entries_from_source(manifest_arg, root_arg, repo_root, *, discover=Fals
             if cand["id"] in seen_ids or key_mod in seen_keys:
                 continue
             seen_ids.add(cand["id"])
-            seen_keys.add(key_mod)
             entries.append(cand)
 
     return entries
@@ -1078,6 +1110,12 @@ def main():
         help="Also auto-discover **/*.qnt alongside a manifest file.",
     )
     parser.add_argument(
+        "--suite",
+        action="append",
+        default=[],
+        help="Filter entries by suite name (comma-separated or repeatable; e.g. hal, kernel).",
+    )
+    parser.add_argument(
         "--smoke",
         action="store_true",
         help="Only run entries tagged with smoke=true.",
@@ -1162,16 +1200,27 @@ def main():
         help="Directory to write exported ITF JSON counterexample/witness traces.",
     )
     args = parser.parse_args()
-    if args.manifest is None and args.root is None:
-        parser.error("either a manifest/directory path or --root <dir> is required")
+    root_arg = args.root
+    if args.manifest is None and root_arg is None:
+        if DEFAULT_QUINT_ROOT.is_dir():
+            root_arg = str(DEFAULT_QUINT_ROOT)
+        else:
+            parser.error("either a manifest/directory path or --root <dir> is required")
 
     repo_root_arg = args.source_root if args.source_root is not None else args.repo_root
     all_entries = load_entries_from_source(
         args.manifest,
-        args.root,
+        root_arg,
         repo_root_arg,
         discover=args.discover,
     )
+    suites = {tok.strip() for item in args.suite for tok in item.split(",") if tok.strip()}
+    if suites and "all" not in suites:
+        known_suites = {e.get("suite", "") for e in all_entries if e.get("suite")}
+        unknown_suites = suites - known_suites
+        if unknown_suites:
+            parser.error(f"unknown suite(s): {', '.join(sorted(unknown_suites))}. Known: {', '.join(sorted(known_suites))}")
+        all_entries = [e for e in all_entries if e.get("suite") in suites]
     if args.smoke:
         all_entries = [e for e in all_entries if e.get("smoke")]
 

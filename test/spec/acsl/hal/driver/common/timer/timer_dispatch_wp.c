@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_timer", "description": "TIMER public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/timer/timer_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_timer_init", "vsf_timer_fini", "vsf_timer_enable", "vsf_timer_disable", "vsf_timer_irq_enable", "vsf_timer_irq_disable", "vsf_timer_irq_clear", "vsf_timer_status", "vsf_timer_capability", "vsf_timer_set_period", "vsf_timer_get_counter", "vsf_timer_set_counter", "vsf_timer_ctrl", "vsf_timer_channel_config", "vsf_timer_channel_start", "vsf_timer_channel_stop", "vsf_timer_channel_request_start", "vsf_timer_channel_request_stop", "vsf_timer_channel_ctrl", "vsf_timer_get_configuration"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_TIMER_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

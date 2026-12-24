@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbh_libusb_mut_open_removed", "vsf_usbh_libusb_mut_double_free", "vsf_usbh_libusb_mut_hcd_detach_orphan", "vsf_usbh_libusb_mut_hcd_resubmit_to_free"], "entries": [{"id": "vsf_usbh_libusb_contract", "main": "vsf_usbh_libusb", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbh_libusb"}, {"id": "vsf_usbh_libusb_mut_hcd_free_leak", "main": "vsf_usbh_libusb_mut_hcd_free_leak", "expect": "violation", "invariants": ["invAll"], "source": "vsf_usbh_libusb"}]}
 module vsf_usbh_libusb_core {
   const MODE: str
 

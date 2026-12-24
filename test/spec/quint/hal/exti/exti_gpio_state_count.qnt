@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_exti_gpio_state_count_reach", "main": "exti_gpio_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 18"}, {"id": "hal_exti_gpio_state_count_inv", "main": "exti_gpio_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 18"}]}
 module exti_gpio_state_count {
   import exti_gpio_core(MODE = "fixed", MUT_ID = 0).* from "./exti_gpio"
 

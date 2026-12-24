@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_pthread_mut_rwlock_try_leak_pend", "vsf_linux_pthread_mut_mutex_timedlock_timeout_owns", "vsf_linux_pthread_mut_testcancel_ignores_disable", "vsf_linux_pthread_mut_sem_timedwait_ret_neg_errno"], "entries": [{"id": "vsf_linux_pthread_safety", "main": "vsf_linux_pthread", "expect": "pass", "invariants": ["invSafety"], "source": "vsf_linux_pthread", "smoke": true}, {"id": "vsf_linux_pthread_mut_rwlock_unlock_wrong_eda", "main": "vsf_linux_pthread_mut_rwlock_unlock_wrong_eda", "expect": "violation", "invariants": ["invSafety"], "source": "vsf_linux_pthread", "smoke": true}]}
 module vsf_linux_pthread_core {
   const MODE: str
 

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "skip": ["vsf_evtq_array_m_full_overwrite", "vsf_evtq_array_m_full_no_unprot", "vsf_evtq_array_m_limit_no_unprot", "vsf_evtq_array_m_no_wrap", "vsf_evtq_array_m_poll_stall"], "entries": [{"id": "vsf_evtq_array_safety", "main": "vsf_evtq_array", "expect": "pass", "invariants": ["invAll"], "source": "vsf_evtq_array"}, {"id": "vsf_evtq_array_live", "main": "vsf_evtq_array_live", "expect": "pass", "invariants": ["invAll"], "temporal": "propDrain", "source": "vsf_evtq_array"}, {"id": "vsf_evtq_array_m_clean_leak", "main": "vsf_evtq_array_m_clean_leak", "expect": "violation", "invariants": ["invEvtCntExact"], "source": "vsf_evtq_array"}]}
 module vsf_evtq_array_core {
   const MUT: str
   const MAXOPS: int

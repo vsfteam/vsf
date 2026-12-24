@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_usb_conc_fixed", "main": "usb_conc_fixed_evt_guard", "expect": "pass", "invariants": ["invInductive"], "source": "verification_records.md 记录 16"}, {"id": "hal_usb_conc_current", "main": "usb_conc_current_unguarded", "expect": "violation", "invariants": ["invInductive"], "source": "verification_records.md 记录 16"}]}
 // USB 并发：线程重提交 vs 未交付完成事件（保护区拆分 + 请求代次）
 // C 事实基线：i_usb_dc_t 无保护区概念；完成事件经 Irq → evthandler 交付（vsf_template_usb.h:325,404）。
 // 硬件完成（actHwDone）清忙但事件待交付的窗口内，同端点 ep_transfer_send 重提交将使旧事件误终结新传输。

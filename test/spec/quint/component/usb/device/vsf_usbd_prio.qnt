@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "vsf_usbd_prio", "main": "vsf_usbd_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/component/usb/device/vsf_usbd.c (priority lattice)", "smoke": true}, {"id": "vsf_usbd_prio_mut_sched_vs_ep_isr", "main": "vsf_usbd_prio_mut_sched_vs_ep_isr", "expect": "violation", "invariants": ["invAll"], "source": "source/component/usb/device/vsf_usbd.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF USB Device stack (source/component/usb/device/vsf_usbd.c).
 // Models USBD EDA (submit_trans, cancel_trans, disconnect) racing with USB HW ISR (EP_DONE, USB_RESET, SUSPEND):
 //   - PROTECT_ARM_MODE="int", PROTECT_CANCEL_MODE="int" (vsf_usbd_prio): SAFE

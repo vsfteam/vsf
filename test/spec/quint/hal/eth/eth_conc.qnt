@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_eth_conc_fixed", "main": "eth_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 7", "smoke": true}, {"id": "hal_eth_conc_current", "main": "eth_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 7"}]}
 module eth_conc_core {
   const MODE: str   // "current" (0 vsf_protect in eth_common.c / eth_template.inc) | "fixed" (protected)
 

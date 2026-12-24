@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_usart_state_count_reach", "main": "usart_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "test/spec/quint/hal/README.md §5.2"}, {"id": "hal_usart_state_count_inv", "main": "usart_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "test/spec/quint/hal/README.md §5.2"}]}
 module usart_state_count {
   import usart_abstract_types.* from "./usart_contract"
   import usart_contract_core(

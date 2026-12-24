@@ -109,7 +109,7 @@ python3 test/spec/cbmc/run_all.py -j 8
 ## Monotonic Priority-Lattice Preemption & Mutant Negative-Proof
 
 - Shared preemption model header: `test/spec/cbmc/common/vsf_cbmc_prio_preempt.h` (`VSF_CBMC_PRIO_IDLE`, `VSF_CBMC_PRIO_SCHED`, `VSF_CBMC_PRIO_INT`, `vsf_cbmc_protect_raise()`, `vsf_cbmc_protect_restore()`, `VSF_CBMC_MAYBE_PREEMPT()`, and lock-leak assertions).
-- Harnesses with `"mutants"` in `test/spec/cbmc/manifest.json` can be checked via `--verify-mutants` (each mutant must fail CBMC verification; surviving mutants fail the run):
+- Harnesses with `/* @cbmc ... */` / `/* @cbmc-json {...} */` `"mutants"` directives can be checked via `--verify-mutants` (each mutant must fail CBMC verification; surviving mutants fail the run):
 
 ```bash
 python3 test/spec/cbmc/run_all.py --case vsf_mem_stream,vsf_eda_queue --verify-mutants --timeout 180

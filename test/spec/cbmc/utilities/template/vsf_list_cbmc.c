@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 sources=source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_list.c
  * (vsf_slist and vsf_dlist structural invariants). */
 

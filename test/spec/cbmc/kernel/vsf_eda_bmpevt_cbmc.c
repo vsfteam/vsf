@@ -1,3 +1,4 @@
+/* @cbmc cfg=edge unwind=6 lower_plooc=true extra_args=-DVSF_CBMC_USE_BMPEVT=1,-std=gnu11 sources=source/kernel/vsf_eda.c,source/kernel/vsf_evtq_array.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF kernel/__eda/vsf_eda_bmpevt.c (via kernel/vsf_eda.c),
  * kernel/vsf_evtq_array.c, and utilities/template/vsf_list.c:
  * verifies bmpevt init + adapter binding, non-blocking AND/OR poll + auto_reset,

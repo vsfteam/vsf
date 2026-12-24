@@ -1,3 +1,4 @@
+/* @cbmc cfg=av unwind=4 lower_plooc=true extra_args=-std=gnu11 */
 /* Direct-link CBMC proof for real VSF component/av/audio/vsf_audio.h and
  * component/av/audio/driver/i2s/vsf_audio_i2s.c:
  * proves (1) VSF_AUDIO_HZ_TO_SAMPLE_RATE(VSF_AUDIO_SAMPLE_RATE_TO_HZ(r)) == r

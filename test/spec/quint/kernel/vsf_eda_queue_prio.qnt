@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_eda_queue_prio", "main": "vsf_eda_queue_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_eda.c (eda_queue priority lattice)", "smoke": true}, {"id": "vsf_eda_queue_prio_mut_sched_only", "main": "vsf_eda_queue_mut_sched_only", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_eda.c (eda_queue priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for VSF EDA queue (source/kernel/__eda/vsf_eda_queue.c).
 // Models vsf_eda_queue_send / vsf_eda_queue_recv (with eda_tx / eda_rx waiters) and ISR send/recv
 // across PRIO_EDA_LOW, PRIO_EDA_HIGH, and PRIO_HW_ISR under vsf_protect_int() vs vsf_protect_sched():

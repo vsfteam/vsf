@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "bus_i2c_request", "description": "Per-byte I2C request helper and IRQ handler WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/i2c/i2c_request_calls.acsl", "-wp-rte", "-wp-no-volatile", "-rte-no-pointer-call", "-wp-split", "-wp-model", "Typed"], "functions": ["vsf_i2c_request_irq_handler", "vsf_i2c_request_master_request"], "provers": "qed,alt-ergo,z3", "timeout": 10} */
 #define VSF_I2C_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

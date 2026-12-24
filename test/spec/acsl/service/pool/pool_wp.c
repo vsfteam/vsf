@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "service_pool", "description": "Service memory pool init, count, tag, and region WP/RTE + mutant", "mode": "wp", "cpp_args": ["-DVSF_ACSL_SERVICE=1"], "wp_args": ["-acsl-import", "test/spec/acsl/service/pool/pool_contracts.acsl", "-instantiate", "-instantiate-fct", "vsf_pool_init", "-wp-rte", "-wp-model", "Bytes"], "functions": ["vsf_pool_init", "vsf_pool_get_count", "vsf_pool_get_tag", "vsf_pool_set_tag", "vsf_pool_get_region"], "provers": "qed,alt-ergo,z3", "timeout": 15, "mutants": [{"name": "pool_init_omit_target_ptr", "file": "source/service/pool/vsf_pool.c", "old": "    if (NULL != cfg_ptr) {\n        vsf_this.target_ptr = cfg_ptr->target_ptr;\n    }", "new": ""}]} */
 #define __OOC_DEBUG__ 1
 #define PLOOC_CFG_REMOVE_MEMORY_LAYOUT_BOUNDARY___USE_WITH_CAUTION___
 #define __VSF_POOL_CLASS_IMPLEMENT

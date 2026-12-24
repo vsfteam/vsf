@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_core_devs_mut_urb_destroy_leak", "vsf_linux_core_devs_mut_submit_fail_stuck", "vsf_linux_core_devs_mut_snd_card_leak", "vsf_linux_core_devs_mut_pcm_stale_bytes", "vsf_linux_core_devs_mut_mouse_btn_drop"], "entries": [{"id": "vsf_linux_core_devs_contract", "main": "vsf_linux_core_devs", "expect": "pass", "invariants": ["invAll"], "source": "vsf_linux_core_devs", "smoke": true}, {"id": "vsf_linux_core_devs_mut_drv_dereg_uaf", "main": "vsf_linux_core_devs_mut_drv_dereg_uaf", "expect": "violation", "invariants": ["invAll"], "source": "vsf_linux_core_devs", "smoke": true}]}
 module vsf_linux_core_devs_core {
   const MODE: str
 

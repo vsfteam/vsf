@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "service", "entries": [{"id": "vsf_pbuf_base", "main": "vsf_pbuf", "expect": "pass", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_offset_after_sub", "main": "vsf_pbuf_offset_after_sub", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_only_zero_len", "main": "vsf_pbuf_only_zero_len", "expect": "violation", "invariants": ["invPbuf"], "source": "test/spec/quint/README.md §vsf_pbuf"}, {"id": "vsf_pbuf_short_inline_ret_nonnull", "main": "vsf_pbuf_short_inline_ret_nonnull", "expect": "violation", "invariants": ["invInit"], "source": "VSF spec vsf_pbuf"}]}
 module vsf_pbuf_core {
   const MODE: str
 

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_usart_stream_base", "main": "usart_stream", "expect": "pass", "invariants": ["invUsartStream"], "source": "PR #370 vsf_usart_stream_init"}, {"id": "hal_usart_stream_m_skip_init_err", "main": "usart_stream_m_skip_init_err", "expect": "violation", "invariants": ["invUsartStream"], "source": "PR #370 vsf_usart_stream_init"}, {"id": "hal_usart_stream_m_single_shot_enable", "main": "usart_stream_m_single_shot_enable", "expect": "violation", "invariants": ["invUsartStream"], "source": "PR #370 vsf_usart_stream_init"}]}
 module usart_stream_core {
   const MODE: str
   pure val MAX_ONGOING = 2

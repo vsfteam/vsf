@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "bus_inline_usart", "description": "USART inline data-width and break helper WP/RTE", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_usart_mode_to_data_bits", "vsf_usart_send_break", "vsf_usart_set_break", "vsf_usart_clear_break"], "provers": "qed,alt-ergo,z3", "timeout": 10} */
 #define VSF_USART_CFG_FUNCTION_RENAME DISABLED
 #define VSF_USART_CFG_MULTI_CLASS     DISABLED
 

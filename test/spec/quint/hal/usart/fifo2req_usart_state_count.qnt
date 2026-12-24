@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_f2r_usart_state_count_reach", "main": "fifo2req_usart_state_count", "expect": "pass", "init": "initSmall", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "test/spec/quint/hal/README.md §5.4"}, {"id": "hal_f2r_usart_state_count_inv", "main": "fifo2req_usart_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "test/spec/quint/hal/README.md §5.4"}]}
 module fifo2req_usart_state_count {
   import usart_abstract_types.* from "./usart_contract"
   import fifo2req_usart_core(MODE = "compliant", MUT_ID = 0).* from "./fifo2req_usart"

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_i2s_conc_protected", "main": "i2s_conc_protected", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 4", "smoke": true}, {"id": "hal_i2s_conc_current", "main": "i2s_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 4"}]}
 module i2s_conc_core {
   const MODE: str
 

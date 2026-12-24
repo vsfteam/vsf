@@ -68,27 +68,26 @@ jobs:
           done
           echo "Typechecked $count Quint spec files successfully."
 
-      - name: Validate spec manifests
+      - name: Validate Quint auto-discovery suites
         run: |
-          for m in test/spec/manifests/*.yml; do
-            echo "Validating $m"
-            python3 test/spec/scripts/spec_regress.py "$m" --repo-root . --list > /dev/null
-          done
+          python3 test/spec/scripts/spec_regress.py --repo-root . --list > /dev/null
           for domain in hal component utilities service kernel shell; do
-            python3 test/spec/scripts/spec_regress.py "test/spec/manifests/${domain}.yml" \
+            python3 test/spec/scripts/spec_regress.py \
               --repo-root . \
-              --only-file "test/spec/manifests/${domain}_smoke.txt" \
+              --suite "${domain}" \
+              --smoke \
               --list > /dev/null
           done
 
       - name: Run PR TLC smoke (positive + representative mutations)
         run: |
           for domain in hal component utilities service kernel shell; do
-            python3 test/spec/scripts/spec_regress.py "test/spec/manifests/${domain}.yml" \
+            python3 test/spec/scripts/spec_regress.py \
               --repo-root . \
+              --suite "${domain}" \
+              --smoke \
               --log-dir "build/spec_regress_${domain}_logs" \
-              --timeout 180 \
-              --only-file "test/spec/manifests/${domain}_smoke.txt"
+              --timeout 180
           done
 
       - name: Build C driver ITF replay harness (ASan + UBSan)

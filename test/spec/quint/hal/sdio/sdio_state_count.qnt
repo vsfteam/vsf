@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_sdio_state_count_reach", "main": "sdio_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 6"}, {"id": "hal_sdio_state_count_inv", "main": "sdio_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 6"}]}
 module sdio_state_count {
   import sdio_abstract_types.* from "./sdio_contract"
   import sdio_contract_core(

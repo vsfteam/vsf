@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_wifi_mut_scan_stuck_no_setch", "vsf_wifi_mut_eapol_short_oob", "vsf_wifi_mut_disconnect_keep_ptk", "vsf_wifi_mut_netdrv_mask_race"], "entries": [{"id": "vsf_wifi_inv", "main": "vsf_wifi", "expect": "pass", "invariants": ["invAll"], "source": "vsf_wifi"}, {"id": "vsf_wifi_mut_eapol_kdl_oob", "main": "vsf_wifi_mut_eapol_kdl_oob", "expect": "violation", "invariants": ["invAll"], "source": "vsf_wifi"}]}
 module vsf_wifi_core {
   const MODE: str
 

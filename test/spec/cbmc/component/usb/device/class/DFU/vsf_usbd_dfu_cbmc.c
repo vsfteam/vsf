@@ -1,3 +1,4 @@
+/* @cbmc cfg=usb_ext unwind=4 lower_plooc=true extra_args=-DVSF_CBMC_USE_USBD=1,-DVSF_CBMC_USE_USBD_DFU=1,-std=gnu11 sources=source/component/usb/device/class/DFU/vsf_usbd_DFU.c */
 /* Direct-link CBMC proof for real VSF component/usb/device/class/DFU/vsf_usbd_DFU.c:
  * 1. Symbolic DNLOAD wLength > transfer_size is always rejected in both
  *    request_prepare and request_process (without calling vsf_usbd_dfu_download

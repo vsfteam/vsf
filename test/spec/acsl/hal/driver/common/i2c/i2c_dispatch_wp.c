@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "bus_dispatch_i2c", "description": "I2C public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/i2c/i2c_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_i2c_init", "vsf_i2c_fini", "vsf_i2c_get_configuration", "vsf_i2c_enable", "vsf_i2c_disable", "vsf_i2c_irq_enable", "vsf_i2c_irq_disable", "vsf_i2c_irq_clear", "vsf_i2c_status", "vsf_i2c_capability", "vsf_i2c_master_fifo_transfer", "vsf_i2c_slave_fifo_transfer", "vsf_i2c_master_request", "vsf_i2c_slave_request", "vsf_i2c_master_get_transferred_count", "vsf_i2c_slave_get_transferred_count", "vsf_i2c_ctrl"], "provers": "qed,alt-ergo", "timeout": 5} */
 #define VSF_I2C_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

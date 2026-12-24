@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_usart_duplex_link", "main": "usart_duplex_link", "expect": "pass", "invariants": ["invInductive"], "source": "Wave 2 Phase D1"}, {"id": "hal_usart_duplex_link_wit_duplex", "main": "usart_duplex_link", "expect": "violation", "invariants": ["noWitDuplexCpl"], "source": "Wave 2 Phase D1"}, {"id": "hal_usart_duplex_link_wit_break_recovery", "main": "usart_duplex_link", "expect": "violation", "invariants": ["noWitBreakRecovery"], "source": "Wave 2 Phase D1"}, {"id": "hal_usart_duplex_link_wit_rts_pause", "main": "usart_duplex_link", "expect": "violation", "invariants": ["noWitRtsPause"], "source": "Wave 2 Phase D1"}, {"id": "hal_usart_duplex_link_mut_drop_break", "main": "usart_duplex_link_mut_drop_break", "expect": "violation", "invariants": ["invInductive"], "source": "Wave 2 Phase D1"}]}
 module usart_duplex_link_core {
   const FIFO_CAP: int
   const MAX_LEN: int

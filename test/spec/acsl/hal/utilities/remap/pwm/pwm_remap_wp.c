@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_remap_pwm", "description": "PWM remapped forwarding WP/RTE", "mode": "wp", "cpp_args": ["-Isource/hal/utilities/remap/pwm"], "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_remapped_pwm_init", "vsf_remapped_pwm_fini", "vsf_remapped_pwm_get_configuration", "vsf_remapped_pwm_enable", "vsf_remapped_pwm_disable", "vsf_remapped_pwm_capability", "vsf_remapped_pwm_set", "vsf_remapped_pwm_set_ms", "vsf_remapped_pwm_set_us", "vsf_remapped_pwm_set_ns", "vsf_remapped_pwm_get_freq", "vsf_remapped_pwm_ctrl", "vsf_remapped_pwm_irq_enable", "vsf_remapped_pwm_irq_disable", "vsf_remapped_pwm_irq_clear"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_PWM_CFG_FUNCTION_RENAME DISABLED
 #define VSF_REMAPPED_PWM_CFG_FUNCTION_RENAME DISABLED
 #define __VSF_REMAPPED_PWM_CLASS_IMPLEMENT

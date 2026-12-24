@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=3 lower_plooc=true extra_args=-DVSF_USE_SIMPLE_STREAM=ENABLED,-DVSF_USART_CFG_PREFIX=mock,-DVSF_USART_CFG_MULTI_CLASS=0,-DVSF_FIFO2REQ_USART_CFG_MULTI_CLASS=0,-std=gnu11 sources=source/hal/utilities/stream/usart/vsf_usart_stream.c */
 /* Direct-link CBMC proof for real VSF HAL USART stream adapter:
  *   - hal/utilities/stream/usart/vsf_usart_stream.c
  *

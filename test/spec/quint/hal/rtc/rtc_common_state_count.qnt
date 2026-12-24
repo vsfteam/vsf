@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_rtc_state_count_all", "main": "rtc_common_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invTypeOk"], "source": "verification_records.md 记录 20"}, {"id": "hal_rtc_state_count_c", "main": "rtc_common_state_count", "expect": "pass", "init": "initAcceptedC", "step": "stepNoop", "invariants": ["invTypeOk"], "source": "verification_records.md 记录 20"}, {"id": "hal_rtc_state_count_tmpl", "main": "rtc_common_state_count", "expect": "pass", "init": "initAcceptedTmpl", "step": "stepNoop", "invariants": ["invTypeOk"], "source": "verification_records.md 记录 20"}]}
 module rtc_common_state_count {
   import rtc_common_core(MODE = "current_legacy", MUT_ID = 0).* from "./rtc_common"
 

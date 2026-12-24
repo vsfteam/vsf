@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_flash_conc_fixed", "main": "flash_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 5", "smoke": true}, {"id": "hal_flash_conc_current", "main": "flash_conc_current", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 5"}, {"id": "hal_flash_conc_mut_unmasked_cb", "main": "flash_conc_mut_unmasked_cb", "expect": "violation", "invariants": ["invNoUnmaskedCb"], "source": "HAL spec"}]}
 module flash_conc_core {
   const MODE: str   // "current" (no vsf_protect in flash_common.c / flash_template.inc) | "fixed" (protected)
 

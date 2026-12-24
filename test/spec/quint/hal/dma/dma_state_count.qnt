@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_dma_state_count_reach", "main": "dma_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 8"}, {"id": "hal_dma_state_count_inv", "main": "dma_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 8"}]}
 module dma_state_count {
   // DMA 小界状态数对账探针(判据 3): 可达态 vs invSmallInductive 域
   import dma_contract_core(MODE = "fixed", P_STATIC_ALLOC = false, P_RELEASE_BUSY = "implicit_cancel", P_COUNT_ZERO_START = false, P_EPOCH_GUARD = true, MUT_ID = 0).* from "./dma_contract"

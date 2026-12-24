@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=2 lower_plooc=true extra_args=-std=gnu11 sources=source/hal/driver/common/usart/usart_common.c,source/hal/driver/common/flash/flash_common.c,source/hal/driver/common/dma/dma_common.c,source/hal/driver/common/adc/adc_common.c,source/hal/driver/common/timer/timer_common.c,source/hal/driver/common/pwm/pwm_common.c,source/hal/driver/common/wdt/wdt_common.c */
 /* Direct-link CBMC proof for real VSF HAL multi-class forwarding layers:
  *   - hal/driver/common/flash/flash_common.c
  *   - hal/driver/common/dma/dma_common.c

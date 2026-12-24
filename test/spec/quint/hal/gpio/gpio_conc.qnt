@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_gpio_conc_fixed", "main": "gpio_conc_fixed_atomic", "expect": "pass", "invariants": ["invInductive"], "source": "verification_records.md 记录 11", "smoke": true}, {"id": "hal_gpio_conc_current", "main": "gpio_conc_current_rmw", "expect": "violation", "invariants": ["invInductive"], "source": "verification_records.md 记录 11"}]}
 // GPIO 读改写（toggle）与 ISR 置位/清零并发：保护区拆分模型
 // C 事实基线：gpio_common.c、gpio_template.inc 及各硬件 GPIO 驱动 common 层无 vsf_protect；
 // toggle 语义 = 读 outReg → 异或 → 写回（vsf_template_gpio.h:1375）。是否原子由硬件寄存器

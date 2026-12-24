@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_adc", "description": "ADC public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/adc/adc_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_adc_init", "vsf_adc_fini", "vsf_adc_get_configuration", "vsf_adc_enable", "vsf_adc_disable", "vsf_adc_irq_enable", "vsf_adc_irq_disable", "vsf_adc_irq_clear", "vsf_adc_status", "vsf_adc_capability", "vsf_adc_channel_request_once", "vsf_adc_channel_config", "vsf_adc_channel_request", "vsf_adc_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8, "mutants": [{"name": "adc_wrong_count", "file": "source/hal/driver/common/adc/adc_common.c", "old": "buffer_ptr, count);", "new": "buffer_ptr, count - 1U);"}]} */
 #define VSF_ADC_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

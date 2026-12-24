@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "entries": [{"id": "vsf_linux_pthread_prio", "main": "vsf_linux_pthread_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/shell/sys/linux/lib/glibc/vsf_linux_pthread.c (priority lattice)", "smoke": true}, {"id": "vsf_linux_pthread_prio_mut_non_atomic_wait", "main": "vsf_linux_pthread_mut_non_atomic_wait", "expect": "violation", "invariants": ["invAll"], "source": "source/shell/sys/linux/lib/glibc/vsf_linux_pthread.c (priority lattice)", "smoke": true}]}
 // Priority-lattice concurrency spec for vsf_linux pthread mutex + condvar
 // (mirrors source/shell/sys/linux/lib/glibc/vsf_linux_glibc_pthread.c:
 //  pthread_mutex_lock/unlock, pthread_cond_wait/signal, plus HW ISR cond wakeups).

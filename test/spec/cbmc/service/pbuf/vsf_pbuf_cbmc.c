@@ -1,3 +1,4 @@
+/* @cbmc cfg=core_ext unwind=5 lower_plooc=true extra_args=-DVSF_CBMC_USE_PBUF=1 sources=source/service/pbuf/vsf_pbuf.c,source/service/pbuf/vsf_pbuf_pool.c,source/service/pool/vsf_pool.c */
 /* Direct-link CBMC proof for real VSF service/pbuf/vsf_pbuf.c,
  * service/pbuf/vsf_pbuf_pool.c, and service/pool/vsf_pool.c:
  * verifies pbuf pool init/add_buffer/alloc/free/count/target/region,

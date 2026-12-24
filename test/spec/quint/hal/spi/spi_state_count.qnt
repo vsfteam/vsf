@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_spi_state_count_reach", "main": "spi_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 1"}, {"id": "hal_spi_state_count_inv", "main": "spi_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 1"}]}
 module spi_state_count {
   import spi_abstract_bus_types.* from "./spi_abstract_bus"
   import spi_contract_core(

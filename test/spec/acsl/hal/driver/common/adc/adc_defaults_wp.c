@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_defaults_adc", "description": "ADC template default WP/RTE", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["hal_proof_adc_capability", "hal_proof_adc_ctrl", "hal_proof_adc_get_configuration", "hal_proof_adc_irq_clear"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_ACSL_COUNT_ASSERTS 1
 
 #include "hal/driver/driver.h"

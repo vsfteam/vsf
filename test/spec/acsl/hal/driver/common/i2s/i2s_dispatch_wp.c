@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_i2s", "description": "I2S public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/i2s/i2s_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_i2s_init", "vsf_i2s_fini", "vsf_i2s_tx_init", "vsf_i2s_tx_fini", "vsf_i2s_tx_get_configuration", "vsf_i2s_tx_start", "vsf_i2s_rx_init", "vsf_i2s_rx_fini", "vsf_i2s_rx_get_configuration", "vsf_i2s_rx_start", "vsf_i2s_enable", "vsf_i2s_disable", "vsf_i2s_status", "vsf_i2s_capability", "vsf_i2s_get_configuration", "vsf_i2s_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_I2S_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

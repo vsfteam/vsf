@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_dma_conc_fixed", "main": "dma_conc_fixed", "expect": "pass", "invariants": ["invAllConc"], "source": "verification_records.md 记录 8", "smoke": true}, {"id": "hal_dma_conc_current", "main": "dma_conc_current_unprot", "expect": "violation", "invariants": ["invAllConc"], "source": "verification_records.md 记录 8"}]}
 module dma_conc_core {
   // DMA 通道申请/释放并发模型(保护区拆分 + 单核三优先级上下文)
   // 对应 source/hal/driver/common/dma/dma_common.c(纯分发, 零 vsf_protect)与

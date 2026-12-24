@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "usb_if_uvc", "main": "usb_if_uvc", "expect": "pass", "invariants": ["invAll"], "source": "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c", "smoke": true}, {"id": "usb_if_uvc_mut_unknown_get_ack", "main": "usb_if_uvc_mut_unknown_get_ack", "expect": "violation", "invariants": ["invAll"], "source": "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c", "smoke": true}, {"id": "usb_if_uvc_mut_size4_ptr_crash", "main": "usb_if_uvc_mut_size4_ptr_crash", "expect": "violation", "invariants": ["invAll"], "source": "USB Video 1.1 / source/component/usb/device/class/UVC/vsf_usbd_UVC.c", "smoke": true}]}
 // USB Video Class 1.1 (UVC 1.1) Standard Wire-Level Formal Specification.
 // Black-box protocol model for live ITF trace generation (`quint run --out-itf`)
 // and real USB/IP CMD_SUBMIT / RET_SUBMIT replay against vsf_usbd_UVC.c.

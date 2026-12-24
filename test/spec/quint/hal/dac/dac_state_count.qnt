@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_dac_state_count_reach", "main": "dac_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 3"}, {"id": "hal_dac_state_count_inv", "main": "dac_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 3"}]}
 module dac_state_count {
   import dac_abstract_types.* from "./dac_contract"
   import dac_contract_core(

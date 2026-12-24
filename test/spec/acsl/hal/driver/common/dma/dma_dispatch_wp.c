@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_dispatch_dma", "description": "DMA public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/dma/dma_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_dma_init", "vsf_dma_fini", "vsf_dma_get_configuration", "vsf_dma_capability", "vsf_dma_channel_acquire", "vsf_dma_channel_release", "vsf_dma_channel_config", "vsf_dma_channel_get_configuration", "vsf_dma_channel_start", "vsf_dma_channel_sg_config_desc", "vsf_dma_channel_sg_start", "vsf_dma_channel_cancel", "vsf_dma_channel_get_transferred_count", "vsf_dma_channel_status", "vsf_dma_ctrl"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_DMA_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

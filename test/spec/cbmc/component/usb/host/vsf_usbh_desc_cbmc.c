@@ -1,3 +1,4 @@
+/* @cbmc cfg=usb unwind=6 lower_plooc=true extra_args=-DVSF_CBMC_USE_USBH=1,-DVSF_CBMC_USE_KERNEL=1,-std=gnu11 sources=source/component/usb/host/vsf_usbh.c,source/component/usb/host/class/HID/vsf_usbh_HID.c,source/utilities/template/vsf_list.c,source/utilities/template/vsf_bitmap.c,source/hal/arch/vsf_arch_abstraction.c */
 /* Direct-link CBMC proof for real VSF component/usb/host/vsf_usbh.c and
  * component/usb/host/class/HID/vsf_usbh_hid.c:
  * verifies untrusted USB descriptor TLV parsing in vk_usbh_get_extra_descriptor

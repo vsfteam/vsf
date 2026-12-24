@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=34 sources=source/utilities/template/vsf_bitmap.c,source/hal/arch/vsf_arch_abstraction.c */
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_bitmap.c
  * + hal/arch/vsf_arch_abstraction.c (__vsf_arch_ffs / __vsf_arch_ffz). */
 

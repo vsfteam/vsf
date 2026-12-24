@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "usb_if_cdc_acm", "main": "usb_if_cdc_acm", "expect": "pass", "invariants": ["invAll"], "source": "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c", "smoke": true}, {"id": "usb_if_cdc_acm_mut_dir_unchecked", "main": "usb_if_cdc_acm_mut_dir_unchecked", "expect": "violation", "invariants": ["invAll"], "source": "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c", "smoke": true}, {"id": "usb_if_cdc_acm_mut_drop_loopback", "main": "usb_if_cdc_acm_mut_drop_loopback", "expect": "violation", "invariants": ["invAll"], "source": "USB CDC 1.2 / source/component/usb/device/class/CDC/vsf_usbd_CDCACM.c", "smoke": true}]}
 // USB CDC 1.2 / PSTN 1.2 (CDC-ACM) Standard Wire-Level Formal Specification.
 // Black-box protocol model for live ITF trace generation (`quint run --out-itf`)
 // and real USB/IP CMD_SUBMIT / RET_SUBMIT replay against vsf_usbd_CDCACM.c.

@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_defaults_pwm", "description": "PWM template default WP/RTE", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["hal_proof_pwm_capability", "hal_proof_pwm_ctrl", "hal_proof_pwm_get_configuration", "hal_proof_pwm_irq_enable", "hal_proof_pwm_irq_disable", "hal_proof_pwm_irq_clear"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_ACSL_COUNT_ASSERTS 1
 
 #include "hal/driver/driver.h"

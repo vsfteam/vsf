@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_scsi_mut_rw_no_lba_bounds", "vsf_scsi_mut_mul_overflow", "vsf_scsi_mut_req_sense_oob", "vsf_scsi_mut_init_div_zero", "vsf_scsi_mut_buf_uninit_rw", "vsf_scsi_mut_fini_leak_mal", "vsf_scsi_mut_mal_err_stale_sense"], "entries": [{"id": "vsf_scsi_base", "main": "vsf_scsi", "expect": "pass", "invariants": ["invAll"], "source": "vsf_scsi"}, {"id": "vsf_scsi_mut_cdb16_len_overlap", "main": "vsf_scsi_mut_cdb16_len_overlap", "expect": "violation", "invariants": ["invAll"], "source": "vsf_scsi"}]}
 module vsf_scsi_core {
   const MODE: str
 

@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_i2c_master_state_count", "main": "i2c_master_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invInductive"], "source": "test/spec/quint/hal/README.md §5.1"}]}
 module i2c_master_state_count {
   import i2c_abstract_bus_types.* from "./i2c_abstract_bus"
   import i2c_master_contract_core(

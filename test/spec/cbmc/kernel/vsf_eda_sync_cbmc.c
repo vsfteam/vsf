@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 extra_args=-DVSF_CBMC_USE_KERNEL=1 sources=source/kernel/vsf_eda.c,source/kernel/vsf_evtq_array.c,source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF kernel/__eda/vsf_eda_sync.c (via kernel/vsf_eda.c),
  * kernel/vsf_evtq_array.c, and utilities/template/vsf_list.c:
  * verifies semaphore, mutex, critical section, trigger, and sync_cancel invariants

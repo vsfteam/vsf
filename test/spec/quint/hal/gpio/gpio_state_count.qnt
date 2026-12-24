@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_gpio_state_count_reach", "main": "gpio_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 11"}, {"id": "hal_gpio_state_count_inv", "main": "gpio_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 11"}]}
 // GPIO 契约小界状态数对账探针（判据 3）
 // 可达态（init+stepSmall 穷举）vs invSmallInductive 域（initAllInv+stepNoop 枚举）差额逐类归因
 module gpio_state_count {

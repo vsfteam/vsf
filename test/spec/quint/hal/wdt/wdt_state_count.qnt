@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_wdt_state_count_reach", "main": "wdt_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 12"}, {"id": "hal_wdt_state_count_inv", "main": "wdt_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 12"}]}
 // WDT 契约小界状态数对账探针（判据 3）
 module wdt_state_count {
   import wdt_contract_core(MUT_ID = 0, P_DISABLE_ERR = true).* from "./wdt_contract"

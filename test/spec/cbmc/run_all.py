@@ -28,6 +28,7 @@ from spec_autodiscover import (  # noqa: E402
     format_path_ref,
     is_excluded_rel,
     iter_c_tag_directives,
+    iter_hash_tag_directives,
     normalize_defines,
     normalize_flag_values,
     parse_bool_flag,
@@ -67,13 +68,19 @@ class HarnessSpec:
     mutants: tuple[MutantSpec, ...] = ()
 
 
-def _parse_cbmc_metadata(text: str) -> dict[str, object]:
+def _parse_cbmc_metadata(text: str, *, is_python: bool = False) -> dict[str, object]:
     meta: dict[str, object] = {
         "flags": [],
         "sources": [],
         "mutants": [],
     }
-    for kind, item in iter_c_tag_directives(text, "@cbmc", "@cbmc-json"):
+    directives = (
+        iter_hash_tag_directives(text, "@cbmc", "@cbmc-json")
+        if is_python
+        else iter_c_tag_directives(text, "@cbmc", "@cbmc-json")
+    )
+    meta["_has_directive"] = bool(directives)
+    for kind, item in directives:
         if kind == "json":
             payload = item
             for k in ("name", "case", "group", "cfg", "cfg_dir", "unwind", "lower_plooc", "is_script"):
@@ -125,24 +132,31 @@ def _resolve_discovered_source(raw: str, source_root: Path, harness_dir: Path, s
 
 
 def discover_cbmc_harnesses(spec_root: Path, source_root: Path) -> tuple[HarnessSpec, ...]:
-    """Auto-discover **/*_cbmc.c harnesses under spec_root with optional @cbmc metadata."""
+    """Auto-discover **/*_cbmc.c and @cbmc-tagged **/run.py harnesses under spec_root."""
     spec_root_res = spec_root.resolve()
     specs: list[HarnessSpec] = []
     seen_names: set[str] = set()
-    for path in sorted(spec_root_res.rglob("*_cbmc.c")):
+    candidates = sorted(
+        [*spec_root_res.rglob("*_cbmc.c"), *spec_root_res.rglob("run.py")],
+        key=lambda p: p.relative_to(spec_root_res).as_posix(),
+    )
+    for path in candidates:
         if not path.is_file():
             continue
         rel = path.relative_to(spec_root_res)
         if is_excluded_rel(rel):
             continue
+        is_py = path.suffix == ".py"
         text = path.read_text(encoding="utf-8", errors="replace")
-        meta = _parse_cbmc_metadata(text)
+        meta = _parse_cbmc_metadata(text, is_python=is_py)
+        if is_py and not meta.get("_has_directive"):
+            continue
 
-        derived_name = path.name[: -len("_cbmc.c")]
+        derived_name = path.name[: -len("_cbmc.c")] if not is_py else rel.parent.as_posix().replace("/", "_")
         explicit_name = meta.get("name") or meta.get("case")
         name = str(explicit_name) if explicit_name else derived_name
         if not explicit_name and name in seen_names:
-            name = rel.as_posix()[: -len("_cbmc.c")].replace("/", "_")
+            name = rel.with_suffix("").as_posix().replace("/", "_")
         seen_names.add(name)
 
         group = str(meta.get("group") or (rel.parts[0] if len(rel.parts) > 1 else "default"))
@@ -161,7 +175,7 @@ def discover_cbmc_harnesses(spec_root: Path, source_root: Path) -> tuple[Harness
             cfg=str(meta.get("cfg", "")),
             cfg_dir=str(meta.get("cfg_dir", "")),
             lower_plooc=bool(meta.get("lower_plooc", False)),
-            is_script=bool(meta.get("is_script", False)),
+            is_script=bool(meta.get("is_script", is_py)),
             mutants=tuple(meta["mutants"]),
         ))
     return tuple(specs)
@@ -206,7 +220,6 @@ def load_harnesses(
             continue
         specs.append(cand)
         manifest_names.add(cand.name)
-        manifest_sources.add(primary_resolved)
     return tuple(specs)
 
 

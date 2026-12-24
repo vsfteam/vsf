@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "entries": [{"id": "usb_if_uac", "main": "usb_if_uac", "expect": "pass", "invariants": ["invAll"], "source": "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c", "smoke": true}, {"id": "usb_if_uac_mut_unknown_get_crash", "main": "usb_if_uac_mut_unknown_get_crash", "expect": "violation", "invariants": ["invAll"], "source": "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c", "smoke": true}, {"id": "usb_if_uac_mut_invalid_alt_ack", "main": "usb_if_uac_mut_invalid_alt_ack", "expect": "violation", "invariants": ["invAll"], "source": "USB Audio 1.0 / source/component/usb/device/class/UAC/vsf_usbd_UAC.c", "smoke": true}]}
 // USB Audio Class 1.0 (UAC 1.0) Standard Wire-Level Formal Specification.
 // Black-box protocol model for live ITF trace generation (`quint run --out-itf`)
 // and real USB/IP CMD_SUBMIT / RET_SUBMIT replay against vsf_usbd_UAC.c.

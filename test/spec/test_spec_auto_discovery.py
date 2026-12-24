@@ -43,35 +43,55 @@ def _run_cli(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 # ---------------------------------------------------------------------------
-# 1. Backward compatibility on real VSF test/spec/{cbmc,acsl,manifests}
+# 1. Zero-manifest auto-discovery parity on real VSF test/spec/
 # ---------------------------------------------------------------------------
 
 
-def test_cbmc_backward_compatibility_list() -> None:
-    manifest_specs = cbmc_mod.load_manifest(REPO_ROOT / "test/spec/cbmc/manifest.json")
+def test_central_manifests_are_removed() -> None:
+    assert not (REPO_ROOT / "test/spec/cbmc/manifest.json").exists()
+    assert not (REPO_ROOT / "test/spec/acsl/manifest.json").exists()
+    manifests_dir = REPO_ROOT / "test/spec/manifests"
+    assert sorted(manifests_dir.glob("*.yml")) == []
+    assert sorted(manifests_dir.glob("*_smoke.txt")) == []
+
+
+def test_cbmc_zero_manifest_parity_list() -> None:
     loaded_specs = cbmc_mod.load_harnesses(REPO_ROOT / "test/spec/cbmc", REPO_ROOT)
-    assert loaded_specs == manifest_specs
+    assert len(loaded_specs) == 34
+    by_name = {s.name: s for s in loaded_specs}
+    assert by_name["service_heap_classes"].is_script is True
+    assert by_name["service_heap_classes"].unwind == 23
+    assert len(by_name["vsf_eda_queue"].mutants) == 2
+    assert len(by_name["vsf_mem_stream"].mutants) == 3
 
     proc = _run_cli(CBMC_RUNNER, "--list")
     assert proc.returncode == 0, proc.stderr
     lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
-    assert len(lines) == len(manifest_specs)
-    for line, spec in zip(lines, manifest_specs, strict=True):
+    assert len(lines) == len(loaded_specs)
+    for line, spec in zip(lines, loaded_specs, strict=True):
         parts = line.split()
         assert parts[0] == spec.group
         assert parts[1] == spec.name
         assert f"unwind={spec.unwind}" in parts
 
 
-def test_acsl_backward_compatibility_list_and_hygiene() -> None:
-    manifest = json.loads((REPO_ROOT / "test/spec/acsl/manifest.json").read_text(encoding="utf-8"))
-    expected_units = manifest["units"]
+def test_acsl_zero_manifest_parity_list_and_hygiene() -> None:
+    _, units = acsl_mod.load_acsl_config(
+        REPO_ROOT / "test/spec/acsl",
+        REPO_ROOT,
+        REPO_ROOT / "test/spec/acsl/cfg",
+    )
+    assert len(units) == 55
+    by_name = {u["name"]: u for u in units}
+    assert by_name["eva_rtc"]["mode"] == "eva"
+    assert {"service_mem_stream", "service_mem_stream_race"} <= set(by_name)
+    assert {"hal_multiplex_rng", "hal_multiplex_rng_gen", "hal_multiplex_rng_init"} <= set(by_name)
 
     proc = _run_cli(ACSL_RUNNER, "--list")
     assert proc.returncode == 0, proc.stderr
     lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
-    assert len(lines) == len(expected_units)
-    for line, unit in zip(lines, expected_units, strict=True):
+    assert len(lines) == len(units)
+    for line, unit in zip(lines, units, strict=True):
         cols = line.split("\t")
         assert cols[0] == unit["name"]
         assert cols[1] == unit.get("mode", "wp")
@@ -82,30 +102,28 @@ def test_acsl_backward_compatibility_list_and_hygiene() -> None:
 
 
 @pytest.mark.parametrize(
-    "manifest_rel",
+    ("suite", "expected_total", "expected_smoke"),
     [
-        "test/spec/manifests/utilities.yml",
-        "test/spec/manifests/kernel.yml",
-        "test/spec/manifests/service.yml",
-        "test/spec/manifests/component.yml",
-        "test/spec/manifests/shell.yml",
-        "test/spec/manifests/hal.yml",
+        ("component", 383, 39),
+        ("hal", 364, 27),
+        ("kernel", 114, 27),
+        ("service", 107, 19),
+        ("shell", 27, 20),
+        ("utilities", 23, 6),
     ],
 )
-def test_quint_backward_compatibility_manifests(manifest_rel: str) -> None:
-    doc = quint_mod.parse_manifest(str(REPO_ROOT / manifest_rel))
-    expected = [quint_mod.normalize_entry(e, doc.get("repo", "")) for e in doc["entries"]]
-
-    proc = _run_cli(QUINT_RUNNER, manifest_rel, "--repo-root", ".", "--list")
+def test_quint_zero_manifest_parity_suites_and_smoke(
+    suite: str, expected_total: int, expected_smoke: int
+) -> None:
+    proc = _run_cli(QUINT_RUNNER, "--repo-root", ".", "--suite", suite, "--list")
     assert proc.returncode == 0, proc.stderr
     entry_lines = [ln for ln in proc.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
-    assert len(entry_lines) == len(expected)
-    for line, entry in zip(entry_lines, expected, strict=True):
-        cols = line.split("\t")
-        assert cols[0] == entry["id"]
-        assert cols[2] == entry["backend"]
-        assert cols[3] == entry["expect"]
-        assert cols[4] == entry["file"]
+    assert len(entry_lines) == expected_total
+
+    proc_smoke = _run_cli(QUINT_RUNNER, "--repo-root", ".", "--suite", suite, "--smoke", "--list")
+    assert proc_smoke.returncode == 0, proc_smoke.stderr
+    smoke_lines = [ln for ln in proc_smoke.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
+    assert len(smoke_lines) == expected_smoke
 
 
 # ---------------------------------------------------------------------------

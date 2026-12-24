@@ -3,7 +3,7 @@
 本文档面向为新开发板或新 MCU 移植 VSF HAL 与 `vsf-test` 的开发者，说明**最小接入步骤**、**芯片物理约束对齐**、**L0–L4 五级递进验收矩阵**与**真机常见踩坑排查**。
 
 > 相关底层参考：
-> - Quint 形式化规约与回归清单：`test/spec/README.md`、`test/spec/manifests/hal.yml`
+> - Quint 形式化规约与自动发现：`test/spec/README.md`、`test/spec/quint/hal/`
 > - HAL LV0 驱动开发与硅片陷阱：`document/agent/skills/vsf-hal-driver/modules/porting.md`
 
 ---
@@ -104,8 +104,8 @@ vt fault-check   # 检查跨复位持久化故障槽
   ctest --test-dir <host_build_dir> --output-on-failure
 
   # 2. Quint TLC 有界穷举（含外设合约、变异体击杀与 mcu_boot_reset 启动复位规约）
-  python test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml \
-      --repo-root . --only "mcu_boot_reset,spi,usart,i2c,dma"
+  python test/spec/scripts/spec_regress.py --repo-root . --suite hal \
+      --only "mcu_boot_reset,spi,usart,i2c,dma"
   ```
 - **通过判据**：CTest 4/4 全绿；TLC 所选条目 100% 符合预期（`pass` 全过、变异体与见证全触发 `violation`）。
 

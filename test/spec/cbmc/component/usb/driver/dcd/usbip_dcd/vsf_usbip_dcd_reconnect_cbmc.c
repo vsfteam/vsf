@@ -1,3 +1,4 @@
+/* @cbmc-json {"sources": ["source/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.c", "source/utilities/template/vsf_list.c"], "flags": ["-DVSF_CBMC_USE_USBD=1", "-DVSF_CBMC_USE_KERNEL=1", "-DVSF_USBD_USE_DCD_USBIP=ENABLED", "-DVSF_USBIP_DCD_CFG_BACKEND=VSF_USBIP_DCD_CFG_BACKEND_POSIX", "-DVSF_USBIP_SERVER_CFG_DEBUG=DISABLED", "-DVSF_USBIP_SERVER_CFG_DEBUG_URB=DISABLED", "-DVSF_USBIP_SERVER_CFG_DEBUG_TRAFFIC=DISABLED", "-DVSF_USBIP_DCD_CFG_PATH=\"/0\"", "-include", "test/spec/cbmc/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd_reconnect_defs.h", "-std=gnu11"], "unwind": 4, "cfg": "usb_ext", "lower_plooc": true} */
 /* Direct-link CBMC proof for real VSF source/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.c:
  * verifies reconnect/SEND_DONE/reply state-machine invariants:
  *   1. OP_REQ_DEVLIST and OP_REQ_IMPORT defer re-arming backend_recv until REP_DONE completes.

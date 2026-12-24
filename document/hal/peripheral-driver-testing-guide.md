@@ -76,12 +76,12 @@ flowchart TB
 ### L2：C 源码形式化验证（CBMC + Frama-C ACSL WP/Eva + 负例变异）
 
 1. **测什么**
-   - **CBMC 有界模型检验**（`test/spec/cbmc/run_all.py` + `test/spec/cbmc/manifest.json`）：使用 `arm-none-eabi-gcc` 预处理（支持 `vsf_cpp_plooc.py` 展平 PLOOC 匿名结构体），开启 `--unwinding-assertions --slice-formula --sat-solver cadical`，对有限步长内的指针合法性、数组下标、整数溢出与并发抢占进行穷举证明（例如 `hal` 组的 `vsf_hal_gpio_exti`、`vsf_hal_spi_gpio_cs`、`vsf_hal_usart_fifo2req`、`vsf_hal_core_dispatch`）。
-   - **Frama-C 34.0 ACSL WP 与 Eva**（`test/spec/acsl/run_wp.py` + `test/spec/acsl/manifest.json`）：
+   - **CBMC 有界模型检验**（`test/spec/cbmc/run_all.py` + `/* @cbmc ... */` 顶栏指令）：使用 `arm-none-eabi-gcc` 预处理（支持 `vsf_cpp_plooc.py` 展平 PLOOC 匿名结构体），开启 `--unwinding-assertions --slice-formula --sat-solver cadical`，对有限步长内的指针合法性、数组下标、整数溢出与并发抢占进行穷举证明（例如 `hal` 组的 `vsf_hal_gpio_exti`、`vsf_hal_spi_gpio_cs`、`vsf_hal_usart_fifo2req`、`vsf_hal_core_dispatch`）。
+   - **Frama-C 34.0 ACSL WP 与 Eva**（`test/spec/acsl/run_wp.py` + `/* @acsl ... */` 顶栏指令）：
      - `WP` 模式（`-wp -wp-rte`）：用 `qed,alt-ergo,z3` 对数学契约（`requires` / `ensures` / `assigns` 帧条件）和运行时错误（RTE）做**无界**演绎证明（不依赖循环展开上限）；
      - `Eva` 模式（`-eva`）：做全路径抽象解释值域分析，确认零告警与可达区间符合预期。
      - **ACSL 卫生约束**：`run_wp.py` 自动执行 `_check_source_hygiene()`，禁止在非 HAL `.c`/`.inc` 中内联写 `/*@`，复杂规约集中放 `.acsl`（Plan 2）。
-   - **负例变异证明（防空洞证明）**：`test/spec/acsl/manifest.json` 每个核心单元都配有 `mutants`（如删掉 `memset` 清零、删掉 `irq_disable`），`run_wp.py` 必须验证注入变异后 WP/Eva **至少有 1 条 goal 失败（`expect_kill=True`）**，否则报错退出。
+   - **负例变异证明（防空洞证明）**：`*_wp.c` 顶部 `@acsl-json` 中每个核心单元都配有 `mutants`（如删掉 `memset` 清零、删掉 `irq_disable`），`run_wp.py` 必须验证注入变异后 WP/Eva **至少有 1 条 goal 失败（`expect_kill=True`）**，否则报错退出。
 2. **抓什么 Bug**
    - 单测随机输入很难碰到的极小概率边界（如 `uint16_t` 长度回绕、某冷门错误分支遗漏复位 `rx_transferred_count` 或遗漏关中断）。
    - 并发/抢占下的双重分配、状态撕裂与越界访问。
@@ -95,7 +95,7 @@ flowchart TB
 - **情况 A：通用 HAL 驱动 / 适配层（无硬件 MMIO 地址，如 `fifo2req_spi`、`mrequest_i2c`、`usart_stream`）**
   按 3 步接线即可：
   1. **编写 CBMC 壳子（`test/spec/cbmc/hal/<periph>/<name>_cbmc.c`）**：参考 `vsf_hal_usart_fifo2req_cbmc.c`，通过 `-DVSF_<PERIPH>_CFG_PREFIX=mock` 把底层 HAL 接口 stub 成内存结构体 + `__CPROVER_nondet_*`（模拟任意返回码、FIFO 吞吐量与中断触发），直链真实上层适配 `.c`（如 `fifo2req_spi.c`、`mrequest_i2c.c`、`usart_stream.c`），用 `__CPROVER_assert` 断言状态机迁移、回调转发、计数累加与取消回滚。
-  2. **登记 `test/spec/cbmc/manifest.json`**：在 `"harnesses"` 数组新增一条配置（指定 `"group": "hal"`、`"sources"`、`"flags"`、`"unwind"`、`"cfg": "hal"` 及必要的 `"lower_plooc": true`）。
+  2. **添加文件头 `@cbmc` 指令**：在 `*_cbmc.c` 顶部添加 `/* @cbmc cfg=hal unwind=4 lower_plooc=true ... */`（或 `/* @cbmc-json {...} */`），无需修改中央清单即可被 `run_all.py` 自动发现。
   3. **运行 `run_all.py` 并做撤回修复负例自测**：执行 `python3 test/spec/cbmc/run_all.py --group hal --case <name>` 确认 `PASS`；随后**故意撤回 1 条核心保护或修复逻辑**（如删去取消后清 `tx_active` 或错算偏移），重跑同一条命令，确认必须报错 `FAIL`（`VERIFICATION FAILED`），再恢复代码，杜绝“空真通过”。
 
 - **情况 B：具体芯片寄存器 LV0 驱动（如 `AT32F402_405/common/flash/flash.c`、`RP2040/rtc/rtc.c`）**
@@ -124,7 +124,7 @@ flowchart TB
          return 0;
      }
      ```
-  3. **撤回修复负例校验**：登记到 `test/spec/cbmc/manifest.json`（或配合 `test/spec/acsl/manifest.json` 的 `mutants`）跑通后，临时撤回驱动中的一条关键校验（例如注释掉 `if (reg->sts_bit.obf) return VSF_ERR_BUSY;` 或改错 `reg->addr` 偏移），确认 CBMC 立即击杀该变异（`VERIFICATION FAILED`）后再还原代码。
+  3. **撤回修复负例校验**：通过顶部 `/* @cbmc ... */`（或 `*_wp.c` 的 `/* @acsl-json ... */` `mutants`）跑通后，临时撤回驱动中的一条关键校验（例如注释掉 `if (reg->sts_bit.obf) return VSF_ERR_BUSY;` 或改错 `reg->addr` 偏移），确认 CBMC 立即击杀该变异（`VERIFICATION FAILED`）后再还原代码。
 
 ---
 
@@ -339,14 +339,14 @@ python3 test/spec/acsl/run_wp.py --filter spi,usart,i2c,rtc --jobs 4
 ```
 
 - **通过判据**：CBMC 返回 `Summary: N/N passed`；`run_wp.py` 所有 `positive` 单元全部 `valid` 且全部 `mutants` 均显示 `killed`（即注入变异后至少 1 个 goal 失败）。
-- **常见排查**：CBMC 若报 `unwinding assertion` 失败，说明 `manifest.json` 里该 harness 的 `unwind` 上限小于代码实际循环次数，不可关闭 `--unwinding-assertions`，应核对真实循环上界并调整 `unwind` 或重写边界。
+- **常见排查**：CBMC 若报 `unwinding assertion` 失败，说明该 harness 顶部 `@cbmc` 的 `unwind` 上限小于代码实际循环次数，不可关闭 `--unwinding-assertions`，应核对真实循环上界并调整 `unwind` 或重写边界。
 
 ### L3：Quint 规约检查与 ITF 轨迹重放（宿主 + 真板）
 
 ```bash
 # 1. 类型检查 .qnt 规约并运行 TLC 模型检验 + 变异体击杀
 quint typecheck test/spec/quint/hal/spi/spi_contract.qnt
-python3 test/spec/scripts/spec_regress.py test/spec/manifests/hal.yml --repo-root . --only hal_spi_contract,hal_usart_contract,hal_i2c_master_contract,hal_dma_contract
+python3 test/spec/scripts/spec_regress.py --repo-root . --suite hal --only hal_spi_contract,hal_usart_contract,hal_i2c_master_contract,hal_dma_contract
 
 # 2. 宿主 Mock 全量 ITF 轨迹自测（含单机 4 域 + 双机 3 链路，若装有 quint 则实时抽样 3 个种子）
 python3 test/spec/scripts/quint_itf_to_vt_seq.py --self-test --bin ./build/asan/module/hal/spec/test_hal_spec_all
@@ -427,7 +427,7 @@ python3 test/spec/scripts/quint_itf_to_vt_seq.py \
    - *防线*：调试期保持断言快失败（Release 路径按契约返回 `VSF_ERR_INVALID_PARAMETER`）；所有 `test/**/*.c` 必须过 `test/qa/test_test_quality_gate.py`。
 3. **做了“空洞的”CBMC / ACSL 证明，从未做撤回修复负例**
    - *陷阱*：证明脚本显示 `PASS` 就以为万事大吉，实际上可能因为 `unwind` 太小且未开 `--unwinding-assertions`、或者 `requires` 前置条件写矛盾（`false` 推出任何结论），导致证明本身已经“空真（Vacuous）”。
-   - *防线*：像 `test/spec/acsl/manifest.json` 那样，**每条形式化证明必须至少配 1 个已知 Bug 变异体（`mutants`）并实测证伪通过（`expect_kill=True`）**；修改完驱动也建议用 `c_mutate.py` 抽检单测杀伤率。
+   - *防线*：像 `*_wp.c` 顶部 `@acsl-json` 那样，**每条形式化证明必须至少配 1 个已知 Bug 变异体（`mutants`）并实测证伪通过（`expect_kill=True`）**；修改完驱动也建议用 `c_mutate.py` 抽检单测杀伤率。
 4. **真板 Flash 测试没锁安全扇区，擦爆自身固件或参数区**
    - *陷阱*：直接把片内 Flash 地址 `0x0` 或固定偏移写进测试，结果擦除了正在运行的 `.text`/Bootloader/校准参数，导致板子变砖或后续启动异常。
    - *防线*：板级必须实现 `vsf_board_get_flash_test_region()` 并动态校验安全区起址在 `__vsf_board_flash_lma_end` 之后；同时依赖 `vsf_spec_flash` 的单用例/单会话擦除预算保护，防止死循环磨废 Flash。

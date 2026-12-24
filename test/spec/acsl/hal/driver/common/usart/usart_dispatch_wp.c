@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "bus_dispatch_usart", "description": "USART public dispatch WP/RTE", "mode": "wp", "wp_args": ["-acsl-import", "test/spec/acsl/hal/driver/common/usart/usart_dispatch_calls.acsl", "-wp-rte", "-rte-no-pointer-call", "-wp-model", "Typed"], "functions": ["vsf_usart_init", "vsf_usart_fini", "vsf_usart_get_configuration", "vsf_usart_enable", "vsf_usart_disable", "vsf_usart_irq_enable", "vsf_usart_irq_disable", "vsf_usart_irq_clear", "vsf_usart_status", "vsf_usart_capability", "vsf_usart_rxfifo_get_data_count", "vsf_usart_rxfifo_read", "vsf_usart_txfifo_get_free_count", "vsf_usart_txfifo_write", "vsf_usart_request_rx", "vsf_usart_request_tx", "vsf_usart_cancel_rx", "vsf_usart_cancel_tx", "vsf_usart_get_rx_count", "vsf_usart_get_tx_count", "vsf_usart_ctrl"], "provers": "qed,alt-ergo", "timeout": 5} */
 #define VSF_USART_CFG_FUNCTION_RENAME DISABLED
 
 #include "hal/driver/driver.h"

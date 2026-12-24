@@ -1,3 +1,4 @@
+/* @cbmc cfg=core unwind=6 sources=source/utilities/template/vsf_list.c */
 /* Direct-link CBMC proof for real VSF utilities/template/vsf_list.c
  * doubly-linked list (vsf_dlist_t) insert/remove/head/tail/order invariants
  * against a full shadow sequence model plus sorted vsf_dlist_insert. */

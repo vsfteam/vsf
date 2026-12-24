@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_tgui_mut_pointer_down_stale_loc", "vsf_tgui_mut_refresh_cross_root", "vsf_tgui_mut_queue_drop_notify", "vsf_tgui_mut_queue_overflow_write"], "entries": [{"id": "vsf_tgui_inv", "main": "vsf_tgui", "expect": "pass", "invariants": ["invAll"], "source": "vsf_tgui"}, {"id": "vsf_tgui_mut_depose_dangling_focus", "main": "vsf_tgui_mut_depose_dangling_focus", "expect": "violation", "invariants": ["invAll"], "source": "vsf_tgui"}]}
 module vsf_tgui_core {
   const MODE: str
 

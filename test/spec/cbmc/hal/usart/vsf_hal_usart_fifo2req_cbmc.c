@@ -1,3 +1,4 @@
+/* @cbmc cfg=hal unwind=2 lower_plooc=true extra_args=-DVSF_USART_CFG_PREFIX=mock,-DVSF_USART_CFG_MULTI_CLASS=0,-DVSF_FIFO2REQ_USART_CFG_MULTI_CLASS=0,-std=gnu11 sources=source/hal/driver/common/usart/fifo2req_usart.c */
 /* Direct-link CBMC proof for real VSF HAL USART FIFO-to-Request forwarding layer:
  *   - hal/driver/common/usart/usart_common.c
  *   - hal/driver/common/usart/fifo2req_usart.c

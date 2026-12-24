@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "shell", "skip": ["vsf_linux_proc_sig_mut_self_ppid", "vsf_linux_proc_sig_mut_wnohang_blocks", "vsf_linux_proc_sig_mut_unblock_no_deliver", "vsf_linux_proc_sig_mut_fd_leak_on_exit", "vsf_linux_proc_sig_mut_stale_trigger_node", "vsf_linux_proc_sig_mut_dwork_stale_tick"], "entries": [{"id": "vsf_linux_proc_sig_safety", "main": "vsf_linux_proc_sig", "expect": "pass", "invariants": ["invSafety"], "source": "vsf_linux_proc_sig", "smoke": true}, {"id": "vsf_linux_proc_sig_mut_mod_dwork_lock_leak", "main": "vsf_linux_proc_sig_mut_mod_dwork_lock_leak", "expect": "violation", "invariants": ["invSafety"], "source": "vsf_linux_proc_sig", "smoke": true}]}
 module vsf_linux_proc_sig_core {
   const MODE: str
 

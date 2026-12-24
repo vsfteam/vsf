@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_defaults_i2s", "description": "I2S template default WP/RTE", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["hal_proof_i2s_capability", "hal_proof_i2s_ctrl", "hal_proof_i2s_get_configuration", "hal_proof_i2s_tx_get_configuration", "hal_proof_i2s_rx_get_configuration"], "provers": "qed,alt-ergo,z3", "timeout": 8} */
 #define VSF_ACSL_COUNT_ASSERTS 1
 
 #include "hal/driver/driver.h"

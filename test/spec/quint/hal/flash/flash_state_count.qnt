@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "hal", "entries": [{"id": "hal_flash_state_count_reach", "main": "flash_state_count", "expect": "pass", "step": "stepSmall", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 5"}, {"id": "hal_flash_state_count_inv", "main": "flash_state_count", "expect": "pass", "init": "initAllInv", "step": "stepNoop", "invariants": ["invSmallInductive"], "source": "verification_records.md 记录 5"}]}
 module flash_state_count {
   import flash_abstract_types.* from "./flash_contract"
   import flash_contract_core(

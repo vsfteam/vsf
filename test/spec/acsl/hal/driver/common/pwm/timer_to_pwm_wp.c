@@ -1,3 +1,4 @@
+/* @acsl-json {"unit": "analog_pwm_timer", "description": "Timer-to-PWM set adapter WP/RTE + wrong_mask mutant", "mode": "wp", "wp_args": ["-wp-rte", "-wp-model", "Typed"], "functions": ["vsf_hw_pwm_set"], "provers": "qed,alt-ergo", "timeout": 5, "mutants": [{"name": "wrong_mask", "file": "source/hal/driver/common/pwm/timer_to_pwm.inc", "old": "hw_pwm_ptr->configured_mask |= ch_bit;", "new": "hw_pwm_ptr->configured_mask = ch_bit;"}]} */
 #define VSF_TIMER_CFG_FUNCTION_RENAME DISABLED
 #define VSF_PWM_CFG_FUNCTION_RENAME   DISABLED
 

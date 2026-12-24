@@ -1,3 +1,4 @@
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_prio_lattice_check", "main": "vsf_prio_lattice_check", "expect": "pass", "invariants": ["invSelfCheck"], "smoke": true}]}
 // VSF canonical unified monotonic priority-lattice model.
 // Single-core execution contexts ordered by hardware/scheduler priority:
 //   0: PRIO_IDLE
