@@ -3390,6 +3390,36 @@ source: "vsf_menusys"
     backend: tlc
     expect: violation
     source: "vsf_usbip_dcd"
+  - id: vsf_usbip_dcd_mut_early_recv_command
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.qnt
+    main: vsf_usbip_dcd_mut_early_recv_command
+    init: init
+    step: step
+    invariants: [invNoWireCorruption]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbip_dcd"
+  - id: vsf_usbip_dcd_mut_ret_submit_no_reply_tag
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.qnt
+    main: vsf_usbip_dcd_mut_ret_submit_no_reply_tag
+    init: init
+    step: step
+    invariants: [invNoWireCorruption]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbip_dcd"
+  - id: vsf_usbip_dcd_mut_tx_race_no_drain
+    repo: vsf
+    file: test/spec/quint/component/usb/driver/dcd/usbip_dcd/vsf_usbip_dcd.qnt
+    main: vsf_usbip_dcd_mut_tx_race_no_drain
+    init: init
+    step: step
+    invariants: [invNoWireCorruption]
+    backend: tlc
+    expect: violation
+    source: "vsf_usbip_dcd"
   - id: vsf_usbd_uvc_contract
     repo: vsf
     file: test/spec/quint/component/usb/device/class/UVC/vsf_usbd_uvc.qnt

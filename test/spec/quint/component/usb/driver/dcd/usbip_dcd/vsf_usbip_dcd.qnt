@@ -7,6 +7,12 @@ module vsf_usbip_dcd_core {
     connected: bool,
     closing: bool,
     reqState: str,
+    replyType: str,
+    repState: str,
+    txBusy: bool,
+    txSendDonePending: int,
+    recvArmed: bool,
+    inUrbReply: bool,
     curUrbAlloc: bool,
     epAdded: bool,
     queuedUrbs: int,
@@ -20,6 +26,7 @@ module vsf_usbip_dcd_core {
     divZeroError: bool,
     unlinkGhostZero: bool,
     uninitFreeError: bool,
+    wireCorrupted: bool,
     lastOp: str,
   }
 
@@ -30,6 +37,12 @@ module vsf_usbip_dcd_core {
     connected: false,
     closing: false,
     reqState: "CMD",
+    replyType: "NONE",
+    repState: "DONE",
+    txBusy: false,
+    txSendDonePending: 0,
+    recvArmed: false,
+    inUrbReply: false,
     curUrbAlloc: false,
     epAdded: false,
     queuedUrbs: 0,
@@ -43,6 +56,7 @@ module vsf_usbip_dcd_core {
     divZeroError: false,
     unlinkGhostZero: false,
     uninitFreeError: false,
+    wireCorrupted: false,
     lastOp: "init",
   }
 
@@ -58,9 +72,105 @@ module vsf_usbip_dcd_core {
         ...s,
         connected: true,
         reqState: "CMD",
+        recvArmed: true,
         epAdded: true,
         lastOp: "connect",
       },
+    }
+  }
+
+  action reqDevlist = {
+    val earlyRecv = MODE == "early_recv_command"
+    val raceCorrupt = s.txSendDonePending > 0 or s.replyType == "DEVLIST" or s.replyType == "IMPORT"
+    all {
+      s.connected,
+      not(s.closing),
+      s.reqState == "CMD",
+      s.recvArmed,
+      not(s.curUrbAlloc),
+      s.txSendDonePending < 2,
+      s' = {
+        ...s,
+        replyType: "DEVLIST",
+        repState: "REPLY",
+        txBusy: true,
+        txSendDonePending: s.txSendDonePending + 1,
+        recvArmed: earlyRecv,
+        inUrbReply: false,
+        wireCorrupted: s.wireCorrupted or raceCorrupt,
+        lastOp: "req_devlist",
+      },
+    }
+  }
+
+  action reqImport = {
+    val earlyRecv = MODE == "early_recv_command" or MODE == "ret_submit_no_reply_tag"
+    val raceCorrupt = s.txSendDonePending > 0 or s.replyType == "DEVLIST" or s.replyType == "IMPORT"
+    all {
+      s.connected,
+      not(s.closing),
+      s.reqState == "CMD",
+      s.recvArmed,
+      not(s.curUrbAlloc),
+      s.txSendDonePending < 2,
+      s' = {
+        ...s,
+        replyType: "IMPORT",
+        repState: "REPLY",
+        txBusy: true,
+        txSendDonePending: s.txSendDonePending + 1,
+        recvArmed: earlyRecv,
+        inUrbReply: false,
+        wireCorrupted: s.wireCorrupted or raceCorrupt,
+        lastOp: "req_import",
+      },
+    }
+  }
+
+  action txSendDone = {
+    all {
+      s.txSendDonePending > 0,
+      if (s.repState == "DONE") {
+        val remDone = s.txSendDonePending - 1
+        s' = {
+          ...s,
+          replyType: "NONE",
+          txBusy: remDone > 0,
+          txSendDonePending: remDone,
+          recvArmed: if (s.connected) true else s.recvArmed,
+          lastOp: "tx_send_done_idle",
+        }
+      } else if (s.replyType == "IMPORT" and s.repState == "REPLY" and s.inUrbReply) {
+        val remDone = s.txSendDonePending - 1
+        s' = {
+          ...s,
+          repState: "PATH",
+          txBusy: true,
+          txSendDonePending: remDone + 1,
+          wireCorrupted: true,
+          lastOp: "tx_send_done_corrupt_path",
+        }
+      } else if (s.replyType == "DEVLIST" or s.replyType == "IMPORT") {
+        val nextRep =
+          if (s.repState == "REPLY") "PATH"
+          else if (s.repState == "PATH") "BUSID"
+          else "DONE"
+        s' = {
+          ...s,
+          repState: nextRep,
+          txBusy: true,
+          txSendDonePending: s.txSendDonePending,
+          lastOp: "tx_send_done_step",
+        }
+      } else {
+        val remDone = s.txSendDonePending - 1
+        s' = {
+          ...s,
+          txBusy: remDone > 0,
+          txSendDonePending: remDone,
+          lastOp: "tx_send_done_other",
+        }
+      }
     }
   }
 
@@ -72,6 +182,7 @@ module vsf_usbip_dcd_core {
       s.connected,
       not(s.closing),
       s.reqState == "CMD",
+      s.recvArmed,
       not(s.curUrbAlloc),
       s.queuedUrbs < MAX_URBS,
       if (not(epValid) and MODE != "ep_oob") {
@@ -143,6 +254,9 @@ module vsf_usbip_dcd_core {
           val remUrbs = s.queuedUrbs - 1
           s' = {
             ...s,
+            replyType: if (MODE == "ret_submit_no_reply_tag") s.replyType else "RET_SUBMIT",
+            repState: "REPLY",
+            inUrbReply: true,
             queuedUrbs: remUrbs,
             committed: remUrbs > 0,
             urbTotalLen: if (remUrbs > 0) 2 else 0,
@@ -200,7 +314,7 @@ module vsf_usbip_dcd_core {
     all {
       s.connected,
       not(s.closing),
-      if (MODE == "disconnect_no_drain") {
+      if (MODE == "disconnect_no_drain" or MODE == "tx_race_no_drain") {
         s' = {
           ...s,
           connected: false,
@@ -212,6 +326,7 @@ module vsf_usbip_dcd_core {
           ...s,
           connected: false,
           closing: true,
+          recvArmed: false,
           lastOp: "disconnect_start",
         }
       }
@@ -221,6 +336,8 @@ module vsf_usbip_dcd_core {
   action sessionClosed = {
     all {
       s.closing,
+      not(s.txBusy),
+      s.txSendDonePending == 0,
       s' = {
         ...initState,
         epOobError: s.epOobError,
@@ -228,6 +345,7 @@ module vsf_usbip_dcd_core {
         divZeroError: s.divZeroError,
         unlinkGhostZero: s.unlinkGhostZero,
         uninitFreeError: s.uninitFreeError,
+        wireCorrupted: s.wireCorrupted,
         lastOp: "session_closed",
       },
     }
@@ -235,6 +353,9 @@ module vsf_usbip_dcd_core {
 
   action step = any {
     clientConnect,
+    reqDevlist,
+    reqImport,
+    txSendDone,
     submitUrb,
     finishOutData,
     dcdTransferChunk,
@@ -245,6 +366,9 @@ module vsf_usbip_dcd_core {
 
   val invTypeOK =
     Set("CMD", "DATA").contains(s.reqState)
+    and Set("NONE", "DEVLIST", "IMPORT", "RET_SUBMIT").contains(s.replyType)
+    and Set("DONE", "REPLY", "PATH", "BUSID", "DEV").contains(s.repState)
+    and s.txSendDonePending >= 0 and s.txSendDonePending <= 2
     and s.queuedUrbs >= 0 and s.queuedUrbs <= MAX_URBS
     and s.urbRemain >= 0 and s.urbRemain <= 3
 
@@ -263,9 +387,14 @@ module vsf_usbip_dcd_core {
   val invUnlinkReplyInited =
     not(s.uninitFreeError)
 
+  val invNoWireCorruption =
+    not(s.wireCorrupted)
+
   val invDisconnectClean =
     (not(s.connected) and not(s.closing)) implies
-      (s.queuedUrbs == 0 and not(s.curUrbAlloc) and not(s.epPending))
+      (s.queuedUrbs == 0 and not(s.curUrbAlloc) and not(s.epPending)
+       and not(s.txBusy) and s.txSendDonePending == 0
+       and s.replyType == "NONE" and s.repState == "DONE")
 
   val invAll =
     invTypeOK
@@ -274,10 +403,12 @@ module vsf_usbip_dcd_core {
     and invNoDivByZero
     and invUnlinkNoGhostZero
     and invUnlinkReplyInited
+    and invNoWireCorruption
     and invDisconnectClean
 
   temporal propLiveness =
-    (finishOutData.weakFair(vars)
+    (txSendDone.weakFair(vars)
+      and finishOutData.weakFair(vars)
       and dcdTransferChunk.weakFair(vars)
       and sessionClosed.weakFair(vars))
     implies always(
@@ -312,4 +443,16 @@ module vsf_usbip_dcd_mut_disconnect_no_drain {
 
 module vsf_usbip_dcd_mut_unlink_reply_uninit {
   import vsf_usbip_dcd_core(MODE = "unlink_reply_uninit").*
+}
+
+module vsf_usbip_dcd_mut_early_recv_command {
+  import vsf_usbip_dcd_core(MODE = "early_recv_command").*
+}
+
+module vsf_usbip_dcd_mut_ret_submit_no_reply_tag {
+  import vsf_usbip_dcd_core(MODE = "ret_submit_no_reply_tag").*
+}
+
+module vsf_usbip_dcd_mut_tx_race_no_drain {
+  import vsf_usbip_dcd_core(MODE = "tx_race_no_drain").*
 }
