@@ -2,7 +2,8 @@
 /* Direct-link CBMC proof for real VSF component/usb/host/vsf_usbh.c and
  * component/usb/host/class/HID/vsf_usbh_hid.c:
  * verifies untrusted USB descriptor TLV parsing in vk_usbh_get_extra_descriptor
- * (zero-length infinite-loop rejection, truncated-descriptor OOB safety, invalid
+ * and vk_usbh_get_next_ep_descriptor (zero-length infinite-loop rejection,
+ * truncated-descriptor OOB safety, USB_DT_SS_ENDPOINT_COMP bounds, invalid
  * bLength/bDescriptorType handling) and vk_usbh_hid_probe / vk_usbh_get_pipe_from_ep_desc. */
 
 #include <stdbool.h>
@@ -22,6 +23,16 @@ extern void *vk_usbh_hid_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_ifs_
 /* Minimal static-slot allocator & kernel stubs required by real vsf_usbh.c and vsf_usbh_hid.c. */
 static vk_usbh_hid_teda_t __usbh_cbmc_hid_slot;
 static bool __usbh_cbmc_hid_in_use = false;
+
+static bool __desc_cbmc_hit_tlv_found = false;
+static bool __desc_cbmc_hit_tlv_zero_len_reject = false;
+static bool __desc_cbmc_hit_tlv_truncated_reject = false;
+static bool __desc_cbmc_hit_tlv_not_found = false;
+static bool __desc_cbmc_hit_hid_probe_ok = false;
+static bool __desc_cbmc_hit_hid_probe_reject = false;
+static bool __desc_cbmc_hit_next_ep_ok = false;
+static bool __desc_cbmc_hit_next_ep_ss_comp = false;
+static bool __desc_cbmc_hit_next_ep_reject = false;
 
 void *__vsf_cbmc_usbh_malloc(uint_fast32_t size)
 {
@@ -141,156 +152,176 @@ static uint16_t __usbh_desc_nondet_u16(void)
 
 enum {
     USBH_DESC_TLV_MAX = 8,
+    USBH_NEXT_EP_MAX  = 12,
 };
+
+static void __desc_cbmc_scenario_tlv(void)
+{
+    uint8_t buf[USBH_DESC_TLV_MAX];
+    __CPROVER_havoc_object(&buf);
+
+    uint16_t size = __usbh_desc_nondet_u16();
+    __CPROVER_assume(size <= USBH_DESC_TLV_MAX);
+    uint8_t target_type = __usbh_desc_nondet_u8();
+    void *found_ptr = NULL;
+
+    int16_t off = vk_usbh_get_extra_descriptor(buf, size, target_type, &found_ptr);
+    if (off >= 0) {
+        __CPROVER_assert((uint32_t)off + 2u <= (uint32_t)size, "match header within buffer");
+        __CPROVER_assert(found_ptr == (void *)(buf + off), "returned ptr matches offset");
+        uint8_t blen = buf[off];
+        uint8_t btype = buf[off + 1];
+        __CPROVER_assert(blen >= 2u, "matched descriptor has bLength >= 2");
+        __CPROVER_assert((uint32_t)off + (uint32_t)blen <= (uint32_t)size, "matched descriptor fits in size");
+        __CPROVER_assert(btype == target_type, "matched descriptor has target type");
+        __desc_cbmc_hit_tlv_found = true;
+    } else {
+        __CPROVER_assert(off == -1, "miss returns -1");
+        if ((size >= 2u) && (buf[0] == 0u)) {
+            __desc_cbmc_hit_tlv_zero_len_reject = true;
+        } else if ((size >= 2u) && (buf[0] > size)) {
+            __desc_cbmc_hit_tlv_truncated_reject = true;
+        } else {
+            __desc_cbmc_hit_tlv_not_found = true;
+        }
+    }
+}
+
+static void __desc_cbmc_scenario_hid_probe(void)
+{
+    uint8_t desc_buf[USB_DT_INTERFACE_SIZE + 9u + USB_DT_ENDPOINT_SIZE] = {
+        USB_DT_INTERFACE_SIZE, USB_DT_INTERFACE, 0u, 0u, 1u, USB_CLASS_HID, 0u, 0u, 0u,
+        9u, USB_DT_HID, 0x11u, 0x01u, 0u, 1u, USB_DT_REPORT, 0x40u, 0x00u,
+        USB_DT_ENDPOINT_SIZE, USB_DT_ENDPOINT, 0x81u, USB_ENDPOINT_XFER_INT, 64u, 0u, 1u,
+    };
+
+    bool corrupt_hid_type = (__usbh_desc_nondet_u8() & 1u) != 0u;
+    bool corrupt_ep_len = (__usbh_desc_nondet_u8() & 1u) != 0u;
+    uint8_t interval = __usbh_desc_nondet_u8();
+    __CPROVER_assume((interval >= 1u) && (interval <= 16u));
+    desc_buf[USB_DT_INTERFACE_SIZE + 9u + 6u] = interval;
+
+    if (corrupt_hid_type) {
+        desc_buf[USB_DT_INTERFACE_SIZE + 1u] = 0xFFu;
+    }
+    if (corrupt_ep_len) {
+        desc_buf[USB_DT_INTERFACE_SIZE + 9u] = 4u;
+    }
+
+    vk_usbh_t usbh = { 0 };
+    vk_usbh_dev_t dev = { 0 };
+    dev.speed = USB_SPEED_FULL;
+    dev.devnum = 2u;
+
+    vk_usbh_ifs_t ifs = { .no = 0u, .num_of_alt = 1u, .cur_alt = 0u };
+    vk_usbh_ifs_alt_parser_t alt = {
+        .desc_ifs = (struct usb_interface_desc_t *)&desc_buf[0],
+        .desc_ep = (struct usb_endpoint_desc_t *)&desc_buf[USB_DT_INTERFACE_SIZE + 9u],
+        .desc_size = sizeof(desc_buf),
+        .num_of_ep = 1u,
+    };
+    vk_usbh_ifs_parser_t parser_ifs = {
+        .parser_alt = &alt,
+        .ifs = &ifs,
+    };
+
+    vk_usbh_hid_teda_t *hid = vk_usbh_hid_probe(&usbh, &dev, &parser_ifs, sizeof(vk_usbh_hid_teda_t), true);
+    if (corrupt_hid_type || corrupt_ep_len) {
+        __CPROVER_assert(hid == NULL, "malformed HID/EP descriptor rejected cleanly");
+        __desc_cbmc_hit_hid_probe_reject = true;
+    } else {
+        __CPROVER_assert(hid != NULL, "valid HID descriptor probe succeeds");
+        __CPROVER_assert(hid->desc_len == 0x40u, "HID report descriptor length parsed");
+        __CPROVER_assert(vk_usbh_urb_is_valid(&hid->urb_in), "interrupt IN URB pipe prepared");
+        __CPROVER_assert(hid->urb_in.pipe.interval == interval, "FS INT interval preserved");
+        __vsf_cbmc_usbh_free(hid);
+        __desc_cbmc_hit_hid_probe_ok = true;
+    }
+}
+
+static void __desc_cbmc_scenario_hs_pipe(void)
+{
+    vk_usbh_dev_t dev = { 0 };
+    dev.speed = USB_SPEED_HIGH;
+    dev.devnum = 3u;
+    uint8_t interval = __usbh_desc_nondet_u8();
+    __CPROVER_assume((interval >= 1u) && (interval <= 16u));
+
+    struct usb_endpoint_desc_t ep = {
+        .bLength = USB_DT_ENDPOINT_SIZE,
+        .bDescriptorType = USB_DT_ENDPOINT,
+        .bEndpointAddress = 0x82u,
+        .bmAttributes = USB_ENDPOINT_XFER_INT,
+        .wMaxPacketSize = 64u,
+        .bInterval = interval,
+    };
+    vk_usbh_pipe_t pipe = vk_usbh_get_pipe_from_ep_desc(&dev, &ep);
+    __CPROVER_assert(pipe.is_pipe == 1u, "pipe valid bit set");
+    __CPROVER_assert(pipe.endpoint == 2u, "endpoint number decoded");
+    __CPROVER_assert(pipe.dir_in1out0 == 1u, "IN direction decoded");
+    __CPROVER_assert(pipe.interval == (uint16_t)(1u << (interval - 1u)), "HS INT interval = 2^(bInterval-1)");
+}
+
+static void __desc_cbmc_scenario_next_ep(void)
+{
+    uint8_t buf[USBH_NEXT_EP_MAX];
+    __CPROVER_havoc_object(&buf);
+
+    uint16_t size = __usbh_desc_nondet_u16();
+    __CPROVER_assume(size <= USBH_NEXT_EP_MAX);
+    bool pass_null = (__usbh_desc_nondet_u8() & 1u) != 0u;
+    struct usb_endpoint_desc_t *arg = pass_null ? NULL : (struct usb_endpoint_desc_t *)buf;
+
+    struct usb_endpoint_desc_t *next = vk_usbh_get_next_ep_descriptor(arg, size);
+    if (pass_null) {
+        __CPROVER_assert(next == NULL, "NULL descriptor returns NULL");
+        __desc_cbmc_hit_next_ep_reject = true;
+    } else if (next != NULL) {
+        uintptr_t off = (uintptr_t)next - (uintptr_t)buf;
+        __CPROVER_assert((size >= 2u) && (buf[0] >= 2u) && ((uintptr_t)buf[0] < (uintptr_t)size),
+                         "initial descriptor fits before next");
+        __CPROVER_assert((off >= (uintptr_t)buf[0]) && (off + 2u <= (uintptr_t)size),
+                         "next descriptor header within bounds");
+        __CPROVER_assert((next->bLength >= 2u) && (off + (uintptr_t)next->bLength <= (uintptr_t)size),
+                         "next descriptor payload fits within size");
+        if (buf[buf[0] + 1u] == USB_DT_SS_ENDPOINT_COMP) {
+            __CPROVER_assert(off == (uintptr_t)buf[0] + (uintptr_t)buf[buf[0]],
+                             "USB_DT_SS_ENDPOINT_COMP skipped accurately");
+            __desc_cbmc_hit_next_ep_ss_comp = true;
+        } else {
+            __CPROVER_assert(off == (uintptr_t)buf[0], "adjacent descriptor returned directly");
+            __desc_cbmc_hit_next_ep_ok = true;
+        }
+    } else {
+        __desc_cbmc_hit_next_ep_reject = true;
+    }
+}
 
 int main(void)
 {
     uint8_t scenario = __usbh_desc_nondet_u8();
-    __CPROVER_assume(scenario <= 2u);
-
-    bool hit_tlv_found = false;
-    bool hit_tlv_zero_len_reject = false;
-    bool hit_tlv_truncated_reject = false;
-    bool hit_tlv_not_found = false;
-    bool hit_hid_probe_ok = false;
-    bool hit_hid_probe_reject = false;
+    __CPROVER_assume(scenario <= 3u);
 
     if (scenario == 0u) {
-        /* 1. Completely untrusted symbolic TLV buffer passed to real vk_usbh_get_extra_descriptor. */
-        uint8_t buf[USBH_DESC_TLV_MAX];
-        __CPROVER_havoc_object(&buf);
-
-        uint16_t size = __usbh_desc_nondet_u16();
-        __CPROVER_assume(size <= USBH_DESC_TLV_MAX);
-        uint8_t target_type = __usbh_desc_nondet_u8();
-        void *found_ptr = NULL;
-
-        int16_t off = vk_usbh_get_extra_descriptor(buf, size, target_type, &found_ptr);
-        if (off >= 0) {
-            __CPROVER_assert((uint32_t)off + 2u <= (uint32_t)size, "match header within buffer");
-            __CPROVER_assert(found_ptr == (void *)(buf + off), "returned ptr matches offset");
-            uint8_t blen = buf[off];
-            uint8_t btype = buf[off + 1];
-            __CPROVER_assert(blen >= 2u, "matched descriptor has bLength >= 2");
-            __CPROVER_assert((uint32_t)off + (uint32_t)blen <= (uint32_t)size, "matched descriptor fits in size");
-            __CPROVER_assert(btype == target_type, "matched descriptor has target type");
-            hit_tlv_found = true;
-        } else {
-            __CPROVER_assert(off == -1, "miss returns -1");
-            if ((size >= 2u) && (buf[0] == 0u)) {
-                hit_tlv_zero_len_reject = true;
-            } else if ((size >= 2u) && (buf[0] > size)) {
-                hit_tlv_truncated_reject = true;
-            } else {
-                hit_tlv_not_found = true;
-            }
-        }
+        __desc_cbmc_scenario_tlv();
     } else if (scenario == 1u) {
-        /* 2. Real vk_usbh_hid_probe on symbolic interface + HID + endpoint descriptors. */
-        uint8_t desc_buf[USB_DT_INTERFACE_SIZE + 9u + USB_DT_ENDPOINT_SIZE] = {
-            /* Interface descriptor (9 bytes) */
-            USB_DT_INTERFACE_SIZE,
-            USB_DT_INTERFACE,
-            0u,
-            0u,
-            1u,
-            USB_CLASS_HID,
-            0u,
-            0u,
-            0u,
-            /* HID descriptor (9 bytes) */
-            9u,
-            USB_DT_HID,
-            0x11u,
-            0x01u,
-            0u,
-            1u,
-            USB_DT_REPORT,
-            0x40u,
-            0x00u,
-            /* Interrupt IN endpoint descriptor (7 bytes) */
-            USB_DT_ENDPOINT_SIZE,
-            USB_DT_ENDPOINT,
-            0x81u,
-            USB_ENDPOINT_XFER_INT,
-            64u,
-            0u,
-            1u,
-        };
-
-        /* Perturb descriptor type / EP length / interval symbolically within safe domain. */
-        bool corrupt_hid_type = (__usbh_desc_nondet_u8() & 1u) != 0u;
-        bool corrupt_ep_len = (__usbh_desc_nondet_u8() & 1u) != 0u;
-        uint8_t interval = __usbh_desc_nondet_u8();
-        __CPROVER_assume((interval >= 1u) && (interval <= 16u));
-        desc_buf[USB_DT_INTERFACE_SIZE + 9u + 6u] = interval;
-
-        if (corrupt_hid_type) {
-            desc_buf[USB_DT_INTERFACE_SIZE + 1u] = 0xFFu;
-        }
-        if (corrupt_ep_len) {
-            desc_buf[USB_DT_INTERFACE_SIZE + 9u] = 4u;
-        }
-
-        vk_usbh_t usbh = { 0 };
-        vk_usbh_dev_t dev = { 0 };
-        dev.speed = USB_SPEED_FULL;
-        dev.devnum = 2u;
-
-        vk_usbh_ifs_t ifs = { .no = 0u, .num_of_alt = 1u, .cur_alt = 0u };
-        vk_usbh_ifs_alt_parser_t alt = {
-            .desc_ifs = (struct usb_interface_desc_t *)&desc_buf[0],
-            .desc_ep = (struct usb_endpoint_desc_t *)&desc_buf[USB_DT_INTERFACE_SIZE + 9u],
-            .desc_size = sizeof(desc_buf),
-            .num_of_ep = 1u,
-        };
-        vk_usbh_ifs_parser_t parser_ifs = {
-            .parser_alt = &alt,
-            .ifs = &ifs,
-        };
-
-        vk_usbh_hid_teda_t *hid = vk_usbh_hid_probe(&usbh, &dev, &parser_ifs, sizeof(vk_usbh_hid_teda_t), true);
-        if (corrupt_hid_type || corrupt_ep_len) {
-            __CPROVER_assert(hid == NULL, "malformed HID/EP descriptor rejected cleanly");
-            hit_hid_probe_reject = true;
-        } else {
-            __CPROVER_assert(hid != NULL, "valid HID descriptor probe succeeds");
-            __CPROVER_assert(hid->desc_len == 0x40u, "HID report descriptor length parsed");
-            __CPROVER_assert(vk_usbh_urb_is_valid(&hid->urb_in), "interrupt IN URB pipe prepared");
-            __CPROVER_assert(hid->urb_in.pipe.interval == interval, "FS INT interval preserved");
-            __vsf_cbmc_usbh_free(hid);
-            hit_hid_probe_ok = true;
-        }
+        __desc_cbmc_scenario_hid_probe();
+    } else if (scenario == 2u) {
+        __desc_cbmc_scenario_hs_pipe();
     } else {
-        /* 3. Real __vk_usbh_get_pipe high-speed interrupt/isoc interval encoding [1..16]. */
-        vk_usbh_dev_t dev = { 0 };
-        dev.speed = USB_SPEED_HIGH;
-        dev.devnum = 3u;
-        uint8_t interval = __usbh_desc_nondet_u8();
-        __CPROVER_assume((interval >= 1u) && (interval <= 16u));
-
-        struct usb_endpoint_desc_t ep = {
-            .bLength = USB_DT_ENDPOINT_SIZE,
-            .bDescriptorType = USB_DT_ENDPOINT,
-            .bEndpointAddress = 0x82u,
-            .bmAttributes = USB_ENDPOINT_XFER_INT,
-            .wMaxPacketSize = 64u,
-            .bInterval = interval,
-        };
-        vk_usbh_pipe_t pipe = vk_usbh_get_pipe_from_ep_desc(&dev, &ep);
-        __CPROVER_assert(pipe.is_pipe == 1u, "pipe valid bit set");
-        __CPROVER_assert(pipe.endpoint == 2u, "endpoint number decoded");
-        __CPROVER_assert(pipe.dir_in1out0 == 1u, "IN direction decoded");
-        __CPROVER_assert(pipe.interval == (uint16_t)(1u << (interval - 1u)), "HS INT interval = 2^(bInterval-1)");
+        __desc_cbmc_scenario_next_ep();
     }
 
 #ifdef VSF_CBMC_COVER
-    __CPROVER_cover(hit_tlv_found);
-    __CPROVER_cover(hit_tlv_zero_len_reject);
-    __CPROVER_cover(hit_tlv_truncated_reject);
-    __CPROVER_cover(hit_tlv_not_found);
-    __CPROVER_cover(hit_hid_probe_ok);
-    __CPROVER_cover(hit_hid_probe_reject);
+    __CPROVER_cover(__desc_cbmc_hit_tlv_found);
+    __CPROVER_cover(__desc_cbmc_hit_tlv_zero_len_reject);
+    __CPROVER_cover(__desc_cbmc_hit_tlv_truncated_reject);
+    __CPROVER_cover(__desc_cbmc_hit_tlv_not_found);
+    __CPROVER_cover(__desc_cbmc_hit_hid_probe_ok);
+    __CPROVER_cover(__desc_cbmc_hit_hid_probe_reject);
+    __CPROVER_cover(__desc_cbmc_hit_next_ep_ok);
+    __CPROVER_cover(__desc_cbmc_hit_next_ep_ss_comp);
+    __CPROVER_cover(__desc_cbmc_hit_next_ep_reject);
 #endif
     return 0;
 }
