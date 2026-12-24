@@ -13,6 +13,12 @@ axiomatic VsfBitmapWord {
       1 <= curbits <= 64 - offset &&
       offset <= k < offset + curbits ==>
       ((((uintalu_t)1 << k) & (w | bmp_range_mask(offset, curbits))) != 0);
+  axiom bmp_range_mask_bit_clear:
+    \forall uintalu_t w, integer offset, integer curbits, integer k;
+      0 <= offset < 64 &&
+      1 <= curbits <= 64 - offset &&
+      offset <= k < offset + curbits ==>
+      ((((uintalu_t)1 << k) & (w & (uintalu_t)(~bmp_range_mask(offset, curbits)))) == 0);
 }
 
 function __vsf_bitmap_range_assign:
@@ -23,11 +29,14 @@ function __vsf_bitmap_range_assign:
     ensures value != 0 ==>
         (\forall integer b; begin_bit <= b <= end_bit ==>
             (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
-  at 11:
+    ensures value == 0 ==>
+        (\forall integer b; begin_bit <= b <= end_bit ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0);
+  at 12:
     assert offset == bmp_and63(begin_bit);
-  at 11:
+  at 12:
     assert 0 <= offset < 64;
-  at 11:
+  at 12:
     assert offset == begin_bit % 64;
   at loop 1:
     loop invariant 0 <= bits <= end_bit + 1 - begin_bit;
@@ -42,42 +51,61 @@ function __vsf_bitmap_range_assign:
     loop invariant value != 0 ==>
         (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
             (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+    loop invariant value == 0 ==>
+        (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0);
     loop assigns bits, offset, curbits, cur_mask, ptr,
                  bitmap_ptr[begin_bit / (8 * sizeof(uintalu_t)) .. end_bit / (8 * sizeof(uintalu_t))];
     loop variant bits;
-  at 20:
-    assert value != 0 ==> cur_mask == bmp_range_mask(offset, curbits);
-  at 20:
+  at 21:
+    assert cur_mask == bmp_range_mask(offset, curbits);
+  at 21:
     assert \forall integer b;
           begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
           b / (8 * sizeof(uintalu_t)) < ptr - bitmap_ptr;
-  at 20:
+  at 21:
     assert \forall integer b;
           begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
           begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
           (b / (8 * sizeof(uintalu_t)) == ptr - bitmap_ptr &&
            offset <= b % (8 * sizeof(uintalu_t)) < offset + curbits);
-  at 21:
+  at 22:
     assert value != 0 ==> (value_mask & cur_mask) == bmp_range_mask(offset, curbits);
-  at 25:
+  at 22:
+    assert value == 0 ==> (value_mask & cur_mask) == 0;
+  at 26:
     assert value != 0 ==>
           (\forall integer k; offset <= k < offset + curbits ==>
             ((((uintalu_t)1 << k) & *(ptr - 1)) != 0));
-  at 25:
+  at 26:
+    assert value == 0 ==>
+          (\forall integer k; offset <= k < offset + curbits ==>
+            ((((uintalu_t)1 << k) & *(ptr - 1)) == 0));
+  at 26:
     assert \forall integer b;
           begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
           begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
           (&bitmap_ptr[b / (8 * sizeof(uintalu_t))] == ptr - 1);
-  at 25:
+  at 26:
     assert value != 0 ==>
           (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
             (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
-  at 25:
+  at 26:
     assert value != 0 ==>
           (\forall integer b;
             begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
             begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
             (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) != 0);
+  at 26:
+    assert value == 0 ==>
+          (\forall integer b; begin_bit <= b < begin_bit + (end_bit + 1 - begin_bit - bits) ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0);
+  at 26:
+    assert value == 0 ==>
+          (\forall integer b;
+            begin_bit + (end_bit + 1 - begin_bit - bits) <= b <
+            begin_bit + (end_bit + 1 - begin_bit - bits) + curbits ==>
+            (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0);
 
 function __vsf_bitmap_ffz:
   contract:
@@ -120,3 +148,21 @@ function __vsf_bitmap_ffs:
         (bitmap_ptr[b / (8 * sizeof(uintalu_t))] & ((uintalu_t)1 << (b % (8 * sizeof(uintalu_t))))) == 0;
     loop assigns i, index, temp;
     loop variant word_size - i;
+
+function vsf_bitmap_get1_u8_proof:
+  contract:
+    requires 0 <= bit < 8 * sizeof(uintalu_t);
+    requires \valid_read(bitmap_ptr);
+    assigns \nothing;
+    ensures \result == 0 || \result == 1;
+    ensures \result == 1 <==>
+        ((bitmap_ptr[0] & ((uintalu_t)1 << (bit & 63))) != 0);
+
+function vsf_bitmap_reset_partial_proof:
+  contract:
+    requires bit_size == 5;
+    requires \valid(bitmap_ptr);
+    assigns bitmap_ptr[0];
+    ensures (bitmap_ptr[0] & ((uintalu_t)1 << 4)) == 0;
+    ensures (bitmap_ptr[0] & ((uintalu_t)1 << 5)) ==
+        (\old(bitmap_ptr[0]) & ((uintalu_t)1 << 5));

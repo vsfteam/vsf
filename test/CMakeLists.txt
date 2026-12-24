@@ -28,6 +28,7 @@ add_subdirectory(unit/service/json)
 add_subdirectory(unit/service/mem_stream)
 add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/trace)
+add_subdirectory(unit/utilities/bitmap)
 add_subdirectory(utilities/sim_clock)
 if(EXISTS "${VSF_ROOT}/source/component/3rd-party/coremark/raw/core_main.c")
     add_subdirectory(module/component/coremark)
@@ -151,7 +152,11 @@ set(VSF_COV_SOURCES_usb
         test_trace_assert
         test_vsf_test
         test_usbd_hid_qa_unit
+<<<<<<< HEAD
         test_usbd_dfu_unit
+=======
+        test_utilities_bitmap
+>>>>>>> 1f2d38d73 ([test/utilities] add vsf_test regression suite for bitmap)
         test_hal_unit_all
         test_hal_spec_all
         test_spec_runner_unit

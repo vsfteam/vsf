@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "utilities", "skip": ["vsf_bitmap_m_ffz_no_tail_clip", "vsf_bitmap_m_ffs_no_tail_clip", "vsf_bitmap_m_word_step_off", "vsf_bitmap_m_range_no_cross", "vsf_bitmap_m_drain_stall"], "entries": [{"id": "vsf_bitmap_safety", "main": "vsf_bitmap", "expect": "pass", "invariants": ["invAll"], "source": "vsf_bitmap", "smoke": true}, {"id": "vsf_bitmap_live", "main": "vsf_bitmap_live", "expect": "pass", "invariants": ["invAll"], "temporal": "propDrainClear", "source": "vsf_bitmap"}, {"id": "vsf_bitmap_m_clear_range_noop", "main": "vsf_bitmap_m_clear_range_noop", "expect": "violation", "invariants": ["invWordRefEquiv"], "source": "vsf_bitmap", "smoke": true}]}
+// @quint-json {"repo": "vsf", "suite": "utilities", "skip": ["vsf_bitmap_m_ffz_no_tail_clip", "vsf_bitmap_m_ffs_no_tail_clip", "vsf_bitmap_m_word_step_off", "vsf_bitmap_m_range_no_cross", "vsf_bitmap_m_drain_stall"], "entries": [{"id": "vsf_bitmap_safety", "main": "vsf_bitmap", "expect": "pass", "invariants": ["invAll"], "source": "vsf_bitmap", "smoke": true}, {"id": "vsf_bitmap_live", "main": "vsf_bitmap_live", "expect": "pass", "invariants": ["invAll"], "temporal": "propDrainClear", "source": "vsf_bitmap"}, {"id": "vsf_bitmap_m_clear_range_noop", "main": "vsf_bitmap_m_clear_range_noop", "expect": "violation", "invariants": ["invWordRefEquiv"], "source": "vsf_bitmap", "smoke": true}, {"id": "vsf_bitmap_m_reset_clobbers_tail", "main": "vsf_bitmap_m_reset_clobbers_tail", "expect": "violation", "invariants": ["invTailPreserved"], "source": "vsf_bitmap"}, {"id": "vsf_bitmap_m_get1_unnormalized", "main": "vsf_bitmap_m_get1_unnormalized", "expect": "violation", "invariants": ["invGet1Normalized"], "source": "vsf_bitmap"}]}
 module vsf_bitmap_core {
   const MUT: str
   const MAXOPS: int
@@ -201,15 +201,29 @@ module vsf_bitmap_core {
     }
   }
 
-  action resetAll(): bool = all {
-    st.ops < MAXOPS,
-    refFfs(st.refBits) >= 0,
-    st' = { ...st,
-      ops: st.ops + 1,
-      words: 0.to(WORD_COUNT - 1).mapBy(_ => 0),
-      refBits: 0.to(BIT_SIZE - 1).mapBy(_ => false),
-      emptySeen: true,
-    },
+  action resetAll(): bool = {
+    val resetWords =
+      if (MUT == "reset_clobbers_tail") 0.to(WORD_COUNT - 1).mapBy(_ => 0)
+      else {
+        val fullWords = BIT_SIZE / WORD_BITS
+        val remBits = BIT_SIZE % WORD_BITS
+        0.to(WORD_COUNT - 1).mapBy(i =>
+          if (i < fullWords) 0
+          else if (i == fullWords) {
+            range(0, remBits).foldl(st.words.get(i), (w, b) => wordClrBit(w, b))
+          } else st.words.get(i)
+        )
+      }
+    all {
+      st.ops < MAXOPS,
+      (refFfs(st.refBits) >= 0) or st.tailDirtySeen,
+      st' = { ...st,
+        ops: st.ops + 1,
+        words: resetWords,
+        refBits: 0.to(BIT_SIZE - 1).mapBy(_ => false),
+        emptySeen: true,
+      },
+    }
   }
 
   action dirtyTailBits(): bool = {
@@ -307,6 +321,23 @@ module vsf_bitmap_core {
     bitmapFfs(st.words, BIT_SIZE) < BIT_SIZE,
   }
 
+  pure def get1Norm(ws: int -> int, b: int): int = {
+    val wi = b / WORD_BITS
+    val bi = b % WORD_BITS
+    val bitVal = if (wordBit(ws.get(wi), bi)) 1 else 0
+    if (MUT == "get1_unnormalized" and b >= 4) bitVal * pow2(bi) else bitVal
+  }
+
+  val invGet1Normalized =
+    0.to(BIT_SIZE - 1).forall(b => {
+      val g = get1Norm(st.words, b)
+      (g == 0 or g == 1) and ((g == 1) == st.refBits.get(b))
+    })
+
+  val invTailPreserved =
+    st.tailDirtySeen implies
+      (wordBit(st.words.get(WORD_COUNT - 1), 2) and wordBit(st.words.get(WORD_COUNT - 1), 3))
+
   val invNegDomain = all {
     st.negDomainOk,
     st.words.keys() == 0.to(WORD_COUNT - 1),
@@ -318,6 +349,8 @@ module vsf_bitmap_core {
     invFfzExact,
     invFfsExact,
     invSearchBounds,
+    invGet1Normalized,
+    invTailPreserved,
     invNegDomain,
   }
 
@@ -366,4 +399,12 @@ module vsf_bitmap_m_range_no_cross {
 
 module vsf_bitmap_m_drain_stall {
   import vsf_bitmap_core(MUT = "drain_stall", MAXOPS = 3).*
+}
+
+module vsf_bitmap_m_reset_clobbers_tail {
+  import vsf_bitmap_core(MUT = "reset_clobbers_tail", MAXOPS = 4).*
+}
+
+module vsf_bitmap_m_get1_unnormalized {
+  import vsf_bitmap_core(MUT = "get1_unnormalized", MAXOPS = 4).*
 }
