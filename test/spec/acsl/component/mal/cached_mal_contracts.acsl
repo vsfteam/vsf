@@ -1,0 +1,224 @@
+function vsf_peda_func___vk_cached_mal_init:
+  contract:
+    requires \valid(vsf_acsl_cached_mal_pthis);
+    requires \valid(vsf_plocal);
+    requires vsf_acsl_heap_live == 0u;
+    requires vsf_acsl_returned == 0;
+    requires vsf_acsl_blksz > 0u && vsf_acsl_blksz <= 1024u;
+    requires \separated(vsf_acsl_cached_mal_pthis, vsf_plocal, &vsf_acsl_heap_live, &vsf_acsl_returned, &vsf_acsl_ret_val, &vsf_acsl_blksz);
+    assigns vsf_acsl_cached_mal_pthis->cache,
+            vsf_acsl_cached_mal_pthis->cache_size,
+            vsf_acsl_cached_mal_pthis->cache_valid,
+            vsf_acsl_heap_live,
+            vsf_acsl_returned,
+            vsf_acsl_ret_val;
+    ensures vsf_acsl_returned == 1;
+    ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+    ensures vsf_acsl_cached_mal_pthis->cache_size == vsf_acsl_blksz;
+    ensures vsf_acsl_heap_live == 1u ==> vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NONE;
+    ensures vsf_acsl_heap_live == 0u ==> vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NOT_ENOUGH_RESOURCES;
+
+function vsf_peda_func___vk_cached_mal_fini:
+  contract:
+    requires \valid(vsf_acsl_cached_mal_pthis);
+    requires \valid(vsf_plocal);
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_RETURN;
+    requires vsf_acsl_cached_mal_pthis->cache_size > 0u;
+    requires vsf_acsl_cached_mal_pthis->cache != \null;
+    requires vsf_acsl_heap_live == 1u;
+    requires vsf_acsl_returned == 0;
+    requires vsf_acsl_erase_called == 0 && vsf_acsl_write_called == 0;
+    requires vsf_acsl_erase_call_err == VSF_ERR_NONE || vsf_acsl_erase_call_err < 0;
+    requires vsf_acsl_write_call_err == VSF_ERR_NONE || vsf_acsl_write_call_err < 0;
+    requires (int32_t)vsf_acsl_child_ret == -1 ||
+             vsf_acsl_child_ret == 0u ||
+             vsf_acsl_child_ret == (uintptr_t)(vsf_acsl_cached_mal_pthis->cache_size - 1u) ||
+             vsf_acsl_child_ret == (uintptr_t)vsf_acsl_cached_mal_pthis->cache_size;
+    requires \separated(vsf_acsl_cached_mal_pthis, vsf_plocal, &vsf_acsl_heap_live, &vsf_acsl_returned, &vsf_acsl_ret_val, &vsf_acsl_erase_called, &vsf_acsl_write_called);
+    behavior clean_init:
+      assumes evt == VSF_EVT_INIT && !vsf_acsl_cached_mal_pthis->cache_valid;
+      assigns vsf_acsl_cached_mal_pthis->cache,
+              vsf_acsl_cached_mal_pthis->cache_valid,
+              vsf_acsl_heap_live,
+              vsf_acsl_returned,
+              vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NONE;
+      ensures vsf_acsl_heap_live == 0u;
+      ensures vsf_acsl_cached_mal_pthis->cache == \null;
+      ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+    behavior dirty_erase_fail:
+      assumes evt == VSF_EVT_RETURN && vsf_plocal->is_sync_erasing && (int32_t)vsf_acsl_child_ret < 0;
+      assigns vsf_plocal->is_sync_erasing,
+              vsf_acsl_cached_mal_pthis->cache,
+              vsf_acsl_cached_mal_pthis->cache_valid,
+              vsf_acsl_heap_live,
+              vsf_acsl_returned,
+              vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures (int32_t)vsf_acsl_ret_val < 0;
+      ensures vsf_acsl_write_called == 0;
+      ensures vsf_acsl_heap_live == 0u;
+      ensures vsf_acsl_cached_mal_pthis->cache == \null;
+    behavior dirty_write_done:
+      assumes evt == VSF_EVT_RETURN && !vsf_plocal->is_sync_erasing;
+      assigns vsf_acsl_cached_mal_pthis->cache,
+              vsf_acsl_cached_mal_pthis->cache_valid,
+              vsf_acsl_heap_live,
+              vsf_acsl_returned,
+              vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures vsf_acsl_heap_live == 0u;
+      ensures vsf_acsl_cached_mal_pthis->cache == \null;
+      ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+      ensures ((int32_t)vsf_acsl_child_ret < 0 || vsf_acsl_child_ret < (uintptr_t)vsf_acsl_cached_mal_pthis->cache_size) ==>
+              (int32_t)vsf_acsl_ret_val < 0;
+      ensures ((int32_t)vsf_acsl_child_ret >= 0 && vsf_acsl_child_ret >= (uintptr_t)vsf_acsl_cached_mal_pthis->cache_size) ==>
+              vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NONE;
+
+function vsf_peda_func___vk_cached_mal_read:
+  contract:
+    requires \valid(vsf_acsl_cached_mal_pthis);
+    requires \valid(vsf_plocal);
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_RETURN;
+    requires vsf_acsl_cached_mal_pthis->cache_size > 0u;
+    requires vsf_acsl_cached_mal_pthis->cache_size <= 1024u;
+    requires vsf_plocal->size > 0u && vsf_plocal->size <= 4096u;
+    requires vsf_plocal->addr <= 0x100000u;
+    requires vsf_acsl_cached_mal_pthis->cache_addr <= 0x100000u;
+    requires vsf_acsl_cached_mal_pthis->cache_valid ==> vsf_acsl_cached_mal_pthis->cache != \null;
+    requires vsf_acsl_cached_mal_pthis->cache != \null ==>
+             \valid(vsf_acsl_cached_mal_pthis->cache + (0 .. vsf_acsl_cached_mal_pthis->cache_size - 1));
+    requires vsf_acsl_returned == 0 && vsf_acsl_read_called == 0;
+    requires vsf_acsl_read_call_err == VSF_ERR_NONE;
+    requires evt == VSF_EVT_INIT ==> \valid(vsf_plocal->buff + (0 .. vsf_plocal->size - 1));
+    requires evt == VSF_EVT_RETURN ==> (
+        vsf_plocal->req_size > 0u &&
+        vsf_plocal->req_size <= vsf_plocal->size &&
+        vsf_plocal->remain_size <= vsf_plocal->size &&
+        vsf_plocal->rsize <= vsf_plocal->size - vsf_plocal->req_size &&
+        (vsf_plocal->remain_size > 0u ==> \valid(vsf_plocal->buff + (0 .. vsf_plocal->remain_size - 1)))
+    );
+    requires (int32_t)vsf_acsl_child_ret == -1 ||
+             vsf_acsl_child_ret <= (uintptr_t)vsf_plocal->req_size;
+    requires \separated(vsf_acsl_cached_mal_pthis, vsf_plocal,
+                        vsf_acsl_cached_mal_pthis->cache + (0 .. vsf_acsl_cached_mal_pthis->cache_size - 1),
+                        vsf_plocal->buff + (0 .. vsf_plocal->size - 1),
+                        &vsf_acsl_returned, &vsf_acsl_ret_val, &vsf_acsl_read_called);
+    behavior backend_err:
+      assumes evt == VSF_EVT_RETURN && (int32_t)vsf_acsl_child_ret < 0;
+      assigns vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures (int32_t)vsf_acsl_ret_val < 0;
+    behavior short_read:
+      assumes evt == VSF_EVT_RETURN && (int32_t)vsf_acsl_child_ret >= 0 && vsf_acsl_child_ret < (uintptr_t)vsf_plocal->req_size;
+      assigns vsf_plocal->rsize, vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures vsf_acsl_ret_val < (uintptr_t)vsf_plocal->size;
+      ensures vsf_acsl_ret_val == (uintptr_t)(\old(vsf_plocal->rsize) + (uint32_t)vsf_acsl_child_ret);
+
+function vsf_peda_func___vk_cached_mal_write:
+  contract:
+    requires \valid(vsf_acsl_cached_mal_pthis);
+    requires \valid(vsf_plocal);
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_RETURN;
+    requires vsf_acsl_cached_mal_pthis->cache_size > 0u && vsf_acsl_cached_mal_pthis->cache_size <= 1024u;
+    requires vsf_acsl_cached_mal_pthis->cache_valid ==> vsf_acsl_cached_mal_pthis->cache != \null;
+    requires vsf_acsl_cached_mal_pthis->cache != \null ==>
+             \valid(vsf_acsl_cached_mal_pthis->cache + (0 .. vsf_acsl_cached_mal_pthis->cache_size - 1));
+    requires vsf_acsl_cached_mal_pthis->cache_pos <= vsf_acsl_cached_mal_pthis->cache_size;
+    requires vsf_plocal->size > 0u && vsf_plocal->size <= 4096u;
+    requires vsf_plocal->remain_size <= vsf_plocal->size;
+    requires vsf_plocal->addr <= 0x100000u;
+    requires vsf_acsl_cached_mal_pthis->cache_addr <= 0x100000u;
+    requires evt == VSF_EVT_INIT ==> \valid_read(vsf_plocal->buff + (0 .. vsf_plocal->size - 1));
+    requires evt == VSF_EVT_RETURN ==> (vsf_plocal->remain_size > 0u ==> \valid_read(vsf_plocal->buff + (0 .. vsf_plocal->remain_size - 1)));
+    requires vsf_acsl_returned == 0 && vsf_acsl_read_called == 0 && vsf_acsl_write_called == 0 && vsf_acsl_erase_called == 0;
+    requires vsf_acsl_read_call_err == VSF_ERR_NONE && vsf_acsl_write_call_err == VSF_ERR_NONE && vsf_acsl_erase_call_err == VSF_ERR_NONE;
+    requires (int32_t)vsf_acsl_child_ret == -1 || vsf_acsl_child_ret <= (uintptr_t)vsf_acsl_cached_mal_pthis->cache_size;
+    requires \separated(vsf_acsl_cached_mal_pthis, vsf_plocal,
+                        vsf_acsl_cached_mal_pthis->cache + (0 .. vsf_acsl_cached_mal_pthis->cache_size - 1),
+                        vsf_plocal->buff + (0 .. vsf_plocal->size - 1),
+                        &vsf_acsl_returned, &vsf_acsl_ret_val, &vsf_acsl_read_called, &vsf_acsl_write_called, &vsf_acsl_erase_called);
+    behavior load_start_keeps_invalid:
+      assumes evt == VSF_EVT_INIT &&
+              vsf_acsl_cached_mal_pthis->cache != \null &&
+              !vsf_acsl_cached_mal_pthis->cache_valid &&
+              !((vsf_plocal->addr % vsf_acsl_cached_mal_pthis->cache_size == 0u) &&
+                (vsf_plocal->size >= vsf_acsl_cached_mal_pthis->cache_size));
+      assigns vsf_plocal->is_sync_erasing, vsf_plocal->is_loading, vsf_plocal->remain_size,
+              vsf_acsl_cached_mal_pthis->cache_pos, vsf_acsl_cached_mal_pthis->cache_addr,
+              vsf_acsl_read_called;
+      ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+      ensures vsf_plocal->is_loading;
+      ensures vsf_acsl_read_called == 1;
+    behavior load_fail_or_short:
+      assumes evt == VSF_EVT_RETURN &&
+              vsf_acsl_cached_mal_pthis->cache != \null &&
+              !vsf_acsl_cached_mal_pthis->cache_valid &&
+              !vsf_plocal->is_sync_erasing &&
+              vsf_plocal->is_loading &&
+              ((int32_t)vsf_acsl_child_ret < 0 || vsf_acsl_child_ret < (uintptr_t)vsf_acsl_cached_mal_pthis->cache_size);
+      assigns vsf_plocal->is_sync_erasing, vsf_plocal->is_loading, vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures (int32_t)vsf_acsl_ret_val < 0;
+      ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+    behavior sync_erase_fail:
+      assumes evt == VSF_EVT_RETURN &&
+              vsf_acsl_cached_mal_pthis->cache != \null &&
+              vsf_acsl_cached_mal_pthis->cache_valid &&
+              vsf_plocal->is_sync_erasing &&
+              (int32_t)vsf_acsl_child_ret < 0;
+      assigns vsf_plocal->is_sync_erasing, vsf_plocal->is_loading, vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures (int32_t)vsf_acsl_ret_val < 0;
+      ensures vsf_acsl_write_called == 0;
+      ensures vsf_acsl_cached_mal_pthis->cache_valid;
+
+function vsf_peda_func___vk_cached_mal_erase:
+  contract:
+    requires \valid(vsf_acsl_cached_mal_pthis);
+    requires \valid(vsf_plocal);
+    requires evt == VSF_EVT_INIT || evt == VSF_EVT_RETURN;
+    requires vsf_acsl_cached_mal_pthis->cache_size > 0u;
+    requires vsf_acsl_cached_mal_pthis->cache != \null;
+    requires vsf_acsl_cached_mal_pthis->cache_addr <= 0x100000u;
+    requires vsf_plocal->addr <= 0x100000u;
+    requires vsf_acsl_returned == 0 && vsf_acsl_erase_called == 0;
+    requires vsf_acsl_erase_call_err == VSF_ERR_NONE;
+    requires (int32_t)vsf_acsl_child_ret == VSF_ERR_NONE || (int32_t)vsf_acsl_child_ret == VSF_ERR_FAIL;
+    requires \separated(vsf_acsl_cached_mal_pthis, vsf_plocal, &vsf_acsl_returned, &vsf_acsl_ret_val, &vsf_acsl_erase_called);
+    behavior init_preserves_cache:
+      assumes evt == VSF_EVT_INIT;
+      assigns vsf_acsl_erase_called;
+      ensures vsf_acsl_erase_called == 1;
+      ensures vsf_acsl_cached_mal_pthis->cache_valid == \old(vsf_acsl_cached_mal_pthis->cache_valid);
+    behavior fail_preserves_cache:
+      assumes evt == VSF_EVT_RETURN && (int32_t)vsf_acsl_child_ret != VSF_ERR_NONE;
+      assigns vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_returned == 1;
+      ensures (int32_t)vsf_acsl_ret_val < 0;
+      ensures vsf_acsl_cached_mal_pthis->cache_valid == \old(vsf_acsl_cached_mal_pthis->cache_valid);
+    behavior ok_overlap_invalidates:
+      assumes evt == VSF_EVT_RETURN &&
+              (int32_t)vsf_acsl_child_ret == VSF_ERR_NONE &&
+              vsf_acsl_cached_mal_pthis->cache_valid &&
+              vsf_plocal->addr < vsf_acsl_cached_mal_pthis->cache_addr + vsf_acsl_cached_mal_pthis->cache_size &&
+              (vsf_plocal->size == 0u ||
+               vsf_plocal->addr >= vsf_acsl_cached_mal_pthis->cache_addr ||
+               vsf_acsl_cached_mal_pthis->cache_addr - vsf_plocal->addr < vsf_plocal->size);
+      assigns vsf_acsl_cached_mal_pthis->cache_valid, vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures !vsf_acsl_cached_mal_pthis->cache_valid;
+      ensures vsf_acsl_returned == 1;
+      ensures vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NONE;
+    behavior ok_disjoint_preserves_cache:
+      assumes evt == VSF_EVT_RETURN &&
+              (int32_t)vsf_acsl_child_ret == VSF_ERR_NONE &&
+              !(vsf_plocal->addr < vsf_acsl_cached_mal_pthis->cache_addr + vsf_acsl_cached_mal_pthis->cache_size &&
+                (vsf_plocal->size == 0u ||
+                 vsf_plocal->addr >= vsf_acsl_cached_mal_pthis->cache_addr ||
+                 vsf_acsl_cached_mal_pthis->cache_addr - vsf_plocal->addr < vsf_plocal->size));
+      assigns vsf_acsl_returned, vsf_acsl_ret_val;
+      ensures vsf_acsl_cached_mal_pthis->cache_valid == \old(vsf_acsl_cached_mal_pthis->cache_valid);
+      ensures vsf_acsl_returned == 1;
+      ensures vsf_acsl_ret_val == (uintptr_t)VSF_ERR_NONE;
