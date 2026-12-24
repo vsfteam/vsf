@@ -1,0 +1,140 @@
+function vsf_eda_get_cur:
+  contract:
+    assigns \nothing;
+    ensures \result == &acsl_uvc_dummy_eda;
+    ensures \result != \null;
+
+function vk_usbd_ep_send:
+  contract:
+    requires acsl_uvc_ep_send_cnt < 1000000;
+    assigns acsl_uvc_ep_send_cnt;
+    ensures acsl_uvc_ep_send_cnt == \old(acsl_uvc_ep_send_cnt) + 1;
+    ensures \result == acsl_uvc_ep_send_ret;
+
+function vsf_usbd_uvc_stop_stream:
+  contract:
+    assigns \nothing;
+
+function vsf_usbd_uvc_start_stream:
+  contract:
+    assigns \nothing;
+
+function acsl_uvc_has_fini_ops:
+  contract:
+    assigns \nothing;
+    ensures \result == 1;
+
+function vk_usbd_uvc_send_packet:
+  contract:
+    requires \valid(uvc);
+    requires size <= 0xFFFFFFFF;
+    requires buffer == \null || \valid_read(buffer + (0 .. size - 1));
+    requires \separated(uvc, buffer, &acsl_uvc_dummy_eda, &acsl_uvc_ep_send_ret, &acsl_uvc_ep_send_cnt);
+    requires acsl_uvc_ep_send_cnt < 1000000;
+    assigns uvc->trans_in, acsl_uvc_ep_send_cnt;
+    ensures \old(uvc->dev) == \null ==>
+            (\result == VSF_ERR_NOT_READY &&
+             acsl_uvc_ep_send_cnt == \old(acsl_uvc_ep_send_cnt));
+    ensures (\old(uvc->dev) != \null && \old(uvc->trans_in.use_as__vsf_mem_t.size) != 0) ==>
+            (\result == VSF_ERR_BUSY &&
+             acsl_uvc_ep_send_cnt == \old(acsl_uvc_ep_send_cnt));
+    ensures (\old(uvc->dev) != \null && \old(uvc->trans_in.use_as__vsf_mem_t.size) == 0 && acsl_uvc_ep_send_ret != VSF_ERR_NONE) ==>
+            (\result == acsl_uvc_ep_send_ret &&
+             uvc->trans_in.use_as__vsf_mem_t.size == 0 &&
+             acsl_uvc_ep_send_cnt == \old(acsl_uvc_ep_send_cnt) + 1);
+    ensures (\old(uvc->dev) != \null && \old(uvc->trans_in.use_as__vsf_mem_t.size) == 0 && acsl_uvc_ep_send_ret == VSF_ERR_NONE) ==>
+            (\result == VSF_ERR_NONE &&
+             acsl_uvc_ep_send_cnt == \old(acsl_uvc_ep_send_cnt) + 1);
+
+function __vk_usbd_uvc_vc_class_init:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_uvc_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_uvc_t *)ifs->class_param);
+    assigns ((vk_usbd_uvc_t *)ifs->class_param)->ifs,
+            ((vk_usbd_uvc_t *)ifs->class_param)->dev;
+    ensures \result == VSF_ERR_NONE;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->ifs == ifs;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->dev == dev;
+
+function __vk_usbd_uvc_vs_class_init:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_uvc_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_uvc_t *)ifs->class_param);
+    assigns ((vk_usbd_uvc_t *)ifs->class_param)->ifs,
+            ((vk_usbd_uvc_t *)ifs->class_param)->dev;
+    ensures \result == VSF_ERR_NONE;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->ifs == ifs;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->dev == dev;
+
+function __vk_usbd_uvc_class_fini:
+  contract:
+    requires \valid(ifs);
+    requires \valid((vk_usbd_uvc_t *)ifs->class_param);
+    requires \separated(ifs, (vk_usbd_uvc_t *)ifs->class_param);
+    assigns ((vk_usbd_uvc_t *)ifs->class_param)->trans_in.use_as__vsf_mem_t.size,
+            ((vk_usbd_uvc_t *)ifs->class_param)->dev,
+            ((vk_usbd_uvc_t *)ifs->class_param)->ifs;
+    ensures \result == VSF_ERR_NONE;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->trans_in.use_as__vsf_mem_t.size == 0;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->dev == \null;
+    ensures ((vk_usbd_uvc_t *)ifs->class_param)->ifs == \null;
+
+function __vk_usbd_uvc_get_control:
+  contract:
+    requires \valid_read(uvc);
+    requires uvc->entity_num <= 1;
+    requires uvc->entity_num == 0 || \valid_read(uvc->entity);
+    requires uvc->entity_num == 0 || uvc->entity[0].control_num <= 1;
+    requires (uvc->entity_num == 0 || uvc->entity[0].control_num == 0) || \valid(uvc->entity[0].control);
+    requires (uvc->entity_num == 0 || uvc->entity[0].control_num == 0) || \valid_read(uvc->entity[0].control[0].info);
+    assigns \nothing;
+    ensures \result == \null || (\valid(\result) && \valid_read(\result->info));
+
+function __vk_usbd_uvc_get_value:
+  contract:
+    requires \valid_read(control);
+    requires \valid_read(control->info);
+    assigns \nothing;
+    ensures \result == \null || \valid_read(\result);
+    ensures request == 0x88 ==> \result == \null;
+
+function __vk_usbd_uvc_request_prepare:
+  contract:
+    requires \valid(dev);
+    requires \valid(ifs);
+    requires \valid((vk_usbd_uvc_t *)ifs->class_param);
+    requires \separated(dev, ifs, (vk_usbd_uvc_t *)ifs->class_param);
+    requires ((vk_usbd_uvc_t *)ifs->class_param)->entity_num <= 1;
+    requires ((vk_usbd_uvc_t *)ifs->class_param)->entity_num == 0 ||
+             \valid_read(((vk_usbd_uvc_t *)ifs->class_param)->entity);
+    requires ((vk_usbd_uvc_t *)ifs->class_param)->entity_num == 0 ||
+             ((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control_num <= 1;
+    requires (((vk_usbd_uvc_t *)ifs->class_param)->entity_num == 0 ||
+              ((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control_num == 0) ||
+             (\valid(((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control) &&
+              \valid_read(((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control[0].info) &&
+              \separated(dev, ifs, (vk_usbd_uvc_t *)ifs->class_param,
+                         ((vk_usbd_uvc_t *)ifs->class_param)->entity,
+                         ((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control,
+                         ((vk_usbd_uvc_t *)ifs->class_param)->entity[0].control[0].info));
+    assigns dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer,
+            dev->ctrl_handler.trans.use_as__vsf_mem_t.size;
+    ensures ((dev->ctrl_handler.request.bRequestType & 0x1F) == 0x01 &&
+             (dev->ctrl_handler.request.bRequestType & 0x60) == 0x20 &&
+             dev->ctrl_handler.request.bRequest == 0x88) ==>
+            \result == VSF_ERR_FAIL;
+    ensures ((dev->ctrl_handler.request.bRequestType & 0x7F) == (0x20 | 0x01) &&
+             dev->ctrl_handler.request.bRequest == (0x00 | 0x01) &&
+             \result == VSF_ERR_NONE &&
+             dev->ctrl_handler.trans.use_as__vsf_mem_t.size <= 4) ==>
+            dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer != \null;
+    ensures ((dev->ctrl_handler.request.bRequestType & 0x7F) == (0x20 | 0x01) &&
+             (dev->ctrl_handler.request.bRequest & 0x80) != 0 &&
+             (dev->ctrl_handler.request.bRequest & 0x7F) == 0x01 &&
+             \result == VSF_ERR_NONE &&
+             dev->ctrl_handler.trans.use_as__vsf_mem_t.size <= 4) ==>
+            dev->ctrl_handler.trans.use_as__vsf_mem_t.buffer != \null;

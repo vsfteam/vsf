@@ -59,6 +59,12 @@
 #define VSF_USBD_UAC_CFG_PACKET_SIZE_MAX         64
 #endif
 
+#if defined(VSF_CBMC_USE_USBD_UVC)
+#define VSF_USBD_USE_UVC          ENABLED
+#define VSF_USE_VIDEO             ENABLED
+#define VSF_USBD_UVC_CFG_TRACE_EN DISABLED
+#endif
+
 #if defined(VSF_CBMC_USE_USBD_DFU)
 #define VSF_USBD_USE_DFU ENABLED
 #endif

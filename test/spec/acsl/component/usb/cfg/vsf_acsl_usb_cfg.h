@@ -13,6 +13,12 @@ extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
 #define VSF_ASSERT(__EXPR) \
     do { if (!(__EXPR)) { vsf_test_assert_fail(#__EXPR, __FILE__, __LINE__); } } while (0)
 #define VSF_USB_ASSERT(__EXPR)              VSF_ASSERT(__EXPR)
+#ifndef VSF_SERVICE_ASSERT
+#   define VSF_SERVICE_ASSERT(__EXPR)       VSF_ASSERT(__EXPR)
+#endif
+#ifndef VSF_HAL_ASSERT
+#   define VSF_HAL_ASSERT(__EXPR)           VSF_ASSERT(__EXPR)
+#endif
 
 #define VSF_DRIVER_HEADER                   "vsf_acsl_usb_driver.h"
 #define VSF_ARCH_HEADER                     "./template/template_generic.h"

@@ -1,0 +1,11 @@
+function __vk_usbd_uvc_get_control:
+  at loop 1:
+    loop invariant 0 <= i <= uvc->entity_num;
+    loop invariant entity == uvc->entity + i;
+    loop assigns i, entity, control;
+    loop variant uvc->entity_num - i;
+  at loop 2:
+    loop invariant 0 <= j <= entity->control_num;
+    loop invariant control == entity->control + j;
+    loop assigns j, control;
+    loop variant entity->control_num - j;

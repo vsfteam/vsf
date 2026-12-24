@@ -37,6 +37,7 @@ extern void vsf_usbd_uvc_start_stream(vk_usbd_uvc_t *uvc, uint_fast8_t ifs);
 
 static vsf_err_t __vk_usbd_uvc_vc_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 static vsf_err_t __vk_usbd_uvc_vs_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
+static vsf_err_t __vk_usbd_uvc_class_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 static vsf_err_t __vk_usbd_uvc_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 static vsf_err_t __vk_usbd_uvc_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 
@@ -46,12 +47,14 @@ const vk_usbd_class_op_t vk_usbd_uvc_control_class = {
     .request_prepare =      __vk_usbd_uvc_request_prepare,
     .request_process =      __vk_usbd_uvc_request_process,
     .init =                 __vk_usbd_uvc_vc_class_init,
+    .fini =                 __vk_usbd_uvc_class_fini,
 };
 
 const vk_usbd_class_op_t vk_usbd_uvc_stream_class = {
     .request_prepare =      __vk_usbd_uvc_request_prepare,
     .request_process =      __vk_usbd_uvc_request_process,
     .init =                 __vk_usbd_uvc_vs_class_init,
+    .fini =                 __vk_usbd_uvc_class_fini,
 };
 
 /*============================ LOCAL VARIABLES ===============================*/
@@ -126,6 +129,13 @@ vsf_err_t vk_usbd_uvc_send_packet(vk_usbd_uvc_t *uvc, uint8_t *buffer, uint_fast
 {
     vk_usbd_trans_t *trans = &uvc->trans_in;
 
+    if (uvc->dev == NULL) {
+        return VSF_ERR_NOT_READY;
+    }
+    if (trans->use_as__vsf_mem_t.size != 0) {
+        return VSF_ERR_BUSY;
+    }
+
     trans->ep = uvc->ep_in;
     trans->feature = USB_DC_FEATURE_TRANSFER;
     trans->use_as__vsf_mem_t.buffer = buffer;
@@ -134,7 +144,11 @@ vsf_err_t vk_usbd_uvc_send_packet(vk_usbd_uvc_t *uvc, uint8_t *buffer, uint_fast
     trans->eda = vsf_eda_get_cur();
     VSF_USB_ASSERT(trans->eda != NULL);
     trans->notify_eda = true;
-    return vk_usbd_ep_send(uvc->dev, trans);
+    vsf_err_t err = vk_usbd_ep_send(uvc->dev, trans);
+    if (err != VSF_ERR_NONE) {
+        trans->use_as__vsf_mem_t.size = 0;
+    }
+    return err;
 }
 
 static vk_usbd_uvc_control_t *__vk_usbd_uvc_get_control(
@@ -228,11 +242,12 @@ static vsf_err_t __vk_usbd_uvc_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
                         break;
                     case USB_UVC_REQ_RES:
                     case USB_UVC_REQ_INFO:
+                    default:
                         return VSF_ERR_FAIL;
                     }
                 } else {
                     size = cinfo->size;
-                    buffer = size < 4 ? &value->uval32 : value->buffer;
+                    buffer = size <= 4 ? (uint8_t *)&value->uval32 : value->buffer;
                 }
             } else {
                 if (request->bRequest != (USB_UVC_REQ_SET | USB_UVC_REQ_CUR)) {
@@ -240,7 +255,7 @@ static vsf_err_t __vk_usbd_uvc_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
                 }
 
                 size = cinfo->size;
-                buffer = size < 4 ? &control->cur.uval8 : control->cur.buffer;
+                buffer = size <= 4 ? &control->cur.uval8 : control->cur.buffer;
             }
             break;
         }
@@ -312,9 +327,20 @@ static vsf_err_t __vk_usbd_uvc_vc_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *
 
 static vsf_err_t __vk_usbd_uvc_vs_class_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
 {
-//    vk_usbd_uvc_t *uvc = ifs->class_param;
+    vk_usbd_uvc_t *uvc = ifs->class_param;
 
-//    TODO
+    uvc->ifs = ifs;
+    uvc->dev = dev;
+    return VSF_ERR_NONE;
+}
+
+static vsf_err_t __vk_usbd_uvc_class_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
+{
+    vk_usbd_uvc_t *uvc = ifs->class_param;
+
+    uvc->trans_in.use_as__vsf_mem_t.size = 0;
+    uvc->dev = NULL;
+    uvc->ifs = NULL;
     return VSF_ERR_NONE;
 }
 
