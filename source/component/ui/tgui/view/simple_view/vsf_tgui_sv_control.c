@@ -136,7 +136,7 @@ fsm_rt_t vsf_tgui_control_v_render(     vsf_tgui_t* gui_ptr,
         };
 
 #if VSF_TGUI_CFG_V_SUPPORT_CORNER_TILE != ENABLED
-        vsf_tgui_control_v_draw_rect(control_ptr, dirty_region_ptr, &region, color);
+        vsf_tgui_control_v_draw_rect(gui_ptr, control_ptr, dirty_region_ptr, &region, color);
 #else
         if (!control_ptr->show_corner_tile) {
             vsf_tgui_control_v_draw_rect(gui_ptr, control_ptr, dirty_region_ptr, &region, color);
