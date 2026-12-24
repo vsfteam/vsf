@@ -19,7 +19,7 @@
 #define __VSF_TINY_GUI_V_TEMPLATE_EXAMPLE_H__
 
 /*============================ INCLUDES ======================================*/
-#include "../vsf_tgui_cfg.h"
+#include "../../vsf_tgui_cfg.h"
 
 #if     VSF_USE_TINY_GUI == ENABLED                                             \
     &&  VSF_TGUI_CFG_RENDERING_TEMPLATE_SEL == VSF_TGUI_V_TEMPLATE_EXAMPLE

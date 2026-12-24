@@ -327,7 +327,7 @@ bool vk_tgui_refresh_dirty(vsf_tgui_t* gui_ptr,
     });
 #   endif
 #else
-    return vk_tgui_refresh_dirty(gui_ptr, target_ptr, NULL);
+    return vk_tgui_refresh_ex(gui_ptr, target_ptr, NULL);
 #endif
 }
 
@@ -845,6 +845,10 @@ loop_start:
 
                 //! pointer up event could only be sent to active node
                 if (VSF_TGUI_EVT_POINTER_DOWN == msg) {
+                    if (    (vsf_this.event.PointerEvt.idx >= 0)
+                        &&  (vsf_this.event.PointerEvt.idx < (int_fast8_t)dimof(gui_ptr->input.current))) {
+                        gui_ptr->input.current[vsf_this.event.PointerEvt.idx] = vsf_this.event.PointerEvt.use_as__vsf_tgui_location_t;
+                    }
 
                     if (!__vk_tgui_update_focus(gui_ptr, true)) {
                         goto loop_start;
@@ -985,6 +989,12 @@ static void __vk_tgui_depose_top_container( vsf_tgui_t* gui_ptr,
         top_ptr->gui_ptr = NULL;
         if (top_ptr == this.root_node_ptr) {
             this.root_node_ptr = NULL;
+            this.Activated.current_ptr = NULL;
+            this.Activated.previous_ptr = NULL;
+#if VSF_TGUI_CFG_SUPPORT_MOUSE_LIKE_EVENTS == ENABLED
+            this.pointer_above.current_ptr = NULL;
+            this.pointer_above.previous_ptr = NULL;
+#endif
         }
     } while(0);
 
