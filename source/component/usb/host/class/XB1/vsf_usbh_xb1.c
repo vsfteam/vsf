@@ -260,19 +260,23 @@ static void __vk_usbh_xb1_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
             pipe = vk_usbh_urb_get_pipe(&urb);
             if (pipe.dir_in1out0) {
-                if (URB_OK == vk_usbh_urb_get_status(&urb)) {
+                int_fast16_t status = vk_usbh_urb_get_status(&urb);
+                if (URB_OK == status) {
                     uint_fast32_t len = vk_usbh_urb_get_actual_length(&urb);
                     uint8_t *data = vk_usbh_urb_peek_buffer(&urb);
 
-                    if (0 == len) {
+                    if (len < 2) {
                     } else if ((32 == len) && (data[0] == 0x02) && (data[1] == 0x20)) {
                         // Pairing request
-                        __vk_usbh_xb1_start(xb1);
+                        if (xb1->out_idle) {
+                            __vk_usbh_xb1_start(xb1);
+                        }
                     } else if ((6 == len) && (data[0] == 0x07) && (data[1] == 0x30)) {
-                        xb1->home_got = true;
                         xb1->home_seq = data[2];
                         if (xb1->out_idle) {
                             __vk_usbh_xb1_ack_home(xb1);
+                        } else {
+                            xb1->home_got = true;
                         }
                     } else if ((data[0] == 0x20) && (data[1] == 0x00)) {
                         if (len >= sizeof(vsf_usb_xb1_gamepad_in_report_t)) {
@@ -280,10 +284,13 @@ static void __vk_usbh_xb1_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         }
                     }
                 }
-                vk_usbh_hid_recv_report(&xb1->use_as__vk_usbh_hid_teda_t, NULL, 64);
+                if ((status != URB_CANCELED) && !xb1->is_disconnected) {
+                    vk_usbh_hid_recv_report(&xb1->use_as__vk_usbh_hid_teda_t, NULL, 64);
+                }
             } else {
                 xb1->out_idle = true;
                 if (xb1->home_got) {
+                    xb1->home_got = false;
                     __vk_usbh_xb1_ack_home(xb1);
                 } else {
                     vsf_usbh_xb1_on_report_output(xb1);
@@ -314,8 +321,10 @@ static void *__vk_usbh_xb1_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_if
 
 static void __vk_usbh_xb1_disconnect(vk_usbh_t *usbh, vk_usbh_dev_t *dev, void *param)
 {
-    vsf_usbh_xb1_on_free((vk_usbh_xb1_t *)param);
-    vk_usbh_hid_disconnect((vk_usbh_hid_teda_t *)param);
+    vk_usbh_xb1_t *xb1 = param;
+    xb1->is_disconnected = true;
+    vsf_usbh_xb1_on_free(xb1);
+    vk_usbh_hid_disconnect(&xb1->use_as__vk_usbh_hid_teda_t);
 }
 
 #endif

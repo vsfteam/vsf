@@ -1,0 +1,104 @@
+function vsf_usbh_xb1_on_report_input:
+  contract:
+    assigns \nothing;
+
+function vsf_usbh_xb1_on_report_output:
+  contract:
+    assigns \nothing;
+
+function vsf_usbh_xb1_on_free:
+  contract:
+    assigns \nothing;
+
+function __vk_usbh_xb1_output:
+  contract:
+    requires \valid(xb1);
+    requires xb1->out_idle != 0;
+    requires vsf_acsl_xb1_send_cnt < 100;
+    requires \separated(xb1, &vsf_acsl_xb1_send_cnt);
+    assigns xb1->out_idle, vsf_acsl_xb1_send_cnt;
+    ensures xb1->out_idle == 0;
+    ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt) + 1;
+
+function __vk_usbh_xb1_submit_cmd:
+  contract:
+    requires \valid(xb1);
+    requires xb1->out_idle != 0;
+    requires 4 + len < sizeof(xb1->gamepad_out_buf);
+    requires \object_pointer(data) && \valid_read(data + (0 .. len - 1));
+    requires vsf_acsl_xb1_send_cnt < 100;
+    requires \separated(xb1, data + (0 .. len - 1), &vsf_acsl_xb1_send_cnt);
+    assigns xb1->out_idle, xb1->gamepad_out_buf, vsf_acsl_xb1_send_cnt;
+    ensures xb1->out_idle == 0;
+    ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt) + 1;
+
+function __vk_usbh_xb1_ack_home:
+  contract:
+    requires \valid(xb1);
+    requires xb1->out_idle != 0;
+    requires vsf_acsl_xb1_send_cnt < 100;
+    requires \separated(xb1, &vsf_acsl_xb1_send_cnt);
+    assigns xb1->out_idle, xb1->gamepad_out_buf, vsf_acsl_xb1_send_cnt;
+    ensures xb1->out_idle == 0;
+    ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt) + 1;
+
+function __vk_usbh_xb1_start:
+  contract:
+    requires \valid(xb1);
+    requires xb1->out_idle != 0;
+    requires vsf_acsl_xb1_send_cnt < 100;
+    requires \separated(xb1, &vsf_acsl_xb1_send_cnt);
+    assigns xb1->out_idle, xb1->gamepad_out_buf, vsf_acsl_xb1_send_cnt;
+    ensures xb1->out_idle == 0;
+    ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt) + 1;
+
+function __vk_usbh_xb1_evthandler:
+  contract:
+    requires \valid(vsf_acsl_xb1_obj);
+    requires \valid(vsf_acsl_xb1_obj->dev);
+    requires eda == &vsf_acsl_xb1_obj->use_as__vk_usbh_hid_teda_t.use_as__vsf_teda_t.use_as__vsf_eda_t;
+    requires evt == VSF_EVT_MESSAGE;
+    requires vsf_acsl_xb1_urb_len <= 64;
+    requires vsf_acsl_xb1_urb_len == 0 || \valid_read(vsf_acsl_xb1_urb_buf + (0 .. vsf_acsl_xb1_urb_len - 1));
+    requires vsf_acsl_xb1_recv_cnt < 100 && vsf_acsl_xb1_send_cnt < 100 && vsf_acsl_xb1_ep0_unlocked < 100;
+    requires \separated(vsf_acsl_xb1_obj, vsf_acsl_xb1_obj->dev,
+                        vsf_acsl_xb1_urb_buf + (0 .. vsf_acsl_xb1_urb_len - 1),
+                        &vsf_acsl_xb1_recv_cnt, &vsf_acsl_xb1_send_cnt, &vsf_acsl_xb1_ep0_unlocked);
+    behavior in_short_report:
+      assumes vsf_acsl_xb1_pipe.dir_in1out0 != 0 &&
+              vsf_acsl_xb1_urb_status == URB_OK && vsf_acsl_xb1_urb_len < 2 &&
+              vsf_acsl_xb1_obj->is_disconnected == 0;
+      assigns vsf_acsl_xb1_recv_cnt;
+      ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt);
+      ensures vsf_acsl_xb1_recv_cnt == \old(vsf_acsl_xb1_recv_cnt) + 1;
+    behavior in_home_busy_out:
+      assumes vsf_acsl_xb1_pipe.dir_in1out0 != 0 &&
+              vsf_acsl_xb1_urb_status == URB_OK && vsf_acsl_xb1_urb_len == 6 &&
+              vsf_acsl_xb1_urb_buf[0] == 0x07 && vsf_acsl_xb1_urb_buf[1] == 0x30 &&
+              vsf_acsl_xb1_obj->out_idle == 0 && vsf_acsl_xb1_obj->is_disconnected == 0;
+      assigns vsf_acsl_xb1_obj->home_seq, vsf_acsl_xb1_obj->home_got, vsf_acsl_xb1_recv_cnt;
+      ensures vsf_acsl_xb1_obj->home_got != 0;
+      ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt);
+    behavior in_no_rearm_canceled_or_disconnected:
+      assumes vsf_acsl_xb1_pipe.dir_in1out0 != 0 &&
+              (vsf_acsl_xb1_urb_status == URB_CANCELED || vsf_acsl_xb1_obj->is_disconnected != 0) &&
+              (vsf_acsl_xb1_urb_status != URB_OK || vsf_acsl_xb1_urb_len < 2);
+      assigns \nothing;
+      ensures vsf_acsl_xb1_recv_cnt == \old(vsf_acsl_xb1_recv_cnt);
+    behavior out_deferred_home_ack:
+      assumes vsf_acsl_xb1_pipe.dir_in1out0 == 0 &&
+              vsf_acsl_xb1_obj->home_got != 0;
+      assigns vsf_acsl_xb1_obj->out_idle, vsf_acsl_xb1_obj->home_got,
+              vsf_acsl_xb1_obj->gamepad_out_buf, vsf_acsl_xb1_send_cnt;
+      ensures vsf_acsl_xb1_obj->home_got == 0;
+      ensures vsf_acsl_xb1_obj->out_idle == 0;
+      ensures vsf_acsl_xb1_send_cnt == \old(vsf_acsl_xb1_send_cnt) + 1;
+
+function __vk_usbh_xb1_disconnect:
+  contract:
+    requires \valid((vk_usbh_xb1_t *)param);
+    requires vsf_acsl_xb1_hid_disconnected < 100;
+    requires \separated((vk_usbh_xb1_t *)param, &vsf_acsl_xb1_hid_disconnected);
+    assigns ((vk_usbh_xb1_t *)param)->is_disconnected, vsf_acsl_xb1_hid_disconnected;
+    ensures ((vk_usbh_xb1_t *)param)->is_disconnected != 0;
+    ensures vsf_acsl_xb1_hid_disconnected == \old(vsf_acsl_xb1_hid_disconnected) + 1;
