@@ -260,6 +260,8 @@ add_hal_reg_target(test_timer_gpio_pwm
 target_compile_definitions(test_timer_gpio_pwm PRIVATE VSF_HAL_USE_TIMER_GPIO_PWM=ENABLED)
 add_test(NAME timer_gpio_pwm_single COMMAND test_timer_gpio_pwm single)
 add_test(NAME timer_gpio_pwm_multi COMMAND test_timer_gpio_pwm multi)
+add_test(NAME timer_gpio_pwm_sim_single COMMAND test_timer_gpio_pwm sim_single)
+add_test(NAME timer_gpio_pwm_sim_multi COMMAND test_timer_gpio_pwm sim_multi)
 
 get_property(_vsf_hal_reg_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_vsf_hal_reg_tests} PROPERTIES TIMEOUT 30 LABELS "module;hal")
