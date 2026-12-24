@@ -228,6 +228,9 @@ static void __VSF_DEBUG_STREAM_TX_WRITE_BLOCKED(uint8_t *buf, uint_fast32_t size
 
 bool vsf_driver_init(void)
 {
+#if SOC_WIFI_SUPPORTED && VSF_USE_WIFI == ENABLED && VSF_USE_TCPIP == ENABLED
+    vsf_esp_wifi_driver_prepare();
+#endif
     return true;
 }
 
