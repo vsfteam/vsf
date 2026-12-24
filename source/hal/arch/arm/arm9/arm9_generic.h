@@ -84,6 +84,9 @@ typedef enum vsf_arch_prio_t {
 typedef int vsf_arch_prio_t;
 #endif
 
+typedef uint64_t vsf_systimer_tick_t;
+typedef int64_t vsf_systimer_tick_signed_t;
+
 typedef unsigned long long          virtual_addr_t;
 typedef unsigned long long          virtual_size_t;
 typedef unsigned long long          physical_addr_t;
