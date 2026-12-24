@@ -40,3 +40,5 @@ __pycache__/
 
 # for vsf-bench test run output
 logs/
+/.evidence/
+/.pytest_tmp/

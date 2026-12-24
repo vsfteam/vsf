@@ -42,6 +42,7 @@ jobs:
         run: |
           python3 test/qa/test_qa.py
           python3 test/qa/test_test_quality_gate.py --selftest-eol-encoding
+          python3 test/qa/test_evidence_gate.py --selftest
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python3 test/qa/test_test_quality_gate.py --check-eol-encoding --base "origin/${{ github.base_ref }}" --target HEAD
           fi
