@@ -108,6 +108,7 @@ typedef struct {
     uint64_t total_pushed;
     uint64_t total_shifted;
     uint64_t total_popped;
+    uint32_t stale_rx_pending;
     bool fifo_xfer_outside_protect;
 } mock_spi_t;
 
@@ -174,6 +175,7 @@ static vsf_err_t mspi_init(vsf_spi_t *s, vsf_spi_cfg_t *cfg)
     m->irq_en = 0;
     m->tx_len = 0;
     m->rx_len = 0;
+    m->stale_rx_pending = 0;
     m->init_cnt++;
     return VSF_ERR_NONE;
 }
@@ -186,6 +188,7 @@ static void mspi_fini(vsf_spi_t *s)
     m->irq_en = 0;
     m->tx_len = 0;
     m->rx_len = 0;
+    m->stale_rx_pending = 0;
     m->fini_cnt++;
 }
 
@@ -264,25 +267,33 @@ static void mspi_fifo_transfer(vsf_spi_t *s, void *out_buf, uint_fast32_t *out_o
         while (*in_off < cnt && m->rx_len > 0 && popped < limit) {
             uint8_t b = m->rx_fifo[0];
             memmove(m->rx_fifo, m->rx_fifo + 1, --m->rx_len);
-            if (in_buf) {
-                ((uint8_t *)in_buf)[*in_off] = b;
-            }
             m->total_popped++;
-            if (ref->req_active && ref->in_off < ref->in_cnt) {
-                uint8_t tx_b = ref->has_out_buf ? ref->out_buf[ref->in_off] : 0xFFu;
-                uint8_t exp_rx = (uint8_t)(tx_b ^ 0xA5u);
-                if (b != exp_rx) {
+            if (m->stale_rx_pending > 0) {
+                m->stale_rx_pending--;
+                if (in_buf != NULL) {
                     ref->payload_mismatch = true;
-                    record_spi_err(ref, "invConservation: SPI RX byte mismatch");
-                }
-                ref->in_off++;
-                ref->reported_rx = ref->in_off;
-                if (ref->in_off == ref->in_cnt) {
-                    ref->req_active = false;
+                    record_spi_err(ref, "invCancelIsolation: stale RX byte leaked into user buffer");
                 }
             } else {
-                ref->payload_mismatch = true;
-                record_spi_err(ref, "invNoStaleTermination: RX fifo_transfer while idle");
+                if (in_buf) {
+                    ((uint8_t *)in_buf)[*in_off] = b;
+                }
+                if (ref->req_active && ref->in_off < ref->in_cnt) {
+                    uint8_t tx_b = ref->has_out_buf ? ref->out_buf[ref->in_off] : 0xFFu;
+                    uint8_t exp_rx = (uint8_t)(tx_b ^ 0xA5u);
+                    if (b != exp_rx) {
+                        ref->payload_mismatch = true;
+                        record_spi_err(ref, "invConservation: SPI RX byte mismatch");
+                    }
+                    ref->in_off++;
+                    ref->reported_rx = ref->in_off;
+                    if (ref->in_off == ref->in_cnt) {
+                        ref->req_active = false;
+                    }
+                } else {
+                    ref->payload_mismatch = true;
+                    record_spi_err(ref, "invNoStaleTermination: RX fifo_transfer while idle");
+                }
             }
             (*in_off)++;
             popped++;
@@ -325,12 +336,9 @@ static void ref_begin_spi_xfer(ref_spi_t *ref, uint32_t len, bool has_out, bool 
     ref->cpl_this_req = 0;
 }
 
-static void flush_hw_fifos_on_cancel(spi_harness_t *h)
+static void track_stale_rx_on_cancel(spi_harness_t *h)
 {
-    h->hw.tx_len = 0;
-    h->hw.rx_len = 0;
-    h->hw.total_pushed = h->hw.total_popped;
-    h->hw.total_shifted = h->hw.total_popped;
+    h->hw.stale_rx_pending = h->hw.tx_len + h->hw.rx_len;
 }
 
 static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mask)
@@ -401,7 +409,7 @@ static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mas
                 vsf_spi_cancel_transfer(spi_ptr);
                 ref->req_active = false;
                 ref->out_cnt = ref->out_off;
-                flush_hw_fifos_on_cancel(h);
+                track_stale_rx_on_cancel(h);
                 ref->cb_depth--;
             } else if (act == SCB_TX_CANCEL_RESUBMIT) {
                 ref->pending_cb_action = SCB_NONE;
@@ -409,7 +417,7 @@ static void user_spi_cb(void *target, vsf_spi_t *spi_ptr, vsf_spi_irq_mask_t mas
                 ref->cb_cancel_hits++;
                 vsf_spi_cancel_transfer(spi_ptr);
                 ref->req_active = false;
-                flush_hw_fifos_on_cancel(h);
+                track_stale_rx_on_cancel(h);
                 uint32_t n = h->hw.fifo_cap + 2u;
                 if (n > MAX_REQ_LEN) n = MAX_REQ_LEN;
                 ref_begin_spi_xfer(ref, n, true, true, true);
@@ -517,9 +525,9 @@ static bool check_spi_invariants(spi_harness_t *h, char *err, size_t err_sz)
             snprintf(err, err_sz, "invStructural: hw TX IRQ disabled while out_off<out_cnt");
             return false;
         }
-        if (ref->out_off != ref->in_off + hw->tx_len + hw->rx_len) {
-            snprintf(err, err_sz, "invStructural: out_off=%u != in_off=%u + tx=%u + rx=%u",
-                     ref->out_off, ref->in_off, hw->tx_len, hw->rx_len);
+        if (ref->out_off + hw->stale_rx_pending != ref->in_off + hw->tx_len + hw->rx_len) {
+            snprintf(err, err_sz, "invStructural: out_off=%u stale=%u != in_off=%u + tx=%u + rx=%u",
+                     ref->out_off, hw->stale_rx_pending, ref->in_off, hw->tx_len, hw->rx_len);
             return false;
         }
         if (f2r->in.cnt != ref->in_cnt || f2r->in.offset != ref->in_off) {
@@ -648,7 +656,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
         }
         break;
     case SOP_REQ_XFER:
-        if (ref->hw_enabled && !ref->req_active && hw->tx_len == 0 && hw->rx_len == 0) {
+        if (ref->hw_enabled && !ref->req_active) {
             uint32_t len = (op->a % MAX_REQ_LEN) + 1u;
             bool has_out = ((op->b & 1u) == 0);
             bool has_in = ((op->b & 2u) == 0);
@@ -672,7 +680,7 @@ static bool apply_sop(spi_harness_t *h, const sop_t *op, char *err, size_t err_s
             vsf_spi_cancel_transfer(s);
             ref->req_active = false;
             ref->out_cnt = ref->out_off;
-            flush_hw_fifos_on_cancel(h);
+            track_stale_rx_on_cancel(h);
         }
         break;
     case SOP_HW_SHIFT:

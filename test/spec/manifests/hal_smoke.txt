@@ -30,9 +30,10 @@ hal_cm_systimer_tick
 hal_cm_systimer_tick_mut_nostart
 hal_cm_systimer_none
 
-# SPI fifo2req cancel FIFO flush
+# SPI fifo2req cancel FIFO flush & stale RX drain
 fifo2req_spi_cancel_flush_safety
 fifo2req_spi_cancel_retain_mut
+fifo2req_spi_cancel_drain_safety
 
 # Unified monotonic priority-lattice HAL concurrency models
 hal_mreq_i2c_conc_prio_int
