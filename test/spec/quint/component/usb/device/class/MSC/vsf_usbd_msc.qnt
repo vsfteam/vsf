@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbd_msc_mut_csw_status_alias", "vsf_usbd_msc_mut_residue_underflow", "vsf_usbd_msc_mut_stall_no_recovery", "vsf_usbd_msc_mut_dual_done_early_csw", "vsf_usbd_msc_mut_skip_csw_on_in_error"], "entries": [{"id": "vsf_usbd_msc_base", "main": "vsf_usbd_msc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_msc"}, {"id": "vsf_usbd_msc_mut_init_before_validate", "main": "vsf_usbd_msc_mut_init_before_validate", "expect": "violation", "invariants": ["invLunValidatedBeforeInit"], "source": "vsf_usbd_msc"}]}
+// @quint-json {"repo": "vsf", "suite": "component", "skip": ["vsf_usbd_msc_mut_csw_status_alias", "vsf_usbd_msc_mut_residue_underflow", "vsf_usbd_msc_mut_stall_no_recovery", "vsf_usbd_msc_mut_dual_done_early_csw", "vsf_usbd_msc_mut_skip_csw_on_in_error"], "entries": [{"id": "vsf_usbd_msc_base", "main": "vsf_usbd_msc", "expect": "pass", "invariants": ["invAll"], "source": "vsf_usbd_msc"}, {"id": "vsf_usbd_msc_mut_init_before_validate", "main": "vsf_usbd_msc_mut_init_before_validate", "expect": "violation", "invariants": ["invLunValidatedBeforeInit"], "source": "vsf_usbd_msc"}, {"id": "vsf_usbd_msc_mut_no_fini_cleanup", "main": "vsf_usbd_msc_mut_no_fini_cleanup", "expect": "violation", "invariants": ["invFiniClean"], "source": "vsf_usbd_msc"}]}
 module vsf_usbd_msc_core {
   const MODE: str
 
@@ -34,13 +34,17 @@ module vsf_usbd_msc_core {
     oobLunInit: bool,
     earlyCsw: bool,
     skippedCsw: bool,
+    active: bool,
+    devBound: bool,
+    edaRunning: bool,
+    streamConnected: bool,
     lastOp: str,
   }
 
   var s: MscState
   val vars = s
 
-  pure def idleState(inited: Set[int], tag: int, op: str): MscState = {
+  pure def idleState(inited: Set[int], tag: int, streamConn: bool, op: str): MscState = {
     phase: "WAIT_CBW",
     scsiInited: inited,
     curLun: 0,
@@ -63,11 +67,15 @@ module vsf_usbd_msc_core {
     oobLunInit: false,
     earlyCsw: false,
     skippedCsw: false,
+    active: true,
+    devBound: true,
+    edaRunning: true,
+    streamConnected: streamConn,
     lastOp: op,
   }
 
   action init = {
-    s' = idleState(Set(), 1, "init")
+    s' = idleState(Set(), 1, false, "init")
   }
 
   action recvCbw = {
@@ -82,6 +90,7 @@ module vsf_usbd_msc_core {
     val headerValid = sigOk and lenOk and cbLenOk
     val lunValid = lun <= MAX_LUN
     all {
+      s.active,
       s.phase == "WAIT_CBW",
       not(s.epOutStalled),
       not(s.epInStalled),
@@ -240,6 +249,7 @@ module vsf_usbd_msc_core {
   action completeScsiInit = {
     nondet initOk = oneOf(Bool)
     all {
+      s.active,
       s.phase == "INIT_SCSI",
       if (initOk) {
         s' = {
@@ -263,6 +273,7 @@ module vsf_usbd_msc_core {
   action dispatchCbw = {
     nondet useStream = oneOf(Bool)
     all {
+      s.active,
       s.phase == "DISPATCH_CBW",
       if (s.cbwLen == 0) {
         s' = {
@@ -283,6 +294,7 @@ module vsf_usbd_msc_core {
             isScsiDone: false,
             isDataDone: true,
             cswStatus: if (MODE == "csw_status_alias" and s.cbwFlagsDirty) CSW_CORRUPT else CSW_OK,
+            streamConnected: true,
             lastOp: "dispatch_out_stream",
           }
         } else {
@@ -305,6 +317,7 @@ module vsf_usbd_msc_core {
             isScsiDone: false,
             isDataDone: false,
             cswStatus: CSW_OK,
+            streamConnected: true,
             lastOp: "dispatch_in_stream",
           }
         } else {
@@ -324,6 +337,7 @@ module vsf_usbd_msc_core {
 
   action finishDataOutBuf = {
     all {
+      s.active,
       s.phase == "DATA_OUT_BUF",
       s' = {
         ...s,
@@ -340,6 +354,7 @@ module vsf_usbd_msc_core {
     val effectiveReply = if (MODE == "residue_underflow") replyLen else (if (replyLen > s.cbwLen) s.cbwLen else replyLen)
     val nextResidue = if (effectiveReply > 0 and s.cswResidue > 0) s.cswResidue - effectiveReply else s.cswResidue
     all {
+      s.active,
       s.phase == "EXEC_SCSI",
       not(s.isScsiDone),
       if (not(scsiOk)) {
@@ -394,6 +409,7 @@ module vsf_usbd_msc_core {
 
   action finishDataIn = {
     all {
+      s.active,
       (s.phase == "DATA_IN_BUF") or (s.phase == "EXEC_SCSI" and s.isStream and s.cbwDir == DIR_IN and not(s.isDataDone)),
       if (s.isScsiDone) {
         s' = {
@@ -416,9 +432,10 @@ module vsf_usbd_msc_core {
 
   action finishErrInZlp = {
     all {
+      s.active,
       s.phase == "ERR_IN_ZLP",
       if (MODE == "skip_csw_on_in_error") {
-        s' = { ...idleState(s.scsiInited, s.cbwTag, "err_in_skip_csw"), skippedCsw: true }
+        s' = { ...idleState(s.scsiInited, s.cbwTag, s.streamConnected, "err_in_skip_csw"), skippedCsw: true }
       } else {
         s' = {
           ...s,
@@ -431,6 +448,7 @@ module vsf_usbd_msc_core {
 
   action clearOutStall = {
     all {
+      s.active,
       s.phase == "STALLED_OUT",
       s.epOutStalled,
       MODE != "stall_no_recovery",
@@ -445,9 +463,10 @@ module vsf_usbd_msc_core {
 
   action sendCswDone = {
     all {
+      s.active,
       s.phase == "SEND_CSW",
       s' = {
-        ...idleState(s.scsiInited, s.cbwTag, "csw_sent"),
+        ...idleState(s.scsiInited, s.cbwTag, s.streamConnected, "csw_sent"),
         cswSentCount: s.cswSentCount + 1,
       },
     }
@@ -455,9 +474,34 @@ module vsf_usbd_msc_core {
 
   action botResetRecovery = {
     all {
+      s.active,
       MODE != "stall_no_recovery",
       s.phase != "WAIT_CBW",
-      s' = idleState(s.scsiInited, s.cbwTag, "bot_reset"),
+      s' = idleState(s.scsiInited, s.cbwTag, s.streamConnected, "bot_reset"),
+    }
+  }
+
+  action classFini = {
+    all {
+      s.active,
+      if (MODE == "no_fini_cleanup") {
+        s' = { ...s, active: false, lastOp: "fini_noop" }
+      } else {
+        s' = {
+          ...idleState(s.scsiInited, s.cbwTag, false, "fini"),
+          active: false,
+          devBound: false,
+          edaRunning: false,
+          streamConnected: false,
+        }
+      },
+    }
+  }
+
+  action classReinit = {
+    all {
+      not(s.active),
+      s' = idleState(s.scsiInited, s.cbwTag, false, "reinit"),
     }
   }
 
@@ -472,6 +516,8 @@ module vsf_usbd_msc_core {
     clearOutStall,
     sendCswDone,
     botResetRecovery,
+    classFini,
+    classReinit,
   }
 
   val invTypeOK =
@@ -500,6 +546,16 @@ module vsf_usbd_msc_core {
   val invNoStallDeadlock =
     (s.phase == "STALLED_OUT") implies (MODE != "stall_no_recovery")
 
+  val invFiniClean =
+    not(s.active) implies (
+      not(s.devBound)
+      and not(s.edaRunning)
+      and not(s.streamConnected)
+      and not(s.isStream)
+      and not(s.isScsiDone)
+      and not(s.isDataDone)
+    )
+
   val invAll =
     invTypeOK
     and invLunValidatedBeforeInit
@@ -508,6 +564,7 @@ module vsf_usbd_msc_core {
     and invDualDoneBeforeCsw
     and invNoSkippedCsw
     and invNoStallDeadlock
+    and invFiniClean
 
   temporal propLiveness =
     (completeScsiInit.weakFair(vars)
@@ -547,4 +604,8 @@ module vsf_usbd_msc_mut_dual_done_early_csw {
 
 module vsf_usbd_msc_mut_skip_csw_on_in_error {
   import vsf_usbd_msc_core(MODE = "skip_csw_on_in_error").*
+}
+
+module vsf_usbd_msc_mut_no_fini_cleanup {
+  import vsf_usbd_msc_core(MODE = "no_fini_cleanup").*
 }

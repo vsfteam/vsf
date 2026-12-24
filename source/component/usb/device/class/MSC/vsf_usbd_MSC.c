@@ -42,12 +42,14 @@ enum {
 
 static vsf_err_t __vk_usbd_msc_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 static vsf_err_t __vk_usbd_msc_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
+static vsf_err_t __vk_usbd_msc_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs);
 
 /*============================ GLOBAL VARIABLES ==============================*/
 
 const vk_usbd_class_op_t vk_usbd_msc = {
     .request_prepare = __vk_usbd_msc_request_prepare,
     .init = __vk_usbd_msc_init,
+    .fini = __vk_usbd_msc_fini,
 };
 
 /*============================ LOCAL VARIABLES ===============================*/
@@ -294,6 +296,23 @@ static vsf_err_t __vk_usbd_msc_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
     msc->eda.on_terminate = NULL;
 #endif
     return vsf_eda_init(&msc->eda, VSF_USBD_CFG_EDA_PRIORITY);
+}
+
+static vsf_err_t __vk_usbd_msc_fini(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
+{
+    vk_usbd_msc_t *msc = ifs->class_param;
+
+    VSF_UNUSED_PARAM(dev);
+    if (msc->stream != NULL) {
+        vsf_stream_disconnect_tx(msc->stream);
+        vsf_stream_disconnect_rx(msc->stream);
+    }
+    vsf_eda_fini(&msc->eda);
+    msc->dev = NULL;
+    msc->is_stream = false;
+    msc->is_scsi_done = false;
+    msc->is_data_done = false;
+    return VSF_ERR_NONE;
 }
 
 static vsf_err_t __vk_usbd_msc_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)

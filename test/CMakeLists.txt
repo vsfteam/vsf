@@ -147,6 +147,7 @@ set(VSF_COV_OBJECTS_usb
     \"$<TARGET_FILE:test_usbd_dfu_unit>\"
     \"$<TARGET_FILE:test_usbd_uac_unit>\"
     \"$<TARGET_FILE:test_usbip_dcd_unit>\"
+    \"$<TARGET_FILE:test_usbd_msc_unit>\"
 )
 set(VSF_COV_SOURCES_usb
     \"source/component/usb/device/\"
@@ -170,6 +171,7 @@ set(VSF_COV_SOURCES_usb
         test_usbd_dfu_unit
         test_usbd_uac_unit
         test_usbip_dcd_unit
+        test_usbd_msc_unit
         test_hal_unit_all
         test_hal_spec_all
         test_spec_runner_unit
