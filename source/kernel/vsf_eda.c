@@ -509,6 +509,7 @@ bool __vsf_eda_return(uintptr_t return_value)
             if (    (NULL == frame_caller)                      //!< top frame
                 &&  !frame->state.feature.is_use_frame) {       //!< not force frame
                 pthis->flag.feature = frame->state.feature;
+                pthis->fn.evthandler = frame->fn.evthandler;
                 vsf_eda_free_frame(frame);
             }
         }

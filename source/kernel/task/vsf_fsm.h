@@ -625,12 +625,13 @@ extern "C" {
  *
  * @note 未知状态返回 @ref fsm_rt_err。
  */
-#define vsf_fsm_end()                                                              \
+#define vsf_fsm_end()                                                           \
                 break;                                                          \
                 default:                                                        \
                 return fsm_rt_err;                                              \
             }                                                                   \
-        }vsf_task_end()
+            vsf_task_end();                                                     \
+        }
 
 
 /*! \note Debug Support: You can use body_begin() together with body_end()
@@ -756,9 +757,9 @@ extern "C" {
                     vsf_this.fsm_state++;                                       \
                 __VA_ARGS__                                                     \
             }                                                                   \
-        while(1);                                                               \
+        } while(1);                                                             \
                                                                                 \
-        return fsm_rt_on_going;                                                 \
+        vsf_task_end();                                                         \
     }
 
 

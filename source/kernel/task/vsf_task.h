@@ -425,9 +425,9 @@ extern "C" {
  */
 #   define vsf_task_call_sub(__name, __target, ...)                             \
             if (VSF_ERR_NONE != __vsf_eda_call_eda(                             \
-                    (vsf_task_entry_t)(__name),                                 \
-                    (__target),                                                 \
-                    (0, ##__VA_ARGS))) {                                        \
+                    (uintptr_t)(__name),                                        \
+                    (uintptr_t)(__target),                                      \
+                    (0, ##__VA_ARGS__))) {                                      \
                 return fsm_rt_on_going;                                         \
             }
 
@@ -454,9 +454,9 @@ extern "C" {
  */
 #   define vsf_task_call_sub(__name, __target, ...)                             \
             if (VSF_ERR_NONE != __vsf_eda_call_eda(                             \
-                    (vsf_task_entry_t)(__name),                                 \
-                    (__target),                                                 \
-                    (0, ##__VA_ARGS))) {                                        \
+                    (uintptr_t)(__name),                                        \
+                    (uintptr_t)(__target),                                      \
+                    (0, ##__VA_ARGS__))) {                                      \
                 return ;                                                        \
             }
 
