@@ -1,0 +1,2 @@
+/* @cbmc-json {"name": "vsf_usbh_setcfg_skip_ifs", "group": "component", "sources": ["source/utilities/template/vsf_list.c", "source/utilities/template/vsf_bitmap.c", "source/hal/arch/vsf_arch_abstraction.c"], "flags": ["-DVSF_CBMC_USE_USBH=1", "-DVSF_CBMC_USE_KERNEL=1", "-DVSF_CBMC_SETCFG_MODE=4", "-std=gnu11"], "unwind": 6, "cfg": "usb", "lower_plooc": true} */
+#include "vsf_usbh_setcfg_common.inc"

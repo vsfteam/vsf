@@ -1,0 +1,245 @@
+function vsf_usbh_on_dev_parsed:
+  contract:
+    assigns \nothing;
+
+function vsf_usbh_on_remove_interface:
+  contract:
+    assigns \nothing;
+
+function vk_usbh_urb_is_alloced:
+  contract:
+    requires \valid_read(urb) && \valid_read(&urb->pipe.value);
+    assigns \nothing;
+    ensures \result == (!urb->pipe.is_pipe && urb->urb_hcd != \null);
+
+function vk_usbh_remove_interface:
+  contract:
+    requires usbh != \null && dev != \null && \valid(ifs);
+    requires ifs->drv == \null;
+    assigns \nothing;
+
+function vk_usbh_update_address:
+  contract:
+    requires \valid_read(dev);
+    requires !dev->ep0.urb.pipe.is_pipe;
+    requires dev->ep0.urb.urb_hcd != \null && \valid(&dev->ep0.urb.urb_hcd->pipe);
+    assigns dev->ep0.urb.urb_hcd->pipe;
+
+function vk_usbh_reset_dev:
+  contract:
+    requires \valid_read(usbh) && \valid_read(usbh->drv);
+    requires usbh->drv->reset_dev == \null;
+    requires \valid_read(dev);
+    requires !dev->ep0.urb.pipe.is_pipe;
+    requires dev->ep0.urb.urb_hcd != \null && \valid(&dev->ep0.urb.urb_hcd->pipe);
+    requires \separated(usbh, usbh->drv, dev, &dev->ep0.urb.urb_hcd->pipe);
+    assigns dev->ep0.urb.urb_hcd->pipe;
+
+function vk_usbh_urb_get_status:
+  contract:
+    requires \valid_read(urb) && !urb->pipe.is_pipe && urb->urb_hcd != \null;
+    requires \valid_read(&urb->urb_hcd->status);
+    assigns \nothing;
+    ensures \result == urb->urb_hcd->status;
+
+function vk_usbh_urb_free_buffer:
+  contract:
+    assigns \nothing;
+
+function vk_usbh_urb_take_buffer:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function vk_usbh_urb_get_actual_length:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+
+function vk_usbh_get_descriptor:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
+
+function vk_usbh_set_address:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
+
+function vk_usbh_set_configuration:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
+
+function vk_usbh_is_dev_resetting:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+
+function vsf_eda_sync_init:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_eda_sync_decrease:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function vsf_eda_sync_increase:
+  contract:
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_usbh_free_parser:
+  contract:
+    requires \valid(usbh);
+    assigns usbh->parser, vsf_acsl_usbh_free_cnt;
+    ensures usbh->parser == \null;
+
+function __vk_usbh_clean_device:
+  contract:
+    requires \valid(usbh) && \valid(dev);
+    assigns dev->ifs, dev->num_of_ifs, vsf_acsl_usbh_free_cnt;
+    ensures dev->ifs == \null && dev->num_of_ifs == 0;
+
+function __vk_usbh_match_interface_driver:
+  contract:
+    requires \valid_read(usbh);
+    requires usbh->class_list.head == \null;
+    requires c == \null;
+    assigns \nothing;
+    ensures \result == \null;
+
+function __vk_usbh_find_intrface_driver:
+  contract:
+    requires \valid_read(usbh) && \valid_read(parser_ifs);
+    requires usbh->class_list.head == \null;
+    assigns \nothing;
+    ensures \result == VSF_ERR_FAIL;
+
+function __vk_usbh_clean_interfaces:
+  contract:
+    requires usbh != \null && \valid(dev);
+    requires dev->ifs == \null ||
+             (1 <= dev->num_of_ifs <= 2 &&
+              \valid(dev->ifs + (0 .. dev->num_of_ifs - 1)) &&
+              (\forall integer k; 0 <= k < dev->num_of_ifs ==> dev->ifs[k].drv == \null));
+    requires vsf_acsl_usbh_free_cnt < 85;
+    requires dev->ifs == \null ||
+             \separated(usbh, dev, dev->ifs + (0 .. dev->num_of_ifs - 1), &vsf_acsl_usbh_free_cnt);
+    assigns dev->ifs, dev->num_of_ifs, vsf_acsl_usbh_free_cnt;
+    ensures dev->ifs == \null;
+    ensures dev->num_of_ifs == 0;
+    ensures \old(dev->ifs) != \null ==> vsf_acsl_usbh_free_cnt == \old(vsf_acsl_usbh_free_cnt) + 1;
+    ensures \old(dev->ifs) == \null ==> vsf_acsl_usbh_free_cnt == \old(vsf_acsl_usbh_free_cnt);
+
+function __vk_usbh_reset_parser:
+  contract:
+    requires \valid(parser);
+    requires parser->parser_ifs == \null;
+    requires vsf_acsl_usbh_free_cnt < 85;
+    requires \separated(parser, &vsf_acsl_usbh_free_cnt);
+    assigns parser->desc_config, parser->parser_ifs, vsf_acsl_usbh_free_cnt;
+    ensures parser->desc_config == \null;
+    ensures parser->parser_ifs == \null;
+    ensures \old(parser->desc_config) != \null ==>
+            vsf_acsl_usbh_free_cnt == \old(vsf_acsl_usbh_free_cnt) + 1;
+    ensures \old(parser->desc_config) == \null ==>
+            vsf_acsl_usbh_free_cnt == \old(vsf_acsl_usbh_free_cnt);
+
+function __vk_usbh_parse_config:
+  contract:
+    requires \valid(usbh) && \valid(parser);
+    requires usbh->dev_new == vsf_acsl_setcfg_dev && \valid(vsf_acsl_setcfg_dev);
+    requires usbh->class_list.head == \null;
+    requires \valid(vsf_acsl_setcfg_ifs) && \valid(vsf_acsl_setcfg_parser_ifs);
+    requires \valid_read(parser->desc_config);
+    requires \valid_read((struct usb_descriptor_header_t *)parser->desc_config);
+    requires ((struct usb_descriptor_header_t *)parser->desc_config)->bDescriptorType == USB_DT_CONFIG;
+    requires ((struct usb_descriptor_header_t *)parser->desc_config)->bLength == 9;
+    requires parser->desc_config->bLength == 9;
+    requires \valid_read((struct usb_descriptor_header_t *)(&vsf_acsl_setcfg_desc_buf[9]));
+    requires \valid_read((struct usb_interface_desc_t *)(&vsf_acsl_setcfg_desc_buf[9]));
+    requires parser->desc_config == (struct usb_config_desc_t *)vsf_acsl_setcfg_desc_buf;
+    requires vsf_acsl_setcfg_desc_buf[1] == USB_DT_CONFIG;
+    requires vsf_acsl_setcfg_desc_buf[0] == 9;
+    requires vsf_acsl_usbh_malloc_cnt == 0;
+    requires (parser->desc_config->bNumInterfaces == 0) ||
+             (parser->desc_config->bNumInterfaces > 0 &&
+              parser->desc_config->wTotalLength < 9) ||
+             (parser->desc_config->bNumInterfaces == 1 &&
+              parser->desc_config->wTotalLength == 11 &&
+              ((struct usb_descriptor_header_t *)(&vsf_acsl_setcfg_desc_buf[9]))->bLength < 2 &&
+              vsf_acsl_setcfg_desc_buf[9] < 2) ||
+             (parser->desc_config->bNumInterfaces == 1 &&
+              parser->desc_config->wTotalLength == 18 &&
+              ((struct usb_descriptor_header_t *)(&vsf_acsl_setcfg_desc_buf[9]))->bLength == 9 &&
+              ((struct usb_descriptor_header_t *)(&vsf_acsl_setcfg_desc_buf[9]))->bDescriptorType == USB_DT_INTERFACE &&
+              ((struct usb_interface_desc_t *)(&vsf_acsl_setcfg_desc_buf[9]))->bInterfaceNumber == 1 &&
+              vsf_acsl_setcfg_desc_buf[9] == 9 &&
+              vsf_acsl_setcfg_desc_buf[10] == USB_DT_INTERFACE &&
+              vsf_acsl_setcfg_desc_buf[11] == 1);
+    requires \separated(usbh, parser, vsf_acsl_setcfg_dev,
+                        vsf_acsl_setcfg_ifs, vsf_acsl_setcfg_parser_ifs,
+                        vsf_acsl_setcfg_desc_buf + (0 .. 31),
+                        &vsf_acsl_usbh_malloc_cnt);
+    assigns parser->num_of_ifs, parser->parser_ifs,
+            vsf_acsl_setcfg_dev->num_of_ifs, vsf_acsl_setcfg_dev->ifs,
+            vsf_acsl_setcfg_ifs[0].drv, vsf_acsl_setcfg_ifs[0].param,
+            vsf_acsl_setcfg_ifs[0].no, vsf_acsl_setcfg_ifs[0].num_of_alt,
+            vsf_acsl_setcfg_ifs[0].cur_alt,
+            vsf_acsl_setcfg_parser_ifs[0].parser_alt,
+            vsf_acsl_setcfg_parser_ifs[0].ifs,
+            vsf_acsl_setcfg_parser_ifs[0].id,
+            vsf_acsl_usbh_malloc_cnt;
+    ensures \old(parser->desc_config->bNumInterfaces) == 0 ==>
+            (vsf_acsl_usbh_malloc_cnt == 0 && \result == VSF_ERR_FAIL);
+    ensures (\old(parser->desc_config->bNumInterfaces) > 0 &&
+             \old(parser->desc_config->wTotalLength) < 9) ==>
+            (vsf_acsl_usbh_malloc_cnt == 0 && \result == VSF_ERR_FAIL);
+    ensures (\old(parser->desc_config->bNumInterfaces) == 1 &&
+             \old(parser->desc_config->wTotalLength) >= 11) ==>
+            (vsf_acsl_usbh_malloc_cnt == 2 && \result == VSF_ERR_FAIL);
+
+function __vk_usbh_probe_evthandler:
+  contract:
+    requires \valid(vsf_acsl_setcfg_usbh);
+    requires \valid_read(vsf_acsl_setcfg_usbh->drv) &&
+             vsf_acsl_setcfg_usbh->drv->reset_dev == \null;
+    requires eda == &vsf_acsl_setcfg_usbh->teda.use_as__vsf_eda_t;
+    requires evt == VSF_EVT_MESSAGE;
+    requires vsf_acsl_setcfg_usbh->parser == vsf_acsl_setcfg_parser && \valid(vsf_acsl_setcfg_parser);
+    requires vsf_acsl_setcfg_usbh->dev_new == vsf_acsl_setcfg_dev && \valid(vsf_acsl_setcfg_dev);
+    requires !vsf_acsl_setcfg_dev->ep0.urb.pipe.is_pipe;
+    requires vsf_acsl_setcfg_dev->ep0.urb.urb_hcd != \null;
+    requires \valid(&vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->status);
+    requires \valid(&vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->pipe);
+    requires vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->status != URB_OK;
+    requires vsf_acsl_setcfg_dev->ifs == vsf_acsl_setcfg_ifs && \valid(vsf_acsl_setcfg_ifs);
+    requires vsf_acsl_setcfg_dev->num_of_ifs == 1;
+    requires vsf_acsl_setcfg_ifs[0].drv == \null;
+    requires vsf_acsl_setcfg_parser->desc_device != \null;
+    requires vsf_acsl_setcfg_parser->desc_config == \null;
+    requires vsf_acsl_setcfg_parser->parser_ifs == \null;
+    requires vsf_acsl_usbh_free_cnt < 80;
+    requires \separated(vsf_acsl_setcfg_usbh, vsf_acsl_setcfg_usbh->drv,
+                        vsf_acsl_setcfg_parser, vsf_acsl_setcfg_dev,
+                        &vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->status,
+                        &vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->pipe,
+                        vsf_acsl_setcfg_ifs, &vsf_acsl_usbh_free_cnt);
+    assigns vsf_acsl_setcfg_dev->ifs, vsf_acsl_setcfg_dev->num_of_ifs,
+            vsf_acsl_setcfg_dev->ep0.urb.urb_hcd->pipe,
+            vsf_acsl_setcfg_parser->desc_device,
+            vsf_acsl_setcfg_parser->desc_config,
+            vsf_acsl_setcfg_parser->parser_ifs,
+            vsf_acsl_setcfg_parser->is_to_retry,
+            vsf_acsl_setcfg_parser->probe_state,
+            vsf_acsl_usbh_free_cnt;
+    ensures vsf_acsl_setcfg_dev->ifs == \null;
+    ensures vsf_acsl_setcfg_dev->num_of_ifs == 0;
+    ensures vsf_acsl_setcfg_parser->desc_device == \null;
+    ensures vsf_acsl_setcfg_parser->desc_config == \null;
+    ensures vsf_acsl_setcfg_parser->is_to_retry != 0;
+    ensures vsf_acsl_setcfg_parser->probe_state == VSF_USBH_PROBE_WAIT_DEVICE_RESET;
+    ensures vsf_acsl_usbh_free_cnt == \old(vsf_acsl_usbh_free_cnt) + 2;

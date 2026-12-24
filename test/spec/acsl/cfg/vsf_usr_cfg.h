@@ -104,6 +104,105 @@ typedef uint64_t vsf_systimer_tick_t;
 typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
+#elif defined(VSF_ACSL_COMPONENT_USBH)
+
+#include <stddef.h>
+#include <string.h>
+
+#define VSF_DRIVER_HEADER                               "vsf_acsl_usb_driver.h"
+#define VSF_ARCH_HEADER                                 "./template/template_generic.h"
+#define VSF_SYSTIMER_CFG_IMPL_MODE                      VSF_SYSTIMER_IMPL_NONE
+
+#define VSF_USE_HEAP                                    DISABLED
+#define VSF_USE_TRACE                                   DISABLED
+#define VSF_TRACE_CFG_LINEEND                           "\n"
+#define vsf_trace_info(...)                             ((void)0)
+#define vsf_trace_warning(...)                          ((void)0)
+#define vsf_trace_debug(...)                            ((void)0)
+#define vsf_trace_error(...)                            ((void)0)
+
+#define VSF_USE_FIFO                                    DISABLED
+#define VSF_USE_POOL                                    DISABLED
+#define VSF_USE_STREAM                                  DISABLED
+#define VSF_USE_INPUT                                   DISABLED
+#if defined(VSF_ACSL_USBH_UAC)
+#   define VSF_USE_SIMPLE_STREAM                        ENABLED
+#   define VSF_USE_AUDIO                                ENABLED
+#else
+#   define VSF_USE_SIMPLE_STREAM                        DISABLED
+#endif
+#if defined(VSF_ACSL_USBH_MSC)
+#   define VSF_USE_SCSI                                 ENABLED
+#endif
+
+#define VSF_HAL_USE_USBD                                DISABLED
+#define VSF_HAL_USE_USBH                                ENABLED
+
+#define VSF_ARCH_PRI_NUM                                1
+#define VSF_ARCH_SWI_NUM                                0
+#define __OOC_DEBUG__                                   1
+#define PLOOC_CFG_REMOVE_MEMORY_LAYOUT_BOUNDARY___USE_WITH_CAUTION___
+
+#define VSF_USE_USB_HOST                                ENABLED
+#define VSF_USBH_CFG_ENABLE_ROOT_HUB                    DISABLED
+#define VSF_USBH_CFG_ISO_EN                             DISABLED
+#define VSF_USBH_CFG_MAX_DEVICE                         8
+#define VSF_USBH_USE_HUB                                DISABLED
+#if defined(VSF_ACSL_USBH_LIBUSB)
+#   define VSF_USBH_USE_LIBUSB                          ENABLED
+#endif
+#if defined(VSF_ACSL_USBH_XB1)
+#   define VSF_USBH_USE_HID                             ENABLED
+#   define VSF_USBH_USE_XB1                             ENABLED
+#endif
+#if defined(VSF_ACSL_USBH_MSC)
+#   define VSF_USBH_USE_MSC                             ENABLED
+#   define VSF_USBH_MSC_CFG_MAX_LUN                     2
+#endif
+#if defined(VSF_ACSL_USBH_UAC)
+#   define VSF_USBH_USE_UAC                             ENABLED
+#   define VSF_USBH_UAC_CFG_STREAM_NUM                  4
+#   define VSF_USBH_UAC_CFG_URB_NUM_PER_STREAM          2
+#   define VSF_USBH_UAC_CFG_URB_WITH_BUFFER             ENABLED
+#endif
+#if defined(VSF_ACSL_USBH_BTHCI)
+#   define VSF_USBH_USE_BTHCI                           ENABLED
+#   define VSF_USBH_BTHCI_CFG_ACL_IN_NUM                0
+#   define VSF_USBH_BTHCI_CFG_ACL_OUT_NUM               0
+#   define VSF_USBH_BTHCI_CFG_SCO_IN_NUM                1
+#   define VSF_USBH_BTHCI_CFG_SCO_OUT_NUM               1
+#   define VSF_USBH_BTHCI_CFG_URB_BUFSIZE               64
+#endif
+
+#define vsf_usbh_malloc                                 __vsf_acsl_usbh_malloc
+#define vsf_usbh_malloc_aligned                         __vsf_acsl_usbh_malloc_aligned
+#define vsf_usbh_free                                   __vsf_acsl_usbh_free
+
+#define VSF_USE_KERNEL                                  ENABLED
+#define VSF_OS_CFG_PRIORITY_NUM                         1
+#define VSF_OS_CFG_ADD_EVTQ_TO_IDLE                     ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_SYNC                     ENABLED
+#define VSF_SYNC_CFG_SUPPORT_ISR                        DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_BITMAP_EVENT             DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_EDA_QUEUE                DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_SLIST_QUEUE              DISABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_TIMER                ENABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL             ENABLED
+#define VSF_KERNEL_CFG_EDA_SUPPORT_ON_TERMINATE         ENABLED
+#define VSF_KERNEL_CFG_SUPPORT_THREAD                   DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_DYNAMIC_PRIOTIRY         DISABLED
+#define VSF_KERNEL_CFG_SUPPORT_EVT_MESSAGE              ENABLED
+#define VSF_KERNEL_CFG_ALLOW_KERNEL_BEING_PREEMPTED     ENABLED
+#define VSF_KERNEL_CFG_TRACE                            DISABLED
+#define VSF_KERNEL_CFG_EDA_CPU_USAGE                    DISABLED
+#define VSF_KERNEL_OPT_AVOID_UNNECESSARY_YIELD_EVT      DISABLED
+#define VSF_OS_CFG_EVTQ_BITSIZE                         3
+
+#define VSF_USB_ASSERT(__EXPR)                          VSF_ASSERT(__EXPR)
+
+typedef uint32_t vsf_gint_state_t;
+typedef uint64_t vsf_systimer_tick_t;
+
 #else
 
 #ifdef VSF_ACSL_USART_STREAM
