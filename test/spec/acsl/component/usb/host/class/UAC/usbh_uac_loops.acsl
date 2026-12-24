@@ -1,0 +1,42 @@
+function __vk_usbh_uac_free_urb:
+  at loop 1:
+    loop invariant 0 <= i <= uac->stream_num;
+    loop assigns i, vsf_acsl_uac_free_urb_cnt;
+    loop invariant vsf_acsl_uac_free_urb_cnt == \at(vsf_acsl_uac_free_urb_cnt, Pre) + 2 * i;
+    loop variant uac->stream_num - i;
+  at loop 2:
+    loop invariant 0 <= j <= 2;
+    loop assigns j, vsf_acsl_uac_free_urb_cnt;
+    loop invariant vsf_acsl_uac_free_urb_cnt == \at(vsf_acsl_uac_free_urb_cnt, Pre) + 2 * i + j;
+    loop variant 2 - j;
+
+function __vk_usbh_uac_evthandler:
+  at loop 1:
+    loop invariant 0 <= i <= 2;
+    loop assigns i;
+    loop variant 2 - i;
+  at loop 2:
+    loop invariant 0 <= i <= 2;
+    loop assigns i, vsf_acsl_uac_free_urb_cnt;
+    loop variant 2 - i;
+  at loop 3:
+    loop invariant 0 <= i <= uac->stream_num;
+    loop invariant uac == vsf_acsl_uac_obj;
+    loop invariant \valid(uac);
+    loop invariant \valid(uac->dev) && \valid(uac->usbh) && \valid(uac->ifs);
+    loop invariant uac->stream_num == 0;
+    loop invariant uac->is_ep0_locked != 0;
+    loop invariant uac->is_req_pending != 0;
+    loop invariant uac->is_cur_req == 0;
+    loop invariant uac->req_callback.on_finish == &__vsf_acsl_uac_on_finish;
+    loop invariant uac->dev == vsf_acsl_uac_dev && uac->usbh == vsf_acsl_uac_usbh;
+    loop invariant vsf_acsl_uac_on_finish_cnt == \at(vsf_acsl_uac_on_finish_cnt, Pre);
+    loop invariant vsf_acsl_uac_ep0_crit_held == \at(vsf_acsl_uac_ep0_crit_held, Pre);
+    loop assigns i, uac_stream, uac->stream_cur;
+    loop variant uac->stream_num - i;
+
+function __vk_usbh_uac_disconnect:
+  at loop 1:
+    loop invariant 0 <= i <= uac->stream_num;
+    loop assigns i, uac_stream;
+    loop variant uac->stream_num - i;
