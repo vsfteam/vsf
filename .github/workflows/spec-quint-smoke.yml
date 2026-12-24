@@ -107,3 +107,20 @@ jobs:
             --replay-bin build/itf_replay/vsf_mrequest_i2c_itf_replay \
             --traces 10 \
             --max-steps 80
+
+      - name: Build and replay USBD USB-IF standard ITF traces over USB/IP (ASan + UBSan)
+        run: |
+          cmake -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DVSF_HAL_TEST_SANITIZERS=ON \
+            -S test/spec/diff/component/usb/device \
+            -B build/usbd_itf_replay
+          cmake --build build/usbd_itf_replay -j $(nproc)
+          ctest --test-dir build/usbd_itf_replay --output-on-failure -V
+          python3 test/spec/scripts/usbd_std_itf_replay.py \
+            --dfu-bin build/usbd_itf_replay/vsf_usbd_dfu_usbip_itf \
+            --hid-bin build/usbd_itf_replay/vsf_usbd_hid_usbip_itf \
+            --msc-bin build/usbd_itf_replay/vsf_usbd_msc_usbip_itf \
+            --traces 10 \
+            --max-steps 20 \
+            --known-gaps test/spec/diff/component/usb/device/known_upstream_gaps.json

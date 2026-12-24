@@ -1,0 +1,34 @@
+{
+  "dfu": {
+    "dfu_oversize_dnload_accepted": "USB-IF DFU 1.1 §6.1.2: vsf_usbd_DFU.c accepts DNLOAD wLength > transfer_size instead of stalling EP0 (fixed in PR #398)",
+    "dfu_zero_dnload_in_dfuidle": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c accepts DNLOAD wLength=0 in dfuIDLE instead of stalling EP0",
+    "dfu_dnload_in_invalid_state": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c does not check bState on DNLOAD",
+    "dfu_upload_unimplemented": "USB-IF DFU 1.1 §6.1.3: vsf_usbd_DFU.c always stalls UPLOAD even when bitCanUpload=1",
+    "dfu_clrstatus_in_non_error_state": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c accepts CLRSTATUS outside dfuERROR",
+    "dfu_abort_in_dfuerror": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c accepts ABORT while in dfuERROR",
+    "dfu_status_or_state_in_busy_manifest": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c does not stall GETSTATUS/GETSTATE in dfuDNBUSY/dfuMANIFEST",
+    "dfu_ignores_wvalue_wlength": "USB-IF DFU 1.1 §6.1: vsf_usbd_DFU.c ignores wValue/wLength on GETSTATUS/CLRSTATUS/GETSTATE/ABORT",
+    "dfu_stale_getstatus_response": "USB-IF DFU 1.1 §6.1.4: vsf_usbd_DFU.c transitions bState in request_process after GETSTATUS already sent old bState",
+    "dfu_stall_no_dfuerror_transition": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c stalls EP0 without transitioning bState=dfuERROR, bStatus=errSTALLEDPKT",
+    "dfu_abort_or_clrstatus_keeps_block_idx": "USB-IF DFU 1.1 Table A.1: vsf_usbd_DFU.c does not reset block_idx/addr on ABORT or CLRSTATUS"
+  },
+  "hid": {
+    "hid_get_idle_rejects_standard_wvalue_hi0": "USB-IF HID 1.11 §7.2.3: vsf_usbd_HID.c passes wValue>>8 as report type and stalls valid GET_IDLE (wValue hi=0)",
+    "hid_get_idle_accepts_nonstandard_wvalue_hi": "USB-IF HID 1.11 §7.2.3: vsf_usbd_HID.c accepts GET_IDLE with wValue>>8 == USB_HID_REPORT_INPUT",
+    "hid_set_protocol_rejects_standard_wlength0": "USB-IF HID 1.11 §7.2.6: vsf_usbd_HID.c requires wLength==1 instead of 0 for SET_PROTOCOL",
+    "hid_set_protocol_accepts_nonstandard_wlength1": "USB-IF HID 1.11 §7.2.6: vsf_usbd_HID.c accepts SET_PROTOCOL with wLength==1",
+    "hid_get_protocol_default_not_report": "USB-IF HID 1.11 §7.2.6: vsf_usbd_HID.c leaves hid->protocol=0 (BOOT) instead of 1 (REPORT) on init",
+    "hid_set_report_accepts_oversize_wlength": "USB-IF HID 1.11 §7.2.2: vsf_usbd_HID.c accepts SET_REPORT with wLength > report size",
+    "hid_set_idle_accepts_unknown_report_id": "USB-IF HID 1.11 §7.2.4: vsf_usbd_HID.c ACKs SET_IDLE for nonexistent Report ID",
+    "hid_report_req_accepts_zero_wlength": "USB-IF HID 1.11 §7.2.1/§7.2.2: vsf_usbd_HID.c ACKs GET_REPORT/SET_REPORT with wLength=0"
+  },
+  "msc": {
+    "usbd_ep_get_status_rejects_in": "USB 2.0 §9.4.5: vsf_usbd.c:549 rejects USB_DIR_IN on USB_RECIP_ENDPOINT, stalling GET_STATUS(ENDPOINT)",
+    "msc_bot_reset_rejected": "USB-IF MSC BOT 1.0 §3.1: vsf_usbd_MSC.c returns VSF_ERR_NOT_SUPPORT (EP0 STALL) on Bulk-Only Mass Storage Reset (0xFF)",
+    "msc_csw_status_aliased_to_cbw_flags": "USB-IF MSC BOT 1.0 §5.2: vsf_usbd_MSC.c union-aliases cbw.bmCBWFlags with csw.dCSWStatus, returning 0x80 on zero-data CBW with DIR_IN flag",
+    "msc_oob_lun_crash": "USB-IF MSC BOT 1.0 §6.2: vsf_usbd_MSC.c dispatches VSF_EVT_INIT_SCSI|bCBWLUN before validating bCBWLUN<=max_lun, causing OOB scsi_devs[] read",
+    "msc_invalid_cbw_no_dual_stall": "USB-IF MSC BOT 1.0 §6.6.1: vsf_usbd_MSC.c does not stall Bulk-IN & Bulk-OUT on invalid CBW (bad signature / short CBW / bad bCBWCBLength)",
+    "msc_csw_recv_failed": "USB-IF MSC BOT 1.0 §6.6.1: vsf_usbd_MSC.c fails/hangs CSW delivery after invalid CBW or stall",
+    "msc_csw_residue_mismatch": "USB-IF MSC BOT 1.0 §5.2: vsf_usbd_MSC.c miscomputes or leaves stale dCSWDataResidue"
+  }
+}

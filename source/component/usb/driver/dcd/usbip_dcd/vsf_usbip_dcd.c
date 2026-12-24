@@ -802,6 +802,7 @@ vsf_err_t vk_usbip_usbd_ep_transaction_write_buffer(vk_usbip_dcd_t *usbd, uint_f
 vsf_err_t vk_usbip_usbd_ep_transfer_recv(vk_usbip_dcd_t *usbd, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size)
 {
     vk_usbip_dcd_ep_t *dcd_ep = __vk_usbip_usbd_get_ep(usbd, ep | USB_DIR_OUT);
+    dcd_ep->ep = (uint8_t)(ep & ~USB_DIR_MASK);
     dcd_ep->transfer.mem.buffer = buffer;
     dcd_ep->transfer.mem.size = size;
     dcd_ep->transfer.size = size;
@@ -814,6 +815,7 @@ vsf_err_t vk_usbip_usbd_ep_transfer_recv(vk_usbip_dcd_t *usbd, uint_fast8_t ep, 
 vsf_err_t vk_usbip_usbd_ep_transfer_send(vk_usbip_dcd_t *usbd, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size, bool zlp)
 {
     vk_usbip_dcd_ep_t *dcd_ep = __vk_usbip_usbd_get_ep(usbd, ep | USB_DIR_IN);
+    dcd_ep->ep = (uint8_t)(ep | USB_DIR_IN);
     dcd_ep->transfer.mem.buffer = buffer;
     dcd_ep->transfer.mem.size = size;
     dcd_ep->transfer.size = size;
