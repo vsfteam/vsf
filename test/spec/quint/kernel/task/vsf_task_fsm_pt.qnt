@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_task_fsm_pt_base", "main": "vsf_task_fsm_pt", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §task/fsm 与 pt", "smoke": true}, {"id": "vsf_task_fsm_pt_liveness", "main": "vsf_task_fsm_pt_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_leak_on_fini", "main": "vsf_task_fsm_pt_m_leak_on_fini", "expect": "violation", "invariants": ["invFrameConservation"], "source": "test/spec/quint/README.md §task/fsm 与 pt", "smoke": true}, {"id": "vsf_task_fsm_pt_m_bad_ret_reset", "main": "vsf_task_fsm_pt_m_bad_ret_reset", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_oor_no_rollback", "main": "vsf_task_fsm_pt_m_oor_no_rollback", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_pop_no_restore_feat", "main": "vsf_task_fsm_pt_m_pop_no_restore_feat", "expect": "violation", "invariants": ["invFeatureRestore"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_pt_yield_fallthrough", "main": "vsf_task_fsm_pt_m_pt_yield_fallthrough", "expect": "violation", "invariants": ["invPtStepOnce"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_ensure_frame_uaf", "main": "vsf_task_fsm_pt_m_ensure_frame_uaf", "expect": "violation", "invariants": ["invNoDanglingHandler"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_block_parent_resume_safety", "main": "vsf_task_fsm_pt_m_block_parent_resume", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_block_parent_resume_live", "main": "vsf_task_fsm_pt_m_block_parent_resume", "expect": "violation", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_drop_sub_return_safety", "main": "vsf_task_fsm_pt_m_drop_sub_return", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_drop_sub_return_live", "main": "vsf_task_fsm_pt_m_drop_sub_return", "expect": "violation", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_short_single", "main": "vsf_task_fsm_pt_liveness", "expect": "violation", "invariants": ["notWitnessShortSingleComplete"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_short_subcall", "main": "vsf_task_fsm_pt_liveness", "expect": "violation", "invariants": ["notWitnessShortSubcallRecover"], "source": "VSF spec vsf_task_fsm_pt"}]}
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_task_fsm_pt_base", "main": "vsf_task_fsm_pt", "expect": "pass", "invariants": ["invAll"], "source": "test/spec/quint/README.md §task/fsm 与 pt", "smoke": true}, {"id": "vsf_task_fsm_pt_liveness", "main": "vsf_task_fsm_pt_liveness", "expect": "pass", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_leak_on_fini", "main": "vsf_task_fsm_pt_m_leak_on_fini", "expect": "violation", "invariants": ["invFrameConservation"], "source": "test/spec/quint/README.md §task/fsm 与 pt", "smoke": true}, {"id": "vsf_task_fsm_pt_m_bad_ret_reset", "main": "vsf_task_fsm_pt_m_bad_ret_reset", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_oor_no_rollback", "main": "vsf_task_fsm_pt_m_oor_no_rollback", "expect": "violation", "invariants": ["invRefinement"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_pop_no_restore_feat", "main": "vsf_task_fsm_pt_m_pop_no_restore_feat", "expect": "violation", "invariants": ["invFeatureRestore"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_pt_yield_fallthrough", "main": "vsf_task_fsm_pt_m_pt_yield_fallthrough", "expect": "violation", "invariants": ["invPtStepOnce"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_ensure_frame_uaf", "main": "vsf_task_fsm_pt_m_ensure_frame_uaf", "expect": "violation", "invariants": ["invNoDanglingHandler"], "source": "test/spec/quint/README.md §task/fsm 与 pt"}, {"id": "vsf_task_fsm_pt_m_block_parent_resume_safety", "main": "vsf_task_fsm_pt_m_block_parent_resume", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_block_parent_resume_live", "main": "vsf_task_fsm_pt_m_block_parent_resume", "expect": "violation", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_drop_sub_return_safety", "main": "vsf_task_fsm_pt_m_drop_sub_return", "expect": "pass", "invariants": ["invAll"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_m_drop_sub_return_live", "main": "vsf_task_fsm_pt_m_drop_sub_return", "expect": "violation", "invariants": ["invAll"], "temporal": "propAllTerminated", "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_short_single", "main": "vsf_task_fsm_pt_liveness", "expect": "violation", "invariants": ["notWitnessShortSingleComplete"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_short_subcall", "main": "vsf_task_fsm_pt_liveness", "expect": "violation", "invariants": ["notWitnessShortSubcallRecover"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_ensured_return", "main": "vsf_task_fsm_pt", "expect": "violation", "invariants": ["notWitnessEnsuredReturnDispatched"], "source": "VSF spec vsf_task_fsm_pt"}, {"id": "vsf_task_fsm_pt_w_pt_yield", "main": "vsf_task_fsm_pt", "expect": "violation", "invariants": ["notWitnessPtYieldDispatched"], "source": "VSF spec vsf_task_fsm_pt"}]}
 module vsf_task_fsm_pt_core {
   const MUT: str
   const POOL_CAP: int
@@ -31,6 +31,8 @@ module vsf_task_fsm_pt_core {
     isRetVal: bool,
     subcallRet: str,
     handlerValid: bool,
+    fnMode: str,
+    uafDispatched: bool,
     evtQ: List[str],
     poolFree: int,
     peerHeld: int,
@@ -38,6 +40,8 @@ module vsf_task_fsm_pt_core {
     absAlive: bool,
     absFrames: List[AbsFrame],
     absPendingRet: str,
+    witEnsuredReturnDispatched: bool,
+    witPtYieldDispatched: bool,
     lastTag: str,
   }
 
@@ -70,6 +74,7 @@ module vsf_task_fsm_pt_core {
         isUseFrame: false,
         isRetVal: false,
         subcallRet: "ON_GOING",
+        fnMode: "EVTHANDLER",
         evtQ: [],
         absAlive: false,
         absFrames: [],
@@ -90,6 +95,7 @@ module vsf_task_fsm_pt_core {
           isUseFrame: false,
           isRetVal: false,
           subcallRet: "ON_GOING",
+          fnMode: "EVTHANDLER",
           evtQ: [],
           poolFree: free1,
           absAlive: false,
@@ -106,6 +112,7 @@ module vsf_task_fsm_pt_core {
             isRetVal: false,
             subcallRet: if (popped.kind == "FSM") retCode else "ON_GOING",
             handlerValid: not(uaf),
+            fnMode: if (uaf) "FREED_FRAME" else "EVTHANDLER",
             evtQ: postEvt(tailQ, "RETURN"),
             poolFree: free1 + 1,
             absFrames: [{ kind: "PURE", pc: 1, isRetVal: false }],
@@ -136,6 +143,8 @@ module vsf_task_fsm_pt_core {
       isRetVal: false,
       subcallRet: "ON_GOING",
       handlerValid: true,
+      fnMode: "EVTHANDLER",
+      uafDispatched: false,
       evtQ: [],
       poolFree: POOL_CAP,
       peerHeld: 0,
@@ -143,6 +152,8 @@ module vsf_task_fsm_pt_core {
       absAlive: false,
       absFrames: [],
       absPendingRet: "NONE",
+      witEnsuredReturnDispatched: false,
+      witPtYieldDispatched: false,
       lastTag: "init",
     },
   }
@@ -203,6 +214,7 @@ module vsf_task_fsm_pt_core {
         isRetVal: rootRetVal,
         subcallRet: "ON_GOING",
         handlerValid: true,
+        fnMode: "FRAME_LIST",
         evtQ: ["INIT"],
         poolFree: st.poolFree - 1,
         ops: st.ops + 1,
@@ -271,7 +283,8 @@ module vsf_task_fsm_pt_core {
         val abs1 = { ...st.absFrames[n - 1], pc: 2 }
         val s1 = { ...st,
           frames: setLastFrame(st.frames, top1),
-          absFrames: setLastAbs(st.absFrames, abs1) }
+          absFrames: setLastAbs(st.absFrames, abs1),
+          witPtYieldDispatched: st.witPtYieldDispatched or (st.evtQ[0] == "YIELD" and MUT != "pt_yield_fallthrough") }
         if (MUT == "pt_yield_fallthrough" and top1.step2Count > 1) {
           { ...s1, evtQ: dropHead(st.evtQ), lastTag: "pt_double_step" }
         } else {
@@ -445,7 +458,13 @@ module vsf_task_fsm_pt_core {
     not(st.isUseFrame),
     st.frames.length() == 0,
     st.evtQ.length() > 0,
-    st' = applyReturn(st, dropHead(st.evtQ), "NONE", "pure_end"),
+    st' = {
+      val badDispatch = st.fnMode == "FREED_FRAME"
+      val sNext = applyReturn(st, dropHead(st.evtQ), "NONE", "pure_end")
+      { ...sNext,
+        uafDispatched: st.uafDispatched or badDispatch,
+        witEnsuredReturnDispatched: st.witEnsuredReturnDispatched or (not(badDispatch) and st.evtQ[0] == "RETURN") }
+    },
   }
 
   action externalFini = all {
@@ -459,6 +478,7 @@ module vsf_task_fsm_pt_core {
         isUseFrame: false,
         isRetVal: false,
         subcallRet: "ON_GOING",
+        fnMode: "EVTHANDLER",
         evtQ: [],
         poolFree: st.poolFree + freed,
         absAlive: false,
@@ -515,7 +535,11 @@ module vsf_task_fsm_pt_core {
   val invPtStepOnce =
     0.to(st.frames.length() - 1).forall(i => st.frames[i].step2Count <= 1)
 
-  val invNoDanglingHandler = st.handlerValid
+  val invNoDanglingHandler = all {
+    st.handlerValid,
+    not(st.uafDispatched),
+    (st.alive and not(st.isUseFrame)) implies (st.fnMode == "EVTHANDLER"),
+  }
 
   val invRefinement = all {
     st.alive == st.absAlive,
@@ -560,6 +584,8 @@ module vsf_task_fsm_pt_core {
   val notWitnessPtResume = not(st.lastTag == "pt_resume_end")
   val notWitnessFiniNested = not(st.lastTag == "fini_nested")
   val notWitnessMixedPtFsm = not(st.lastTag == "mixed_pt_fsm")
+  val notWitnessEnsuredReturnDispatched = not(st.witEnsuredReturnDispatched)
+  val notWitnessPtYieldDispatched = not(st.witPtYieldDispatched)
   val notWitnessShortSingleComplete = not(
     st.ops == 1
       and not(st.alive)

@@ -1,0 +1,162 @@
+function vsf_eda_free_frame:
+  contract:
+    requires \valid(frame);
+    assigns \nothing;
+
+function __vsf_eda_pop_frame:
+  contract:
+    requires \valid(list);
+    requires list->head == \null || \valid((__vsf_eda_frame_t *)list->head);
+    requires list->head != \null ==> \separated(list, (__vsf_eda_frame_t *)list->head);
+    requires (__vsf_eda_evtq_cur != \null && \valid_read(__vsf_eda_evtq_cur) &&
+              list == &__vsf_eda_evtq_cur->cur.eda->fn.frame_list) ==>
+        \valid(__vsf_eda_evtq_cur->cur.eda);
+    assigns list->head \from list->head;
+    assigns ((__vsf_eda_frame_t *)list->head)->use_as__vsf_slist_node_t.next \from \nothing;
+    assigns __vsf_eda_evtq_cur->cur.eda->fn.frame \from list, list->head;
+    assigns \result \from list, list->head;
+    ensures \old(list->head) == \null ==> (\result == \null && list->head == \null);
+    ensures \old(list->head) != \null ==>
+        (\result == (__vsf_eda_frame_t *)\old(list->head) &&
+         list->head == \old(((__vsf_eda_frame_t *)list->head)->use_as__vsf_slist_node_t.next) &&
+         \result->use_as__vsf_slist_node_t.next == \null);
+    ensures (\old(__vsf_eda_evtq_cur) != \null && \valid_read(\old(__vsf_eda_evtq_cur)) &&
+             list == &\old(__vsf_eda_evtq_cur->cur.eda)->fn.frame_list) ==>
+        \old(__vsf_eda_evtq_cur->cur.eda)->fn.frame == (__vsf_eda_frame_t *)list->head;
+
+function __vsf_eda_peek_frame:
+  contract:
+    requires \valid_read(list);
+    assigns \result \from list, list->head;
+    ensures \result == (__vsf_eda_frame_t *)list->head;
+
+function vsf_eda_get_cur:
+  contract:
+    requires __vsf_eda_evtq_cur == \null || \valid_read(__vsf_eda_evtq_cur);
+    assigns \result \from __vsf_eda_evtq_cur, __vsf_eda_evtq_cur->cur.eda;
+    ensures \result == (__vsf_eda_evtq_cur == \null ? (vsf_eda_t *)\null : __vsf_eda_evtq_cur->cur.eda);
+
+function vsf_eda_post_evt:
+  contract:
+    requires \valid(pthis);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+
+function vsf_eda_fini:
+  contract:
+    requires pthis == \null || \valid(pthis);
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE;
+
+function __vsf_eda_call_eda:
+  contract:
+    requires \valid(__vsf_eda_evtq_cur);
+    requires \valid(__vsf_eda_evtq_cur->cur.eda);
+    assigns __vsf_eda_evtq_cur->cur.eda->flag.feature,
+            __vsf_eda_evtq_cur->cur.eda->fn;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_NOT_ENOUGH_RESOURCES;
+
+function __vsf_eda_yield:
+  contract:
+    requires \valid(__vsf_eda_evtq_cur);
+    requires \valid(__vsf_eda_evtq_cur->cur.eda);
+    assigns \nothing;
+
+function __vsf_eda_return:
+  contract:
+    requires \valid(__vsf_eda_evtq_cur);
+    requires \valid(__vsf_eda_evtq_cur->cur.eda);
+    requires \separated(__vsf_eda_evtq_cur, __vsf_eda_evtq_cur->cur.eda);
+    requires __vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame != 0 ==>
+        (\valid((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head) &&
+         \separated(__vsf_eda_evtq_cur,
+                    __vsf_eda_evtq_cur->cur.eda,
+                    (__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head));
+    requires (__vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame != 0 &&
+              ((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->state.feature.is_use_frame != 0) ==>
+        (\valid((__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next) &&
+         \separated(__vsf_eda_evtq_cur,
+                    __vsf_eda_evtq_cur->cur.eda,
+                    (__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head,
+                    (__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next));
+    assigns __vsf_eda_evtq_cur->cur.eda->return_value,
+            __vsf_eda_evtq_cur->cur.eda->flag.feature,
+            __vsf_eda_evtq_cur->cur.eda->fn,
+            ((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next;
+    behavior root_frame_auto_free:
+      assumes __vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame != 0;
+      assumes ((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->state.feature.is_use_frame != 0;
+      assumes ((__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next)->use_as__vsf_slist_node_t.next == \null;
+      assumes ((__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next)->state.feature.is_use_frame == 0;
+      assumes ((__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next)->fn.evthandler != \null;
+      assigns __vsf_eda_evtq_cur->cur.eda->return_value,
+              __vsf_eda_evtq_cur->cur.eda->flag.feature,
+              __vsf_eda_evtq_cur->cur.eda->fn,
+              ((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next;
+      ensures return_val_set:
+        __vsf_eda_evtq_cur->cur.eda->return_value == return_value;
+      ensures frame_disabled:
+        __vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame == 0;
+      ensures root_evthandler_restored:
+        \old(__vsf_eda_evtq_cur->cur.eda)->fn.evthandler ==
+            \old(((__vsf_eda_frame_t *)((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next)->fn.evthandler);
+      ensures returns_false: \result == 0;
+    behavior pure_eda_fini:
+      assumes __vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame == 0;
+      assigns __vsf_eda_evtq_cur->cur.eda->return_value;
+      ensures return_val_set:
+        __vsf_eda_evtq_cur->cur.eda->return_value == return_value;
+      ensures returns_true: \result != 0;
+
+function vsf_acsl_pt_yield_step:
+  contract:
+    requires \valid(vsf_pthis);
+    requires \valid(__vsf_eda_evtq_cur);
+    requires \valid(__vsf_eda_evtq_cur->cur.eda);
+    requires \separated(vsf_pthis, __vsf_eda_evtq_cur, __vsf_eda_evtq_cur->cur.eda);
+    requires __vsf_eda_evtq_cur->cur.eda->flag.feature.is_use_frame == 0;
+    requires vsf_pthis->fsm_state == 0 || vsf_pthis->fsm_state == 1;
+    assigns vsf_pthis->fsm_state,
+            vsf_pthis->before_ran,
+            vsf_pthis->after_ran,
+            vsf_pthis->done,
+            __vsf_eda_evtq_cur->cur.eda->return_value,
+            __vsf_eda_evtq_cur->cur.eda->flag.feature,
+            __vsf_eda_evtq_cur->cur.eda->fn,
+            ((__vsf_eda_frame_t *)__vsf_eda_evtq_cur->cur.eda->fn.frame_list.head)->use_as__vsf_slist_node_t.next;
+    ensures from_zero_suspends:
+      \old(vsf_pthis->fsm_state) == 0 ==>
+        (vsf_pthis->before_ran == 1 &&
+         vsf_pthis->after_ran == \old(vsf_pthis->after_ran) &&
+         vsf_pthis->done == \old(vsf_pthis->done) &&
+         vsf_pthis->fsm_state != 0);
+    ensures from_yield_resumes:
+      \old(vsf_pthis->fsm_state) == 1 ==>
+        (vsf_pthis->after_ran == 1 &&
+         vsf_pthis->done != 0);
+
+function vsf_acsl_fsm_be_step:
+  contract:
+    requires vsf_pthis == \null || \valid(vsf_pthis);
+    assigns vsf_pthis->fsm_state, vsf_pthis->trace, vsf_pthis->done;
+    ensures null_err: vsf_pthis == \null ==> \result == fsm_rt_err;
+    ensures state0_to_1:
+      (vsf_pthis != \null && \old(vsf_pthis->fsm_state) == 0) ==>
+        (\result == fsm_rt_on_going && vsf_pthis->fsm_state == 1);
+    ensures state1_to_2:
+      (vsf_pthis != \null && \old(vsf_pthis->fsm_state) == 1) ==>
+        (\result == fsm_rt_on_going && vsf_pthis->fsm_state == 2);
+    ensures state2_cpl:
+      (vsf_pthis != \null && \old(vsf_pthis->fsm_state) == 2) ==>
+        (\result == fsm_rt_cpl && vsf_pthis->done != 0 && vsf_pthis->fsm_state == 0);
+
+function vsf_acsl_task_call_sub_step:
+  contract:
+    requires \valid(called);
+    requires \valid(__vsf_eda_evtq_cur);
+    requires \valid(__vsf_eda_evtq_cur->cur.eda);
+    requires \separated(called, __vsf_eda_evtq_cur, __vsf_eda_evtq_cur->cur.eda);
+    assigns *called,
+            __vsf_eda_evtq_cur->cur.eda->flag.feature,
+            __vsf_eda_evtq_cur->cur.eda->fn;
+    ensures \result == fsm_rt_cpl || \result == fsm_rt_on_going;

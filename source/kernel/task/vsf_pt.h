@@ -148,7 +148,7 @@ extern "C" {
  * @brief 协作式让出 CPU：标记一个重入点，并向当前 protothread 发送
  *        VSF_EVT_YIELD 事件，使其将被重新调度。
  */
-#define vsf_pt_yield()              vsf_pt_entry(__vsf_eda_yield();)
+#define vsf_pt_yield()              vsf_pt_entry(__vsf_eda_yield(); return ;)
 
 #if VSF_KERNEL_CFG_EDA_FAST_SUB_CALL == ENABLED
 /**

@@ -1,4 +1,4 @@
-// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_task_fsm_pt_prio", "main": "vsf_task_fsm_pt_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}, {"id": "vsf_task_fsm_pt_prio_mut_mask_leak", "main": "vsf_task_fsm_pt_mut_mask_leak", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}]}
+// @quint-json {"repo": "vsf", "suite": "kernel", "entries": [{"id": "vsf_task_fsm_pt_prio", "main": "vsf_task_fsm_pt_prio", "expect": "pass", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}, {"id": "vsf_task_fsm_pt_prio_mut_mask_leak", "main": "vsf_task_fsm_pt_mut_mask_leak", "expect": "violation", "invariants": ["invAll"], "source": "source/kernel/task/vsf_pt.h (priority lattice)", "smoke": true}, {"id": "vsf_task_fsm_pt_prio_mut_yield_fallthrough", "main": "vsf_task_fsm_pt_prio_mut_yield_fallthrough", "expect": "violation", "invariants": ["invStateLinePreserved"], "source": "source/kernel/task/vsf_pt.h (vsf_pt_yield fallthrough mutant)"}]}
 // Priority-lattice concurrency spec for stackless vsf_pt / vsf_task FSMs
 // (source/kernel/task/vsf_task.c, vsf_pt.h, __vsf_task_common.h).
 // Models stackless PT (PRIO_EDA_LOW) and FSM task (PRIO_EDA_HIGH) + HW ISR (PRIO_HW_ISR).
@@ -174,6 +174,7 @@ module vsf_task_fsm_pt_prio_core {
     val evt = if (hasEvt) st.ptEvtQ[0] else "NONE"
     val restQ = if (hasEvt) dropHeadStr(st.ptEvtQ) else []
     val reentered = st.ptActive or whoInPreemptStack(st.preemptStack, "pt_low")
+    val prematureWake = (st.ptFsmState == 2 and st.ptWaitingIsr and evt != "ISR_EVT")
     all {
       st.ptStarted,
       not(st.ptActive),
@@ -188,6 +189,7 @@ module vsf_task_fsm_pt_prio_core {
         ptPc: "running",
         ptWaitingIsr: false,
         ptEvtQ: restQ,
+        stateCorrupted: st.stateCorrupted or prematureWake,
         reentryViolation: st.reentryViolation or reentered,
       },
     }
@@ -210,12 +212,13 @@ module vsf_task_fsm_pt_prio_core {
     },
   }
 
-  // Exit protect_sched normally OR leak mask on vsf_pt_yield() in mutant!
+  // Exit protect_sched normally OR leak mask / fallthrough without return on vsf_pt_yield() in mutant!
   action ptStep0YieldReturn = {
     val n = st.protStack.length()
     val canPop = n > 0 and topProtOwnerIs(st.protStack, "pt_low")
     val prevMask = if (canPop) st.protStack[n - 1].savedMask else 0
     val leak = (MUT == "mask_leak")
+    val fallthrough = (MUT == "pt_yield_fallthrough")
     val nextMask = if (leak) st.maskPrio else prevMask
     val nextProt = if (leak) st.protStack else dropLastProt(st.protStack)
     val nPre = st.preemptStack.length()
@@ -227,18 +230,30 @@ module vsf_task_fsm_pt_prio_core {
       st.ptPc == "in_crit_sched",
       st.ptFsmState == 0,
       canPop,
-      st' = { ...st,
-        curWho: nextWho,
-        curPrio: nextPrio,
-        maskPrio: nextMask,
-        protStack: nextProt,
-        preemptStack: if (nPre == 0) [] else dropLastFrame(st.preemptStack),
-        ptActive: false,
-        ptPc: "idle",
-        ptFsmState: 1,
-        ptEvtQ: enqueueUnique(st.ptEvtQ, "YIELD"),
-        lifoOk: st.lifoOk and canPop and prevMask <= st.maskPrio,
-        maskLeakOnYield: st.maskLeakOnYield or (nextMask > PRIO_IDLE) or ownerInProtStack(nextProt, "pt_low"),
+      if (fallthrough) {
+        st' = { ...st,
+          maskPrio: nextMask,
+          protStack: nextProt,
+          ptActive: true,
+          ptPc: "running",
+          ptFsmState: 1,
+          ptEvtQ: enqueueUnique(st.ptEvtQ, "YIELD"),
+          lifoOk: st.lifoOk and canPop and prevMask <= st.maskPrio,
+        }
+      } else {
+        st' = { ...st,
+          curWho: nextWho,
+          curPrio: nextPrio,
+          maskPrio: nextMask,
+          protStack: nextProt,
+          preemptStack: if (nPre == 0) [] else dropLastFrame(st.preemptStack),
+          ptActive: false,
+          ptPc: "idle",
+          ptFsmState: 1,
+          ptEvtQ: enqueueUnique(st.ptEvtQ, "YIELD"),
+          lifoOk: st.lifoOk and canPop and prevMask <= st.maskPrio,
+          maskLeakOnYield: st.maskLeakOnYield or (nextMask > PRIO_IDLE) or ownerInProtStack(nextProt, "pt_low"),
+        }
       },
     }
   }
@@ -619,4 +634,9 @@ module vsf_task_fsm_pt_prio {
 // Negative mutant: vsf_pt_yield / fsm_rt_on_going returns with maskPrio > 0 leaked
 module vsf_task_fsm_pt_mut_mask_leak {
   import vsf_task_fsm_pt_prio_core(MUT = "mask_leak").*
+}
+
+// Negative mutant: vsf_pt_yield() falls through without returning while posting VSF_EVT_YIELD
+module vsf_task_fsm_pt_prio_mut_yield_fallthrough {
+  import vsf_task_fsm_pt_prio_core(MUT = "pt_yield_fallthrough").*
 }

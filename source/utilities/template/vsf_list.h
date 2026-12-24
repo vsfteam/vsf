@@ -190,9 +190,7 @@ extern "C" {
 #define __vsf_slist_discard_head(__host_type, __member, __list_ptr)             \
             if (NULL != (__list_ptr)->head) {                                   \
                 __host_type *item = (__host_type *)((__list_ptr)->head);        \
-                __vsf_slist_set_next(                                           \
-                        (__list_ptr),                                           \
-                        ((__host_type *)((__list_ptr)->head))->__member.next);  \
+                __vsf_slist_set_next((__list_ptr), item->__member.next);        \
                 item->__member.next = NULL;                                     \
             }
 

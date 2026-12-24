@@ -17,19 +17,20 @@
 
 /*============================ INCLUDES ======================================*/
 
+#include "kernel/vsf_kernel_cfg.h"
 #include "kernel/vsf_kernel.h"
 #include "kernel/vsf_os.h"
 
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 /*============================ MACROS ========================================*/
 
-#define __KERNEL_UNIT_PRIORITIES    2u
-#define __KERNEL_UNIT_EVTQ_TASK     0u
-#define __KERNEL_UNIT_EVTQ_KERN     1u
-#define __KERNEL_UNIT_EVT_NODES     32u
+#define __KERNEL_UNIT_PRIORITIES    VSF_OS_CFG_PRIORITY_NUM
+#define __KERNEL_UNIT_EVT_NODES     64u
 
 /*============================ PROTOTYPES ====================================*/
 
@@ -40,19 +41,25 @@ extern vsf_evtq_t *__vsf_set_cur_evtq(vsf_evtq_t *queue);
 extern void vsf_systimer_on_tick(void);
 #endif
 
+void vsf_kernel_unit_pump(void);
+void vsf_kernel_unit_boot(void);
 void vsf_kernel_unit_host_pump(void);
 void vsf_kernel_unit_host_boot(void);
 
 /*============================ LOCAL VARIABLES ===============================*/
 
 static vsf_evtq_t __evtqs[__KERNEL_UNIT_PRIORITIES];
+#if defined(__VSF_OS_CFG_EVTQ_ARRAY)
+static vsf_evt_node_t __evtq_array_nodes[__KERNEL_UNIT_PRIORITIES][16];
+#else
 static vsf_evt_node_t __evt_nodes[__KERNEL_UNIT_EVT_NODES];
 static vsf_evt_node_t *__free_evt_node;
+#endif
 static bool __runnable[__KERNEL_UNIT_PRIORITIES];
 static uint32_t __irq_depth = 0u;
 static uint32_t __sched_depth = 0u;
 #if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
-static uint64_t __clock_tick = 1u;
+static vsf_systimer_tick_t __clock_tick = 1u;
 #endif
 
 /*============================ IMPLEMENTATION ================================*/
@@ -80,15 +87,26 @@ void vsf_forced_sched_unlock(vsf_sched_lock_status_t level)
     __sched_depth = (uint32_t)level;
 }
 
+uint32_t vsf_kernel_unit_irq_depth(void)
+{
+    return __irq_depth;
+}
+
+uint32_t vsf_kernel_unit_sched_depth(void)
+{
+    return __sched_depth;
+}
+
 #if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
 vsf_systimer_tick_t vsf_systimer_get(void)
 {
-    return (vsf_systimer_tick_t)__clock_tick;
+    return __clock_tick;
 }
 
 bool vsf_systimer_is_due(vsf_systimer_tick_t due)
 {
-    return __clock_tick >= (uint64_t)due;
+    return (vsf_systimer_tick_t)(__clock_tick - due) <=
+           ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1);
 }
 
 vsf_err_t vsf_systimer_init(void)
@@ -133,61 +151,153 @@ vsf_err_t __vsf_os_evtq_init(vsf_evtq_t *evtq)
 
 vsf_err_t __vsf_os_evtq_activate(vsf_evtq_t *evtq)
 {
-    __runnable[evtq - __evtqs] = true;
+    vsf_prio_t prio = __vsf_os_evtq_get_priority(evtq);
+    assert((uint32_t)prio < __KERNEL_UNIT_PRIORITIES);
+    __runnable[prio] = true;
     return VSF_ERR_NONE;
 }
 
+#if defined(__VSF_OS_CFG_EVTQ_ARRAY)
+vsf_evt_node_t *__vsf_os_alloc_evt_node(void)
+{
+    return NULL;
+}
+
+void __vsf_os_free_evt_node(vsf_evt_node_t *node)
+{
+    VSF_UNUSED_PARAM(node);
+}
+#else
 vsf_evt_node_t *__vsf_os_alloc_evt_node(void)
 {
     vsf_evt_node_t *node = __free_evt_node;
-    assert(node != NULL);
-    __free_evt_node = node->use_as__vsf_slist_node_t.next;
+    if (node != NULL) {
+        __free_evt_node = (vsf_evt_node_t *)node->use_as__vsf_slist_node_t.next;
+    }
     return node;
 }
 
 void __vsf_os_free_evt_node(vsf_evt_node_t *node)
 {
-    node->use_as__vsf_slist_node_t.next = __free_evt_node;
+    node->use_as__vsf_slist_node_t.next =
+        (vsf_slist_node_t *)__free_evt_node;
     __free_evt_node = node;
 }
+#endif
 
-static void __vsf_kernel_unit_pump_prio(uint32_t prio)
+#if VSF_KERNEL_CFG_EDA_SUPPORT_SUB_CALL == ENABLED
+__vsf_eda_frame_t *vsf_eda_new_frame(size_t local_size)
 {
-    uint32_t budget = 64u;
-    while (__runnable[prio]) {
-        assert(budget-- > 0u);
+    return (__vsf_eda_frame_t *)calloc(1, sizeof(__vsf_eda_frame_t) + local_size);
+}
+
+void vsf_eda_free_frame(__vsf_eda_frame_t *frame)
+{
+    free(frame);
+}
+#endif
+
+void vsf_kernel_unit_pump_prio(uint32_t prio)
+{
+    uint32_t guard = 64u;
+    assert(prio < __KERNEL_UNIT_PRIORITIES);
+    while (__runnable[prio] && (guard-- > 0u)) {
         __runnable[prio] = false;
         vsf_evtq_t *old = __vsf_set_cur_evtq(&__evtqs[prio]);
         vsf_evtq_poll(&__evtqs[prio]);
         __vsf_set_cur_evtq(old);
-        assert((__irq_depth == 0u) && (__sched_depth == 0u));
     }
+    assert(__irq_depth == 0u);
+    assert(__sched_depth == 0u);
+}
+
+void vsf_kernel_unit_pump(void)
+{
+    bool progress = true;
+    uint32_t guard = 128u;
+    while (progress && (guard-- > 0u)) {
+        progress = false;
+        for (int32_t prio = (int32_t)__KERNEL_UNIT_PRIORITIES - 1; prio >= 0; prio--) {
+            if (__runnable[prio]) {
+                __runnable[prio] = false;
+                vsf_evtq_t *old = __vsf_set_cur_evtq(&__evtqs[prio]);
+                vsf_evtq_poll(&__evtqs[prio]);
+                __vsf_set_cur_evtq(old);
+                progress = true;
+                break;
+            }
+        }
+    }
+    assert(__irq_depth == 0u);
+    assert(__sched_depth == 0u);
 }
 
 void vsf_kernel_unit_host_pump(void)
 {
-    for (uint32_t pass = 0u; pass < 8u; pass++) {
-        bool any = __runnable[__KERNEL_UNIT_EVTQ_KERN] || __runnable[__KERNEL_UNIT_EVTQ_TASK];
-        if (!any) {
-            break;
-        }
-        __vsf_kernel_unit_pump_prio(__KERNEL_UNIT_EVTQ_KERN);
-        __vsf_kernel_unit_pump_prio(__KERNEL_UNIT_EVTQ_TASK);
+    vsf_kernel_unit_pump();
+}
+
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+void vsf_kernel_unit_tick_set(vsf_systimer_tick_t tick)
+{
+    __clock_tick = tick;
+}
+
+void vsf_kernel_unit_on_tick(void)
+{
+    vsf_systimer_on_tick();
+}
+
+void vsf_kernel_unit_tick_advance(vsf_systimer_tick_t delta)
+{
+    __clock_tick += delta;
+    vsf_kernel_unit_on_tick();
+    vsf_kernel_unit_pump();
+}
+#endif
+
+void vsf_kernel_unit_boot(void)
+{
+    memset(__evtqs, 0, sizeof(__evtqs));
+    memset(__runnable, 0, sizeof(__runnable));
+    __irq_depth = 0u;
+    __sched_depth = 0u;
+#if VSF_KERNEL_CFG_EDA_SUPPORT_TIMER == ENABLED
+    __clock_tick = 1u;
+#endif
+
+#if !defined(__VSF_OS_CFG_EVTQ_ARRAY)
+    vsf_evt_node_t **indirect = &__free_evt_node;
+    memset(__evt_nodes, 0, sizeof(__evt_nodes));
+    for (uint32_t i = 0u; i < __KERNEL_UNIT_EVT_NODES; i++) {
+        *indirect = &__evt_nodes[i];
+        indirect = (vsf_evt_node_t **)&__evt_nodes[i].use_as__vsf_slist_node_t.next;
     }
+    *indirect = NULL;
+#else
+    memset(__evtq_array_nodes, 0, sizeof(__evtq_array_nodes));
+#endif
+
+    for (uint32_t i = 0u; i < __KERNEL_UNIT_PRIORITIES; i++) {
+#if defined(__VSF_OS_CFG_EVTQ_ARRAY)
+        __evtqs[i].node = __evtq_array_nodes[i];
+        __evtqs[i].bitsize = 4u;
+#endif
+        vsf_evtq_init(&__evtqs[i]);
+    }
+    __vsf_set_cur_evtq(NULL);
+
+    vsf_kernel_cfg_t cfg = {
+        .highest_prio = (vsf_prio_t)(__KERNEL_UNIT_PRIORITIES - 1u),
+        .systimer_arch_prio = (vsf_arch_prio_t)0,
+    };
+    vsf_kernel_init(&cfg);
+    vsf_err_t err = vsf_kernel_start();
+    assert(err == VSF_ERR_NONE);
+    vsf_kernel_unit_pump();
 }
 
 void vsf_kernel_unit_host_boot(void)
 {
-    __free_evt_node = NULL;
-    for (uint32_t i = 0u; i < __KERNEL_UNIT_EVT_NODES; i++) {
-        __vsf_os_free_evt_node(&__evt_nodes[i]);
-    }
-    for (uint32_t p = 0u; p < __KERNEL_UNIT_PRIORITIES; p++) {
-        __runnable[p] = false;
-        vsf_evtq_init(&__evtqs[p]);
-    }
-    const vsf_kernel_cfg_t cfg = { __KERNEL_UNIT_PRIORITIES, __KERNEL_UNIT_PRIORITIES };
-    vsf_kernel_init(&cfg);
-    assert(vsf_kernel_start() == VSF_ERR_NONE);
-    vsf_kernel_unit_host_pump();
+    vsf_kernel_unit_boot();
 }
