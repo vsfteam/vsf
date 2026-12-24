@@ -196,6 +196,64 @@ extern "C" {
  * Signal & Interrupt Definition                                              *
  *----------------------------------------------------------------------------*/
 
+#if !__IS_COMPILER_IAR__ && (defined(__CPU_ARM9__) || (defined(__ARM_ARCH) && (__ARM_ARCH < 6)))
+
+typedef uint32_t   vsf_gint_state_t;
+
+static VSF_CAL_ALWAYS_INLINE vsf_gint_state_t ____arm9_get_irq_state(void)
+{
+    uint32_t cpsr;
+
+    __asm__ __volatile__("mrs %0, cpsr" : "=r"(cpsr));
+    return (cpsr & 0x80UL) == 0UL;
+}
+
+static VSF_CAL_ALWAYS_INLINE void ____arm9_enable_irq(void)
+{
+    uint32_t cpsr;
+
+    __asm__ __volatile__(
+        "mrs %0, cpsr\n"
+        "bic %0, %0, #0x80\n"
+        "msr cpsr_c, %0\n"
+        : "=r"(cpsr)
+        :
+        : "memory"
+    );
+}
+
+static VSF_CAL_ALWAYS_INLINE vsf_gint_state_t ____arm9_disable_irq(void)
+{
+    uint32_t cpsr;
+    uint32_t tmp;
+
+    __asm__ __volatile__(
+        "mrs %0, cpsr\n"
+        "orr %1, %0, #0x80\n"
+        "msr cpsr_c, %1\n"
+        : "=r"(cpsr), "=r"(tmp)
+        :
+        : "memory"
+    );
+    return (cpsr & 0x80UL) == 0UL;
+}
+
+static VSF_CAL_ALWAYS_INLINE void ____arm9_set_irq_state(vsf_gint_state_t state)
+{
+    if (state) {
+        ____arm9_enable_irq();
+    } else {
+        (void)____arm9_disable_irq();
+    }
+}
+
+#   define ENABLE_GLOBAL_INTERRUPT()            ____arm9_enable_irq()
+#   define DISABLE_GLOBAL_INTERRUPT()           ____arm9_disable_irq()
+#   define GET_GLOBAL_INTERRUPT_STATE()         ____arm9_get_irq_state()
+#   define SET_GLOBAL_INTERRUPT_STATE(__STATE)  ____arm9_set_irq_state(__STATE)
+
+#else
+
   /*!< Macro to enable all interrupts. */
 #if __IS_COMPILER_IAR__
 #   define ENABLE_GLOBAL_INTERRUPT()            __enable_interrupt()
@@ -275,6 +333,8 @@ VSF_CAL_ALWAYS_INLINE static inline void ____set_PRIMASK(uint32_t priMask)
 {
     __asm__ volatile ("MSR primask, %0" : : "r" (priMask) : "memory");
 }
+#endif
+
 #endif
 
 /*----------------------------------------------------------------------------*

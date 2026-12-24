@@ -22,6 +22,8 @@
 
 #if     defined(__MPS2__)
 #   define  VSF_ARM_DRIVER_HEADER       "./mps2/driver.h"
+#elif   defined(__VERSATILEPB__)
+#   define  VSF_ARM_DRIVER_HEADER       "./versatilepb/driver.h"
 #else
 #   error No supported device found.
 #endif

@@ -126,3 +126,22 @@ target_include_directories(test_hal_integ_all PRIVATE "${CMAKE_CURRENT_LIST_DIR}
 add_subdirectory(soak)
 target_sources(test_hal_integ_all PRIVATE $<TARGET_OBJECTS:vsf_test_resource_soak>)
 target_include_directories(test_hal_integ_all PRIVATE "${CMAKE_CURRENT_LIST_DIR}/soak")
+
+find_package(Python3 COMPONENTS Interpreter)
+find_program(VSF_QEMU_SYSTEM_ARM qemu-system-arm)
+find_program(VSF_ARM_NONE_EABI_GCC arm-none-eabi-gcc)
+if(Python3_FOUND AND VSF_QEMU_SYSTEM_ARM AND VSF_ARM_NONE_EABI_GCC
+   AND NOT VSF_HAL_TEST_SANITIZERS AND NOT VSF_HAL_TEST_TSAN AND NOT VSF_HAL_TEST_COVERAGE)
+    add_test(
+        NAME hal_integ_arm_versatilepb_sdio
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_LIST_DIR}/arm_versatilepb_sdio/run_qemu_sdio.py"
+            --qemu "${VSF_QEMU_SYSTEM_ARM}"
+    )
+    set_tests_properties(hal_integ_arm_versatilepb_sdio PROPERTIES
+        TIMEOUT 90
+        LABELS "integration;hal;hal_integ;qemu;sdio"
+    )
+else()
+    message(STATUS "Skipping hal_integ_arm_versatilepb_sdio (requires Python3, qemu-system-arm, arm-none-eabi-gcc)")
+endif()
