@@ -235,7 +235,7 @@ extern "C" {
             __vsf_slist_set_next(                                               \
                 &((__queue_ptr)->head),                                         \
                 (__item_ref_ptr)->__member.next);                               \
-            if (__vsf_slist_is_empty(&((__queue_ptr)->head)))                   \
+            if (NULL == (__queue_ptr)->head.next)                               \
                 __vsf_slist_set_next(&((__queue_ptr)->tail), NULL);             \
             __vsf_slist_set_next(&((__item_ref_ptr)->__member), NULL);          \
         }                                                                       \
@@ -648,7 +648,7 @@ extern "C" {
 //! \name queue / queue-like operations using slist
 //! @{
 #define vsf_slist_queue_is_empty(__queue_ptr)                                   \
-            vsf_slist_is_empty(&(__queue_ptr)->head)
+            (NULL == (__queue_ptr)->head.next)
 
 #define vsf_slist_queue_init(__queue_ptr)                                       \
             __vsf_slist_queue_init((__queue_ptr))/* the address of the queue */
