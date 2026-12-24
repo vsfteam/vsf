@@ -1,0 +1,47 @@
+function vk_usbh_hid_probe:
+  contract:
+    requires vsf_acsl_hid_live == 0;
+    requires obj_size >= sizeof(vk_usbh_hid_teda_t) && obj_size <= 512;
+    requires \valid(usbh);
+    requires \valid(dev);
+    requires \valid_read(parser_ifs);
+    requires \valid_read(parser_ifs->ifs);
+    requires \valid_read(parser_ifs->parser_alt + parser_ifs->ifs->cur_alt);
+    requires \valid_read(parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs);
+    requires parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_size == 0 ||
+             \valid_read((uint8_t *)parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs +
+                         (0 .. parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_size - 1));
+    requires parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs->bNumEndpoints == 0;
+    requires \separated(usbh, dev, parser_ifs, parser_ifs->ifs,
+                        parser_ifs->parser_alt + parser_ifs->ifs->cur_alt,
+                        parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs,
+                        (char *)__acsl_hid_buf + (0 .. 511));
+    assigns vsf_acsl_hid_live, *((vk_usbh_hid_teda_t *)__acsl_hid_buf);
+    ensures nonnull_has_nonzero_desc:
+        \result != \null ==> (!has_hid_desc || ((vk_usbh_hid_teda_t *)\result)->desc_len > 0);
+    ensures null_no_leak:
+        \result == \null ==> vsf_acsl_hid_live == 0;
+  at loop 1:
+    loop invariant i == 0;
+    loop assigns i;
+    loop variant 0 - i;
+
+function __vk_usbh_hid_probe_evthandler:
+  contract:
+    requires \valid((vk_usbh_hid_teda_t *)__acsl_hid_buf);
+    requires eda == &((vk_usbh_hid_teda_t *)__acsl_hid_buf)->use_as__vsf_teda_t.use_as__vsf_eda_t;
+    requires \valid(((vk_usbh_hid_teda_t *)__acsl_hid_buf)->dev);
+    requires \valid(((vk_usbh_hid_teda_t *)__acsl_hid_buf)->ifs);
+    requires \separated((char *)__acsl_hid_buf + (0 .. 511),
+                        ((vk_usbh_hid_teda_t *)__acsl_hid_buf)->dev,
+                        ((vk_usbh_hid_teda_t *)__acsl_hid_buf)->ifs);
+    assigns eda->fn.evthandler,
+            ((vk_usbh_hid_teda_t *)__acsl_hid_buf)->ep0,
+            vsf_acsl_post_evt_cnt, vsf_acsl_remove_ifs_cnt, vsf_acsl_ep0_crit_left, vsf_acsl_get_class_desc_cnt;
+    ensures zero_sync_no_fallthrough:
+        (evt == VSF_EVT_SYNC &&
+         \old(((vk_usbh_hid_teda_t *)__acsl_hid_buf)->desc_len) == 0 &&
+         \old(((vk_usbh_hid_teda_t *)__acsl_hid_buf)->user_evthandler) == &__vk_usbh_hid_evthandler) ==>
+        (vsf_acsl_post_evt_cnt == \old(vsf_acsl_post_evt_cnt) &&
+         vsf_acsl_remove_ifs_cnt == \old(vsf_acsl_remove_ifs_cnt) + 1 &&
+         vsf_acsl_ep0_crit_left == \old(vsf_acsl_ep0_crit_left) + 1);
