@@ -14,4 +14,14 @@
         __VA_ARGS__;                                                            \
     }
 
+/* Frama-C -instantiate skips structs embedding union vsf_slist_t; preserve exact zeroing for WP Bytes. */
+#define memset(__dst, __val, __sz)                                              \
+    do {                                                                        \
+        if (((__val) == 0) && ((__sz) == sizeof(__vsf_pool_t))) {               \
+            *(__vsf_pool_t *)(__dst) = (__vsf_pool_t){ 0 };                     \
+        } else {                                                                \
+            (memset)((__dst), (__val), (__sz));                                 \
+        }                                                                       \
+    } while (0)
+
 #include "service/pool/vsf_pool.c"
