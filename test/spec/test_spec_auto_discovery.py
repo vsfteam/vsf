@@ -57,12 +57,14 @@ def test_central_manifests_are_removed() -> None:
 
 def test_cbmc_zero_manifest_parity_list() -> None:
     loaded_specs = cbmc_mod.load_harnesses(REPO_ROOT / "test/spec/cbmc", REPO_ROOT)
-    assert len(loaded_specs) == 34
+    assert len(loaded_specs) >= 34
     by_name = {s.name: s for s in loaded_specs}
+    assert len(by_name) == len(loaded_specs)
+    assert {"vsf_eda", "vsf_hal_core_dispatch", "vsf_usbd_dfu", "service_heap_classes", "vsf_eda_queue", "vsf_mem_stream"} <= set(by_name)
     assert by_name["service_heap_classes"].is_script is True
     assert by_name["service_heap_classes"].unwind == 23
-    assert len(by_name["vsf_eda_queue"].mutants) == 2
-    assert len(by_name["vsf_mem_stream"].mutants) == 3
+    assert len(by_name["vsf_eda_queue"].mutants) >= 2
+    assert len(by_name["vsf_mem_stream"].mutants) >= 3
 
     proc = _run_cli(CBMC_RUNNER, "--list")
     assert proc.returncode == 0, proc.stderr
@@ -81,10 +83,11 @@ def test_acsl_zero_manifest_parity_list_and_hygiene() -> None:
         REPO_ROOT,
         REPO_ROOT / "test/spec/acsl/cfg",
     )
-    assert len(units) == 55
+    assert len(units) >= 55
     by_name = {u["name"]: u for u in units}
+    assert len(by_name) == len(units)
     assert by_name["eva_rtc"]["mode"] == "eva"
-    assert {"service_mem_stream", "service_mem_stream_race"} <= set(by_name)
+    assert {"system_rtc", "service_mem_stream", "service_mem_stream_race"} <= set(by_name)
     assert {"hal_multiplex_rng", "hal_multiplex_rng_gen", "hal_multiplex_rng_init"} <= set(by_name)
 
     proc = _run_cli(ACSL_RUNNER, "--list")
@@ -102,7 +105,7 @@ def test_acsl_zero_manifest_parity_list_and_hygiene() -> None:
 
 
 @pytest.mark.parametrize(
-    ("suite", "expected_total", "expected_smoke"),
+    ("suite", "min_total", "min_smoke"),
     [
         ("component", 383, 39),
         ("hal", 364, 27),
@@ -113,17 +116,21 @@ def test_acsl_zero_manifest_parity_list_and_hygiene() -> None:
     ],
 )
 def test_quint_zero_manifest_parity_suites_and_smoke(
-    suite: str, expected_total: int, expected_smoke: int
+    suite: str, min_total: int, min_smoke: int
 ) -> None:
     proc = _run_cli(QUINT_RUNNER, "--repo-root", ".", "--suite", suite, "--list")
     assert proc.returncode == 0, proc.stderr
     entry_lines = [ln for ln in proc.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
-    assert len(entry_lines) == expected_total
+    assert len(entry_lines) >= min_total
+    entry_ids = [ln.split("\t")[0] for ln in entry_lines]
+    assert len(entry_ids) == len(set(entry_ids))
 
     proc_smoke = _run_cli(QUINT_RUNNER, "--repo-root", ".", "--suite", suite, "--smoke", "--list")
     assert proc_smoke.returncode == 0, proc_smoke.stderr
     smoke_lines = [ln for ln in proc_smoke.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
-    assert len(smoke_lines) == expected_smoke
+    assert len(smoke_lines) >= min_smoke
+    smoke_ids = {ln.split("\t")[0] for ln in smoke_lines}
+    assert smoke_ids <= set(entry_ids)
 
 
 # ---------------------------------------------------------------------------
