@@ -1,0 +1,48 @@
+function __wp_stream_cb_on_finish:
+  contract:
+    assigns \nothing;
+
+function vsf_stream_read:
+  contract:
+    requires \valid(stream);
+    assigns \nothing;
+    ensures \result <= size;
+
+function vsf_stream_get_rbuf:
+  contract:
+    requires \valid(stream);
+    requires \valid(ptr);
+    assigns *ptr;
+    ensures \result >= 0;
+
+function vsf_stream_disconnect_rx:
+  contract:
+    requires \valid(stream);
+    assigns \nothing;
+
+function vk_usbd_ep_send:
+  contract:
+    requires \valid(dev);
+    requires \valid(trans);
+    requires \separated(dev, trans, &__wp_last_zlp, &__wp_send_called);
+    assigns trans->use_as__vsf_mem_t.size, trans->zlp,
+            __wp_last_zlp, __wp_send_called;
+    ensures zlp_forwarded: __wp_last_zlp == \old(trans->zlp);
+    ensures send_called: __wp_send_called == 1;
+    ensures zlp_cleared: trans->zlp == 0;
+    ensures \result == VSF_ERR_NONE;
+
+function __vk_usbd_stream_rx_on_trans_finish:
+  contract:
+    requires \valid((vk_usbd_ep_stream_t *)param);
+    requires \let se = (vk_usbd_ep_stream_t *)param;
+             se->stream != \null && \valid(se->stream) &&
+             se->dev != \null && \valid(se->dev) &&
+             (se->callback.on_finish == \null ||
+              se->callback.on_finish == &__wp_stream_cb_on_finish) &&
+             \separated(se, se->dev, se->stream, &__wp_last_zlp, &__wp_send_called);
+    requires __wp_send_called == 0;
+    ensures chained_restores_zlp_save:
+      __wp_send_called == 1 ==>
+        __wp_last_zlp == (\old(((vk_usbd_ep_stream_t *)param)->zlp_save) != 0);
+  at indirect_call 1: calls __wp_stream_cb_on_finish;

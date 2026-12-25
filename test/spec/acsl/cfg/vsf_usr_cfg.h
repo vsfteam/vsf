@@ -229,7 +229,13 @@ typedef uint64_t vsf_systimer_tick_t;
 #define VSF_USE_FIFO                                    DISABLED
 #define VSF_USE_POOL                                    DISABLED
 #define VSF_USE_STREAM                                  DISABLED
+#if defined(VSF_ACSL_USBD_STREAM)
+#define VSF_USE_SIMPLE_STREAM                           ENABLED
+#define VSF_STREAM_CFG_TICKTOCK                         DISABLED
+#define VSF_STREAM_CFG_THRESHOLD                        DISABLED
+#else
 #define VSF_USE_SIMPLE_STREAM                           DISABLED
+#endif
 #define VSF_USE_INPUT                                   DISABLED
 
 #define VSF_HAL_USE_USBD                                ENABLED
@@ -238,7 +244,11 @@ typedef uint64_t vsf_systimer_tick_t;
 #define VSF_USE_USB_DEVICE                              ENABLED
 #define VSF_USBD_CFG_RAW_MODE                           DISABLED
 #define VSF_USBD_CFG_AUTOSETUP                          DISABLED
+#if defined(VSF_ACSL_USBD_STREAM)
+#define VSF_USBD_CFG_STREAM_EN                          ENABLED
+#else
 #define VSF_USBD_CFG_STREAM_EN                          DISABLED
+#endif
 #define VSF_USBD_CFG_USE_EDA                            DISABLED
 #define VSF_USBD_CFG_PROTECT_LEVEL                      none
 #define VSF_USBD_CFG_TRACE                              DISABLED
