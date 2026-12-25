@@ -1,4 +1,4 @@
-/* @cbmc-json {"name": "vsf_usbd_dfu", "group": "component", "sources": ["source/component/usb/device/class/DFU/vsf_usbd_DFU.c"], "flags": ["-DVSF_CBMC_USE_USBD=1", "-DVSF_CBMC_USE_USBD_DFU=1", "-std=gnu11"], "unwind": 4, "cfg": "usb_ext", "lower_plooc": true, "mutants": [{"name": "allow_zero_dnload_in_dfuidle", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return DFU_dfuDNLOAD_IDLE == dfu->status.bState;", "replace": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return (DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState);"}, {"name": "allow_clrstatus_any_state", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_CLRSTATUS:\n        if (    (0 == request->wValue)\n            &&  (0 == request->wLength)\n            &&  (DFU_dfuERROR == dfu->status.bState)) {\n            result = VSF_ERR_NONE;\n        }\n        break;", "replace": "    case USB_DFUREQ_CLRSTATUS:\n        if ((0 == request->wValue) && (0 == request->wLength)) {\n            result = VSF_ERR_NONE;\n        }\n        break;"}, {"name": "allow_abort_in_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n        return true;", "replace": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n    case DFU_dfuERROR:\n        return true;"}, {"name": "stall_without_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (dfu->status.bState >= DFU_dfuIDLE) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;", "replace": "    if (false && (dfu->status.bState >= DFU_dfuIDLE)) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;"}, {"name": "ignore_getstatus_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATUS:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATUS:\n        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "ignore_getstate_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (true) {"}, {"name": "getstate_reject_busy", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "upload_ignore_can_upload", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    return  ((dfu->attribute & 0x02) != 0)\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))", "replace": "    return  true\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))"}, {"name": "upload_ignore_wlen_bound", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "        &&  (request->wLength > 0)\n        &&  (request->wLength <= dfu->transfer_size)", "replace": "        &&  (request->wLength > 0)"}]} */
+/* @cbmc-json {"name": "vsf_usbd_dfu", "group": "component", "sources": ["source/component/usb/device/class/DFU/vsf_usbd_DFU.c"], "flags": ["-DVSF_CBMC_USE_USBD=1", "-DVSF_CBMC_USE_USBD_DFU=1", "-std=gnu11"], "unwind": 4, "cfg": "usb_ext", "lower_plooc": true, "mutants": [{"name": "allow_zero_dnload_in_dfuidle", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return DFU_dfuDNLOAD_IDLE == dfu->status.bState;", "replace": "    if (request->wLength > 0) {\n        return (NULL != dfu->transfer_buffer)\n            && ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState));\n    }\n    return (DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuDNLOAD_IDLE == dfu->status.bState);"}, {"name": "allow_clrstatus_any_state", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_CLRSTATUS:\n        if (    (0 == request->wValue)\n            &&  (0 == request->wLength)\n            &&  (DFU_dfuERROR == dfu->status.bState)) {\n            result = VSF_ERR_NONE;\n        }\n        break;", "replace": "    case USB_DFUREQ_CLRSTATUS:\n        if ((0 == request->wValue) && (0 == request->wLength)) {\n            result = VSF_ERR_NONE;\n        }\n        break;"}, {"name": "allow_abort_in_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n        return true;", "replace": "    case DFU_dfuMANIFEST_SYNC:\n    case DFU_dfuUPLOAD_IDLE:\n    case DFU_dfuERROR:\n        return true;"}, {"name": "stall_without_dfuerror", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    if (dfu->status.bState >= DFU_dfuIDLE) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;", "replace": "    if (false && (dfu->status.bState >= DFU_dfuIDLE)) {\n        dfu->status.bState = DFU_dfuERROR;\n        dfu->status.bStatus = DFU_errSTALLEDPKT;"}, {"name": "ignore_getstatus_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATUS:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATUS:\n        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "ignore_getstate_wvalue_wlength", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {"}, {"name": "getstate_allow_busy", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)\n            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 == request->wValue)\n            &&  (sizeof(dfu->status.bState) == request->wLength)) {"}, {"name": "getstate_process_allow_busy", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 != request->wValue)\n            ||  (sizeof(dfu->status.bState) != request->wLength)\n            ||  !__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {", "replace": "    case USB_DFUREQ_GETSTATE:\n        if (    (0 != request->wValue)\n            ||  (sizeof(dfu->status.bState) != request->wLength)) {"}, {"name": "upload_ignore_can_upload", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "    return  ((dfu->attribute & 0x02) != 0)\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))", "replace": "    return  true\n        &&  ((DFU_dfuIDLE == dfu->status.bState) || (DFU_dfuUPLOAD_IDLE == dfu->status.bState))"}, {"name": "upload_ignore_wlen_bound", "file": "source/component/usb/device/class/DFU/vsf_usbd_DFU.c", "find": "        &&  (request->wLength > 0)\n        &&  (request->wLength <= dfu->transfer_size)", "replace": "        &&  (request->wLength > 0)"}]} */
 /* Direct-link CBMC proof for real VSF component/usb/device/class/DFU/vsf_usbd_DFU.c:
  * 1. Symbolic DNLOAD wLength > transfer_size, wLength == 0 in dfuIDLE, and stall transitions.
  * 2. Symbolic wValue/wLength validation for GETSTATE, GETSTATUS, CLRSTATUS, ABORT.
@@ -277,6 +277,51 @@ static void __verify_dnload_complete_and_manifest(vk_usbd_dev_t *dev, vk_usbd_if
     __CPROVER_assert(dfu->block_idx == 0u && dfu->addr == 0u, "manifest completion resets block_idx and addr");
 }
 
+static void __verify_getstate_legality(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs, vk_usbd_dfu_t *dfu)
+{
+    struct usb_ctrlrequest_t *req = &dev->ctrl_handler.request;
+    uint8_t all_st = __nondet_u8();
+    __CPROVER_assume((all_st >= DFU_appIDLE) && (all_st <= DFU_dfuERROR));
+    dfu->status.bState = all_st;
+    dfu->status.bStatus = (all_st == DFU_dfuERROR) ? DFU_errPROG : DFU_OK;
+    req->bRequestType = USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE;
+    req->bRequest = USB_DFUREQ_GETSTATE;
+    req->wValue = 0u;
+    req->wLength = 1u;
+    bool gst_legal = (all_st != DFU_dfuDNBUSY)
+                  && (all_st != DFU_dfuMANIFEST)
+                  && (all_st != DFU_dfuMANIFEST_WAIT_RESET);
+    if (gst_legal) {
+        __CPROVER_assert(vk_usbd_dfu.request_prepare(dev, ifs) == VSF_ERR_NONE,
+                         "GETSTATE legal in 8 DFU states");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == (uint8_t *)&dfu->status.bState,
+                         "GETSTATE returns pointer to bState");
+        __CPROVER_assert(dev->ctrl_handler.trans.size == sizeof(dfu->status.bState),
+                         "GETSTATE returns 1 byte");
+        __CPROVER_assert(dfu->status.bState == all_st,
+                         "GETSTATE does not mutate bState");
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE,
+                         "GETSTATE process succeeds in 8 legal DFU states");
+        __CPROVER_assert(dfu->status.bState == all_st,
+                         "GETSTATE process does not mutate bState");
+    } else {
+        __CPROVER_assert(vk_usbd_dfu.request_prepare(dev, ifs) == VSF_ERR_FAIL,
+                         "GETSTATE rejected in busy/manifest/wait-reset states");
+        __CPROVER_assert(dev->ctrl_handler.trans.buffer == NULL,
+                         "rejected GETSTATE clears buffer");
+        __CPROVER_assert(dev->ctrl_handler.trans.size == 0u,
+                         "rejected GETSTATE clears size");
+        __CPROVER_assert(dfu->status.bState == DFU_dfuERROR && dfu->status.bStatus == DFU_errSTALLEDPKT,
+                         "invalid GETSTATE enters dfuERROR/errSTALLEDPKT");
+        dfu->status.bState = all_st;
+        dfu->status.bStatus = DFU_OK;
+        __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_FAIL,
+                         "GETSTATE process rejected in busy/manifest/wait-reset states");
+        __CPROVER_assert(dfu->status.bState == all_st,
+                         "rejected GETSTATE process preserves state");
+    }
+}
+
 static void __verify_state_machine_guards(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs, vk_usbd_dfu_t *dfu)
 {
     struct usb_ctrlrequest_t *req = &dev->ctrl_handler.request;
@@ -340,27 +385,8 @@ static void __verify_state_machine_guards(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs
                          "DNLOAD process rejects invalid state");
     }
 
-    /* Symbolic GETSTATE legal in ALL 11 DFU states (appIDLE..dfuERROR) */
-    uint8_t all_st = __nondet_u8();
-    __CPROVER_assume((all_st >= DFU_appIDLE) && (all_st <= DFU_dfuERROR));
-    dfu->status.bState = all_st;
-    dfu->status.bStatus = (all_st == DFU_dfuERROR) ? DFU_errPROG : DFU_OK;
-    req->bRequestType = USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE;
-    req->bRequest = USB_DFUREQ_GETSTATE;
-    req->wValue = 0u;
-    req->wLength = 1u;
-    __CPROVER_assert(vk_usbd_dfu.request_prepare(dev, ifs) == VSF_ERR_NONE,
-                     "GETSTATE legal in all 11 DFU states");
-    __CPROVER_assert(dev->ctrl_handler.trans.buffer == (uint8_t *)&dfu->status.bState,
-                     "GETSTATE returns pointer to bState");
-    __CPROVER_assert(dev->ctrl_handler.trans.size == sizeof(dfu->status.bState),
-                     "GETSTATE returns 1 byte");
-    __CPROVER_assert(dfu->status.bState == all_st,
-                     "GETSTATE does not mutate bState");
-    __CPROVER_assert(vk_usbd_dfu.request_process(dev, ifs) == VSF_ERR_NONE,
-                     "GETSTATE process succeeds in all 11 DFU states");
-    __CPROVER_assert(dfu->status.bState == all_st,
-                     "GETSTATE process does not mutate bState");
+    /* Symbolic GETSTATE legality across all 11 DFU states */
+    __verify_getstate_legality(dev, ifs, dfu);
 
     /* Symbolic GETSTATUS guard in busy/manifest states */
     dfu->status.bState = st;

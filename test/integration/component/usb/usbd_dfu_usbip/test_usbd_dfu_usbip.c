@@ -32,10 +32,14 @@
 #define E2E_DFU_FLASH_CAP       256u
 #define E2E_DFU_CFG_LEN         (USB_DT_CONFIG_SIZE + USB_DESC_DFU_LEN)
 
-#define DFU_E2E_CMD_DISABLE_UPLOAD  (USBIP_E2E_CMD_USER_BASE + 0u)
-#define DFU_E2E_CMD_ENABLE_UPLOAD   (USBIP_E2E_CMD_USER_BASE + 1u)
-#define DFU_E2E_CMD_DEFER_MANIFEST  (USBIP_E2E_CMD_USER_BASE + 2u)
-#define DFU_E2E_CMD_FINISH_MANIFEST (USBIP_E2E_CMD_USER_BASE + 3u)
+#define DFU_E2E_CMD_DISABLE_UPLOAD          (USBIP_E2E_CMD_USER_BASE + 0u)
+#define DFU_E2E_CMD_ENABLE_UPLOAD           (USBIP_E2E_CMD_USER_BASE + 1u)
+#define DFU_E2E_CMD_DEFER_MANIFEST          (USBIP_E2E_CMD_USER_BASE + 2u)
+#define DFU_E2E_CMD_FINISH_MANIFEST         (USBIP_E2E_CMD_USER_BASE + 3u)
+#define DFU_E2E_CMD_DEFER_DNLOAD            (USBIP_E2E_CMD_USER_BASE + 4u)
+#define DFU_E2E_CMD_FINISH_DNLOAD           (USBIP_E2E_CMD_USER_BASE + 5u)
+#define DFU_E2E_CMD_DISABLE_MANIFEST_TOL    (USBIP_E2E_CMD_USER_BASE + 6u)
+#define DFU_E2E_CMD_ENABLE_MANIFEST_TOL     (USBIP_E2E_CMD_USER_BASE + 7u)
 
 /*============================ TYPES =========================================*/
 
@@ -50,6 +54,7 @@ typedef struct dfu_e2e_state_t {
     uint32_t        download_cnt;
     uint32_t        manifest_cnt;
     uint32_t        upload_cnt;
+    bool            defer_dnload;
     bool            defer_manifest;
 } dfu_e2e_state_t;
 
@@ -121,7 +126,9 @@ vsf_err_t vsf_usbd_dfu_download(vk_usbd_dfu_t *dfu, uint32_t addr, uint8_t *buff
     }
     memcpy(&__s_dfu.flash[addr], buffer, size);
     __s_dfu.flash_len = addr + size;
-    vk_usbd_dfu_downloaded(dfu, VSF_ERR_NONE);
+    if (!__s_dfu.defer_dnload) {
+        vk_usbd_dfu_downloaded(dfu, VSF_ERR_NONE);
+    }
     return VSF_ERR_NONE;
 }
 
@@ -178,6 +185,15 @@ static void __dfu_on_cmd(usbip_e2e_t *e2e, uint32_t cmd, void *user_ctx)
     } else if (cmd == DFU_E2E_CMD_FINISH_MANIFEST) {
         st->defer_manifest = false;
         vk_usbd_dfu_downloaded(&st->dfu, VSF_ERR_NONE);
+    } else if (cmd == DFU_E2E_CMD_DEFER_DNLOAD) {
+        st->defer_dnload = true;
+    } else if (cmd == DFU_E2E_CMD_FINISH_DNLOAD) {
+        st->defer_dnload = false;
+        vk_usbd_dfu_downloaded(&st->dfu, VSF_ERR_NONE);
+    } else if (cmd == DFU_E2E_CMD_DISABLE_MANIFEST_TOL) {
+        st->dfu.attribute &= (uint8_t)~0x04u;
+    } else if (cmd == DFU_E2E_CMD_ENABLE_MANIFEST_TOL) {
+        st->dfu.attribute |= 0x04u;
     }
 }
 
@@ -244,6 +260,7 @@ static void __dfu_assert_status(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e, uint8_t e
 static void __dfu_recover_from_stall(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e)
 {
     usbip_e2e_urb_rep_t rep = {0};
+    __dfu_assert_state(ctx, e2e, DFU_dfuERROR);
     __dfu_assert_status(ctx, e2e, DFU_errSTALLEDPKT, DFU_dfuERROR);
     VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_CLRSTATUS, 0u, 0u, 0u, NULL, &rep));
     VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
@@ -340,6 +357,7 @@ static void __dfu_download_image(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e, const ui
         uint16_t chunk = (uint16_t)(((len - offset) > E2E_DFU_XFER_SIZE) ? E2E_DFU_XFER_SIZE : (len - offset));
         VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, blk, 0u, chunk, &img[offset], &rep));
         VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+        __dfu_assert_state(ctx, e2e, DFU_dfuDNLOAD_IDLE);
         __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuDNLOAD_IDLE);
         offset += chunk;
         blk++;
@@ -353,8 +371,6 @@ static void __dfu_download_image(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e, const ui
     if (async_manifest) {
         /* Poll GETSTATUS while manifest in progress: dfuMANIFEST_SYNC -> dfuMANIFEST */
         __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuMANIFEST);
-        /* DFU_GETSTATE is legal in ALL states, including dfuMANIFEST */
-        __dfu_assert_state(ctx, e2e, DFU_dfuMANIFEST);
 
         /* Complete manifest asynchronously -> dfuMANIFEST_SYNC (manifest_done = 1) */
         usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_FINISH_MANIFEST);
@@ -412,6 +428,49 @@ static void __dfu_verify_bit_can_upload_zero(vsf_test_ctx_t *ctx, usbip_e2e_t *e
     usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_ENABLE_UPLOAD);
 }
 
+static void __dfu_verify_getstate_illegal_states(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e)
+{
+    static const uint8_t blk[4] = { 0x11u, 0x22u, 0x33u, 0x44u };
+    usbip_e2e_urb_rep_t rep = {0};
+
+    /* 1. dfuDNLOAD_SYNC (GETSTATE succeeds) -> dfuDNBUSY (GETSTATE stalls into dfuERROR) */
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_DEFER_DNLOAD);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, 0u, 0u, sizeof(blk), blk, &rep));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+    __dfu_assert_state(ctx, e2e, DFU_dfuDNLOAD_SYNC);
+    __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuDNBUSY);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0xA1u, USB_DFUREQ_GETSTATE, 0u, 0u, 1u, NULL, &rep));
+    VSF_TEST_ASSERT_NE_CTX(ctx, rep.status, 0);
+    __dfu_recover_from_stall(ctx, e2e);
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_FINISH_DNLOAD);
+
+    /* 2. dfuMANIFEST (GETSTATE stalls into dfuERROR) */
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_DEFER_MANIFEST);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, 0u, 0u, sizeof(blk), blk, &rep));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+    __dfu_assert_state(ctx, e2e, DFU_dfuDNLOAD_IDLE);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, 1u, 0u, 0u, NULL, &rep));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+    __dfu_assert_state(ctx, e2e, DFU_dfuMANIFEST_SYNC);
+    __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuMANIFEST);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0xA1u, USB_DFUREQ_GETSTATE, 0u, 0u, 1u, NULL, &rep));
+    VSF_TEST_ASSERT_NE_CTX(ctx, rep.status, 0);
+    __dfu_recover_from_stall(ctx, e2e);
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_FINISH_MANIFEST);
+
+    /* 3. dfuMANIFEST_WAIT_RESET (GETSTATE stalls into dfuERROR) */
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_DISABLE_MANIFEST_TOL);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, 0u, 0u, sizeof(blk), blk, &rep));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0x21u, USB_DFUREQ_DNLOAD, 1u, 0u, 0u, NULL, &rep));
+    VSF_TEST_ASSERT_EQ_CTX(ctx, rep.status, 0);
+    __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuMANIFEST_WAIT_RESET);
+    VSF_TEST_ASSERT_CTX(ctx, usbip_e2e_ctrl(e2e, 0xA1u, USB_DFUREQ_GETSTATE, 0u, 0u, 1u, NULL, &rep));
+    VSF_TEST_ASSERT_NE_CTX(ctx, rep.status, 0);
+    __dfu_recover_from_stall(ctx, e2e);
+    usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_ENABLE_MANIFEST_TOL);
+}
+
 static void __dfu_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst, const char *kv)
 {
     VSF_UNUSED_PARAM(case_idx);
@@ -429,6 +488,7 @@ static void __dfu_run(vsf_test_ctx_t *ctx, uint16_t case_idx, const void *inst, 
     __dfu_assert_state(ctx, e2e, DFU_dfuIDLE);
     __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuIDLE);
     __dfu_verify_invalid_requests(ctx, e2e);
+    __dfu_verify_getstate_illegal_states(ctx, e2e);
 
     /* Consecutive Double DFU_DNLOAD (NO ABORT, NO reconnect!):
      * Payload A (160B, async manifest: dfuMANIFEST_SYNC -> dfuMANIFEST -> dfuMANIFEST_SYNC -> dfuIDLE)

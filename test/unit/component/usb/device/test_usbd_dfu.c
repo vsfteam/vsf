@@ -494,14 +494,15 @@ static void __case_getstatus_fresh_and_illegal(vsf_test_ctx_t *runner)
     VSF_TEST_ASSERT_EQ_CTX(runner, buf[4], DFU_dfuDNBUSY);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuDNBUSY);
 
-    /* GETSTATE succeeds in dfuDNBUSY; GETSTATUS is illegal in dfuDNBUSY */
-    struct usb_ctrlrequest_t gst = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 1u);
-    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len));
-    VSF_TEST_ASSERT_EQ_CTX(runner, len, 1u);
-    VSF_TEST_ASSERT_EQ_CTX(runner, buf[0], DFU_dfuDNBUSY);
-    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuDNBUSY);
-
+    /* GETSTATUS / GETSTATE illegal in dfuDNBUSY */
     VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs, buf, sizeof(buf), &len), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
+
+    f.dfu.status.bState = DFU_dfuDNBUSY;
+    f.dfu.status.bStatus = DFU_OK;
+    struct usb_ctrlrequest_t gst = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 1u);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len), VSF_ERR_FAIL);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
 
@@ -513,27 +514,30 @@ static void __case_getstatus_fresh_and_illegal(vsf_test_ctx_t *runner)
     VSF_TEST_ASSERT_EQ_CTX(runner, buf[4], DFU_dfuMANIFEST);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuMANIFEST);
 
-    /* GETSTATE succeeds in dfuMANIFEST; GETSTATUS is illegal in dfuMANIFEST */
-    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len));
-    VSF_TEST_ASSERT_EQ_CTX(runner, len, 1u);
-    VSF_TEST_ASSERT_EQ_CTX(runner, buf[0], DFU_dfuMANIFEST);
-    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuMANIFEST);
-
+    /* GETSTATUS / GETSTATE illegal in dfuMANIFEST */
     VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs, buf, sizeof(buf), &len), VSF_ERR_FAIL);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
 
-    /* Non-manifest-tolerant completion enters dfuMANIFEST_WAIT_RESET; GETSTATE succeeds, GETSTATUS stalls */
+    f.dfu.status.bState = DFU_dfuMANIFEST;
+    f.dfu.status.bStatus = DFU_OK;
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
+
+    /* Non-manifest-tolerant completion enters dfuMANIFEST_WAIT_RESET; GETSTATE and GETSTATUS stall */
     f.dfu.attribute = 0x03u;
     f.dfu.status.bState = DFU_dfuMANIFEST;
     f.dfu.status.bStatus = DFU_OK;
     f.dfu.cur_size = 0u;
     vk_usbd_dfu_downloaded(&f.dfu, VSF_ERR_NONE);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuMANIFEST_WAIT_RESET);
-    VSF_TEST_ASSERT_ERR_NONE_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len));
-    VSF_TEST_ASSERT_EQ_CTX(runner, len, 1u);
-    VSF_TEST_ASSERT_EQ_CTX(runner, buf[0], DFU_dfuMANIFEST_WAIT_RESET);
-    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuMANIFEST_WAIT_RESET);
+    VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gst, buf, 1u, &len), VSF_ERR_FAIL);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+    VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
+
+    f.dfu.status.bState = DFU_dfuMANIFEST_WAIT_RESET;
+    f.dfu.status.bStatus = DFU_OK;
     VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gs, buf, sizeof(buf), &len), VSF_ERR_FAIL);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
     VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
@@ -684,28 +688,30 @@ static void __case_upload_validation_and_abort(vsf_test_ctx_t *runner)
     __teardown_dfu_device(&f);
 }
 
-static void __case_getstate_all_states(vsf_test_ctx_t *runner)
+static void __case_getstate_state_legality(vsf_test_ctx_t *runner)
 {
-    static const uint8_t all_states[] = {
+    static const uint8_t legal_states[] = {
         DFU_appIDLE,
         DFU_appDETACH,
         DFU_dfuIDLE,
         DFU_dfuDNLOAD_SYNC,
-        DFU_dfuDNBUSY,
         DFU_dfuDNLOAD_IDLE,
         DFU_dfuMANIFEST_SYNC,
-        DFU_dfuMANIFEST,
-        DFU_dfuMANIFEST_WAIT_RESET,
         DFU_dfuUPLOAD_IDLE,
         DFU_dfuERROR,
+    };
+    static const uint8_t illegal_states[] = {
+        DFU_dfuDNBUSY,
+        DFU_dfuMANIFEST,
+        DFU_dfuMANIFEST_WAIT_RESET,
     };
 
     dfu_fixture_t f;
     __setup_dfu_device(&f);
     struct usb_ctrlrequest_t gst = __dfu_in_req(USB_DFUREQ_GETSTATE, 0u, 1u);
 
-    for (uint32_t i = 0u; i < dimof(all_states); i++) {
-        uint8_t state = all_states[i];
+    for (uint32_t i = 0u; i < dimof(legal_states); i++) {
+        uint8_t state = legal_states[i];
         uint8_t exp_status = (state == DFU_dfuERROR) ? DFU_errPROG : DFU_OK;
         uint8_t buf[1] = { 0xFFu };
         uint32_t len = 0u;
@@ -718,6 +724,25 @@ static void __case_getstate_all_states(vsf_test_ctx_t *runner)
         VSF_TEST_ASSERT_EQ_CTX(runner, buf[0], state);
         VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, state);
         VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, exp_status);
+    }
+
+    for (uint32_t i = 0u; i < dimof(illegal_states); i++) {
+        uint8_t state = illegal_states[i];
+        uint8_t buf[1] = { 0xFFu };
+        uint32_t len = 0u;
+
+        f.dfu.status.bState = state;
+        f.dfu.status.bStatus = DFU_OK;
+        VSF_TEST_ASSERT_EQ_CTX(runner, usbd_unit_ctrl_in(&gst, buf, sizeof(buf), &len), VSF_ERR_FAIL);
+        VSF_TEST_ASSERT_CTX(runner, g_usbd_dcd.in_ep[0].stalled);
+        VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, DFU_dfuERROR);
+        VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bStatus, DFU_errSTALLEDPKT);
+
+        f.dfu.status.bState = state;
+        f.dfu.status.bStatus = DFU_OK;
+        f.dev.ctrl_handler.request = gst;
+        VSF_TEST_ASSERT_EQ_CTX(runner, vk_usbd_dfu.request_process(&f.dev, &f.ifs[0]), VSF_ERR_FAIL);
+        VSF_TEST_ASSERT_EQ_CTX(runner, f.dfu.status.bState, state);
     }
 
     __teardown_dfu_device(&f);
@@ -740,7 +765,7 @@ static void __vsf_test_usbd_dfu_run(vsf_test_ctx_t *runner, uint16_t case_idx, c
     case 8u: __case_req_wvalue_wlength_validation(runner); break;
     case 9u: __case_upload_lifecycle(runner); break;
     case 10u: __case_upload_validation_and_abort(runner); break;
-    case 11u: __case_getstate_all_states(runner); break;
+    case 11u: __case_getstate_state_legality(runner); break;
     default: VSF_TEST_SKIP_CTX(runner, "invalid_case"); break;
     }
 }
