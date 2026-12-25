@@ -167,10 +167,18 @@ uint16_t vk_usbd_midi_parse_packets(
 static vsf_err_t __vk_usbd_midi_arm_out(vk_usbd_midi_t *midi)
 {
     vk_usbd_trans_t *trans = &midi->transact_out;
+    vsf_protect_t orig;
+    vsf_err_t err;
 
+    orig = vsf_protect_int();
     if (!midi->active || (NULL == midi->dev) || (0u == midi->ep_out) ||
         (NULL == midi->rx_buf_ptr) || (midi->rx_buf_size < USB_MIDI_EVENT_PACKET_SIZE)) {
+        vsf_unprotect_int(orig);
         return VSF_ERR_NOT_READY;
+    }
+    if (midi->out_armed) {
+        vsf_unprotect_int(orig);
+        return VSF_ERR_NONE;
     }
 
     trans->ep = midi->ep_out;
@@ -182,10 +190,15 @@ static vsf_err_t __vk_usbd_midi_arm_out(vk_usbd_midi_t *midi)
     trans->param = midi;
     midi->out_armed = true;
 
-    if (VSF_ERR_NONE != vk_usbd_ep_recv(midi->dev, trans)) {
-        midi->out_armed = false;
+    err = vk_usbd_ep_recv(midi->dev, trans);
+    if (VSF_ERR_NONE != err) {
+        if (midi->active && (midi->dev != NULL)) {
+            midi->out_armed = false;
+        }
+        vsf_unprotect_int(orig);
         return VSF_ERR_FAIL;
     }
+    vsf_unprotect_int(orig);
     return VSF_ERR_NONE;
 }
 
@@ -214,6 +227,10 @@ static vsf_err_t __vk_usbd_midi_submit_stage(vk_usbd_midi_t *midi, uint16_t batc
 {
     vk_usbd_trans_t *trans = &midi->transact_in;
 
+    if (!midi->active || (NULL == midi->dev) || (0u == midi->ep_in) || (0u == batch)) {
+        return VSF_ERR_NOT_READY;
+    }
+
     trans->ep = midi->ep_in;
     trans->buffer = midi->tx_stage;
     trans->size = (uint32_t)batch * USB_MIDI_EVENT_PACKET_SIZE;
@@ -228,19 +245,19 @@ vsf_err_t vk_usbd_midi_send_packet(
         vk_usbd_midi_t *midi, const usb_midi_event_packet_t *pkt)
 {
     vsf_protect_t orig;
-    uint16_t batch = 0u;
-    bool kick_tx = false;
+    uint16_t batch;
+    uint16_t prev_head;
+    uint16_t prev_tail;
+    uint16_t prev_count;
+    vsf_err_t err = VSF_ERR_NONE;
 
     if ((NULL == midi) || (NULL == pkt)) {
         return VSF_ERR_INVALID_PARAMETER;
     }
-    if (!midi->active || (NULL == midi->dev) || (0u == midi->ep_in) ||
-        (NULL == midi->tx_ring_ptr) || (0u == midi->tx_cap)) {
-        return VSF_ERR_NOT_READY;
-    }
 
     orig = vsf_protect_int();
-    if (!midi->active || (NULL == midi->dev)) {
+    if (!midi->active || (NULL == midi->dev) || (0u == midi->ep_in) ||
+        (NULL == midi->tx_ring_ptr) || (0u == midi->tx_cap)) {
         vsf_unprotect_int(orig);
         return VSF_ERR_NOT_READY;
     }
@@ -248,6 +265,10 @@ vsf_err_t vk_usbd_midi_send_packet(
         vsf_unprotect_int(orig);
         return VSF_ERR_NOT_ENOUGH_RESOURCES;
     }
+
+    prev_head = midi->tx_head;
+    prev_tail = midi->tx_tail;
+    prev_count = midi->tx_count;
 
     uint16_t ring_off = (uint16_t)(midi->tx_head * USB_MIDI_EVENT_PACKET_SIZE);
     midi->tx_ring_ptr[ring_off + 0u] = pkt->header;
@@ -263,20 +284,21 @@ vsf_err_t vk_usbd_midi_send_packet(
         batch = __vk_usbd_midi_drain_tx_ring(midi);
         if (batch > 0u) {
             midi->in_busy = true;
-            kick_tx = true;
+            if (VSF_ERR_NONE != __vk_usbd_midi_submit_stage(midi, batch)) {
+                if (!midi->active || (NULL == midi->dev)) {
+                    err = VSF_ERR_NOT_READY;
+                } else {
+                    midi->in_busy = false;
+                    midi->tx_head = prev_head;
+                    midi->tx_tail = prev_tail;
+                    midi->tx_count = prev_count;
+                    err = VSF_ERR_FAIL;
+                }
+            }
         }
     }
     vsf_unprotect_int(orig);
-
-    if (kick_tx) {
-        if (VSF_ERR_NONE != __vk_usbd_midi_submit_stage(midi, batch)) {
-            orig = vsf_protect_int();
-            midi->in_busy = false;
-            vsf_unprotect_int(orig);
-            return VSF_ERR_FAIL;
-        }
-    }
-    return VSF_ERR_NONE;
+    return err;
 }
 
 vsf_err_t vk_usbd_midi_send(
@@ -295,11 +317,17 @@ static void __vk_usbd_midi_on_out_finish(void *param)
 {
     vk_usbd_midi_t *midi = (vk_usbd_midi_t *)param;
     uint16_t rx_len = 0u;
+    const uint8_t *rx_buf = NULL;
+    vsf_protect_t orig;
 
-    if ((NULL == midi) || !midi->active || (NULL == midi->dev)) {
-        if (midi != NULL) {
-            midi->out_armed = false;
-        }
+    if (NULL == midi) {
+        return;
+    }
+
+    orig = vsf_protect_int();
+    if (!midi->active || (NULL == midi->dev)) {
+        midi->out_armed = false;
+        vsf_unprotect_int(orig);
         return;
     }
 
@@ -307,23 +335,23 @@ static void __vk_usbd_midi_on_out_finish(void *param)
     if (midi->transact_out.size <= midi->rx_buf_size) {
         rx_len = (uint16_t)(midi->rx_buf_size - midi->transact_out.size);
     }
+    rx_buf = midi->rx_buf_ptr;
+    vsf_unprotect_int(orig);
 
     if (rx_len >= USB_MIDI_EVENT_PACKET_SIZE) {
-        (void)vk_usbd_midi_parse_packets(midi, midi->rx_buf_ptr, rx_len);
+        (void)vk_usbd_midi_parse_packets(midi, rx_buf, rx_len);
     }
 
-    if (midi->active && (midi->ep_out != 0u)) {
-        (void)__vk_usbd_midi_arm_out(midi);
-    }
+    (void)__vk_usbd_midi_arm_out(midi);
 }
 
 static void __vk_usbd_midi_on_in_finish(void *param)
 {
     vk_usbd_midi_t *midi = (vk_usbd_midi_t *)param;
     vsf_protect_t orig;
-    uint16_t batch = 0u;
-    bool kick_tx = false;
+    uint16_t batch;
     bool notify_done = false;
+    vsf_err_t notify_status = VSF_ERR_NONE;
 
     if (NULL == midi) {
         return;
@@ -336,9 +364,20 @@ static void __vk_usbd_midi_on_in_finish(void *param)
         return;
     }
     if (midi->tx_count > 0u) {
+        uint16_t prev_tail = midi->tx_tail;
+        uint16_t prev_count = midi->tx_count;
+
         batch = __vk_usbd_midi_drain_tx_ring(midi);
         if (batch > 0u) {
-            kick_tx = true;
+            if (VSF_ERR_NONE != __vk_usbd_midi_submit_stage(midi, batch)) {
+                if (midi->active && (midi->dev != NULL)) {
+                    midi->tx_tail = prev_tail;
+                    midi->tx_count = prev_count;
+                    midi->in_busy = false;
+                    notify_done = true;
+                    notify_status = VSF_ERR_FAIL;
+                }
+            }
         } else {
             midi->in_busy = false;
             notify_done = true;
@@ -349,17 +388,8 @@ static void __vk_usbd_midi_on_in_finish(void *param)
     }
     vsf_unprotect_int(orig);
 
-    if (kick_tx) {
-        if (VSF_ERR_NONE != __vk_usbd_midi_submit_stage(midi, batch)) {
-            orig = vsf_protect_int();
-            midi->in_busy = false;
-            vsf_unprotect_int(orig);
-            if (midi->on_tx_done != NULL) {
-                midi->on_tx_done(midi, VSF_ERR_FAIL);
-            }
-        }
-    } else if (notify_done && (midi->on_tx_done != NULL)) {
-        midi->on_tx_done(midi, VSF_ERR_NONE);
+    if (notify_done && (midi->on_tx_done != NULL)) {
+        midi->on_tx_done(midi, notify_status);
     }
 }
 
@@ -391,12 +421,14 @@ static vsf_err_t __vk_usbd_midi_ctrl_request_prepare(vk_usbd_dev_t *dev, vk_usbd
 static vsf_err_t __vk_usbd_midi_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
 {
     vk_usbd_midi_t *midi;
+    vsf_protect_t orig;
 
     if ((NULL == dev) || (NULL == ifs) || (NULL == ifs->class_param)) {
         return VSF_ERR_INVALID_PARAMETER;
     }
 
     midi = (vk_usbd_midi_t *)ifs->class_param;
+    orig = vsf_protect_int();
     midi->dev = dev;
     midi->ifs = ifs;
     midi->tx_head = 0u;
@@ -422,6 +454,7 @@ static vsf_err_t __vk_usbd_midi_init(vk_usbd_dev_t *dev, vk_usbd_ifs_t *ifs)
     }
 
     midi->active = true;
+    vsf_unprotect_int(orig);
     if (midi->ep_out != 0u) {
         return __vk_usbd_midi_arm_out(midi);
     }
