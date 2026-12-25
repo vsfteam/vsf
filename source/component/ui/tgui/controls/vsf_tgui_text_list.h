@@ -69,8 +69,7 @@ extern "C" {
                 VSF_MSGT_NODE_HANDLER_TYPE_FSM,                                 \
                 (vsf_msgt_method_fsm_t *)&vsf_tgui_text_list_msg_handler,       \
             },                                                                  \
-            .Status = (vsf_msgt_method_status_t *)                              \
-                        &vsf_tgui_control_status_get,                           \
+            .Status = &vsf_tgui_control_msgt_status_get,                        \
             .Shoot = (vsf_msgt_method_shoot_t *)&vsf_tgui_control_shoot,        \
         }
 

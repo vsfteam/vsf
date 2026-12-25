@@ -80,9 +80,16 @@ typedef struct vsf_tgui_sv_color_rgb565_t {
     union {
         uint16_t     value;
         struct {
+#if     (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && (__BYTE_ORDER == __BIG_ENDIAN))\
+    ||  (!defined(__BYTE_ORDER) && defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+            uint16_t red   : 5;
+            uint16_t green : 6;
+            uint16_t blue  : 5;
+#else
             uint16_t blue  : 5;
             uint16_t green : 6;
             uint16_t red   : 5;
+#endif
         };
     };
 #if VSF_TGUI_SV_CFG_COLOR_HAS_ALPHA == ENABLED
@@ -94,9 +101,16 @@ typedef struct vsf_tgui_sv_color_bgr565_t {
     union {
         uint16_t     value;
         struct {
+#if     (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && (__BYTE_ORDER == __BIG_ENDIAN))\
+    ||  (!defined(__BYTE_ORDER) && defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+            uint16_t blue  : 5;
+            uint16_t green : 6;
+            uint16_t red   : 5;
+#else
             uint16_t red   : 5;
             uint16_t green : 6;
             uint16_t blue  : 5;
+#endif
         };
     };
 #if VSF_TGUI_SV_CFG_COLOR_HAS_ALPHA == ENABLED
@@ -107,10 +121,18 @@ typedef struct vsf_tgui_sv_color_bgr565_t {
 typedef union vsf_tgui_sv_color_argb8888_t {
     uint32_t     value;
     struct {
+#if     (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && (__BYTE_ORDER == __BIG_ENDIAN))\
+    ||  (!defined(__BYTE_ORDER) && defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+        uint8_t  alpha;
+        uint8_t  red;
+        uint8_t  green;
+        uint8_t  blue;
+#else
         uint8_t  blue;
         uint8_t  green;
         uint8_t  red;
         uint8_t  alpha;
+#endif
     };
 } vsf_tgui_sv_color_argb8888_t;
 
