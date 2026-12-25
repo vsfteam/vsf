@@ -55,7 +55,6 @@
     "test/spec/cbmc/component/usb/host/vsf_usbh_desc_cbmc.c::main": 151,
     "test/spec/cbmc/hal/common/vsf_hal_core_dispatch_cbmc.c::main": 121,
     "test/spec/cbmc/kernel/vsf_eda_sync_cbmc.c::main": 125,
-    "test/spec/cbmc/kernel/vsf_teda_cbmc.c::main": 133,
     "test/spec/cbmc/service/distbus/vsf_distbus_cbmc.c::main": 146,
     "test/spec/cbmc/service/pbuf/vsf_pbuf_cbmc.c::main": 150,
     "test/spec/diff/hal/exti/exti_gpio_diff.c::main": 188,

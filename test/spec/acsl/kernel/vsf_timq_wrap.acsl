@@ -1,0 +1,93 @@
+function vsf_acsl_timq_insert_1:
+  contract:
+    requires \valid(queue);
+    requires \valid((vsf_dlist_node_t *)queue);
+    requires \valid(existing);
+    requires \valid(item);
+    requires \separated(queue, existing, item);
+    requires queue->head == &existing->timer_node;
+    requires queue->tail == &existing->timer_node;
+    requires ((vsf_dlist_node_t *)queue)->next == &existing->timer_node;
+    requires existing->timer_node.prev == \null;
+    requires existing->timer_node.next == \null;
+    assigns vsf_acsl_existing_teda, queue->head, queue->tail,
+            ((vsf_dlist_node_t *)queue)->next,
+            existing->timer_node.prev, existing->timer_node.next,
+            item->timer_node.prev, item->timer_node.next;
+    behavior wrap_before_existing:
+      assumes (vsf_systimer_tick_t)(existing->due - item->due)
+           <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1);
+      ensures queue->head == &item->timer_node;
+      ensures queue->tail == &existing->timer_node;
+      ensures item->timer_node.next == &existing->timer_node;
+      ensures item->timer_node.prev == \null;
+      ensures existing->timer_node.prev == &item->timer_node;
+    behavior after_existing:
+      assumes (vsf_systimer_tick_t)(existing->due - item->due)
+            > ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1);
+      ensures queue->head == &existing->timer_node;
+      ensures queue->tail == &item->timer_node;
+      ensures item->timer_node.next == \null;
+      ensures item->timer_node.prev == &existing->timer_node;
+      ensures existing->timer_node.next == &item->timer_node;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant node66 == (vsf_dlist_node_t *)queue || node66 == &existing->timer_node;
+    loop invariant ((vsf_systimer_tick_t)(existing->due - item->due)
+        <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1))
+        ==> node66 == (vsf_dlist_node_t *)queue;
+    loop invariant node66 == (vsf_dlist_node_t *)queue ==> node66->next == &existing->timer_node;
+    loop invariant node66 == &existing->timer_node ==> node66->next == \null;
+    loop invariant queue->head == &existing->timer_node && queue->tail == &existing->timer_node;
+    loop invariant existing->timer_node.prev == \null && existing->timer_node.next == \null;
+    loop assigns node66, queue->head, ((vsf_dlist_node_t *)queue)->next,
+                 existing->timer_node.prev, item->timer_node.prev, item->timer_node.next;
+    loop variant (node66 == (vsf_dlist_node_t *)queue ? 1 : 0);
+
+function vsf_acsl_callback_timq_insert_1:
+  contract:
+    requires \valid(queue);
+    requires \valid((vsf_dlist_node_t *)queue);
+    requires \valid(existing);
+    requires \valid(item);
+    requires \separated(queue, existing, item);
+    requires queue->head == &existing->timer_node;
+    requires queue->tail == &existing->timer_node;
+    requires ((vsf_dlist_node_t *)queue)->next == &existing->timer_node;
+    requires existing->timer_node.prev == \null;
+    requires existing->timer_node.next == \null;
+    assigns vsf_acsl_existing_cb, queue->head, queue->tail,
+            ((vsf_dlist_node_t *)queue)->next,
+            existing->timer_node.prev, existing->timer_node.next,
+            item->timer_node.prev, item->timer_node.next;
+    behavior wrap_before_existing:
+      assumes (vsf_systimer_tick_t)(existing->due - item->due)
+           <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1);
+      ensures queue->head == &item->timer_node;
+      ensures queue->tail == &existing->timer_node;
+      ensures item->timer_node.next == &existing->timer_node;
+      ensures item->timer_node.prev == \null;
+      ensures existing->timer_node.prev == &item->timer_node;
+    behavior after_existing:
+      assumes (vsf_systimer_tick_t)(existing->due - item->due)
+            > ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1);
+      ensures queue->head == &existing->timer_node;
+      ensures queue->tail == &item->timer_node;
+      ensures item->timer_node.next == \null;
+      ensures item->timer_node.prev == &existing->timer_node;
+      ensures existing->timer_node.next == &item->timer_node;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant node72 == (vsf_dlist_node_t *)queue || node72 == &existing->timer_node;
+    loop invariant ((vsf_systimer_tick_t)(existing->due - item->due)
+        <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1))
+        ==> node72 == (vsf_dlist_node_t *)queue;
+    loop invariant node72 == (vsf_dlist_node_t *)queue ==> node72->next == &existing->timer_node;
+    loop invariant node72 == &existing->timer_node ==> node72->next == \null;
+    loop invariant queue->head == &existing->timer_node && queue->tail == &existing->timer_node;
+    loop invariant existing->timer_node.prev == \null && existing->timer_node.next == \null;
+    loop assigns node72, queue->head, ((vsf_dlist_node_t *)queue)->next,
+                 existing->timer_node.prev, item->timer_node.prev, item->timer_node.next;
+    loop variant (node72 == (vsf_dlist_node_t *)queue ? 1 : 0);
