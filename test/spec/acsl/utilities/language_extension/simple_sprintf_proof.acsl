@@ -1,0 +1,33 @@
+function __vsf_sprintf_remain_size:
+  contract:
+    requires size < 18446744073709551615ULL;
+    assigns \nothing;
+    ensures (curpos == \null || realsize < 0 || (size_t)realsize >= size) ==> \result == 0;
+    ensures (curpos != \null && realsize >= 0 && (size_t)realsize < size) ==>
+        (\result == (size - (size_t)realsize) + 1 && 2 <= \result <= size + 1);
+
+function __vsf_sprintf_sub_advance:
+  contract:
+    assigns \nothing;
+    ensures (radix <= 0 || remain_size <= 1) ==> \result == 0;
+    ensures (radix > 0 && remain_size > 1) ==>
+        (\result <= remain_size - 1 &&
+         ((size_t)radix < remain_size - 1 ==> \result == (size_t)radix) &&
+         ((size_t)radix >= remain_size - 1 ==> \result == remain_size - 1));
+
+function __vsf_sprintf_neg_width:
+  contract:
+    requires \valid(align_left);
+    assigns *align_left;
+    ensures 0 <= \result <= 2147483647;
+    ensures \old(width) >= 0 ==> (\result == \old(width) && *align_left == \old(*align_left));
+    ensures \old(width) < 0 ==> (*align_left == \true &&
+        (\old(width) == -2147483648 ? \result == 2147483647 : \result == -\old(width)));
+
+function __vsf_sprintf_abs_s64:
+  contract:
+    assigns \nothing;
+    ensures (signed long long)val >= 0 ==> \result == val;
+    ensures (signed long long)val < 0 ==>
+        (val == 0x8000000000000000ULL ? \result == 0x8000000000000000ULL :
+         \result == (unsigned long long)(-((signed long long)val)));
