@@ -15,12 +15,16 @@ typedef uint32_t vsf_gint_state_t;
 typedef uint64_t vsf_systimer_tick_t;
 
 extern bool vsf_test_on_assert_fail(const char *file, uint32_t line, const char *expr);
+static inline void __vsf_pbuf_unit_assert_fail(const char *file, uint32_t line, const char *expr)
+{
+    if (!vsf_test_on_assert_fail(file, line, expr)) {
+        assert(false);
+    }
+}
 #define VSF_ASSERT(__EXPR)                                                      \
     do {                                                                        \
         if (!(__EXPR)) {                                                        \
-            if (!vsf_test_on_assert_fail(__FILE__, (uint32_t)__LINE__, #__EXPR)) { \
-                assert(__EXPR);                                                 \
-            }                                                                   \
+            __vsf_pbuf_unit_assert_fail(__FILE__, (uint32_t)__LINE__, #__EXPR); \
         }                                                                       \
     } while (0)
 

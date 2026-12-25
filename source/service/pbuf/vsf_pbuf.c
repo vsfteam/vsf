@@ -195,11 +195,9 @@ int_fast32_t vsf_pbuf_buffer_write( vsf_pbuf_t *obj_ptr,
     class_internal(obj_ptr, this_ptr, vsf_pbuf_t);
     int_fast32_t nWrittenSize = -1;
     do {
-        if (s32_size <= 0) {
-            break;
-        } else if (this.is_no_write) {
-            break;
-        } else if (offsite >= this.u24_block_size) {
+        if (    (s32_size <= 0)
+            ||  this.is_no_write
+            ||  (offsite >= this.u24_block_size)) {
             break;
         }
         
@@ -250,11 +248,9 @@ int_fast32_t vsf_pbuf_buffer_read( vsf_pbuf_t *obj_ptr,
     //vsf_mem_t result = {.s32_size = -1,};
     int_fast32_t nReadSize = -1;
     do {
-        if (s32_size <= 0) {
-            break;
-        } else if (this.is_no_read) {
-            break;
-        } else if (u32_offset >= this.u24_block_size) {
+        if (    (s32_size <= 0)
+            ||  this.is_no_read
+            ||  (u32_offset >= this.u24_block_size)) {
             break;
         }
         
