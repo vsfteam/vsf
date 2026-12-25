@@ -77,7 +77,7 @@ vsf_err_t vsf_aic_pwm_init(vsf_aic_pwm_t *hw_pwm_ptr, vsf_pwm_cfg_t *cfg_ptr)
 
     uint32_t prescale;
     prescale = vsf_min(div, 0xFF);
-    prescale = vsf_max(div, 0x01);
+    prescale = vsf_max(prescale, 0x01);
 
     hw_pwm_ptr->freq = pwm_clock / prescale;
 

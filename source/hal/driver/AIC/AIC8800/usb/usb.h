@@ -81,6 +81,11 @@ VSF_MREPEAT(USB_OTG_COUNT, USB_OTG_DEF, NULL)
 /*============================ INCLUDES ======================================*/
 /*============================ PROTOTYPES ====================================*/
 
+extern vsf_err_t __aic8800_usb_init(aic8800_usb_t *usb, vsf_arch_prio_t priority,
+                bool is_fs_phy, usb_ip_irqhandler_t handler, void *param);
+extern void __aic8800_usb_irq_enable(aic8800_usb_t *usb);
+extern void __aic8800_usb_irq_disable(aic8800_usb_t *usb);
+
 #endif
 #endif
 /* EOF */

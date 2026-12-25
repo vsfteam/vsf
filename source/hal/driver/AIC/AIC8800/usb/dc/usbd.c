@@ -33,12 +33,6 @@
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ PROTOTYPES ====================================*/
-
-extern vsf_err_t __aic8800_usb_init(aic8800_usb_t *usb, vsf_arch_prio_t priority,
-                bool is_fs_phy, usb_ip_irqhandler_t handler, void *param);
-extern void __aic8800_usb_irq_enable(aic8800_usb_t *usb);
-extern void __aic8800_usb_irq_disable(aic8800_usb_t *usb);
-
 /*============================ IMPLEMENTATION ================================*/
 
 static void __aic8800_usbd_ip_irqhandler(void *param)
@@ -94,7 +88,9 @@ static void __aic8800_usbd_phy_init(void *param, vk_dwcotg_dcd_param_t *dcd_para
     // gpvndctl = 0x02440041;
     // while (!(gpvndctl & (1 <<27)));
     reg_base[13] = 0x02440041;
-    while (!(reg_base[13] & (1 << 27)));
+    // vsf-qa: allow-non-fifo-hw-wait (bounded USB PHY vendor register init handshake)
+    for (uint32_t timeout = 0x100000U; (timeout > 0U) && !(reg_base[13] & (1U << 27)); timeout--) {
+    }
 }
 
 void aic8800_usbd_get_info(aic8800_usb_t *dc, usb_dc_ip_info_t *info)

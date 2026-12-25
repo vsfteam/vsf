@@ -32,11 +32,6 @@
 /*============================ TYPES =========================================*/
 /*============================ PROTOTYPES ====================================*/
 
-extern vsf_err_t __aic8800_usb_init(aic8800_usb_t *usb, vsf_arch_prio_t priority,
-                bool is_fs_phy, usb_ip_irqhandler_t handler, void *param);
-extern void __aic8800_usb_irq_enable(aic8800_usb_t *usb);
-extern void __aic8800_usb_irq_disable(aic8800_usb_t *usb);
-
 static uint_fast32_t __aic8800_usbh_workaround_reset_port_prepare(void *param);
 static uint_fast32_t __aic8800_usbh_workaround_enable_port(void *param, uint8_t speed);
 static bool __aic8800_usbh_workaround_check_dma_addr(void *param, uintptr_t addr);
@@ -69,7 +64,7 @@ static uint_fast32_t __aic8800_usbh_workaround_enable_port(void *param, uint8_t 
     return 20;
 }
 
-bool __aic8800_usbh_workaround_check_dma_addr(void *param, uintptr_t addr)
+static bool __aic8800_usbh_workaround_check_dma_addr(void *param, uintptr_t addr)
 {
     return (addr >= 0x001A0000) && (addr < 0x001C8000);
 }
