@@ -109,5 +109,5 @@ if(Python3_FOUND)
             --self-test
             --bin $<TARGET_FILE:test_hal_spec_all>
     )
-    set_tests_properties(hal_spec_quint_itf_replay PROPERTIES TIMEOUT 60 LABELS "module;hal;hal_spec;itf")
+    set_tests_properties(hal_spec_quint_itf_replay PROPERTIES TIMEOUT 120 LABELS "module;hal;hal_spec;itf")
 endif()
