@@ -44,7 +44,8 @@
 #include "esp_cpu.h"
 #endif
 #endif
-#elif defined(_WIN32) || defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+#elif defined(_WIN32) || defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86) ||             \
+    defined(__linux__) || defined(__unix__) || defined(__APPLE__)
 #define __VSF_TEST_PERF_ARCH_HOST 1
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -163,30 +164,42 @@ static uint64_t __vsf_test_perf_read_riscv_raw(void)
 #endif
 
 #if defined(__VSF_TEST_PERF_ARCH_HOST)
-static uint64_t __vsf_test_perf_host_now_us(void)
+static bool __vsf_test_perf_host_now_ns(uint64_t *out_ns)
 {
 #if defined(_WIN32)
     LARGE_INTEGER freq;
     LARGE_INTEGER cnt;
     if (!QueryPerformanceFrequency(&freq) || (freq.QuadPart <= 0) || !QueryPerformanceCounter(&cnt)) {
-        return 0u;
+        return false;
     }
     uint64_t ticks = (uint64_t)cnt.QuadPart;
     uint64_t hz = (uint64_t)freq.QuadPart;
-    return ((ticks / hz) * 1000000ULL) + (((ticks % hz) * 1000000ULL) / hz);
+    *out_ns = ((ticks / hz) * 1000000000ULL) + __vsf_test_perf_mul_div_u64(ticks % hz, 1000000000ULL, hz);
+    return true;
 #elif defined(CLOCK_MONOTONIC)
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
-        return 0u;
+        return false;
     }
-    return ((uint64_t)ts.tv_sec * 1000000ULL) + ((uint64_t)ts.tv_nsec / 1000ULL);
+    *out_ns = ((uint64_t)ts.tv_sec * 1000000000ULL) + (uint64_t)ts.tv_nsec;
+    return true;
 #else
     struct timespec ts;
     if (timespec_get(&ts, TIME_UTC) != TIME_UTC) {
+        return false;
+    }
+    *out_ns = ((uint64_t)ts.tv_sec * 1000000000ULL) + (uint64_t)ts.tv_nsec;
+    return true;
+#endif
+}
+
+static uint64_t __vsf_test_perf_host_now_us(void)
+{
+    uint64_t ns = 0u;
+    if (!__vsf_test_perf_host_now_ns(&ns)) {
         return 0u;
     }
-    return ((uint64_t)ts.tv_sec * 1000000ULL) + ((uint64_t)ts.tv_nsec / 1000ULL);
-#endif
+    return ns / 1000ULL;
 }
 
 #if defined(__VSF_TEST_PERF_HOST_X86)
@@ -278,6 +291,15 @@ bool vsf_test_perf_init(vsf_test_perf_t *perf, uint32_t cpu_hz)
     if (perf->cpu_hz == 0u) {
         perf->cpu_hz = __vsf_test_perf_calibrate_tsc_hz();
     }
+#elif defined(__VSF_TEST_PERF_ARCH_HOST)
+    uint64_t now_ns = 0u;
+    if (__vsf_test_perf_host_now_ns(&now_ns)) {
+        perf->last_tsc = now_ns;
+        perf->has_cycles = true;
+        if (perf->cpu_hz == 0u) {
+            perf->cpu_hz = 1000000000u;
+        }
+    }
 #else
     perf->has_cycles = false;
 #endif
@@ -326,6 +348,16 @@ uint64_t vsf_test_perf_cycles(vsf_test_perf_t *perf)
     if (perf->has_cycles) {
         uint64_t now = __vsf_test_perf_rdtsc();
         if (now < perf->last_tsc) {
+            now = perf->last_tsc;
+        } else {
+            perf->last_tsc = now;
+        }
+        return now;
+    }
+#elif defined(__VSF_TEST_PERF_ARCH_HOST)
+    if (perf->has_cycles) {
+        uint64_t now = 0u;
+        if (!__vsf_test_perf_host_now_ns(&now) || (now < perf->last_tsc)) {
             now = perf->last_tsc;
         } else {
             perf->last_tsc = now;

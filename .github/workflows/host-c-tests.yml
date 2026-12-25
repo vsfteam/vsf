@@ -216,12 +216,10 @@ jobs:
             -DCMAKE_C_COMPILER=s390x-linux-gnu-gcc \
             -DCMAKE_CROSSCOMPILING_EMULATOR=qemu-s390x-static
           cmake --build build/be -j $(nproc)
-          # Exclude pre-existing big-endian / non-x86 suite failures on master (27 tests across unit/module/integration):
-          # - vsf_audio_unit: vsf_wav.c reads raw LE RIFF/WAVE header without le16_to_cpu/le32_to_cpu
-          # - vsf_test_unit: vsf_test_perf.c only enables host cycle counters on x86/x64/Windows
+          # Exclude pre-existing big-endian / non-x86 suite failures on master (25 tests across unit/module/integration):
           # - vsf_tgui_{unit,system,fuzz_replay}: tgui Attribute._.is_top / layout assumptions on big-endian
           # - vsf_usbd_*_unit: vsf_usbd.c misses le16_to_cpu(desc_config->wTotalLength)
           # - exti_gpio_*, vsf_exti_gpio_diff, timer_gpio_pwm_*multi: HAL bit/endianness assumptions
           # - usbip_class_e2e_*, usbip_std_itf_*, usbd_dfu_usbip, usbh_usbip_itf_replay_self_test: USB/IP big-endian wire/descriptor gaps
-          EXCLUDE_RE='^(vsf_audio_unit|vsf_test_unit|vsf_tgui_(unit|system|fuzz_replay)|vsf_usbd_.*_unit|exti_gpio_.*|vsf_exti_gpio_diff|timer_gpio_pwm_.*multi|usbip_class_e2e_.*|usbip_std_itf_.*|usbd_dfu_usbip|usbh_usbip_itf_replay_self_test)$'
+          EXCLUDE_RE='^(vsf_tgui_(unit|system|fuzz_replay)|vsf_usbd_.*_unit|exti_gpio_.*|vsf_exti_gpio_diff|timer_gpio_pwm_.*multi|usbip_class_e2e_.*|usbip_std_itf_.*|usbd_dfu_usbip|usbh_usbip_itf_replay_self_test)$'
           ctest --test-dir build/be -LE tsan -E "$EXCLUDE_RE" --output-on-failure -j $(nproc)
