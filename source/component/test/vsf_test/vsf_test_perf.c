@@ -296,9 +296,7 @@ bool vsf_test_perf_init(vsf_test_perf_t *perf, uint32_t cpu_hz)
     if (__vsf_test_perf_host_now_ns(&now_ns)) {
         perf->last_tsc = now_ns;
         perf->has_cycles = true;
-        if (perf->cpu_hz == 0u) {
-            perf->cpu_hz = 1000000000u;
-        }
+        perf->cpu_hz = 1000000000u;
     }
 #else
     perf->has_cycles = false;
