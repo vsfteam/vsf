@@ -1,2 +1,0 @@
-function vk_usbd_midi_parse_packets:
-  at indirect_call 1: calls usbd_midi_wp_on_packet;
