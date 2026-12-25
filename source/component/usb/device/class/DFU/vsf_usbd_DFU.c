@@ -268,7 +268,8 @@ static vsf_err_t __vk_usbd_dfu_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         break;
     case USB_DFUREQ_GETSTATE:
         if (    (0 == request->wValue)
-            &&  (sizeof(dfu->status.bState) == request->wLength)) {
+            &&  (sizeof(dfu->status.bState) == request->wLength)
+            &&  __vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
             buffer = (uint8_t *)&dfu->status.bState;
             size = sizeof(dfu->status.bState);
             result = VSF_ERR_NONE;
@@ -348,7 +349,8 @@ static vsf_err_t __vk_usbd_dfu_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t
         break;
     case USB_DFUREQ_GETSTATE:
         if (    (0 != request->wValue)
-            ||  (sizeof(dfu->status.bState) != request->wLength)) {
+            ||  (sizeof(dfu->status.bState) != request->wLength)
+            ||  !__vk_usbd_dfu_is_status_legal_state(dfu->status.bState)) {
             return VSF_ERR_FAIL;
         }
         break;
