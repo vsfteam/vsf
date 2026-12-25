@@ -1,6 +1,0 @@
-function vsf_i2c_request_irq_handler:
-  at indirect_call 1: calls bus_request_send;
-  at indirect_call 2: calls bus_request_callback;
-
-function vsf_i2c_request_master_request:
-  at indirect_call 1: calls bus_request_send;
