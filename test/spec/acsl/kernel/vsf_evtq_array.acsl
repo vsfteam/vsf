@@ -191,3 +191,86 @@ function vsf_evtq_is_empty:
     requires \valid_read(pthis);
     assigns \nothing;
     ensures \result <==> (pthis->head == pthis->tail);
+
+function vsf_evtq_clean_evt:
+  contract:
+    requires \valid(vsf_cur_eda_ref);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \valid(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority));
+    requires 1 <= vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize <= 7;
+    requires 2 <= (1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize) <= 128;
+    requires vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head
+          < (1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize);
+    requires vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->tail
+          < (1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize);
+    requires \valid(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node +
+                    (0 .. (1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize) - 1));
+    requires \separated(vsf_cur_eda_ref,
+                        vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority),
+                        vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node +
+                            (0 .. (1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize) - 1));
+    requires vsf_cur_eda_ref->evt_cnt >=
+        evtq_match_cnt_n(
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node,
+            1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize,
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+            evtq_ring_dist(
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->tail,
+                1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize),
+            vsf_cur_eda_ref,
+            evt);
+    assigns vsf_acsl_mask_prio,
+            vsf_cur_eda_ref->evt_cnt,
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node[0 .. 127].eda;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures vsf_cur_eda_ref->evt_cnt ==
+        \old(vsf_cur_eda_ref->evt_cnt) -
+        \old(evtq_match_cnt_n(
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node,
+            1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize,
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+            evtq_ring_dist(
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->tail,
+                1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize),
+            vsf_cur_eda_ref,
+            evt));
+    ensures vsf_cur_eda_ref->evt_cnt >= 0;
+  at loop 1:
+    loop invariant eda == vsf_cur_eda_ref;
+    loop invariant eda->priority == \at(vsf_cur_eda_ref->priority, Pre);
+    loop invariant evtq == \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority), Pre);
+    loop invariant evtq->node == \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node, Pre);
+    loop invariant evtq->bitsize == \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize, Pre);
+    loop invariant 1 <= evtq->bitsize <= 7;
+    loop invariant size == (1 << evtq->bitsize);
+    loop invariant 2 <= size <= 128;
+    loop invariant \valid(eda);
+    loop invariant \valid(evtq);
+    loop invariant \valid(evtq->node + (0 .. size - 1));
+    loop invariant \separated(eda, evtq, evtq->node + (0 .. size - 1));
+    loop invariant tail_idx == \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->tail, Pre);
+    loop invariant 0 <= head_idx < size;
+    loop invariant 0 <= tail_idx < size;
+    loop invariant 0 <= evtq_ring_dist(head_idx, tail_idx, size) < size;
+    loop invariant vsf_acsl_mask_prio == \at(vsf_acsl_mask_prio, Pre);
+    loop invariant (\forall integer j; 0 <= j < size ==>
+        evtq->node[j].evt == \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node[j].evt, Pre));
+    loop invariant evtq_match_cnt_n(evtq->node, size, head_idx, evtq_ring_dist(head_idx, tail_idx, size), eda, evt) ==
+        \at(evtq_match_cnt_n(
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node,
+            1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize,
+            vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+            evtq_ring_dist(
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->head,
+                vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->tail,
+                1 << vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->bitsize),
+            vsf_cur_eda_ref,
+            evt), Pre) -
+        (\at(vsf_cur_eda_ref->evt_cnt, Pre) - eda->evt_cnt);
+    loop invariant eda->evt_cnt >= evtq_match_cnt_n(evtq->node, size, head_idx, evtq_ring_dist(head_idx, tail_idx, size), eda, evt);
+    loop invariant eda->evt_cnt <= \at(vsf_cur_eda_ref->evt_cnt, Pre);
+    loop assigns head_idx, node, node_evt, orig, vsf_acsl_mask_prio, eda->evt_cnt, \at(vsf_os_evtq_lookup((integer)vsf_cur_eda_ref->priority)->node, Pre)[0 .. 127].eda;
+    loop variant evtq_ring_dist(head_idx, tail_idx, size);
