@@ -399,6 +399,8 @@ HAL_StatusTypeDef HAL_TIM_Base_Start_DMA(TIM_HandleTypeDef *htim,
     VSF_STHAL_ASSERT(IS_TIM_INSTANCE(htim->Instance));
 
 #   ifndef VSF_TIMER_IRQ_MASK_REQUEST_CPL
+    VSF_UNUSED_PARAM(pData);
+    VSF_UNUSED_PARAM(Length);
     return HAL_ERROR;
 #   else
     if ((htim->State == HAL_TIM_STATE_BUSY)) {
@@ -412,11 +414,14 @@ HAL_StatusTypeDef HAL_TIM_Base_Start_DMA(TIM_HandleTypeDef *htim,
     }
     vsf_timer_channel_request_t req = {
         .length        = Length,
-        .period_buffer = pData,
+        .period_buffer = (uint32_t *)pData,
     };
+    htim->ChannelRequest = req;
     vsf_timer_irq_enable(timer, VSF_TIMER_IRQ_MASK_REQUEST_CPL);
-    if (vsf_timer_channel_request_start(timer, 0, &req) !=
+    if (vsf_timer_channel_request_start(timer, 0, &htim->ChannelRequest) !=
         VSF_ERR_NONE) {
+        vsf_timer_irq_disable(timer, VSF_TIMER_IRQ_MASK_REQUEST_CPL);
+        htim->State = HAL_TIM_STATE_READY;
         return HAL_ERROR;
     } else {
         return HAL_OK;
@@ -1038,7 +1043,8 @@ HAL_StatusTypeDef HAL_TIM_ConfigOCrefClear(
     TIM_HandleTypeDef                 *htim,
     const TIM_ClearInputConfigTypeDef *sClearInputConfig, uint32_t Channel)
 {
-    if (htim == NULL) {
+    if ((htim == NULL) || (sClearInputConfig == NULL) ||
+        !IS_TIM_CHANNELS(Channel)) {
         return HAL_ERROR;
     }
 
@@ -1053,7 +1059,8 @@ HAL_StatusTypeDef HAL_TIM_ConfigOCrefClear(
 #   if defined(VSF_TIMER_CHANNEL_CTRL_OUTPUT_CAPTURE_CLEAR)
     // TODO: convert sClearInputConfig to vsf_timer_clear_input_config_t
     vsf_err_t err = vsf_timer_channel_ctrl(
-        timer, (uint8_t)Channel, VSF_TIMER_CHANNEL_CTRL_OUTPUT_CAPTURE_CLEAR,
+        timer, (uint8_t)(Channel >> 2),
+        VSF_TIMER_CHANNEL_CTRL_OUTPUT_CAPTURE_CLEAR,
         (void *)sClearInputConfig);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
@@ -1159,9 +1166,14 @@ uint32_t HAL_TIM_ReadCapturedValue(const TIM_HandleTypeDef *htim,
     VSF_STHAL_ASSERT(timer != NULL);
     uint32_t tmpreg = 0U;
 
+    if (!IS_TIM_CHANNELS(Channel)) {
+        return 0U;
+    }
+
 #   if defined(VSF_TIMER_CHANNEL_CTRL_READ_CAPTURE_VALUE)
     vsf_err_t err = vsf_timer_channel_ctrl(
-        timer, VSF_TIMER_CHANNEL_CTRL_READ_CAPTURE_VALUE, (void *)tmpreg);
+        timer, (uint8_t)(Channel >> 2),
+        VSF_TIMER_CHANNEL_CTRL_READ_CAPTURE_VALUE, (void *)&tmpreg);
     VSF_STHAL_ASSERT(err == VSF_ERR_NONE);
 #   endif
 
