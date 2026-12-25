@@ -92,6 +92,8 @@ extern "C" {
     {USB_DT_STRING, (__INDEX), (__LANGID), (__SIZE), (uint8_t*)(__DESC)}
 #define VSF_USBD_DESC_QUALIFIER(__DESC)                                         \
     {USB_DT_DEVICE_QUALIFIER, 0, 0, USB_DT_DEVICE_QUALIFIER_SIZE, (uint8_t*)(__DESC)}
+#define VSF_USBD_DESC_BOS(__DESC, __SIZE)                                       \
+    {USB_DT_BOS, 0, 0, (__SIZE), (uint8_t*)(__DESC)}
 
 
 

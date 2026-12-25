@@ -221,6 +221,21 @@ enum usb_desc_type_t {
     USB_DT_SUPERSPEED_HUB       = (USB_TYPE_CLASS | 0x0a),
 };
 
+enum usb_bos_cap_type_t {
+    USB_BOS_CAP_WIRELESS_USB    = 0x01,
+    USB_BOS_CAP_USB_20_EXT      = 0x02,
+    USB_BOS_CAP_SUPERSPEED      = 0x03,
+    USB_BOS_CAP_CONTAINER_ID    = 0x04,
+    USB_BOS_CAP_PLATFORM        = 0x05,
+};
+
+typedef struct usb_bos_desc_t {
+    uint8_t  bLength;
+    uint8_t  bDescriptorType;
+    uint16_t wTotalLength;
+    uint8_t  bNumDeviceCaps;
+} VSF_CAL_PACKED usb_bos_desc_t;
+
 typedef struct usb_descriptor_header_t {
     uint8_t  bLength;
     uint8_t  bDescriptorType;
