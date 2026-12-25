@@ -69,8 +69,29 @@ function __vk_usbd_dfu_is_upload_valid:
 function vsf_usbd_dfu_download:
   contract:
     requires \valid(dfu);
-    assigns \nothing;
+    requires dfu->addr <= 0xFFFFFFFF - dfu->cur_size;
+    requires dfu->block_idx < 0xFFFF;
+    assigns dfu->addr, dfu->block_idx, dfu->cur_size, dfu->manifest_done,
+            dfu->status.bState, dfu->status.bStatus;
     ensures ok: \result == VSF_ERR_NONE;
+    ensures ok_dnload:
+        (\old(dfu->cur_size) > 0 &&
+         (\old(dfu->status.bState) == DFU_dfuDNLOAD_SYNC ||
+          \old(dfu->status.bState) == DFU_dfuDNBUSY)) ==>
+        (dfu->addr == \old(dfu->addr) + \old(dfu->cur_size) &&
+         dfu->block_idx == \old(dfu->block_idx) + 1 &&
+         dfu->cur_size == 0 &&
+         dfu->manifest_done == 0 &&
+         dfu->status.bState == DFU_dfuDNLOAD_IDLE &&
+         dfu->status.bStatus == DFU_OK);
+    ensures ok_manifest:
+        (\old(dfu->cur_size) == 0 &&
+         \old(dfu->status.bState) == DFU_dfuMANIFEST_SYNC) ==>
+        (dfu->block_idx == \old(dfu->block_idx) + 1 &&
+         dfu->cur_size == 0 &&
+         dfu->manifest_done == 1 &&
+         dfu->status.bStatus == DFU_OK &&
+         dfu->status.bState == DFU_dfuMANIFEST_SYNC);
 
 function vsf_usbd_dfu_upload:
   contract:
@@ -87,18 +108,21 @@ function vk_usbd_dfu_downloaded:
     assigns dfu->addr, dfu->block_idx, dfu->cur_size, dfu->manifest_done,
             dfu->status.bState, dfu->status.bStatus;
     ensures ok_dnload:
-        (result == VSF_ERR_NONE && dfu->cur_size == 0 &&
+        (result == VSF_ERR_NONE &&
          (\old(dfu->cur_size) > 0) &&
          (\old(dfu->status.bState) == DFU_dfuDNLOAD_SYNC ||
           \old(dfu->status.bState) == DFU_dfuDNBUSY)) ==>
         (dfu->addr == \old(dfu->addr) + \old(dfu->cur_size) &&
          dfu->block_idx == \old(dfu->block_idx) + 1 &&
+         dfu->cur_size == 0 &&
+         dfu->manifest_done == 0 &&
          dfu->status.bState == DFU_dfuDNLOAD_IDLE &&
          dfu->status.bStatus == DFU_OK);
     ensures ok_manifest_sync:
         (result == VSF_ERR_NONE && \old(dfu->cur_size) == 0 &&
          \old(dfu->status.bState) == DFU_dfuMANIFEST_SYNC) ==>
         (dfu->block_idx == \old(dfu->block_idx) + 1 &&
+         dfu->cur_size == 0 &&
          dfu->manifest_done == 1 &&
          dfu->status.bStatus == DFU_OK &&
          dfu->status.bState == DFU_dfuMANIFEST_SYNC);
@@ -256,14 +280,22 @@ function __vk_usbd_dfu_request_prepare:
          ((vk_usbd_dfu_t *)ifs->class_param)->block_idx == 0 &&
          ((vk_usbd_dfu_t *)ifs->class_param)->addr == 0);
     ensures getstatus_busy_reject:
-        ((dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATUS ||
-          dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATE) &&
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATUS &&
          (\old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) == DFU_dfuDNBUSY ||
           \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) == DFU_dfuMANIFEST ||
           \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) == DFU_dfuMANIFEST_WAIT_RESET)) ==>
         (\result == VSF_ERR_FAIL &&
          ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == DFU_dfuERROR &&
          ((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus == DFU_errSTALLEDPKT);
+    ensures getstate_all_states_ok:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATE &&
+         dev->ctrl_handler.request.wValue == 0 &&
+         dev->ctrl_handler.request.wLength == sizeof(((vk_usbd_dfu_t *)ifs->class_param)->status.bState)) ==>
+        (\result == VSF_ERR_NONE &&
+         dev->ctrl_handler.trans.buffer == (uint8_t *)&((vk_usbd_dfu_t *)ifs->class_param)->status.bState &&
+         dev->ctrl_handler.trans.size == sizeof(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus == \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus));
     ensures getstatus_invalid_reject:
         (dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATUS &&
          (dev->ctrl_handler.request.wValue != 0 ||
@@ -315,6 +347,8 @@ function __vk_usbd_dfu_request_process:
     requires \valid((vk_usbd_dfu_t *)ifs->class_param);
     requires \separated(dev, ifs, (vk_usbd_dfu_t *)ifs->class_param);
     requires ((vk_usbd_dfu_t *)ifs->class_param)->addr <= 0xFFFFFFFF - ((vk_usbd_dfu_t *)ifs->class_param)->cur_size;
+    requires dev->ctrl_handler.request.bRequest == USB_DFUREQ_DNLOAD ==>
+        ((vk_usbd_dfu_t *)ifs->class_param)->addr <= 0xFFFFFFFF - dev->ctrl_handler.request.wLength;
     requires ((vk_usbd_dfu_t *)ifs->class_param)->block_idx < 0xFFFF;
     assigns ((vk_usbd_dfu_t *)ifs->class_param)->block_idx,
             ((vk_usbd_dfu_t *)ifs->class_param)->addr,
@@ -347,10 +381,13 @@ function __vk_usbd_dfu_request_process:
           (dev->ctrl_handler.request.wLength == 0 &&
            \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) == DFU_dfuDNLOAD_IDLE))) ==>
         (\result == VSF_ERR_NONE &&
-         ((vk_usbd_dfu_t *)ifs->class_param)->cur_size == dev->ctrl_handler.request.wLength &&
-         ((vk_usbd_dfu_t *)ifs->class_param)->manifest_done == 0 &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->cur_size == 0 &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->block_idx == \old(((vk_usbd_dfu_t *)ifs->class_param)->block_idx) + 1 &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bStatus == DFU_OK &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->manifest_done ==
+             (dev->ctrl_handler.request.wLength > 0 ? 0 : 1) &&
          ((vk_usbd_dfu_t *)ifs->class_param)->status.bState ==
-             (dev->ctrl_handler.request.wLength > 0 ? DFU_dfuDNLOAD_SYNC : DFU_dfuMANIFEST_SYNC));
+             (dev->ctrl_handler.request.wLength > 0 ? DFU_dfuDNLOAD_IDLE : DFU_dfuMANIFEST_SYNC));
     ensures upload_short_to_idle:
         (dev->ctrl_handler.request.bRequest == USB_DFUREQ_UPLOAD &&
          (((vk_usbd_dfu_t *)ifs->class_param)->attribute & 0x02) != 0 &&
@@ -418,3 +455,9 @@ function __vk_usbd_dfu_request_process:
           dev->ctrl_handler.request.wLength != 0 ||
           \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState) == DFU_dfuERROR)) ==>
         \result == VSF_ERR_FAIL;
+    ensures getstate_ok:
+        (dev->ctrl_handler.request.bRequest == USB_DFUREQ_GETSTATE &&
+         dev->ctrl_handler.request.wValue == 0 &&
+         dev->ctrl_handler.request.wLength == sizeof(((vk_usbd_dfu_t *)ifs->class_param)->status.bState)) ==>
+        (\result == VSF_ERR_NONE &&
+         ((vk_usbd_dfu_t *)ifs->class_param)->status.bState == \old(((vk_usbd_dfu_t *)ifs->class_param)->status.bState));
