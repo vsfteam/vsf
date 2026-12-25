@@ -73,7 +73,7 @@ extern "C" {
             __VSF_TIMER_GPIO_MULTI_PWM_INIT((__TIMER), (__GPIO_PORT), (__CHANNEL_NUM), (__CHANNELS))
 
 #define __describe_timer_gpio_multi_pwm_channel(__config)                       \
-            { .config = (__config) },
+            { .pin_idx = (uint8_t)((__config) & 0x7Fu), .reverse = (uint8_t)(((__config) >> 7) & 1u) },
 
 #define __describe_timer_gpio_multi_pwm(__name, __timer, __gpio_port, ...)      \
             static vsf_timer_gpio_multi_pwm_channel_t VSF_MCONNECT3(__, __name, _channels)[] = {\
@@ -115,8 +115,14 @@ vsf_class(vsf_timer_gpio_multi_pwm_channel_t) {
     public_member(
         union {
             struct {
+#if (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && ((__BYTE_ORDER + 0) == (__BIG_ENDIAN + 0))) \
+    || (defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+                uint8_t reverse     : 1;
+                uint8_t pin_idx     : 7;
+#else
                 uint8_t pin_idx     : 7;
                 uint8_t reverse     : 1;
+#endif
             };
             uint8_t config;
         };
