@@ -162,6 +162,7 @@ set(VSF_COV_SOURCES_usb
 
     set(_vsf_cov_deps
         test_audio
+        test_bmpevt
         test_crc
         test_dynarr
         test_evtq_list_no_timer
