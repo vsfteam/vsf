@@ -37,6 +37,7 @@ add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
 add_subdirectory(unit/service/trace)
 add_subdirectory(unit/service/trace_fini)
+add_subdirectory(unit/shell/linux/socket)
 add_subdirectory(unit/utilities/compiler)
 add_subdirectory(unit/utilities/slist)
 add_subdirectory(utilities/sim_clock)
@@ -62,6 +63,7 @@ add_subdirectory(integration/component/ui/tgui_system)
 add_subdirectory(fuzz/tgui)
 add_subdirectory(integration/hal)
 add_subdirectory(integration/kernel/irq_eda_deadline)
+add_subdirectory(integration/shell/linux/socket)
 add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
@@ -190,6 +192,8 @@ set(VSF_COV_SOURCES_usb
         test_usbd_ifs_oob_unit
         test_usbip_dcd_unit
         test_utilities_slist
+        test_linux_socket
+        test_linux_socket_integ
         test_hal_unit_all
         test_hal_sthal
         test_hal_spec_all
