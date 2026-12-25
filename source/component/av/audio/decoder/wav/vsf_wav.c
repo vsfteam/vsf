@@ -113,6 +113,10 @@ static void __vk_wav_playback_stream_evthandler(vsf_stream_t *stream, void *para
             case VSF_WAV_STATE_FORMAT:
                 if (data_size >= sizeof(header.format)) {
                     vsf_stream_read(stream, (uint8_t *)&header.format, sizeof(header.format));
+                    header.format.sub_chunk_size = le32_to_cpu(header.format.sub_chunk_size);
+                    header.format.channel_number = le16_to_cpu(header.format.channel_number);
+                    header.format.bit_width      = le16_to_cpu(header.format.bit_width);
+                    header.format.sample_rate    = le32_to_cpu(header.format.sample_rate);
                     if (    strncmp(header.format.sub_chunk_id, "fmt ", 4)
                         ||  (header.format.sub_chunk_size != 16)) {
                         goto failed;
@@ -128,6 +132,7 @@ static void __vk_wav_playback_stream_evthandler(vsf_stream_t *stream, void *para
             case VSF_WAV_STATE_SEARCH_DATA_TRUNK:
                 if (data_size >= sizeof(header.header)) {
                     vsf_stream_read(stream, (uint8_t *)&header.header, sizeof(header.header));
+                    header.header.chunk_size = le32_to_cpu(header.header.chunk_size);
                     if (strncmp(header.header.chunk_id, "data", 4)) {
                         wav->skip_size = header.header.chunk_size;
                         wav->state = VSF_WAV_STATE_SKIP_TRUNK;
