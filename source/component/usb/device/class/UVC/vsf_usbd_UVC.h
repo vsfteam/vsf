@@ -87,6 +87,7 @@ vsf_class(vk_usbd_uvc_t) {
         vk_usbd_trans_t trans_in;
         vk_usbd_dev_t *dev;
         vk_usbd_ifs_t *ifs;
+        uint8_t control_buf[4];
 #if VSF_USBD_UVC_CFG_TRACE_EN == ENABLED
         uint_fast32_t cur_size;
 #endif

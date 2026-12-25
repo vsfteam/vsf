@@ -174,7 +174,7 @@ void * vk_usbh_hid_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev,
     hid->dev = dev;
     hid->ifs = ifs;
     if (has_hid_desc) {
-        hid->desc_len = desc_hid->desc[0].wDescriptorLength;
+        hid->desc_len = le16_to_cpu(desc_hid->desc[0].wDescriptorLength);
     }
 
     hid->fn.evthandler = __vk_usbh_hid_probe_evthandler;

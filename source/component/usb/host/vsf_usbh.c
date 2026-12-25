@@ -140,7 +140,8 @@ vsf_err_t vsf_usbh_on_match_interface(
 {
     vsf_trace_info("%s: vid%04X pid%04X interface%d" VSF_TRACE_CFG_LINEEND,
                 parser_ifs->ifs->drv->name,
-                parser->desc_device->idVendor, parser->desc_device->idProduct,
+                le16_to_cpu(parser->desc_device->idVendor),
+                le16_to_cpu(parser->desc_device->idProduct),
                 parser_ifs->parser_alt[parser_ifs->ifs->cur_alt].desc_ifs->bInterfaceNumber);
     return VSF_ERR_NONE;
 }
@@ -939,10 +940,10 @@ static bool __vk_usbh_match_id(vk_usbh_dev_parser_t *parser,
     struct usb_interface_desc_t *desc_ifs =
                     parser_ifs->parser_alt[ifs->cur_alt].desc_ifs;
 
-    if (    (dev_id->match_vendor && (dev_id->idVendor != parser->desc_device->idVendor))
-        ||  (dev_id->match_product && (dev_id->idProduct != parser->desc_device->idProduct))
-        ||  (dev_id->match_dev_lo && (dev_id->bcdDevice_lo > parser->desc_device->bcdDevice))
-        ||  (dev_id->match_dev_hi && (dev_id->bcdDevice_hi < parser->desc_device->bcdDevice))
+    if (    (dev_id->match_vendor && (dev_id->idVendor != le16_to_cpu(parser->desc_device->idVendor)))
+        ||  (dev_id->match_product && (dev_id->idProduct != le16_to_cpu(parser->desc_device->idProduct)))
+        ||  (dev_id->match_dev_lo && (dev_id->bcdDevice_lo > le16_to_cpu(parser->desc_device->bcdDevice)))
+        ||  (dev_id->match_dev_hi && (dev_id->bcdDevice_hi < le16_to_cpu(parser->desc_device->bcdDevice)))
         ||  (dev_id->match_dev_class && (dev_id->bDeviceClass != parser->desc_device->bDeviceClass))
         ||  (dev_id->match_dev_subclass && (dev_id->bDeviceSubClass!= parser->desc_device->bDeviceSubClass))
         ||  (dev_id->match_dev_protocol && (dev_id->bDeviceProtocol != parser->desc_device->bDeviceProtocol))
@@ -1025,7 +1026,7 @@ static vsf_err_t __vk_usbh_parse_config(vk_usbh_t *usbh, vk_usbh_dev_parser_t *p
     struct usb_interface_desc_t *desc_ifs;
     struct usb_descriptor_header_t *desc_header =
                 (struct usb_descriptor_header_t *)desc_config, *header_tmp;
-    uint_fast16_t size = desc_config->wTotalLength, len, tmpsize;
+    uint_fast16_t size = le16_to_cpu(desc_config->wTotalLength), len, tmpsize;
     vk_usbh_ifs_parser_t *parser_ifs;
     vk_usbh_ifs_alt_parser_t *parser_alt;
     uint_fast8_t ifs_no;
@@ -1243,11 +1244,11 @@ static void __vk_usbh_probe_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             parser->desc_config = vk_usbh_urb_take_buffer(urb);
             // get full configuration
             err = vk_usbh_get_descriptor(usbh, dev, USB_DT_CONFIG,
-                    dev->cur_config, parser->desc_config->wTotalLength);
+                    dev->cur_config, le16_to_cpu(parser->desc_config->wTotalLength));
             break;
         case VSF_USBH_PROBE_WAIT_FULL_CONFIG_DESC:
             // check wTotalLength
-            if (vk_usbh_urb_get_actual_length(urb) != parser->desc_config->wTotalLength) {
+            if (vk_usbh_urb_get_actual_length(urb) != le16_to_cpu(parser->desc_config->wTotalLength)) {
                 goto parse_failed;
             }
 

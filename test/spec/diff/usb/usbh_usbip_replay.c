@@ -145,7 +145,8 @@ void vsf_usbh_on_dev_parsed(vk_usbh_dev_t *dev, vk_usbh_dev_parser_t *parser)
     (void)dev;
     if ((parser != NULL) && (parser->desc_device != NULL)) {
         __log_evt("dev_parsed vid=0x%04x pid=0x%04x num_ifs=%u",
-                  parser->desc_device->idVendor, parser->desc_device->idProduct,
+                  le16_to_cpu(parser->desc_device->idVendor),
+                  le16_to_cpu(parser->desc_device->idProduct),
                   parser->num_of_ifs);
     }
 }

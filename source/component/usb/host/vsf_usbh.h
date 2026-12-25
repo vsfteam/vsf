@@ -283,6 +283,18 @@ typedef struct vk_usbh_class_t {
 
 typedef union vk_usbh_pipe_flag_t {
     struct {
+#if __BYTE_ORDER == __BIG_ENDIAN
+        uint32_t                    : 1;
+        uint32_t is_submitted       : 1;
+        uint32_t toggle             : 1;
+        uint32_t dir_in1out0        : 1;
+        uint32_t address            : 7;
+        uint32_t speed              : 3;
+        uint32_t type               : 2;
+        uint32_t endpoint           : 4;
+        uint32_t size               : 11;
+        uint32_t is_pipe            : 1;
+#else
         uint32_t is_pipe            : 1;
         uint32_t size               : 11;
         uint32_t endpoint           : 4;
@@ -292,14 +304,21 @@ typedef union vk_usbh_pipe_flag_t {
         uint32_t dir_in1out0        : 1;
         uint32_t toggle             : 1;
         uint32_t is_submitted       : 1;
+#endif
     };
     uint32_t value;
 } vk_usbh_pipe_flag_t;
 
 typedef struct vk_usbh_pipe_t {
+#if (__BYTE_ORDER == __BIG_ENDIAN) && ((defined(UINTPTR_MAX) && (UINTPTR_MAX > 0xFFFFFFFFu)) || (defined(__SIZEOF_POINTER__) && (__SIZEOF_POINTER__ == 8)))
+    uint16_t interval;
+    uint16_t last_frame;
+    implement(vk_usbh_pipe_flag_t)
+#else
     implement(vk_usbh_pipe_flag_t)
     uint16_t interval;
     uint16_t last_frame;
+#endif
 #if VSF_USBH_CFG_PIPE_HAS_EXTRA == ENABLED
     void *extra;
 #endif

@@ -242,10 +242,21 @@ vsf_err_t __vk_usbd_uac_ac_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
                     if (NULL == value) {
                         return VSF_ERR_FAIL;
                     }
-                    buffer = size > sizeof(*value) ? value->buffer : (uint8_t *)value;
-                    // TODO: code below only support little-endian
-
-                    if (!(request->bRequest & USB_UAC_REQ_GET)) {
+                    if (size > sizeof(*value)) {
+                        buffer = value->buffer;
+                    } else if (request->bRequest & USB_UAC_REQ_GET) {
+                        if (2 == size) {
+                            uint16_t v = cpu_to_le16(value->uval16);
+                            memcpy(uac_ac->control_buf, &v, sizeof(v));
+                            buffer = uac_ac->control_buf;
+                        } else if (4 == size) {
+                            uint32_t v = cpu_to_le32(value->uval32);
+                            memcpy(uac_ac->control_buf, &v, sizeof(v));
+                            buffer = uac_ac->control_buf;
+                        } else {
+                            buffer = (uint8_t *)value;
+                        }
+                    } else {
                         if (request->bRequest != (USB_UAC_REQ_SET | USB_UAC_REQ_CUR)) {
                             return VSF_ERR_FAIL;
                         }
@@ -255,8 +266,13 @@ vsf_err_t __vk_usbd_uac_ac_request_prepare(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
                             VSF_USB_ASSERT(request->wLength <= sizeof(uac_ac->control_value));
                             size = request->wLength;
                             buffer = (uint8_t *)&uac_ac->control_value;
-                        }
+                        } else
 #endif
+                        if ((2 == size) || (4 == size)) {
+                            buffer = uac_ac->control_buf;
+                        } else {
+                            buffer = (uint8_t *)value;
+                        }
                     }
                 } else
 #endif
@@ -328,14 +344,28 @@ vsf_err_t __vk_usbd_uac_ac_request_process(vk_usbd_dev_t *dev, vk_usbd_ifs_t *if
 
                 if (uac_ac->version == VK_USB_UAC1) {
                     if (request->bRequest == (USB_UAC_REQ_SET | USB_UAC_REQ_CUR)) {
+                        uint_fast32_t size = control->info->size;
+                        const uint8_t *src = uac_ac->control_buf;
     #if VSF_USBD_UAC_WORKAROUND_CONTROL_OVERFLOW == ENABLED
                         vk_av_control_value_t *value = __vk_usbd_uac_get_value(uac_ac, control, request->bRequest);
-                        uint_fast32_t size = control->info->size;
                         if (request->wLength > size) {
-                            uint8_t *cbuffer = size > sizeof(*value) ? value->buffer : (uint8_t *)value;
-                            memcpy(cbuffer, &uac_ac->control_value, size);
+                            src = (const uint8_t *)&uac_ac->control_value;
+                            if (size > sizeof(*value)) {
+                                memcpy(value->buffer, src, size);
+                            } else if (1 == size) {
+                                control->cur.uval8 = src[0];
+                            }
                         }
     #endif
+                        if (2 == size) {
+                            uint16_t v;
+                            memcpy(&v, src, sizeof(v));
+                            control->cur.uval16 = le16_to_cpu(v);
+                        } else if (4 == size) {
+                            uint32_t v;
+                            memcpy(&v, src, sizeof(v));
+                            control->cur.uval32 = le32_to_cpu(v);
+                        }
                         if (control->info->on_set != NULL) {
                             control->info->on_set(control);
                         }
