@@ -42,6 +42,7 @@
 #   include <malloc.h>
 #endif
 #include <limits.h>
+#include <float.h>
 
 // for memset
 #if VSF_LINUX_CFG_RELATIVE_PATH == ENABLED && VSF_LINUX_USE_SIMPLE_STRING == ENABLED
@@ -206,8 +207,8 @@ void * ____realloc_ex(vsf_linux_process_t *process, void *p, size_t size,
                  * written through malloc_usable_size survives the move. */
                 size = vsf_min(size, total_size);
                 memcpy(new_buff, p, size);
+                __free_ex(process, p);
             }
-            __free_ex(process, p);
         }
         return new_buff;
     }
@@ -452,13 +453,14 @@ static int __strtoradix(const char *str, char **endptr, int base)
 
 static unsigned long long __strtonum(const char *str, char **endptr, int base, unsigned long long max)
 {
-    unsigned long long result = 0, tmp_result;
+    unsigned long long result = 0;
     const char *str_cur = str;
-    char ch;
+    unsigned char ch;
     bool is_valid = false;
+    bool overflow = false;
 
     while (true) {
-        ch = *str_cur++;
+        ch = (unsigned char)*str_cur++;
         if (isdigit(ch)) {
             ch -= '0';
         } else if (isalpha(ch)) {
@@ -470,14 +472,20 @@ static unsigned long long __strtonum(const char *str, char **endptr, int base, u
             break;
         }
 
-        tmp_result = result * base + ch;
-        if (tmp_result > max) {
-            break;
-        }
-        result = tmp_result;
         is_valid = true;
+        if (!overflow) {
+            if ((ch > max) || (result > (max - ch) / (unsigned int)base)) {
+                result = max;
+                overflow = true;
+            } else {
+                result = result * (unsigned int)base + ch;
+            }
+        }
     }
 
+    if (overflow) {
+        errno = ERANGE;
+    }
     if (endptr != NULL) {
         *endptr = (char *)(is_valid ? str_cur - 1 : str);
     }
@@ -494,12 +502,19 @@ long strtol(const char *str, char **endptr, int base)
     if (base < 0) {
         is_negative = true;
         base = -base;
-        max = -LONG_MIN;
+        max = (unsigned long long)LONG_MAX + 1ULL;
     } else {
         max = LONG_MAX;
     }
 
-    return (is_negative ? -1 : 1) * (long)__strtonum(str_cur, endptr, base, max);
+    unsigned long long val = __strtonum(str_cur, endptr, base, max);
+    if (is_negative) {
+        if (val >= (unsigned long long)LONG_MAX + 1ULL) {
+            return LONG_MIN;
+        }
+        return -(long)val;
+    }
+    return (long)val;
 }
 
 long long strtoll(const char *str, char **endptr, int base)
@@ -512,12 +527,19 @@ long long strtoll(const char *str, char **endptr, int base)
     if (base < 0) {
         is_negative = true;
         base = -base;
-        max = -LLONG_MIN;
+        max = (unsigned long long)LLONG_MAX + 1ULL;
     } else {
         max = LLONG_MAX;
     }
 
-    return (is_negative ? -1 : 1) * (long long)__strtonum(str_cur, endptr, base, max);
+    unsigned long long val = __strtonum(str_cur, endptr, base, max);
+    if (is_negative) {
+        if (val >= (unsigned long long)LLONG_MAX + 1ULL) {
+            return LLONG_MIN;
+        }
+        return -(long long)val;
+    }
+    return (long long)val;
 }
 
 unsigned long strtoul(const char *str, char **endptr, int base)
@@ -560,12 +582,11 @@ double strtod(const char *str, char **endptr)
 {
     const char *str_orig = str;
     double number = 0;
-    int exponent;
     bool is_negative;
+    bool has_digits = false;
     char *str_tmp;
-    unsigned long long value;
 
-    while (isspace(*str)) { str++; }
+    while (isspace((unsigned char)*str)) { str++; }
 
     is_negative = false;
     switch (*str) {
@@ -576,50 +597,81 @@ double strtod(const char *str, char **endptr)
         break;
     }
 
-    value = __strtonum(str, &str_tmp, 10, ULLONG_MAX);
-    if (str_tmp == str) {
-        goto error;
+    while (isdigit((unsigned char)*str)) {
+        number = number * 10.0 + (*str - '0');
+        str++;
+        has_digits = true;
     }
-    number = (double)value;
-    str = str_tmp;
     if (*str == '.') {
         str++;
-        value = __strtonum(str, &str_tmp, 10, ULLONG_MAX);
-        if (str_tmp != str) {
-            unsigned long long ten_n = 1;
-            exponent = str_tmp - str;
-            for (int i = 0; i < exponent; i++) {
-                ten_n *= 10;
-            }
-            number += (double)value / ten_n;
-            str = str_tmp;
+        double div = 10.0;
+        while (isdigit((unsigned char)*str)) {
+            number += (*str - '0') / div;
+            div *= 10.0;
+            str++;
+            has_digits = true;
         }
+    }
+    if (!has_digits) {
+        goto error;
     }
     if (is_negative) {
         number = -number;
     }
 
     if (*str == 'e' || *str == 'E') {
-        double ten_n = 10.;
+        const char *exp_start = str;
+        bool exp_neg = false;
         switch (*++str) {
         case '-':
-            ten_n = 0.1;
+            exp_neg = true;
         case '+':
             str++;
             break;
         }
 
-        exponent = (int)__strtonum(str, &str_tmp, 10, 308);
-        if (str_tmp != str) {
+        int saved_errno = errno;
+        unsigned long long raw_exp = __strtonum(str, &str_tmp, 10, 1000000ULL);
+        errno = saved_errno;
+        if (str_tmp == str) {
+            str = exp_start;
+        } else {
             str = str_tmp;
-        }
-        while (exponent) {
-            if (exponent & 1) {
-                number *= ten_n;
+            if (number != 0.0) {
+                while (raw_exp > 0) {
+                    int step = (raw_exp > 256) ? 256 : (int)raw_exp;
+                    double scale = 1.0;
+                    double base = 10.0;
+                    int e = step;
+                    while (e) {
+                        if (e & 1) {
+                            scale *= base;
+                        }
+                        e >>= 1;
+                        if (e) {
+                            base *= base;
+                        }
+                    }
+                    if (exp_neg) {
+                        number /= scale;
+                        if (number == 0.0) {
+                            errno = ERANGE;
+                            break;
+                        }
+                    } else {
+                        number *= scale;
+                        if ((number > DBL_MAX) || (number < -DBL_MAX)) {
+                            errno = ERANGE;
+                            break;
+                        }
+                    }
+                    raw_exp -= (unsigned long long)step;
+                }
             }
-            exponent >>= 1;
-            ten_n *= ten_n;
         }
+    }
+    if ((number > DBL_MAX) || (number < -DBL_MAX)) {
+        errno = ERANGE;
     }
 
     // POSIX: on success *endptr points one past the last consumed char;
@@ -820,7 +872,7 @@ int __clearenv_ex(vsf_linux_process_t *process)
             __free_ex(process, *env);
             *env = NULL;
         }
-        __free_ex(process, env);
+        __free_ex(process, process->__environ);
         process->__environ = NULL;
     }
     return 0;

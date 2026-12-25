@@ -51,10 +51,10 @@ static int __sync_pend(vsf_sync_t *sem)
     while (1) {
         vsf_sync_reason_t reason = vsf_eda_sync_get_reason(sem, vsf_thread_wait());
         switch (reason) {
-        case VSF_SYNC_TIMEOUT:      return -ETIMEDOUT;
+        case VSF_SYNC_TIMEOUT:      errno = ETIMEDOUT;  return -1;
         case VSF_SYNC_PENDING:      break;
         case VSF_SYNC_GET:          return 0;
-        case VSF_SYNC_CANCEL:       return -EAGAIN;
+        case VSF_SYNC_CANCEL:       errno = EAGAIN;     return -1;
         }
     }
 }
@@ -153,7 +153,8 @@ int sem_timedwait(sem_t *sem, const struct timespec *abs_timeout)
         if (diff_tick != 0) {
             return __sync_pend(sem);
         } else {
-            return -ETIMEDOUT;
+            errno = ETIMEDOUT;
+            return -1;
         }
     }
     return 0;

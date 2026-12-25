@@ -99,7 +99,7 @@ static vsf_timeout_tick_t __vsf_linux_abstimespec_to_timeout(const struct timesp
         vsf_systimer_tick_t due_tick =  vsf_systimer_ms_to_tick(due.tv_sec * 1000)
                                     +   vsf_systimer_us_to_tick(due.tv_nsec / 1000);
         if (now_tick >= due_tick) {
-            return ETIMEDOUT;
+            return 0;
         }
         timeout = due_tick - now_tick;
     }
@@ -178,6 +178,8 @@ void pthread_exit(void *retval)
                 vsf_unprotect_sched(orig);
                 if (tid >= 0) {
                     vsf_linux_wait_thread(tid, NULL);
+                } else {
+                    break;
                 }
             }
             exit(0);
@@ -244,17 +246,28 @@ int pthread_kill(pthread_t thread, int sig)
     return 0;
 }
 
+static void __vsf_linux_pthread_once_cleanup(void *arg)
+{
+    pthread_once_t *once_control = (pthread_once_t *)arg;
+    pthread_mutex_unlock(&once_control->mutex);
+}
+
 int pthread_once(pthread_once_t *once_control, void (*init_routine)(void))
 {
     pthread_mutex_lock(&once_control->mutex);
     if (!once_control->is_inited) {
-        once_control->is_inited = true;
-        pthread_mutex_unlock(&(once_control->mutex));
-
+        vsf_linux_thread_t *thread = vsf_linux_get_cur_thread();
+        bool is_pthread = (thread != NULL) && (thread->op == &__vsf_linux_pthread_op);
+        if (is_pthread) {
+            pthread_cleanup_push(__vsf_linux_pthread_once_cleanup, once_control);
+        }
         init_routine();
-    } else {
-        pthread_mutex_unlock(&(once_control->mutex));
+        once_control->is_inited = true;
+        if (is_pthread) {
+            pthread_cleanup_pop(0);
+        }
     }
+    pthread_mutex_unlock(&(once_control->mutex));
     return 0;
 }
 
@@ -557,8 +570,13 @@ int pthread_mutex_timedlock(pthread_mutex_t *mutex, const struct timespec *absti
 
     vsf_timeout_tick_t timeout = __vsf_linux_abstimespec_to_timeout(abstime);
     if (vsf_eda_mutex_enter(&mutex->use_as__vsf_mutex_t, timeout)) {
+        if (0 == timeout) {
+            return ETIMEDOUT;
+        }
         vsf_sync_reason_t reason = vsf_eda_sync_get_reason(&mutex->use_as__vsf_sync_t, vsf_thread_wait());
-        VSF_UNUSED_PARAM(reason);
+        if (VSF_SYNC_TIMEOUT == reason) {
+            return ETIMEDOUT;
+        }
         VSF_LINUX_ASSERT(VSF_SYNC_GET == reason);
     }
 
@@ -850,7 +868,7 @@ void pthread_testcancel(void)
     vsf_linux_thread_t *thread = vsf_linux_get_cur_thread();
     vsf_linux_pthread_priv_t *priv = vsf_linux_thread_get_priv(thread);
 
-    if (priv->is_cancelled) {
+    if (priv->is_cancelled && (PTHREAD_CANCEL_ENABLE == priv->cancel_state)) {
         __vsf_linux_pthread_do_cancel(thread);
     }
 }
@@ -887,8 +905,8 @@ int pthread_rwlock_init(pthread_rwlock_t *rwlock, const pthread_rwlockattr_t *at
     vsf_dlist_init(&rwlock->rdlist);
     vsf_dlist_init(&rwlock->wrlist);
     rwlock->rdref = rwlock->wrref = rwlock->rdpend = rwlock->wrpend = 0;
-    vsf_eda_sync_init(&rwlock->rdsync, 0, VSF_SYNC_AUTO_RST);
-    vsf_eda_sync_init(&rwlock->wrsync, 0, VSF_SYNC_AUTO_RST);
+    vsf_eda_sync_init(&rwlock->rdsync, 0, VSF_SYNC_MAX | VSF_SYNC_AUTO_RST);
+    vsf_eda_sync_init(&rwlock->wrsync, 0, VSF_SYNC_MAX | VSF_SYNC_AUTO_RST);
     return 0;
 }
 
@@ -921,6 +939,10 @@ static int __pthread_rwlock_rdlock(pthread_rwlock_t *rwlock, vsf_timeout_tick_t 
 
     vsf_protect_t orig = vsf_protect_sched();
         if (rwlock->wrref || rwlock->rdpend || rwlock->wrpend) {
+            if (0 == timeout) {
+                vsf_unprotect_sched(orig);
+                return EBUSY;
+            }
             __vsf_eda_sync_pend(&rwlock->rdsync, eda, timeout);
             rwlock->rdpend++;
             need_pend = true;
@@ -935,7 +957,12 @@ static int __pthread_rwlock_rdlock(pthread_rwlock_t *rwlock, vsf_timeout_tick_t 
 
     if (need_pend) {
         vsf_sync_reason_t reason = __pthread_rwlock_pend(&rwlock->rdsync);
-        return (reason == VSF_SYNC_GET) ? 0 : -1;
+        if (reason != VSF_SYNC_GET) {
+            orig = vsf_protect_sched();
+                rwlock->rdpend--;
+            vsf_unprotect_sched(orig);
+            return (reason == VSF_SYNC_TIMEOUT) ? ETIMEDOUT : -1;
+        }
     }
     return 0;
 }
@@ -957,7 +984,8 @@ int pthread_rwlock_timedrdlock(pthread_rwlock_t *rwlock, const struct timespec *
     }
 
     vsf_timeout_tick_t timeout = __vsf_linux_abstimespec_to_timeout(abstime);
-    return __pthread_rwlock_rdlock(rwlock, timeout);
+    int ret = __pthread_rwlock_rdlock(rwlock, timeout);
+    return ((0 == timeout) && (EBUSY == ret)) ? ETIMEDOUT : ret;
 }
 
 static int __pthread_rwlock_wrlock(pthread_rwlock_t *rwlock, vsf_timeout_tick_t timeout)
@@ -968,6 +996,10 @@ static int __pthread_rwlock_wrlock(pthread_rwlock_t *rwlock, vsf_timeout_tick_t 
 
     vsf_protect_t orig = vsf_protect_sched();
         if (rwlock->wrref || rwlock->rdref || rwlock->wrpend) {
+            if (0 == timeout) {
+                vsf_unprotect_sched(orig);
+                return EBUSY;
+            }
             __vsf_eda_sync_pend(&rwlock->wrsync, eda, timeout);
             rwlock->wrpend++;
             need_pend = true;
@@ -982,7 +1014,12 @@ static int __pthread_rwlock_wrlock(pthread_rwlock_t *rwlock, vsf_timeout_tick_t 
 
     if (need_pend) {
         vsf_sync_reason_t reason = __pthread_rwlock_pend(&rwlock->wrsync);
-        return (reason == VSF_SYNC_GET) ? 0 : -1;
+        if (reason != VSF_SYNC_GET) {
+            orig = vsf_protect_sched();
+                rwlock->wrpend--;
+            vsf_unprotect_sched(orig);
+            return (reason == VSF_SYNC_TIMEOUT) ? ETIMEDOUT : -1;
+        }
     }
     return 0;
 }
@@ -1004,13 +1041,16 @@ int pthread_rwlock_timedwrlock(pthread_rwlock_t *rwlock, const struct timespec *
     }
 
     vsf_timeout_tick_t timeout = __vsf_linux_abstimespec_to_timeout(abstime);
-    return __pthread_rwlock_wrlock(rwlock, timeout);
+    int ret = __pthread_rwlock_wrlock(rwlock, timeout);
+    return ((0 == timeout) && (EBUSY == ret)) ? ETIMEDOUT : ret;
 }
 
 int pthread_rwlock_unlock(pthread_rwlock_t *rwlock)
 {
     vsf_sync_t *sync = NULL;
     vsf_eda_t *eda = vsf_eda_get_cur();
+    vsf_eda_t *waiter = NULL;
+    vsf_dlist_t *target_list = NULL;
     VSF_LINUX_ASSERT(eda != NULL);
 
     vsf_protect_t orig = vsf_protect_sched();
@@ -1028,28 +1068,30 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock)
 
         if (rwlock->wrpend) {
             if (!rwlock->rdref && !rwlock->wrref) {
-                vsf_dlist_queue_enqueue(
-                    vsf_eda_t, pending_node,
-                    &rwlock->wrlist, eda);
+                vsf_dlist_peek_head(vsf_eda_t, pending_node, &rwlock->wrsync.pending_list, waiter);
                 rwlock->wrref++;
                 rwlock->wrpend--;
                 sync = &rwlock->wrsync;
+                target_list = &rwlock->wrlist;
             }
         } else if (rwlock->rdpend) {
             if (!rwlock->wrref) {
-                vsf_dlist_queue_enqueue(
-                    vsf_eda_t, pending_node,
-                    &rwlock->rdlist, eda);
+                vsf_dlist_peek_head(vsf_eda_t, pending_node, &rwlock->rdsync.pending_list, waiter);
                 rwlock->rdref++;
                 rwlock->rdpend--;
                 sync = &rwlock->rdsync;
+                target_list = &rwlock->rdlist;
+            }
+        }
+        if (sync != NULL) {
+            vsf_eda_sync_increase(sync);
+            if (waiter != NULL) {
+                vsf_dlist_queue_enqueue(
+                    vsf_eda_t, pending_node,
+                    target_list, waiter);
             }
         }
     vsf_unprotect_sched(orig);
-
-    if (sync != NULL) {
-        vsf_eda_sync_increase(sync);
-    }
     return 0;
 }
 
