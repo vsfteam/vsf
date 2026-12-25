@@ -165,10 +165,15 @@ set(VSF_COV_SOURCES_usb
         test_crc
         test_dynarr
         test_evtq_list_no_timer
+        test_input_touchscreen
         test_json
         test_mem_stream_unit
         test_pool
+        test_sim_clock_worst_case
         test_stream_writer
+        test_tgui_fuzz_replay
+        test_tgui_sv_no_corner
+        test_tgui_unit
         test_trace_assert
         test_trace_fini_unit
         test_vsf_test
@@ -203,6 +208,7 @@ set(VSF_COV_SOURCES_usb
         test_kernel_perf_host
         test_heap_perf_host
         test_irq_eda_deadline_host
+        test_tgui_system
     )
         if(TARGET ${_opt_target})
             list(APPEND _vsf_cov_deps ${_opt_target})
