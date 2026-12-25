@@ -1,0 +1,67 @@
+function btstack_linked_list_get_first_item:
+  contract:
+    requires \valid_read(list);
+    assigns \nothing;
+    ensures \result == *list;
+
+function __btstack_run_loop_vsf_get_time_ms:
+  contract:
+    assigns \nothing;
+    ensures \result == vsf_acsl_now_ms;
+
+function __btstack_run_loop_vsf_set_timer:
+  contract:
+    requires \valid(ts);
+    assigns ts->timeout;
+    ensures ts->timeout == (uint32_t)(vsf_acsl_now_ms + timeout_in_ms + 1);
+
+function __btstaci_run_loop_vsf_update_timer:
+  contract:
+    requires vsf_acsl_tick_div_ms >= 1;
+    requires vsf_acsl_sched_depth <= 10;
+    requires ts == \null || \valid_read(ts);
+    requires __btstack_vsf.timers == \null || \valid_read((btstack_timer_source_t *)__btstack_vsf.timers);
+    assigns vsf_acsl_sched_depth, vsf_acsl_sched_ops,
+            vsf_acsl_timer_armed, vsf_acsl_timer_tick, vsf_acsl_evt_timer_posted;
+    ensures vsf_acsl_sched_depth == \old(vsf_acsl_sched_depth);
+    ensures vsf_acsl_sched_ops >= \old(vsf_acsl_sched_ops) + 1;
+    behavior empty_list:
+      assumes ts == \null && __btstack_vsf.timers == \null;
+      ensures vsf_acsl_timer_armed == \false;
+      ensures vsf_acsl_timer_tick == 0;
+    behavior zero_tick_head:
+      assumes __btstack_vsf.timers != \null;
+      assumes ts == \null || ts == (btstack_timer_source_t *)__btstack_vsf.timers;
+      assumes ((btstack_timer_source_t *)__btstack_vsf.timers)->timeout > vsf_acsl_now_ms;
+      assumes (uint32_t)(((btstack_timer_source_t *)__btstack_vsf.timers)->timeout - vsf_acsl_now_ms) < vsf_acsl_tick_div_ms;
+      ensures vsf_acsl_timer_armed == \false;
+      ensures vsf_acsl_evt_timer_posted == \true;
+    behavior nonzero_tick_head:
+      assumes __btstack_vsf.timers != \null;
+      assumes ts == \null || ts == (btstack_timer_source_t *)__btstack_vsf.timers;
+      assumes ((btstack_timer_source_t *)__btstack_vsf.timers)->timeout > vsf_acsl_now_ms;
+      assumes (uint32_t)(((btstack_timer_source_t *)__btstack_vsf.timers)->timeout - vsf_acsl_now_ms) >= vsf_acsl_tick_div_ms;
+      ensures vsf_acsl_timer_armed == \true;
+      ensures vsf_acsl_timer_tick > 0;
+    behavior expired_head:
+      assumes __btstack_vsf.timers != \null;
+      assumes ts == \null || ts == (btstack_timer_source_t *)__btstack_vsf.timers;
+      assumes ((btstack_timer_source_t *)__btstack_vsf.timers)->timeout <= vsf_acsl_now_ms;
+      ensures vsf_acsl_timer_armed == \false;
+      ensures vsf_acsl_evt_timer_posted == \true;
+
+function __btstack_run_loop_vsf_remove_timer:
+  contract:
+    requires vsf_acsl_tick_div_ms >= 1;
+    requires vsf_acsl_sched_depth <= 10;
+    requires ts == \null || \valid(ts);
+    requires __btstack_vsf.timers == \null || \valid((btstack_timer_source_t *)__btstack_vsf.timers);
+    requires __btstack_vsf.timers != \null ==>
+        (((btstack_timer_source_t *)__btstack_vsf.timers)->item.next == \null ||
+         \valid((btstack_timer_source_t *)((btstack_timer_source_t *)__btstack_vsf.timers)->item.next));
+    assigns vsf_acsl_sched_depth, vsf_acsl_sched_ops,
+            vsf_acsl_timer_armed, vsf_acsl_timer_tick, vsf_acsl_evt_timer_posted,
+            __btstack_vsf.timers,
+            ((btstack_timer_source_t *)__btstack_vsf.timers)->item.next;
+    ensures vsf_acsl_sched_depth == \old(vsf_acsl_sched_depth);
+    ensures vsf_acsl_sched_ops >= \old(vsf_acsl_sched_ops) + 1;
