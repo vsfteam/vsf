@@ -73,3 +73,12 @@ function vsf_eda_post_msg:
     assigns \nothing;
     ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
     ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_eda_post_evt_msg:
+  contract:
+    requires \valid(pthis);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns \nothing;
+    ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
