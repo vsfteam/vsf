@@ -1,0 +1,139 @@
+function __vsf_thread_check_signal:
+  contract:
+    requires \valid(pthis);
+    requires \valid_read(pthis->fn.frame);
+    requires pthis->sighandler == \null;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(pthis, pthis->fn.frame, &vsf_acsl_mask_prio);
+    assigns pthis->sig_pending, vsf_acsl_mask_prio;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior subcall_active:
+      assumes pthis->fn.frame->next != \null;
+      ensures \result == \false;
+      ensures pthis->sig_pending == \old(pthis->sig_pending);
+    behavior empty_pending:
+      assumes pthis->fn.frame->next == \null && pthis->sig_pending == 0;
+      ensures \result == \false;
+      ensures pthis->sig_pending == 0;
+    behavior has_pending:
+      assumes pthis->fn.frame->next == \null && pthis->sig_pending != 0;
+      ensures \result == \true;
+      ensures pthis->sig_pending == 0;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant 0 <= i <= (int)(sizeof(sig_mask) * 8);
+    loop assigns i;
+    loop variant (int)(sizeof(sig_mask) * 8) - i;
+
+function __vsf_thread_wait:
+  contract:
+    requires \valid(pthis);
+    requires \valid(cb);
+    requires \valid_read(pthis->fn.frame);
+    requires pthis->fn.frame->next == \null;
+    requires \valid(cb->ret);
+    requires pthis->sighandler == \null;
+    requires vsf_acsl_wait_cb == cb;
+    requires vsf_acsl_wait_step == 0;
+    requires vsf_acsl_require_int_mask == 0;
+    requires 0 <= vsf_acsl_cur_sig < 8;
+    requires vsf_acsl_wait_sig_enable == (pthis->sig_enable ? 1 : 0);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE;
+    requires \separated(
+        pthis, cb, cb->ret, pthis->fn.frame,
+        &vsf_acsl_wait_cb, &vsf_acsl_wait_step, &vsf_acsl_cur_sig,
+        &vsf_acsl_wait_sig_enable, &vsf_acsl_require_int_mask, &vsf_acsl_mask_prio
+    );
+    assigns cb->pos, pthis->sig_pending, vsf_acsl_wait_step,
+            vsf_acsl_require_int_mask, vsf_acsl_mask_prio;
+    ensures non_signal_return: \result == VSF_EVT_USER;
+    ensures pos_cleared_on_exit: cb->pos == \null;
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior sig_disabled:
+      assumes !pthis->sig_enable;
+      ensures pending_bit_set:
+          pthis->sig_pending ==
+              (uint64_t)(
+                  \old(pthis->sig_pending) | (1ULL << vsf_acsl_cur_sig));
+    behavior sig_enabled:
+      assumes pthis->sig_enable;
+      ensures pending_drained: pthis->sig_pending == 0;
+    complete behaviors;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant 0 <= vsf_acsl_wait_step <= 2;
+    loop invariant vsf_acsl_wait_step == 0 ==>
+        (vsf_acsl_require_int_mask == 0 &&
+         pthis->sig_pending == \at(pthis->sig_pending, Pre));
+    loop invariant vsf_acsl_wait_step == 1 ==>
+        (vsf_acsl_require_int_mask == 0 &&
+         (!pthis->sig_enable ==> pthis->sig_pending == \at(pthis->sig_pending, Pre)) &&
+         (pthis->sig_enable ==> pthis->sig_pending == 0));
+    loop invariant vsf_acsl_wait_step == 2 ==>
+        (vsf_acsl_require_int_mask == 0 &&
+         (!pthis->sig_enable ==>
+            pthis->sig_pending ==
+                (uint64_t)(
+                    \at(pthis->sig_pending, Pre) | (1ULL << vsf_acsl_cur_sig))) &&
+         (pthis->sig_enable ==> pthis->sig_pending == 0));
+    loop invariant vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE;
+    loop invariant vsf_acsl_wait_sig_enable == (pthis->sig_enable ? 1 : 0);
+    loop assigns curevt, cb->pos, pthis->sig_pending, vsf_acsl_wait_step,
+                 vsf_acsl_require_int_mask, vsf_acsl_mask_prio;
+    loop variant 3 - vsf_acsl_wait_step;
+
+function vsf_thread_signal:
+  contract:
+    requires \valid(thread);
+    requires 0 <= sig < 8;
+    requires \valid(thread->fn.frame);
+    requires \valid_read(vsf_os_evtq_lookup((integer)thread->cur_priority));
+    requires vsf_acsl_post_called == 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(
+        thread, thread->fn.frame,
+        vsf_os_evtq_lookup((integer)thread->cur_priority),
+        &vsf_acsl_post_called, &vsf_acsl_post_eda,
+        &vsf_acsl_post_evt, &vsf_acsl_post_msg, &vsf_acsl_mask_prio
+    );
+    assigns thread->sig_pending, vsf_acsl_post_called, vsf_acsl_post_eda,
+            vsf_acsl_post_evt, vsf_acsl_post_msg, vsf_acsl_mask_prio;
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior deferred_when_busy_or_queued:
+      assumes vsf_os_evtq_lookup((integer)thread->cur_priority)->cur.eda == &thread->use_as__vsf_eda_t
+           || thread->evt_list.head.next != \null
+           || thread->fn.frame->next != \null
+           || !thread->sig_enable;
+      ensures deferred_mask_set:
+          thread->sig_pending ==
+              (uint64_t)(
+                  \old(thread->sig_pending) | (1ULL << sig));
+      ensures deferred_no_post: vsf_acsl_post_called == 0;
+    behavior immediate_deliver:
+      assumes vsf_os_evtq_lookup((integer)thread->cur_priority)->cur.eda != &thread->use_as__vsf_eda_t
+           && thread->evt_list.head.next == \null
+           && thread->fn.frame->next == \null
+           && thread->sig_enable;
+      ensures immediate_posted:
+          vsf_acsl_post_called == 1 &&
+          vsf_acsl_post_eda == &thread->use_as__vsf_eda_t &&
+          vsf_acsl_post_evt == VSF_EVT_SIGNAL &&
+          vsf_acsl_post_msg == (void *)(uintptr_t)sig;
+      ensures pending_unchanged:
+          thread->sig_pending == \old(thread->sig_pending);
+    complete behaviors;
+    disjoint behaviors;
+
+function vsf_thread_signal_ctrl:
+  contract:
+    requires \valid(thread);
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    requires \separated(thread, &vsf_acsl_mask_prio);
+    assigns thread->sig_enable, vsf_acsl_mask_prio;
+    ensures prev_state_returned: \result == \old(thread->sig_enable);
+    ensures next_state_set: thread->sig_enable == enable;
+    ensures irq_level_restored: vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
