@@ -95,20 +95,30 @@ void m480_bit_field_set(uint_fast16_t bf, uint32_t *ptr, uint_fast32_t value)
 void m480_enable_usbphy(m480_usbphy_t phy, m480_usbphy_role_t role)
 {
     bool state = m480_reg_unlock();
-        SYS->USBPHY = (SYS->USBPHY & (0xFFFF << (16 - phy)))
-                | ((SYS_USBPHY_USBEN_Msk | role) << phy)
+        SYS->USBPHY = (SYS->USBPHY & (0xFFFFul << (16 - phy)))
+                | ((SYS_USBPHY_USBEN_Msk | (uint32_t)role) << phy)
                 | SYS_USBPHY_SBO_Msk;
     m480_reg_lock(state);
 
     if (phy == M480_USBPHY_HS) {
-        for (volatile int i=0; i < 0x1000; i++); 
-        SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
+        for (uint32_t i = 0; i < 0x1000u; i++) {
+            __NOP();
+        }
+        state = m480_reg_unlock();
+            SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
+        m480_reg_lock(state);
     }
 }
 
 void m480_disable_usbphy(m480_usbphy_t phy)
 {
-    SYS->USBPHY &= ~(SYS_USBPHY_USBEN_Msk << phy);
+    bool state = m480_reg_unlock();
+        if (phy == M480_USBPHY_HS) {
+            SYS->USBPHY &= ~(SYS_USBPHY_HSUSBEN_Msk | SYS_USBPHY_HSUSBACT_Msk);
+        } else {
+            SYS->USBPHY &= ~SYS_USBPHY_USBEN_Msk;
+        }
+    m480_reg_lock(state);
 }
 
 #if __IS_COMPILER_IAR__
