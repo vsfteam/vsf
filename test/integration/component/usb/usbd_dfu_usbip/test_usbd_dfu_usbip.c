@@ -353,6 +353,8 @@ static void __dfu_download_image(vsf_test_ctx_t *ctx, usbip_e2e_t *e2e, const ui
     if (async_manifest) {
         /* Poll GETSTATUS while manifest in progress: dfuMANIFEST_SYNC -> dfuMANIFEST */
         __dfu_assert_status(ctx, e2e, DFU_OK, DFU_dfuMANIFEST);
+        /* DFU_GETSTATE is legal in ALL states, including dfuMANIFEST */
+        __dfu_assert_state(ctx, e2e, DFU_dfuMANIFEST);
 
         /* Complete manifest asynchronously -> dfuMANIFEST_SYNC (manifest_done = 1) */
         usbip_e2e_send_cmd_sync(e2e, DFU_E2E_CMD_FINISH_MANIFEST);
