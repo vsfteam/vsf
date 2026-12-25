@@ -467,7 +467,14 @@ static vsf_err_t __usbip_hcd_submit_urb(vk_usbh_hcd_t *hcd, vk_usbh_hcd_urb_t *u
     usbh_usbip_put_be32(&cmd[32], 0xFFFFFFFFu);
     usbh_usbip_put_be32(&cmd[36], urb->interval);
     if (urb->pipe.type == USB_ENDPOINT_XFER_CONTROL) {
-        memcpy(&cmd[40], &urb->setup_packet, 8u);
+        cmd[40] = urb->setup_packet.bRequestType;
+        cmd[41] = urb->setup_packet.bRequest;
+        cmd[42] = (uint8_t)(urb->setup_packet.wValue & 0xFFu);
+        cmd[43] = (uint8_t)((urb->setup_packet.wValue >> 8) & 0xFFu);
+        cmd[44] = (uint8_t)(urb->setup_packet.wIndex & 0xFFu);
+        cmd[45] = (uint8_t)((urb->setup_packet.wIndex >> 8) & 0xFFu);
+        cmd[46] = (uint8_t)(urb->setup_packet.wLength & 0xFFu);
+        cmd[47] = (uint8_t)((urb->setup_packet.wLength >> 8) & 0xFFu);
     }
 
     __lock_sock(priv);

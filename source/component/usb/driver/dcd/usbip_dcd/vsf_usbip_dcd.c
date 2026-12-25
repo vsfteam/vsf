@@ -293,6 +293,7 @@ static void __vk_usbip_server_send_urb_reply(vk_usbip_server_t *server, vk_usbip
 {
     urb->rep.command = cpu_to_be32(USBIP_RET_SUBMIT);
     urb->rep.seqnum = cpu_to_be32(urb->rep.seqnum);
+    urb->rep.direction = cpu_to_be32(urb->rep.direction);
     urb->rep.ep = cpu_to_be32(urb->rep.ep);
     urb->rep.status = cpu_to_be32(urb->rep.status);
     urb->rep.actual_length = cpu_to_be32(urb->rep.actual_length);
@@ -376,8 +377,12 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     memset(urb, 0, sizeof(*urb));
                     urb->req = server->req.submit;
                     urb->req.seqnum = be32_to_cpu(urb->req.seqnum);
+                    urb->req.direction = be32_to_cpu(urb->req.direction);
                     urb->req.ep = be32_to_cpu(urb->req.ep);
                     urb->req.transfer_length = be32_to_cpu(urb->req.transfer_length);
+                    urb->req.setup.wValue = le16_to_cpu(urb->req.setup.wValue);
+                    urb->req.setup.wIndex = le16_to_cpu(urb->req.setup.wIndex);
+                    urb->req.setup.wLength = le16_to_cpu(urb->req.setup.wLength);
                     if (urb->req.transfer_length) {
                         urb->dynmem.size = urb->req.transfer_length;
                         urb->dynmem.buffer = vsf_heap_malloc(urb->dynmem.size);
@@ -568,9 +573,9 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                     dev->busnum = 0;
                     dev->devnum = 0;
                     dev->speed = cpu_to_be32(USB_SPEED_HIGH);
-                    dev->idVendor = cpu_to_be16(desc.dev->idVendor);
-                    dev->idProduct = cpu_to_be16(desc.dev->idProduct);
-                    dev->bcdDevice = cpu_to_be16(desc.dev->bcdDevice);
+                    dev->idVendor = cpu_to_be16(le16_to_cpu(desc.dev->idVendor));
+                    dev->idProduct = cpu_to_be16(le16_to_cpu(desc.dev->idProduct));
+                    dev->bcdDevice = cpu_to_be16(le16_to_cpu(desc.dev->bcdDevice));
                     dev->bDeviceClass = desc.dev->bDeviceClass;
                     dev->bDeviceSubClass = desc.dev->bDeviceSubClass;
                     dev->bDeviceProtocol = desc.dev->bDeviceProtocol;
@@ -578,26 +583,27 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
 
                     // get configure descriptor index 0
                     urb->req.transfer_length = USB_DT_CONFIG_SIZE;
-                    urb->req.setup.wValue = cpu_to_le16((USB_DT_CONFIG << 8) + 0);
-                    urb->req.setup.wLength = cpu_to_le16(urb->req.transfer_length);
+                    urb->req.setup.wValue = (USB_DT_CONFIG << 8) + 0;
+                    urb->req.setup.wLength = urb->req.transfer_length;
                     urb->mem.buffer = (uint8_t *)&server->rep;
                     urb->mem.size = urb->req.transfer_length;
 
                     server->rep_state = VSF_USBIP_SERVER_REP_DEVLIST_CFG;
                     __vk_usbip_server_submit_urb(server, urb);
                     break;
-                case VSF_USBIP_SERVER_REP_DEVLIST_CFG:
-                    if (urb->rep.actual_length < desc.cfg->wTotalLength) {
-                        VSF_USB_ASSERT(sizeof(server->rep) >= desc.cfg->wTotalLength);
+                case VSF_USBIP_SERVER_REP_DEVLIST_CFG: {
+                    uint_fast16_t total_length = le16_to_cpu(desc.cfg->wTotalLength);
+                    if (urb->rep.actual_length < total_length) {
+                        VSF_USB_ASSERT(sizeof(server->rep) >= total_length);
                         // get full configure descriptor index 0
-                        urb->req.transfer_length = desc.cfg->wTotalLength;
-                        urb->req.setup.wValue = cpu_to_le16((USB_DT_CONFIG << 8) + 0);
-                        urb->req.setup.wLength = cpu_to_le16(urb->req.transfer_length);
+                        urb->req.transfer_length = total_length;
+                        urb->req.setup.wValue = (USB_DT_CONFIG << 8) + 0;
+                        urb->req.setup.wLength = urb->req.transfer_length;
                         urb->mem.buffer = (uint8_t *)&server->rep;
                         urb->mem.size = urb->req.transfer_length;
                         __vk_usbip_server_submit_urb(server, urb);
                     } else {
-                        VSF_USB_ASSERT(urb->rep.actual_length == desc.cfg->wTotalLength);
+                        VSF_USB_ASSERT(urb->rep.actual_length == total_length);
                         dev->bConfigurationValue = desc.cfg->bConfigurationValue;
                         dev->bNumInterfaces = desc.cfg->bNumInterfaces;
                         VSF_USB_ASSERT(dev->bNumInterfaces <= dimof(dev->ifs));
@@ -618,6 +624,7 @@ static void __vk_usbip_server_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                         __vk_usbip_server_backend_send((uint8_t *)dev, sizeof(*dev) - sizeof(dev->ifs) + dev->bNumInterfaces * sizeof(dev->ifs[0]));
                     }
                     break;
+                }
                 default:
                     VSF_USB_ASSERT(false);
                 }

@@ -1972,8 +1972,13 @@ vsf_class(vsf_sync_t) {
         //! @brief 当前计数：bits.cur = 当前计数，bits.has_owner = 对象拥有所有者（例如互斥锁）
         union {
             struct {
+#if __BYTE_ORDER == __BIG_ENDIAN
+                uint16_t        has_owner   : 1;
+                uint16_t        cur         : 15;
+#else
                 uint16_t        cur         : 15;
                 uint16_t        has_owner   : 1;
+#endif
             } bits;
             uint16_t            cur_value;
         } cur_union;
@@ -1984,8 +1989,13 @@ vsf_class(vsf_sync_t) {
         //! @brief 最大计数：bits.max = 最大计数，bits.manual_rst = 手动复位
         union {
             struct {
+#if __BYTE_ORDER == __BIG_ENDIAN
+                uint16_t        manual_rst  : 1;
+                uint16_t        max         : 15;
+#else
                 uint16_t        max         : 15;
                 uint16_t        manual_rst  : 1;
+#endif
             } bits;
             uint16_t            max_value;
         } max_union;
@@ -2200,8 +2210,13 @@ vsf_class(vsf_eda_queue_t) {
             };
             union {
                 struct {
+#if __BYTE_ORDER == __BIG_ENDIAN
+                    uint16_t    tx_processing : 1;
+                    uint16_t    __max         : 15;
+#else
                     uint16_t    __max         : 15;
                     uint16_t    tx_processing : 1;
+#endif
                 };
                 uint16_t        __max_value;
             };

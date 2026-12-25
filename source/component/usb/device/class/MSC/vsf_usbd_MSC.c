@@ -91,10 +91,12 @@ static void __vk_usbd_msc_send_csw(void *p)
     usb_msc_csw_t *csw = &msc->ctx.csw;
     vk_usbd_trans_t *trans = &msc->ep_stream.use_as__vk_usbd_trans_t;
 
+    uint32_t residue = le32_to_cpu(csw->dCSWDataResidue);
     csw->dCSWSignature = cpu_to_le32(USB_MSC_CSW_SIGNATURE);
-    if ((csw->dCSWDataResidue > 0) && (msc->reply_len > 0)) {
-        csw->dCSWDataResidue -= msc->reply_len;
+    if ((residue > 0) && (msc->reply_len > 0)) {
+        residue -= msc->reply_len;
     }
+    csw->dCSWDataResidue = cpu_to_le32(residue);
     trans->ep = msc->ep_in;
     trans->buffer = (uint8_t *)&msc->ctx.csw;
     trans->size = sizeof(msc->ctx.csw);
@@ -240,15 +242,16 @@ static void __vk_usbd_msc_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
                 msc->is_stream = true;
                 msc->ep_stream.stream = msc->stream;
                 vsf_stream_init(msc->stream);
+                uint32_t data_len = le32_to_cpu(cbw->dCBWDataTransferLength);
                 if (is_in) {
                     msc->ep_stream.ep = msc->ep_in;
                     msc->ep_stream.callback.on_finish = __vk_usbd_msc_on_data_in;
-                    vk_usbd_ep_send_stream(&msc->ep_stream, cbw->dCBWDataTransferLength);
+                    vk_usbd_ep_send_stream(&msc->ep_stream, data_len);
                 } else {
                     msc->is_data_done = 1;
                     msc->ep_stream.ep = msc->ep_out;
                     msc->ep_stream.callback.on_finish = NULL;
-                    vk_usbd_ep_recv_stream(&msc->ep_stream, cbw->dCBWDataTransferLength);
+                    vk_usbd_ep_recv_stream(&msc->ep_stream, data_len);
                 }
                 vk_scsi_execute_stream(msc->scsi_devs[cbw->bCBWLUN], cbw->CBWCB, msc->stream);
             } else {

@@ -149,6 +149,7 @@ vsf_class(vk_usbd_uac_ac_t) {
 #if VSF_USBD_UAC_WORKAROUND_CONTROL_OVERFLOW == ENABLED
         uint32_t control_value;
 #endif
+        uint8_t control_buf[4];
 #if (VSF_USBD_UAC_CFG_UAC1_EN == ENABLED) && (VSF_USBD_UAC_CFG_UAC2_EN == ENABLED)
         vk_usb_uac_version_t version;
 #endif

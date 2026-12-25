@@ -334,7 +334,7 @@ static vsf_err_t __vk_usbd_auto_init(vk_usbd_dev_t *dev)
     desc = vk_usbd_get_descriptor(dev->desc, dev->num_of_desc, USB_DT_CONFIG, dev->configuration, 0);
     VSF_USB_ASSERT(desc != NULL);
     desc_config = (struct usb_config_desc_t *)desc->buffer;
-    VSF_USB_ASSERT(     (desc->size == desc_config->wTotalLength)
+    VSF_USB_ASSERT(     (desc->size == le16_to_cpu(desc_config->wTotalLength))
            &&   (desc_config->bLength == USB_DT_CONFIG_SIZE)
            &&   (desc_config->bDescriptorType == USB_DT_CONFIG)
            &&   (desc_config->bNumInterfaces == dev->config[dev->configuration].num_of_ifs));
@@ -370,7 +370,7 @@ static vsf_err_t __vk_usbd_auto_init(vk_usbd_dev_t *dev)
                         (struct usb_endpoint_desc_t *)desc_header;
                 uint_fast8_t ep_addr = desc_ep->bEndpointAddress;
                 uint_fast8_t ep_attr = desc_ep->bmAttributes;
-                uint_fast16_t ep_size = desc_ep->wMaxPacketSize;
+                uint_fast16_t ep_size = le16_to_cpu(desc_ep->wMaxPacketSize);
 
                 VSF_USB_ASSERT((ep_attr & 0x03) <= 3);
                 if (VSF_ERR_NONE != vk_usbd_ifs_add_ep(dev, vk_usbd_get_ifs(dev, cur_ifs),

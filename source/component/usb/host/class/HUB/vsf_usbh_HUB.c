@@ -259,6 +259,8 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             vsf_teda_set_timer_ms(20);
             break;
         case HUB_STAT_RESET_CHILD_WAIT_GET_PORT_STATUS:
+            hub->hub_portsts.wPortStatus = le16_to_cpu(hub->hub_portsts.wPortStatus);
+            hub->hub_portsts.wPortChange = le16_to_cpu(hub->hub_portsts.wPortChange);
             // check port status after reset
             if (hub->hub_portsts.wPortStatus & USB_PORT_STAT_ENABLE) {
                 hub->reset_mask &= ~(1 << (hub->cur_dev_idx - 1));
@@ -282,6 +284,8 @@ static void __vk_usbh_hub_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             }
             break;
         case HUB_STAT_SCAN_WAIT_GET_PORT_STATUS:
+            hub->hub_portsts.wPortStatus = le16_to_cpu(hub->hub_portsts.wPortStatus);
+            hub->hub_portsts.wPortChange = le16_to_cpu(hub->hub_portsts.wPortChange);
         scan_check_port_status:
             if (hub->hub_portsts.wPortChange & USB_PORT_STAT_C_CONNECTION) {
                 // try to connect new child
