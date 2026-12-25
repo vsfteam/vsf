@@ -37,6 +37,7 @@ add_subdirectory(unit/service/pool)
 add_subdirectory(unit/service/stream)
 add_subdirectory(unit/service/trace)
 add_subdirectory(unit/service/trace_fini)
+add_subdirectory(unit/shell/linux/core)
 add_subdirectory(unit/utilities/compiler)
 add_subdirectory(unit/utilities/slist)
 add_subdirectory(utilities/sim_clock)
@@ -85,6 +86,7 @@ if((WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "${VSF_ROOT}/source/
 endif()
 
 if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
+    add_subdirectory(integration/shell/linux/core)
     add_subdirectory(spec/diff/usb)
 endif()
 
@@ -189,6 +191,7 @@ set(VSF_COV_SOURCES_usb
         test_usbd_uac_unit
         test_usbd_ifs_oob_unit
         test_usbip_dcd_unit
+        test_linux_core
         test_utilities_slist
         test_hal_unit_all
         test_hal_sthal

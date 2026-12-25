@@ -81,13 +81,13 @@ unsigned int ieee80211_hdrlen(__le16 fc)
 
 unsigned int ieee80211_get_hdrlen_from_skb(const struct sk_buff *skb)
 {
-    const struct ieee80211_hdr *hdr = (const struct ieee80211_hdr *)skb->data;
-    unsigned int hdrlen;
+    __le16 fc;
 
-    if (skb->len < 10) {
+    if (skb->len < sizeof(fc)) {
         return 0;
     }
-    hdrlen = ieee80211_hdrlen(hdr->frame_control);
+    memcpy(&fc, skb->data, sizeof(fc));
+    unsigned int hdrlen = ieee80211_hdrlen(fc);
     if (hdrlen > skb->len) {
         return 0;
     }

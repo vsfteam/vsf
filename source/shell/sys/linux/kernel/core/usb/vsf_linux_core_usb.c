@@ -391,9 +391,10 @@ void usb_deregister_driver(struct usb_driver *drv)
     struct usb_driver_adapter_vsf *adapter = NULL;
 
     vsf_protect_t orig = vsf_protect_sched();
-        __vsf_slist_foreach_unsafe(struct usb_driver_adapter_vsf, node, &__usbdrv_list) {
+        __vsf_dlist_foreach_unsafe(struct usb_driver_adapter_vsf, node, &__usbdrv_list) {
             if (_->linux_drv == drv) {
                 adapter = _;
+                vsf_dlist_remove(struct usb_driver_adapter_vsf, node, &__usbdrv_list, adapter);
                 break;
             }
         }
@@ -492,6 +493,7 @@ static void urb_destroy(struct kref *kref)
         kfree(urb->transfer_buffer);
     }
     vk_usbh_free_urb(__usbdrv_host, &urb->__urb);
+    vsf_usbh_free(urb);
 }
 
 void usb_free_urb(struct urb *urb)
@@ -513,6 +515,14 @@ int usb_submit_urb(struct urb *urb, gfp_t flags)
 
     vsf_err_t err = vk_usbh_submit_urb_ex(__usbdrv_host, &urb->__urb, 0, &__usbdrv_done_task);
     if (VSF_ERR_NONE != err) {
+        orig = vsf_protect_sched();
+            urb->is_submitted = false;
+            vsf_eda_t *eda_pending = urb->eda_pending;
+            urb->eda_pending = NULL;
+        vsf_unprotect_sched(orig);
+        if (eda_pending != NULL) {
+            vsf_eda_post_evt(eda_pending, VSF_EVT_USER);
+        }
         return -EIO;
     }
     return 0;
@@ -798,7 +808,7 @@ int usb_find_common_endpoints_reverse(struct usb_host_interface *alt,
         *int_out = NULL;
     }
 
-    for (int i = alt->desc.bNumEndpoints; i >= 0; --i) {;
+    for (int i = alt->desc.bNumEndpoints - 1; i >= 0; --i) {
         if (match_endpoint(&alt->endpoint[i].desc, bulk_in, bulk_out, int_in, int_out)) {
             return 0;
         }

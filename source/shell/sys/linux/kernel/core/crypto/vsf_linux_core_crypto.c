@@ -311,7 +311,7 @@ struct crypto_alg *crypto_find_alg(const char *alg_name, const struct crypto_typ
     struct crypto_alg_tree *root = NULL;
     const char *remain = __crypto_generate_alg_tree(alg_name, &root);
     if (IS_ERR(remain)) {
-        return (struct crypto_alg *)remain;
+        alg = (struct crypto_alg *)remain;
     } else if ((*remain != '\0') || (NULL == root) || (root->next != NULL)) {
         alg = ERR_PTR(-EINVAL);
     } else {

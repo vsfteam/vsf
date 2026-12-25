@@ -152,12 +152,13 @@ void snd_card_disconnect(struct snd_card *card)
 
 void snd_card_free(struct snd_card *card)
 {
+    kfree(card);
 }
 
 void snd_card_free_when_closed(struct snd_card *card)
 {
     snd_card_disconnect(card);
-    put_device(&card->card_dev);
+    snd_card_free(card);
 }
 
 void snd_pcm_period_elapsed_under_stream_lock(struct snd_pcm_substream *substream)
@@ -183,7 +184,7 @@ int snd_pcm_lib_alloc_vmalloc_buffer(struct snd_pcm_substream *substream, size_t
         if (runtime->dma_bytes >= size) {
             return 0;
         }
-        kfree(runtime->dma_area);
+        snd_pcm_lib_free_vmalloc_buffer(substream);
     }
     runtime->dma_area = kmalloc(size, GFP_KERNEL);
     if (!runtime->dma_area) {
@@ -202,6 +203,7 @@ int snd_pcm_lib_free_vmalloc_buffer(struct snd_pcm_substream *substream)
 
     kfree(runtime->dma_area);
     runtime->dma_area = NULL;
+    runtime->dma_bytes = 0;
     return 0;
 }
 

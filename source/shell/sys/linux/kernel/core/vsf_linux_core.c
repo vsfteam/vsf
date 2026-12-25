@@ -291,10 +291,10 @@ bool queue_delayed_work(struct workqueue_struct *wq, struct delayed_work *dwork,
         vsf_unprotect_int(orig);
         return false;
     } else {
+        dwork->start_tick = vsf_systimer_get_tick() + delay;
         vsf_dlist_insert(struct work_struct, entry, &wq->dwork_list, &dwork->work,
                 ((struct delayed_work *)_)->start_tick >= dwork->start_tick);
         vsf_unprotect_int(orig);
-        dwork->start_tick = vsf_systimer_get_tick() + delay;
         vsf_eda_sem_post_isr(&wq->sem);
         return true;
     }
@@ -313,6 +313,7 @@ bool mod_delayed_work(struct workqueue_struct *wq, struct delayed_work *dwork, u
         vsf_unprotect_int(orig);
         result = true;
     } else {
+        vsf_unprotect_int(orig);
         result = false;
     }
 
@@ -810,7 +811,7 @@ int ida_alloc_range(struct ida *ida, unsigned int __min_to_avoid_conflict,
         extern int_fast8_t __vsf_arch_ffz(uintalu_t);
         id = __vsf_arch_ffz(value);
         if (id >= 0) {
-            ida->bitmap[pos_in_map] |= 1 << id;
+            ida->bitmap[pos_in_map] |= (uintalu_t)1 << id;
             vsf_unprotect_int(orig);
             return pos_in_map * bits_in_value + id;
         }
@@ -818,7 +819,7 @@ int ida_alloc_range(struct ida *ida, unsigned int __min_to_avoid_conflict,
         pos_in_map++;
     }
 
-    if (__min_to_avoid_conflict < __max_to_avoid_conflict) {
+    if (__min_to_avoid_conflict <= __max_to_avoid_conflict) {
         __max_to_avoid_conflict -= __min_to_avoid_conflict;
         __min_to_avoid_conflict = VSF_LINUX_CFG_IDA_MAX - __min_to_avoid_conflict;
         __max_to_avoid_conflict = vsf_min(__max_to_avoid_conflict, __min_to_avoid_conflict);
@@ -826,6 +827,10 @@ int ida_alloc_range(struct ida *ida, unsigned int __min_to_avoid_conflict,
 
         orig = vsf_protect_int();
         id = vsf_bitmap_ffz(&ida->bitmap[pos_in_map], __max_to_avoid_conflict);
+        if (id >= 0) {
+            vsf_bitmap_set(&ida->bitmap[pos_in_map], id);
+            id += pos_in_map * bits_in_value;
+        }
         vsf_unprotect_int(orig);
         return id;
     }
