@@ -76,6 +76,28 @@ function(vsf_configure_host_test target)
         target_compile_definitions(${target} PRIVATE __LINUX__)
     endif()
 
+    if(DEFINED CMAKE_C_BYTE_ORDER)
+        if(CMAKE_C_BYTE_ORDER STREQUAL "BIG_ENDIAN")
+            set(_vsf_is_big_endian TRUE)
+        else()
+            set(_vsf_is_big_endian FALSE)
+        endif()
+    else()
+        include(TestBigEndian)
+        test_big_endian(_vsf_is_big_endian)
+    endif()
+
+    if(_vsf_is_big_endian)
+        target_compile_definitions(${target} PRIVATE __BYTE_ORDER=__BIG_ENDIAN)
+        get_target_property(_vsf_target_type ${target} TYPE)
+        if(_vsf_target_type STREQUAL "EXECUTABLE")
+            get_target_property(_vsf_target_sources ${target} SOURCES)
+            if(NOT _vsf_target_sources MATCHES "vsf_arch_abstraction\\.c")
+                target_sources(${target} PRIVATE "${VSF_ROOT}/test/cmake/vsf_test_be_bswap.c")
+            endif()
+        endif()
+    endif()
+
     if(NOT MSVC)
         target_compile_options(${target} PRIVATE
             -fms-extensions
