@@ -36,7 +36,11 @@ extern "C" {
 /*============================ MACROS ========================================*/
 
 #ifndef __BYTE_ORDER
-#   define __BYTE_ORDER                 __LITTLE_ENDIAN
+#   if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#       define __BYTE_ORDER             __BIG_ENDIAN
+#   else
+#       define __BYTE_ORDER             __LITTLE_ENDIAN
+#   endif
 #endif
 
 #ifndef VSF_ARCH_PRI_NUM
