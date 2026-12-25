@@ -77,8 +77,7 @@ extern "C" {
                 VSF_MSGT_NODE_HANDLER_TYPE_FSM,                                 \
                 (vsf_msgt_method_fsm_t *)&vsf_tgui_control_msg_handler,         \
             },                                                                  \
-            .Status = (vsf_msgt_method_status_t *)                              \
-                        &vsf_tgui_control_status_get,                           \
+            .Status = &vsf_tgui_control_msgt_status_get,                        \
             .Shoot = (vsf_msgt_method_shoot_t *)&vsf_tgui_control_shoot,        \
         }
 
@@ -87,8 +86,7 @@ extern "C" {
                 VSF_MSGT_NODE_HANDLER_TYPE_FSM,                                 \
                 (vsf_msgt_method_fsm_t *)&vsf_tgui_container_msg_handler,       \
             },                                                                  \
-            .Status = (vsf_msgt_method_status_t *)                              \
-                        &vsf_tgui_control_status_get,                           \
+            .Status = &vsf_tgui_control_msgt_status_get,                        \
             .Shoot = (vsf_msgt_method_shoot_t *)&vsf_tgui_control_shoot,        \
         }
 
@@ -414,6 +412,16 @@ typedef union vsf_tgui_status_t {
     struct {
         //! \name Status bits
         //! @{
+#if     (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && (__BYTE_ORDER == __BIG_ENDIAN))\
+    ||  (!defined(__BYTE_ORDER) && defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+        uint8_t                                 : 2;
+        uint8_t bIsTransparent                  : 1;
+        uint8_t bIsHideContentInsideContainer   : 1;
+        uint8_t bIsActive                       : 1;
+        uint8_t bIsVisible                      : 1;
+        uint8_t bIsEnabled                      : 1;
+        uint8_t bIsInitialised                  : 1;
+#else
         uint8_t bIsInitialised                  : 1;
         uint8_t bIsEnabled                      : 1;
         uint8_t bIsVisible                      : 1;
@@ -421,6 +429,7 @@ typedef union vsf_tgui_status_t {
         uint8_t bIsHideContentInsideContainer   : 1;
         uint8_t bIsTransparent                  : 1;
         uint8_t                                 : 2;
+#endif
         //! @}
 
         //! \name internal bits
@@ -538,6 +547,17 @@ def_class(vsf_tgui_control_t,
         struct {
             //! \name Status bits
             //! @{
+#if     (defined(__BYTE_ORDER) && defined(__BIG_ENDIAN) && (__BYTE_ORDER == __BIG_ENDIAN))\
+    ||  (!defined(__BYTE_ORDER) && defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__))
+            uint8_t dummy_bits                      : 2;
+            // NOTE: If bIsTransparent is set, parent control will be rendered first
+            uint8_t bIsTransparent                  : 1;
+            uint8_t bIsHideContentInsideContainer   : 1;
+            uint8_t                                 : 1;
+            uint8_t bIsVisible                      : 1;
+            uint8_t bIsEnabled                      : 1;
+            uint8_t                                 : 1;
+#else
             uint8_t                                 : 1;
             uint8_t bIsEnabled                      : 1;
             uint8_t bIsVisible                      : 1;
@@ -546,6 +566,7 @@ def_class(vsf_tgui_control_t,
             // NOTE: If bIsTransparent is set, parent control will be rendered first
             uint8_t bIsTransparent                  : 1;
             uint8_t dummy_bits                      : 2;
+#endif
             //! @}
         };
     };
@@ -784,6 +805,9 @@ bool vsf_tgui_control_set_is_transparent_bit(   vsf_tgui_control_t* control_ptr,
 
 extern
 vsf_tgui_status_t vsf_tgui_control_status_get(const vsf_tgui_control_t* control_ptr);
+
+extern
+vsf_msgt_node_status_t vsf_tgui_control_msgt_status_get(vsf_msgt_node_t *node_ptr);
 
 
 extern

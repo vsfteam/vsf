@@ -436,6 +436,14 @@ vsf_tgui_status_t vsf_tgui_control_status_get(const vsf_tgui_control_t* control_
     return control_ptr->Status;
 }
 
+vsf_msgt_node_status_t vsf_tgui_control_msgt_status_get(vsf_msgt_node_t *node_ptr)
+{
+    VSF_TGUI_ASSERT(NULL != node_ptr);
+    const vsf_tgui_control_t *control_ptr = (const vsf_tgui_control_t *)node_ptr;
+
+    return (vsf_msgt_node_status_t)control_ptr->Status.chStatus;
+}
+
 void vsf_tgui_control_status_set(vsf_tgui_control_t* control_ptr, vsf_tgui_status_t Status)
 {
     VSF_TGUI_ASSERT(NULL != control_ptr);
