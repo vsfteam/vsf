@@ -1,0 +1,6 @@
+function __vsf_distbus_hash:
+  at loop 1:
+    loop invariant 0 <= i <= size;
+    loop invariant buffer == \at(buffer, Pre) + i;
+    loop assigns i, hash, buffer;
+    loop variant size - i;

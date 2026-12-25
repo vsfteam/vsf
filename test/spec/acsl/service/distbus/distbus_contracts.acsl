@@ -1,0 +1,208 @@
+function vsf_distbus_alloc_msg:
+  contract:
+    requires \valid_read(distbus);
+    requires \separated(distbus, &acsl_rx_slot, buf);
+    requires distbus->op.mem.alloc_msg == &__acsl_alloc_msg;
+    requires size <= ACSL_DISTBUS_MAX_MTU;
+    requires buf == \null || \valid(buf);
+    assigns acsl_live_msgs, *buf, acsl_rx_slot.msg;
+    ensures \old(acsl_allow_alloc) ==> \result != \null;
+    ensures \result == \null ==> acsl_live_msgs == \old(acsl_live_msgs);
+    ensures \result != \null ==> (
+        \result == &acsl_rx_slot.msg &&
+        \valid(\result) &&
+        \result->pos == 0 &&
+        \result->header.datalen == (uint32_t)size &&
+        \result->header.flag == 0 &&
+        \valid(((uint8_t *)&\result->header) + (0 .. sizeof(vsf_distbus_msgheader_t) + ACSL_DISTBUS_MAX_MTU - 1)) &&
+        acsl_live_msgs == \old(acsl_live_msgs) + 1 &&
+        (buf != \null ==> *buf == (uint8_t *)&\result->header + sizeof(\result->header))
+    );
+
+function vsf_distbus_free_msg:
+  contract:
+    requires distbus == acsl_bus;
+    requires \valid_read(distbus);
+    requires msg != \null;
+    requires distbus->op.mem.free_msg == &__acsl_free_msg;
+    requires acsl_live_msgs > 0;
+    requires distbus->msg_tx != msg;
+    requires distbus->msg_rx != msg;
+    assigns acsl_live_msgs;
+    ensures acsl_live_msgs == \old(acsl_live_msgs) - 1;
+
+function __vsf_distbus_hash:
+  contract:
+    requires size <= ACSL_DISTBUS_MAX_MTU + sizeof(vsf_distbus_msgheader_t);
+    requires size == 0 || \valid_read(buffer + (0 .. size - 1));
+    assigns \nothing;
+
+function __vsf_distbus_send_msg:
+  contract:
+    requires distbus == acsl_bus;
+    requires \valid_read(distbus);
+    requires \valid_read(msg);
+    requires distbus->op.bus.send == &__acsl_bus_send;
+    requires msg->header.datalen <= ACSL_DISTBUS_MAX_MTU;
+    requires \valid_read(((uint8_t *)&msg->header) + (0 .. msg->header.datalen + sizeof(vsf_distbus_msgheader_t) - 1));
+    assigns acsl_tx_cnt, acsl_tx_budget;
+    ensures acsl_tx_cnt == \old(acsl_tx_cnt) + 1;
+    ensures !\result || acsl_tx_budget < \old(acsl_tx_budget);
+
+function vsf_distbus_is_sending:
+  contract:
+    requires \valid_read(distbus);
+    requires distbus->op.bus.is_sending == &__acsl_bus_is_sending;
+    assigns \nothing;
+
+function vsf_distbus_init:
+  contract:
+    requires \valid(distbus);
+    requires distbus->op.mem.alloc_msg != \null;
+    requires distbus->op.mem.free_msg != \null;
+    requires distbus->op.bus.recv != \null;
+    requires distbus->op.bus.send != \null;
+    assigns distbus->service_list.head,
+            distbus->msg_tx_list.head,
+            distbus->msg_tx,
+            distbus->msg_rx,
+            distbus->mtu,
+            distbus->cur_addr;
+    ensures \result == VSF_ERR_NONE;
+    ensures distbus->service_list.head == \null;
+    ensures distbus->msg_tx_list.head == \null;
+    ensures distbus->msg_tx == \null && distbus->msg_rx == \null;
+    ensures distbus->mtu == 0 && distbus->cur_addr == 0;
+
+function vsf_distbus_register_service:
+  contract:
+    requires \valid(distbus);
+    requires \valid(service);
+    requires \valid_read(service->info);
+    requires \separated(distbus, service, service->info);
+    requires service->info->mtu <= ACSL_DISTBUS_MAX_MTU - sizeof(vsf_distbus_msg_t);
+    requires distbus->mtu <= ACSL_DISTBUS_MAX_MTU;
+    requires distbus->cur_addr + service->info->addr_range <= 65535;
+    assigns service->addr_start, distbus->mtu, distbus->cur_addr, distbus->service_list.head;
+    ensures distbus->mtu <= ACSL_DISTBUS_MAX_MTU;
+
+function __vsf_distbus_on_inited:
+  contract:
+    requires p == (void *)acsl_bus;
+    requires \valid(acsl_bus);
+    requires \separated(acsl_bus, &acsl_rx_slot);
+    requires acsl_bus->op.mem.alloc_msg == &__acsl_alloc_msg;
+    requires acsl_bus->op.mem.free_msg == &__acsl_free_msg;
+    requires acsl_bus->op.bus.recv == &__acsl_bus_recv;
+    requires acsl_bus->on_connected == \null || acsl_bus->on_connected == &__acsl_on_connected;
+    requires acsl_bus->op.on_error == \null || acsl_bus->op.on_error == &__acsl_on_error;
+    requires acsl_bus->mtu <= ACSL_DISTBUS_MAX_MTU - sizeof(vsf_distbus_msgheader_t);
+    requires acsl_bus->service_list.head == \null;
+    requires acsl_allow_alloc;
+    requires acsl_bus->msg_rx == \null || acsl_live_msgs > 0;
+    requires acsl_bus->msg_rx != acsl_bus->msg_tx;
+    requires acsl_rx_budget == 0;
+    assigns acsl_bus->msg_rx, acsl_live_msgs, acsl_connected_cnt, acsl_rx_arm_cnt, acsl_rx_budget,
+            acsl_rx_slot.msg,
+            acsl_rx_slot.msg.header;
+    ensures acsl_bus->msg_rx != \null;
+    ensures \old(acsl_bus->msg_rx) == \null ==> acsl_live_msgs == \old(acsl_live_msgs) + 1;
+    ensures \old(acsl_bus->msg_rx) != \null ==> acsl_live_msgs == \old(acsl_live_msgs);
+
+function vsf_distbus_start:
+  contract:
+    requires distbus == acsl_bus;
+    requires \valid(distbus);
+    requires \separated(distbus, &acsl_rx_slot);
+    requires distbus->op.bus.init == \null || distbus->op.bus.init == &__acsl_bus_init;
+    requires distbus->op.mem.alloc_msg == &__acsl_alloc_msg;
+    requires distbus->op.mem.free_msg == &__acsl_free_msg;
+    requires distbus->op.bus.recv == &__acsl_bus_recv;
+    requires distbus->on_connected == \null || distbus->on_connected == &__acsl_on_connected;
+    requires distbus->op.on_error == \null || distbus->op.on_error == &__acsl_on_error;
+    requires distbus->mtu <= ACSL_DISTBUS_MAX_MTU - sizeof(vsf_distbus_msgheader_t);
+    requires distbus->service_list.head == \null;
+    requires acsl_allow_alloc;
+    requires distbus->msg_rx == \null || acsl_live_msgs > 0;
+    requires distbus->msg_rx != distbus->msg_tx;
+    requires acsl_rx_budget == 0;
+    assigns distbus->msg_rx, acsl_live_msgs, acsl_connected_cnt, acsl_rx_arm_cnt, acsl_rx_budget,
+            acsl_rx_slot.msg,
+            acsl_rx_slot.msg.header;
+    ensures \result == VSF_ERR_NONE;
+
+function __vsf_distbus_on_sent:
+  contract:
+    requires p == (void *)acsl_bus;
+    requires \valid(acsl_bus);
+    requires acsl_bus->msg_tx != \null;
+    requires \valid(acsl_bus->msg_tx);
+    requires acsl_bus->msg_tx != acsl_bus->msg_rx;
+    requires acsl_bus->op.mem.free_msg == &__acsl_free_msg;
+    requires acsl_bus->op.bus.send == &__acsl_bus_send;
+    requires acsl_bus->msg_tx->header.datalen <= ACSL_DISTBUS_MAX_MTU;
+    requires \valid_read(((uint8_t *)&acsl_bus->msg_tx->header) +
+                         (0 .. acsl_bus->msg_tx->header.datalen + sizeof(vsf_distbus_msgheader_t) - 1));
+    requires acsl_bus->msg_tx_list.head == \null;
+    requires acsl_live_msgs > 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns acsl_bus->msg_tx, acsl_bus->msg_tx_list.head, acsl_live_msgs, acsl_tx_cnt, acsl_tx_budget, vsf_acsl_mask_prio;
+    ensures acsl_bus->msg_tx == \null;
+    ensures acsl_live_msgs == \old(acsl_live_msgs) - 1;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+
+function vsf_distbus_send_msg:
+  contract:
+    requires distbus == acsl_bus;
+    requires \valid(distbus);
+    requires \valid_read(service);
+    requires \valid(msg);
+    requires \separated(distbus, service, msg, &acsl_rx_slot);
+    requires msg != distbus->msg_rx;
+    requires distbus->msg_tx == \null || (\valid(distbus->msg_tx) && \separated(distbus->msg_tx, msg));
+    requires distbus->msg_tx_list.head == \null;
+    requires msg->header.datalen <= ACSL_DISTBUS_MAX_MTU;
+    requires \valid_read(((uint8_t *)&msg[1]) + (0 .. msg->header.datalen - 1));
+    requires \valid_read(((uint8_t *)&msg->header) + (0 .. msg->header.datalen + sizeof(vsf_distbus_msgheader_t) - 1));
+    requires distbus->op.mem.free_msg == &__acsl_free_msg;
+    requires distbus->op.bus.send == &__acsl_bus_send;
+    requires acsl_live_msgs > 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE || vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    assigns msg->header, distbus->msg_tx, distbus->msg_tx_list.head, acsl_live_msgs, acsl_tx_cnt, acsl_tx_budget, vsf_acsl_mask_prio;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    ensures \old(distbus->msg_tx) == \null ==> (distbus->msg_tx == \null || distbus->msg_tx == msg);
+    ensures \old(distbus->msg_tx) != \null ==> distbus->msg_tx == \old(distbus->msg_tx);
+
+function __vsf_distbus_on_recv:
+  contract:
+    requires p == (void *)acsl_bus;
+    requires \valid(acsl_bus);
+    requires acsl_bus->msg_rx != \null;
+    requires \valid(acsl_bus->msg_rx);
+    requires \separated(acsl_bus, &acsl_rx_slot);
+    requires acsl_bus->msg_rx != acsl_bus->msg_tx;
+    requires acsl_bus->msg_rx == &acsl_rx_slot.msg;
+    requires acsl_bus->mtu <= ACSL_DISTBUS_MAX_MTU - sizeof(vsf_distbus_msgheader_t);
+    requires acsl_bus->msg_rx->pos == 0;
+    requires acsl_bus->op.mem.free_msg == &__acsl_free_msg;
+    requires acsl_bus->op.mem.alloc_msg == &__acsl_alloc_msg;
+    requires acsl_bus->op.bus.recv == &__acsl_bus_recv;
+    requires acsl_bus->op.on_error == &__acsl_on_error;
+    requires acsl_bus->service_list.head == \null;
+    requires acsl_live_msgs > 0;
+    requires acsl_rx_budget == 0;
+    assigns acsl_bus->msg_rx, acsl_rx_slot.msg.pos,
+            acsl_rx_slot.msg.header,
+            ((uint8_t *)&acsl_rx_slot.msg.header)[0 .. sizeof(vsf_distbus_msgheader_t) + ACSL_DISTBUS_MAX_MTU - 1],
+            acsl_live_msgs, acsl_error_cnt, acsl_rx_arm_cnt, acsl_rx_budget;
+    ensures \old(acsl_bus->msg_rx->header.datalen) > acsl_bus->mtu ==> (
+        acsl_bus->msg_rx == acsl_recovered_rx &&
+        acsl_error_cnt == \old(acsl_error_cnt) + 1 &&
+        acsl_live_msgs == \old(acsl_live_msgs) - 1 &&
+        acsl_rx_arm_cnt == \old(acsl_rx_arm_cnt)
+    );
+    ensures acsl_rx_arm_cnt == \old(acsl_rx_arm_cnt) ==> (
+        acsl_bus->msg_rx == acsl_recovered_rx &&
+        acsl_error_cnt == \old(acsl_error_cnt) + 1 &&
+        acsl_live_msgs == \old(acsl_live_msgs) - 1
+    );

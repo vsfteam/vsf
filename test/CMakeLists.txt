@@ -28,6 +28,7 @@ add_subdirectory(unit/component/usb/driver/dcd/usbip_dcd)
 add_subdirectory(unit/hal)
 add_subdirectory(unit/hal/sthal)
 add_subdirectory(unit/kernel)
+add_subdirectory(unit/service/distbus)
 add_subdirectory(unit/service/dynarr)
 add_subdirectory(unit/service/json)
 add_subdirectory(unit/service/json_bounds)
@@ -62,6 +63,7 @@ add_subdirectory(integration/component/ui/tgui_system)
 add_subdirectory(fuzz/tgui)
 add_subdirectory(integration/hal)
 add_subdirectory(integration/kernel/irq_eda_deadline)
+add_subdirectory(integration/service/distbus)
 add_subdirectory(spec/diff/hal)
 
 if(WIN32 AND NOT VSF_HAL_TEST_COVERAGE AND NOT VSF_HAL_TEST_TSAN)
@@ -120,6 +122,8 @@ set(VSF_COV_SOURCES_crypto
     \"source/component/crypto/hash/crc/vsf_crc.c\"
 )
 set(VSF_COV_OBJECTS_service
+    \"$<TARGET_FILE:test_distbus_unit>\"
+    \"$<TARGET_FILE:test_distbus_integ>\"
     \"$<TARGET_FILE:test_dynarr>\"
     \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_json_unit>\"
@@ -131,6 +135,7 @@ set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_trace_fini_unit>\"
 )
 set(VSF_COV_SOURCES_service
+    \"source/service/distbus/vsf_distbus.c\"
     \"source/service/dynarr/vsf_dynarr.c\"
     \"source/service/json/vsf_json.c\"
     \"source/service/simple_stream/mem_stream/vsf_mem_stream.c\"
@@ -168,6 +173,8 @@ set(VSF_COV_SOURCES_usb
     set(_vsf_cov_deps
         test_audio
         test_crc
+        test_distbus_unit
+        test_distbus_integ
         test_dynarr
         test_evtq_list_no_timer
         test_input_touchscreen
