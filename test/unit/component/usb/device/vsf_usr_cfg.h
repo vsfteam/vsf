@@ -65,6 +65,7 @@ extern void vsf_usbd_unit_assert_fail(const char *expr, const char *file, int li
 #define VSF_USBD_UAC_CFG_TRACE_EN               DISABLED
 #define VSF_USBD_UAC_CFG_UAC1_EN                ENABLED
 #define VSF_USBD_UAC_CFG_UAC2_EN                ENABLED
+#define VSF_USBD_USE_MIDI                       ENABLED
 
 /* Dependencies */
 #define VSF_USE_SCSI                            ENABLED

@@ -60,6 +60,24 @@ vsf_add_host_suite_exe(test_usbd_uac_unit
     LABELS unit usb
 )
 
+vsf_add_host_suite_exe(test_usbd_midi_unit
+    TEST_NAME vsf_usbd_midi_unit
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/test_usbd_midi.c"
+        "${CMAKE_CURRENT_LIST_DIR}/usbd_unit_host.c"
+        "${VSF_ROOT}/source/kernel/vsf_eda.c"
+        "${VSF_ROOT}/source/kernel/vsf_evtq_list.c"
+        "${VSF_ROOT}/source/utilities/template/vsf_list.c"
+        "${VSF_ROOT}/source/service/simple_stream/vsf_simple_stream.c"
+        "${VSF_ROOT}/source/component/usb/device/vsf_usbd.c"
+        "${VSF_ROOT}/source/component/usb/device/class/MIDI/vsf_usbd_MIDI.c"
+    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}"
+    DRIVER_HEADER "usbd_unit_driver.h"
+    DEFINITIONS VSF_TEST_CFG_STANDALONE=1
+    TIMEOUT 30
+    LABELS unit usb
+)
+
 vsf_add_host_suite_exe(test_usbd_ifs_oob_unit
     TEST_NAME vsf_usbd_ifs_oob_unit
     SOURCES
