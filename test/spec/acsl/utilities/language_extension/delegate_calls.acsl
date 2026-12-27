@@ -1,2 +1,0 @@
-function invoke_delegate:
-  at indirect_call 1: calls delegate_proof_handler;

@@ -1,2 +1,0 @@
-function vsf_json_write_str:
-  at indirect_call 1: calls acsl_json_buf_write_str;

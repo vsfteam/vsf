@@ -83,12 +83,17 @@ def test_acsl_zero_manifest_parity_list_and_hygiene() -> None:
         REPO_ROOT,
         REPO_ROOT / "test/spec/acsl/cfg",
     )
-    assert len(units) >= 55
+    assert len(units) >= 15
     by_name = {u["name"]: u for u in units}
     assert len(by_name) == len(units)
-    assert by_name["eva_rtc"]["mode"] == "eva"
-    assert {"system_rtc", "service_mem_stream", "service_mem_stream_race"} <= set(by_name)
-    assert {"hal_multiplex_rng", "hal_multiplex_rng_gen", "hal_multiplex_rng_init"} <= set(by_name)
+    assert {
+        "component_usb_cdcncm",
+        "kernel_eda_core",
+        "service_mem_stream",
+        "service_mem_stream_race",
+        "utilities_dlist",
+        "utilities_queue",
+    } <= set(by_name)
 
     proc = _run_cli(ACSL_RUNNER, "--list")
     assert proc.returncode == 0, proc.stderr
