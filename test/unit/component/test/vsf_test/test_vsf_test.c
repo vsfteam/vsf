@@ -1171,7 +1171,14 @@ static void __test_perf_counters_and_stats(void)
     assert(vsf_test_perf_elapsed_cycles(0xFFFFFFFFFFFFFF00ULL, 0x0000000000000100ULL) == 0x200ULL);
 
     assert(vsf_test_perf_init(&perf, 100000000u));
+#if !defined(__ARM_ARCH_7M__) && !defined(__ARM_ARCH_7EM__) && !defined(__ARM_ARCH_8M_MAIN__) &&                         \
+    !defined(__ARM_ARCH_8_1M_MAIN__) && !defined(__XTENSA__) && !defined(__riscv) &&                                   \
+    (defined(_WIN32) || defined(__linux__) || defined(__unix__) || defined(__APPLE__)) &&                              \
+    !(defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86))
+    assert(vsf_test_perf_cpu_hz(&perf) == 1000000000u);
+#else
     assert(vsf_test_perf_cpu_hz(&perf) == 100000000u);
+#endif
     assert(vsf_test_perf_cycles_to_us(250000ULL, 0u) == 0ULL);
     assert(vsf_test_perf_cycles_to_us(250000ULL, 100000000u) == 2500ULL);
     assert(vsf_test_perf_cycles_to_us(100000000000000ULL, 100000000u) == 1000000000000ULL);
@@ -1180,7 +1187,6 @@ static void __test_perf_counters_and_stats(void)
     vsf_test_perf_stats_reset(&st);
     assert((st.count == 0u) && (st.sum_cycles == 0u) && (st.min_cycles == 0u) && (st.max_cycles == 0u));
     assert(st.sample_count == 0u);
-
     for (uint32_t i = 0u; i < 19u; i++) {
         vsf_test_perf_stats_record(&st, 100ULL);
     }
@@ -1191,21 +1197,17 @@ static void __test_perf_counters_and_stats(void)
     assert(st.max_cycles == 2000ULL);
     assert(st.sum_cycles == 4400ULL);
     assert(st.sample_count == 21u);
-
     for (uint32_t i = 0u; i < 60u; i++) {
         vsf_test_perf_stats_record(&st, 150ULL);
     }
     assert(st.count == 81u);
     assert(st.sample_count == 64u);
-
     unit_mock_env_t env;
     memset(&env, 0, sizeof(env));
     vsf_test_port_t port = s_mock_port;
     port.target = &env;
-
     vsf_test_t eng;
     vsf_test_init(&eng, &port);
-
     vsf_test_suite_t suite = {
         .name = "perf_unit",
         .tags = "unit,perf",
@@ -1213,7 +1215,6 @@ static void __test_perf_counters_and_stats(void)
         .case_count = 2u,
         .run_fn = __perf_emit_suite_run,
     };
-
     assert(vsf_test_run_suite_case(&eng, &suite, 0u, NULL, NULL) == VSF_TEST_RESULT_PASS);
     assert(strstr(env.out_buf, "key=dsp_cycles_avg val=250000") != NULL);
     assert(strstr(env.out_buf, "key=dsp_cycles_p95 val=300000") != NULL);
@@ -1222,7 +1223,6 @@ static void __test_perf_counters_and_stats(void)
     assert(strstr(env.out_buf, "key=dsp_mcps_x100 val=2500") != NULL);
     assert(strstr(env.out_buf, "key=dsp_cpu_pct_x10 val=250") != NULL);
     assert(strstr(env.out_buf, "key=dsp_rtf_x100 val=25") != NULL);
-
     env.out_len = 0u;
     env.out_buf[0] = '\0';
     assert(vsf_test_run_suite_case(&eng, &suite, 1u, NULL, NULL) == VSF_TEST_RESULT_PASS);
