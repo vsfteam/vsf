@@ -130,6 +130,10 @@ extern "C" {
                                             ((__DIV__) == TIM_CLOCKDIVISION_DIV4))
 #define IS_TIM_AUTORELOAD_PRELOAD(PRELOAD) (((PRELOAD) == TIM_AUTORELOAD_PRELOAD_DISABLE) || \
                                             ((PRELOAD) == TIM_AUTORELOAD_PRELOAD_ENABLE))
+#define IS_TIM_CHANNELS(__CHANNEL__)       (((__CHANNEL__) == TIM_CHANNEL_1) || \
+                                            ((__CHANNEL__) == TIM_CHANNEL_2) || \
+                                            ((__CHANNEL__) == TIM_CHANNEL_3) || \
+                                            ((__CHANNEL__) == TIM_CHANNEL_4))
 
 #define IS_TIM_DMA_BASE(BASE)               1
 #define IS_TIM_DMA_LENGTH(LENGTH)           1
@@ -295,6 +299,9 @@ typedef struct
     volatile HAL_TIM_ChannelStateTypeDef  ChannelState[4];
     volatile HAL_TIM_ChannelStateTypeDef  ChannelNState[4];
     volatile HAL_TIM_DMABurstStateTypeDef DMABurstState;
+#if defined(VSF_TIMER_IRQ_MASK_REQUEST_CPL)
+    vsf_timer_channel_request_t           ChannelRequest;
+#endif
 
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
     void (*Base_MspInitCallback)(struct __TIM_HandleTypeDef *htim);
