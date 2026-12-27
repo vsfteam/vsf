@@ -103,7 +103,7 @@ vsf_class(vk_fs_op_t) {
         vsf_peda_evthandler_t fn_unmount;
         vsf_peda_evthandler_t fn_rename;
 #if VSF_FS_CFG_USE_CACHE == ENABLED
-        vsf_peda_evthandler_t sync;
+        vsf_peda_evthandler_t fn_sync;
 #endif
         vk_fs_fop_t fop;
         vk_fs_dop_t dop;

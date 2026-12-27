@@ -224,8 +224,8 @@ typedef struct vk_fatfs_rw_local {
     uint32_t cur_run_size;
     uint32_t cur_run_sector;
     uint32_t boundary_cluster;          // write: cluster before a boundary cursor, for append-after-EOC
-    uint32_t run_last_cluster;          // read: cluster the prospective run currently ends in
-    uint32_t peek_entry;                // read: FAT peek target for contiguous-run extension
+    uint32_t run_last_cluster;          // read/write: cluster the prospective run currently ends in
+    uint32_t peek_entry;                // read/write: FAT peek target / allocated cluster for run extension
     uint16_t offset_in_sector;
     uint8_t state;
 } vk_fatfs_rw_local;
@@ -341,6 +341,9 @@ dcl_vsf_peda_methods(static, __vk_fatfs_close)
 dcl_vsf_peda_methods(static, __vk_fatfs_setpos)
 dcl_vsf_peda_methods(static, __vk_fatfs_setsize)
 dcl_vsf_peda_methods(static, __vk_fatfs_flush_fsinfo)
+#if VSF_FS_CFG_USE_CACHE == ENABLED
+dcl_vsf_peda_methods(static, __vk_fatfs_sync)
+#endif
 
 /*============================ GLOBAL VARIABLES ==============================*/
 
@@ -355,7 +358,7 @@ const vk_fs_op_t vk_fatfs_op = {
     .fn_mount               = (vsf_peda_evthandler_t)vsf_peda_func(__vk_fatfs_mount),
     .fn_unmount             = (vsf_peda_evthandler_t)vsf_peda_func(__vk_fatfs_unmount),
 #if VSF_FS_CFG_USE_CACHE == ENABLED
-    .fn_sync                = (vsf_peda_evthandler_t)vsf_peda_func(vk_fsop_succeed),
+    .fn_sync                = (vsf_peda_evthandler_t)vsf_peda_func(__vk_fatfs_sync),
 #endif
     .fn_rename              = (vsf_peda_evthandler_t)vsf_peda_func(vk_fsop_not_support),
     .fop                    = {
@@ -668,6 +671,7 @@ static vsf_err_t __vk_fatfs_parse_dbr(__vk_fatfs_info_t *info, uint8_t *buff)
             info->root_size = 0;
         }
         // calculate base
+        info->next_free_cluster = 0;
         info->fat_sector = reserved_size;
         info->root_sector = info->fat_sector + info->fat_num * info->fat_size;
         info->data_sector = info->root_sector + info->root_size;
@@ -948,8 +952,44 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_unmount, vk_fs_unmount)
     __vk_fatfs_info_t *fsinfo = dir->subfs.data;
     __vk_malfs_info_t *malfs_info = &fsinfo->use_as____vk_malfs_info_t;
 
-    __vk_malfs_unmount(malfs_info);
-    vsf_eda_return();
+    switch (evt) {
+    case VSF_EVT_INIT:
+        // commit what the block cache holds back before it is freed
+        if (VSF_ERR_NONE == __vk_malfs_flush(malfs_info)) {
+            break;
+        }
+        // fall through: nothing could be saved, release the volume anyway
+    case VSF_EVT_RETURN:
+        __vk_malfs_unmount(malfs_info);
+        vsf_eda_return();
+        break;
+    }
+    vsf_peda_end();
+}
+
+// commit the volume: the FAT entries, directory entries and FSInfo written
+// since the last commit are only in the block cache. Called for fsync() and
+// through the mount point
+__vsf_component_peda_ifs_entry(__vk_fatfs_sync, vk_fs_sync)
+{
+    vsf_peda_begin();
+    vk_fatfs_file_t *fatfs_file = (vk_fatfs_file_t *)&vsf_this;
+    __vk_fatfs_info_t *fsinfo = (__vk_fatfs_info_t *)fatfs_file->info;
+    __vk_malfs_info_t *malfs_info = &fsinfo->use_as____vk_malfs_info_t;
+
+    switch (evt) {
+    case VSF_EVT_INIT: {
+            vsf_err_t err;
+            err = __vk_malfs_flush(malfs_info);
+            if (VSF_ERR_NONE != err) {
+                vsf_eda_return(err);
+            }
+            break;
+        }
+    case VSF_EVT_RETURN:
+        vsf_eda_return(vsf_eda_get_return_value());
+        break;
+    }
     vsf_peda_end();
 }
 
@@ -1378,6 +1418,7 @@ __vsf_component_peda_private_entry(__vk_fatfs_append_fat_entry,,
         };
     };
     uint8_t state;
+    uint8_t wrapped;
 ) {
     vsf_peda_begin();
     enum {
@@ -1408,7 +1449,28 @@ __vsf_component_peda_private_entry(__vk_fatfs_append_fat_entry,,
             vsf_local.entry_tmp = 0;
             vsf_local.cur_fat_bit = 0;
             vsf_local.cur_fat_sector = fsinfo->fat_sector;
-            vsf_local.state = APPEND_FAT_STATE_READ_FAT_DONE;
+            vsf_local.wrapped = false;
+            // continue after the cluster allocated last instead of re-reading the
+            // whole FAT for every allocation. The FAT is read one sector at a
+            // time, so on a nearly full volume this scan cost ~250 single-block reads per
+            // new cluster (measured on a 128 MB card: 153 SD commands per block
+            // written). Only FAT16/32 entries are sector-aligned; FAT12 and a scan
+            // that runs dry below wrap back to the top of the FAT. The scan
+            // starts at the first entry of the sector holding the hint, so a
+            // file keeps getting neighbouring clusters as long as they are free
+            if (    (fsinfo->next_free_cluster > 2)
+                &&  !(sector_bit % fat_bit)) {
+                uint32_t entries_per_sector = sector_bit / fat_bit;
+                uint32_t hint_sector = fsinfo->next_free_cluster / entries_per_sector;
+                // a hint past the last FAT sector means the volume is full up to
+                // its end: search from the top
+                if (hint_sector < fsinfo->fat_size) {
+                    vsf_local.cur_cluster = hint_sector * entries_per_sector;
+                    vsf_local.cur_fat_sector += hint_sector;
+                    // one restart from the top is allowed when the run started here
+                    vsf_local.wrapped = true;
+                }
+            }
         read_next_fat_sector:
             __vk_malfs_read(malfs_info, vsf_local.cur_fat_sector, 1, NULL);
         }
@@ -1490,6 +1552,7 @@ __vsf_component_peda_private_entry(__vk_fatfs_append_fat_entry,,
                                 uint32_t last_cluster = 0x0FFFFFFF;
 #endif
                                 *vsf_local.entry = vsf_local.cur_cluster;
+                                fsinfo->next_free_cluster = vsf_local.cur_cluster + 1;
                                 vsf_local.state = APPEND_FAT_STATE_WRITE_EOF_FAT_DONE;
                                 __vsf_component_call_peda(__vk_fatfs_set_fat_entry, err, fsinfo,
                                     .cluster = vsf_local.cur_cluster,
@@ -1507,7 +1570,18 @@ __vsf_component_peda_private_entry(__vk_fatfs_append_fat_entry,,
                         }
                     }
 
-                    if (++vsf_local.cur_fat_sector >= fsinfo->fat_size) {
+                    if (++vsf_local.cur_fat_sector >= fsinfo->fat_sector + fsinfo->fat_size) {
+                        // the FAT really ends at fat_sector + fat_size; a run that
+                        // started from the hint gets ONE more pass from the top, so
+                        // clusters freed below the hint stay allocatable
+                        if (vsf_local.wrapped) {
+                            vsf_local.wrapped = false;
+                            vsf_local.cur_cluster = 0;
+                            vsf_local.entry_tmp = 0;
+                            vsf_local.cur_fat_bit = 0;
+                            vsf_local.cur_fat_sector = fsinfo->fat_sector;
+                            goto read_next_fat_sector;
+                        }
                         vsf_eda_return(VSF_ERR_FAIL);
                         return;
                     }
@@ -1948,7 +2022,6 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_setsize, vk_file_setsize,
                     pos = allocated_size;
                 } else {
                     if (0 == size) {
-                        fatfs_file->first_cluster = 0;
                         vsf_local.next_cluster = 0;
                     } else {
 #if VSF_FS_USE_EXFATFS == ENABLED
@@ -1964,6 +2037,10 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_setsize, vk_file_setsize,
                 err = vk_file_seek(&fatfs_file->use_as__vk_file_t, pos, VSF_FILE_SEEK_SET);
                 if (err != VSF_ERR_NONE) {
                     goto fail;
+                }
+                // the seek above had to start from the old first cluster
+                if (0 == size) {
+                    fatfs_file->first_cluster = 0;
                 }
             }
         }
@@ -2066,6 +2143,15 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_setsize, vk_file_setsize,
             if (vsf_local.orig_pos > size) {
                 vsf_local.orig_pos = fatfs_file->pos;
                 vsf_local.orig_fatfs_pos = fatfs_file->cur;
+            }
+            if (0 == size) {
+                // every cluster goes, so the cursor restored at the end must
+                // not name the first one any more: the next write would pass
+                // it as the cluster to chain onto and link the cluster
+                // allocated afresh to itself
+                vsf_local.orig_fatfs_pos.cluster = 0;
+                vsf_local.orig_fatfs_pos.sector_offset_in_cluster = 0;
+                vsf_local.orig_fatfs_pos.offset_in_sector = 0;
             }
             vsf_local.cur_cluster = fatfs_file->cur.cluster;
         case SETSIZE_STATE_FREE_NEXT:
@@ -3165,19 +3251,36 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_close, vk_file_close)
     vsf_eda_return(VSF_ERR_NOT_SUPPORT);
 #else
     vk_fatfs_file_t *fatfs_file = (vk_fatfs_file_t *)&vsf_this;
+    __vk_fatfs_info_t *fsinfo = (__vk_fatfs_info_t *)fatfs_file->info;
+    __vk_malfs_info_t *malfs_info = &fsinfo->use_as____vk_malfs_info_t;
 
-    // TODO: flush file buffer if enabled
-    if (fatfs_file->name != NULL) {
-        vsf_heap_free(fatfs_file->name);
+    switch (evt) {
+    case VSF_EVT_INIT: {
+            vsf_err_t err;
+            if (fatfs_file->name != NULL) {
+                vsf_heap_free(fatfs_file->name);
+            }
+            // TODO: flush file buffer if enabled
+            // the metadata of everything written to the volume since the last
+            // flush (FAT entries, directory entries, FSInfo) is only in the
+            // block cache: commit it here, as f_close() does in FatFs
+            err = __vk_malfs_flush(malfs_info);
+            if (VSF_ERR_NONE != err) {
+                vsf_eda_return(err);
+            }
+            break;
+        }
+    case VSF_EVT_RETURN:
+        vsf_eda_return(vsf_eda_get_return_value());
+        break;
     }
-    vsf_eda_return(VSF_ERR_NONE);
 #endif
     vsf_peda_end();
 }
 
-// FATFS-local cap for merging FAT-consecutive clusters into one MAL read.
-// This batching policy is deliberately independent of the malfs bounce path.
-#define __VK_FATFS_READ_RUN_SECTORS_MAX      32
+// FATFS-local cap for merging FAT-consecutive clusters into one MAL read or
+// write. This batching policy is deliberately independent of the malfs bounce path.
+#define __VK_FATFS_RUN_SECTORS_MAX      32
 
 __vsf_component_peda_ifs_entry(__vk_fatfs_read, vk_file_read,
     implement(vk_fatfs_rw_local)
@@ -3265,7 +3368,7 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_read, vk_file_read,
                         // the number of MAL operations
                         if (    (vsf_local.cur_run_sector == cluster_remainder_secs)
                             &&  (vsf_local.size > vsf_local.cur_run_size)
-                            &&  (vsf_local.cur_run_sector < __VK_FATFS_READ_RUN_SECTORS_MAX)) {
+                            &&  (vsf_local.cur_run_sector < __VK_FATFS_RUN_SECTORS_MAX)) {
                             vsf_err_t err;
                             vsf_local.run_last_cluster = fatfs_file->cur.cluster;
                             // pre-seed for exFAT's zero-means-next-cluster
@@ -3402,14 +3505,14 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_read, vk_file_read,
                         uint32_t remain_secs = (vsf_local.size >> fsinfo->sector_size_bits)
                             - vsf_local.cur_run_sector;
                         uint32_t add = vsf_min(cluster_secs, remain_secs);
-                        add = vsf_min(add, __VK_FATFS_READ_RUN_SECTORS_MAX - vsf_local.cur_run_sector);
+                        add = vsf_min(add, __VK_FATFS_RUN_SECTORS_MAX - vsf_local.cur_run_sector);
                         vsf_local.cur_run_sector += add;
                         vsf_local.cur_run_size = vsf_local.cur_run_sector << fsinfo->sector_size_bits;
                         vsf_local.run_last_cluster = expected;
 
                         if (    (add == cluster_secs)
                             &&  ((vsf_local.size >> fsinfo->sector_size_bits) > vsf_local.cur_run_sector)
-                            &&  (vsf_local.cur_run_sector < __VK_FATFS_READ_RUN_SECTORS_MAX)) {
+                            &&  (vsf_local.cur_run_sector < __VK_FATFS_RUN_SECTORS_MAX)) {
                             vsf_err_t err;
                             vsf_local.peek_entry = expected;
                             __vsf_component_call_peda(__vk_fatfs_get_fat_entry, err, fsinfo,
@@ -3441,6 +3544,8 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_write, vk_file_write,
         WRITE_STATE_ALLOC_FIRST_CLUSTER,
         WRITE_STATE_WRITE,
         WRITE_STATE_WRITE_DONE,
+        WRITE_STATE_EXTEND_DONE,
+        WRITE_STATE_WRITE_STEP_DONE,
         WRITE_STATE_GET_NEXT_FAT_ENTRY_DONE,
         WRITE_STATE_DENTRY_SETSIZE_DONE,
         WRITE_STATE_BOUNDARY_GET_DONE,
@@ -3555,12 +3660,41 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_write, vk_file_write,
                     } else {
                         // read page-aligned data in cluster
                         // get remain sector in clusrer
-                        vsf_local.cur_run_sector = (1 << fsinfo->cluster_size_bits) -
+                        uint32_t cluster_remainder_secs = (1 << fsinfo->cluster_size_bits) -
                             ((vsf_local.cur_sector - fsinfo->data_sector) & ((1 << fsinfo->cluster_size_bits) - 1));
-                        vsf_local.cur_run_sector = vsf_min(vsf_local.cur_run_sector,
+                        vsf_local.cur_run_sector = vsf_min(cluster_remainder_secs,
                             vsf_local.size >> fsinfo->sector_size_bits);
                         vsf_local.cur_run_size = vsf_local.cur_run_sector << fsinfo->sector_size_bits;
                         result.buffer = vsf_local.buff + vsf_local.cur_size;
+                        if (    (0 != fatfs_file->first_cluster)
+                            &&  (vsf_local.cur_run_sector == cluster_remainder_secs)
+                            &&  (vsf_local.size > vsf_local.cur_run_size)
+                            &&  (vsf_local.cur_run_sector < __VK_FATFS_RUN_SECTORS_MAX)) {
+                            vsf_local.run_last_cluster = fatfs_file->cur.cluster;
+                    extend_run: {
+                            // the run ends on a cluster boundary and data follows: a
+                            // next cluster that is FAT-consecutive goes into the same
+                            // write, like the read side does. Beyond the end of the
+                            // file the next cluster is allocated first, whether it
+                            // ends up consecutive or not
+                            vsf_err_t err;
+                            vsf_local.peek_entry = vsf_local.run_last_cluster;
+                            vsf_local.state = WRITE_STATE_EXTEND_DONE;
+                            if (vsf_local.offset + vsf_local.cur_run_size < fatfs_file->size) {
+                                __vsf_component_call_peda(__vk_fatfs_get_fat_entry, err, fsinfo,
+                                    .cluster = vsf_local.run_last_cluster,
+                                    .entry = &vsf_local.peek_entry,
+                                );
+                            } else {
+                                __vsf_component_call_peda(__vk_fatfs_append_fat_entry, err, fsinfo,
+                                    .cluster = vsf_local.run_last_cluster,
+                                    .entry = &vsf_local.peek_entry,
+                                );
+                            }
+                            VSF_UNUSED_PARAM(err);
+                            break;
+                        }
+                    }
                     write_page:
                         vsf_local.state = WRITE_STATE_WRITE_DONE;
                         __vk_malfs_write(malfs_info, vsf_local.cur_sector, vsf_local.cur_run_sector, result.buffer);
@@ -3585,7 +3719,46 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_write, vk_file_write,
                     vsf_eda_return(vsf_local.cur_size);
                 }
                 break;
+            case WRITE_STATE_EXTEND_DONE: {
+                if (result.err < 0) {
+                    vsf_eda_return(result.err);
+                    break;
+                }
+                uint32_t cluster_secs = 1 << fsinfo->cluster_size_bits;
+                uint32_t remain_sectors = (vsf_local.size >> fsinfo->sector_size_bits) - vsf_local.cur_run_sector;
+                if ((vsf_local.peek_entry & 0x0FFFFFFF) == vsf_local.run_last_cluster + 1) {
+                    // FAT-consecutive: merge the next cluster into the pending
+                    // run and keep extending while the chain is straight, the
+                    // request crosses the new end and the run stays under the
+                    // batch cap
+                    uint32_t add = vsf_min(cluster_secs, remain_sectors);
+                    add = vsf_min(add, __VK_FATFS_RUN_SECTORS_MAX - vsf_local.cur_run_sector);
+                    vsf_local.cur_run_sector += add;
+                    vsf_local.cur_run_size = vsf_local.cur_run_sector << fsinfo->sector_size_bits;
+                    vsf_local.run_last_cluster++;
+                    if (    (add == cluster_secs)
+                        &&  (remain_sectors > vsf_local.cur_run_sector)
+                        &&  (vsf_local.cur_run_sector < __VK_FATFS_RUN_SECTORS_MAX)) {
+                        goto extend_run;
+                    }
+                    vsf_local.state = WRITE_STATE_WRITE_DONE;
+                } else if (vsf_local.offset + vsf_local.cur_run_size >= fatfs_file->size) {
+                    // allocated above, but not consecutive: the next request goes there
+                    vsf_local.state = WRITE_STATE_WRITE_STEP_DONE;
+                } else if (    __vk_fatfs_fat_entry_is_valid(fsinfo, vsf_local.peek_entry)
+                            &&  !__vk_fatfs_fat_entry_is_eof(fsinfo, vsf_local.peek_entry)) {
+                    // the chain continues elsewhere: the boundary step after the write takes over
+                    vsf_local.state = WRITE_STATE_WRITE_DONE;
+                } else {
+                    vsf_trace_warning("fatfs: corrupted file %s" VSF_TRACE_CFG_LINEEND, fatfs_file->name);
+                    vsf_eda_return(VSF_ERR_FAIL);
+                    break;
+                }
+                result.buffer = vsf_local.buff + vsf_local.cur_size;
+                goto write_page;
+            }
             case WRITE_STATE_WRITE_DONE:
+            case WRITE_STATE_WRITE_STEP_DONE:
                 if (NULL == result.buffer) {
                     vsf_eda_return(VSF_ERR_FAIL);
                     break;
@@ -3597,8 +3770,45 @@ __vsf_component_peda_ifs_entry(__vk_fatfs_write, vk_file_write,
 
                 {
                     uint32_t new_pos = fatfs_file->cur.offset_in_sector + vsf_local.cur_run_size;
-                    fatfs_file->cur.offset_in_sector = new_pos % sector_size_bytes;
-                    fatfs_file->cur.sector_offset_in_cluster += new_pos / sector_size_bytes;
+                    uint32_t cluster_secs = 1 << fsinfo->cluster_size_bits;
+                    uint32_t chain_pos = fatfs_file->cur.sector_offset_in_cluster
+                        + (new_pos >> fsinfo->sector_size_bits);
+                    if (chain_pos >= cluster_secs) {
+                        // batched multi-cluster run: every hop was verified
+                        // FAT-consecutive before the write, so step the cursor
+                        // across those clusters directly; a run ending exactly
+                        // on a cluster boundary stays in the lazy-boundary form
+                        // (cur.cluster = preceding cluster)
+                        uint32_t steps = chain_pos >> fsinfo->cluster_size_bits;
+                        uint32_t rem = chain_pos & (cluster_secs - 1);
+                        if (rem) {
+                            fatfs_file->cur.cluster += steps;
+                            fatfs_file->cur.sector_offset_in_cluster = rem;
+                        } else {
+                            fatfs_file->cur.cluster += steps - 1;
+                            fatfs_file->cur.sector_offset_in_cluster = cluster_secs;
+                        }
+                        fatfs_file->cur.offset_in_sector = 0;
+                    } else {
+                        fatfs_file->cur.offset_in_sector = new_pos % sector_size_bytes;
+                        fatfs_file->cur.sector_offset_in_cluster = chain_pos;
+                    }
+                }
+
+                if (WRITE_STATE_WRITE_STEP_DONE == vsf_local.state) {
+                    // the next cluster was allocated while trying to extend the
+                    // run, but it is not consecutive: continue there
+                    uint32_t next = vsf_local.peek_entry & 0x0FFFFFFF;
+                    if (!__vk_fatfs_fat_entry_is_valid(fsinfo, next)) {
+                        vsf_eda_return(VSF_ERR_FAIL);
+                        break;
+                    }
+                    fatfs_file->cur.cluster = next;
+                    fatfs_file->cur.sector_offset_in_cluster = 0;
+                    fatfs_file->cur.offset_in_sector = 0;
+                    vsf_local.cur_sector = __vk_fatfs_clus2sec(fsinfo, next);
+                    vsf_local.state = WRITE_STATE_WRITE;
+                    goto write_next;
                 }
 
                 // get/append next cluster if necessary

@@ -45,6 +45,12 @@
 #   define VSF_LINUX_CFG_FS_CACHE_THRESHOLD     (VSF_LINUX_CFG_FS_CACHE_SIZE / 4)
 #endif
 
+// upper bound of the heap buffer sendfile() allocates on demand; it also caps
+// the size of the writes sendfile() issues
+#ifndef VSF_LINUX_CFG_SENDFILE_BUF_SIZE
+#   define VSF_LINUX_CFG_SENDFILE_BUF_SIZE       4096
+#endif
+
 #ifndef VSF_LINUX_CFG_SUPPORT_SHM
 #   define VSF_LINUX_CFG_SUPPORT_SHM            ENABLED
 #endif

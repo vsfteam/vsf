@@ -189,6 +189,9 @@ vsf_class(__vk_fatfs_info_t) {
         uint8_t sector_size_bits;
         uint8_t cluster_size_bits;
         uint8_t fat_num;
+        // allocation hint: FAT entry index where the next free-cluster search
+        // starts (0 = from the top of the FAT). Updated on every allocation
+        uint32_t next_free_cluster;
     )
 
     // vk_malfs_info_t must be the last in vk_fatfs_info_t

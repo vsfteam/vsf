@@ -93,6 +93,9 @@ dcl_vsf_peda_methods(static, __vk_vfs_read)
 dcl_vsf_peda_methods(static, __vk_vfs_write)
 dcl_vsf_peda_methods(static, __vk_vfs_setpos)
 dcl_vsf_peda_methods(static, __vk_vfs_setsize)
+#if VSF_FS_CFG_USE_CACHE == ENABLED
+dcl_vsf_peda_methods(static, __vk_vfs_sync)
+#endif
 static void * __vk_vfs_direct_access(vk_file_t *file);
 
 static vsf_err_t __vk_file_lookup(vk_file_t *dir, const char *name, vk_file_t **file);
@@ -111,7 +114,7 @@ vk_fs_op_t vk_vfs_op = {
     .fn_mount       = (vsf_peda_evthandler_t)vsf_peda_func(__vk_vfs_mount),
     .fn_unmount     = (vsf_peda_evthandler_t)vsf_peda_func(__vk_vfs_unmount),
 #if VSF_FS_CFG_USE_CACHE == ENABLED
-    .fn_sync        = (vsf_peda_evthandler_t)vsf_peda_func(vk_fsop_succeed),
+    .fn_sync        = (vsf_peda_evthandler_t)vsf_peda_func(__vk_vfs_sync),
 #endif
     .fn_rename      = (vsf_peda_evthandler_t)vsf_peda_func(__vk_vfs_rename),
     .fop            = {
@@ -683,9 +686,9 @@ vsf_err_t vk_fs_sync(vk_file_t *dir)
     vsf_err_t err;
     VSF_FS_ASSERT(dir != NULL);
     VSF_FS_ASSERT(dir->fsop != NULL);
-    VSF_FS_ASSERT(dir->fsop->sync != NULL);
+    VSF_FS_ASSERT(dir->fsop->fn_sync != NULL);
 
-    __vsf_component_call_peda_ifs(vk_fs_sync, err, dir->fsop->sync, dir->fsop->sync_local_size, dir);
+    __vsf_component_call_peda_ifs(vk_fs_sync, err, dir->fsop->fn_sync, dir->fsop->sync_local_size, dir);
     return err;
 }
 #endif
@@ -892,13 +895,10 @@ vsf_err_t vk_file_rename(vk_file_t *olddir, const char *oldname, vk_file_t *newd
 #if VSF_FS_CFG_USE_CACHE == ENABLED
 vsf_err_t vk_file_sync(vk_file_t *file)
 {
-    vsf_err_t err;
-    VSF_FS_ASSERT(file != NULL);
-    VSF_FS_ASSERT(file->fsop != NULL);
-    VSF_FS_ASSERT(file->fsop->fop.fn_sync != NULL);
-
-    __vsf_component_call_peda_ifs(vk_file_sync, err, dir->fsop->fop.fn_sync, dir->fsop->fop.sync_local_size, file);
-    return err;
+    // what a file system caches is a property of the volume: commit the one
+    // the file belongs to
+    VSF_FS_ASSERT((file != NULL) && (file->fsinfo != NULL));
+    return vk_fs_sync(&file->fsinfo->root);
 }
 #endif
 
@@ -997,6 +997,36 @@ __vsf_component_peda_ifs_entry(__vk_vfs_unmount, vk_fs_unmount)
     }
     vsf_peda_end();
 }
+
+#if VSF_FS_CFG_USE_CACHE == ENABLED
+// a mount point has nothing of its own to commit: hand the sync over to the
+// file system mounted below it
+__vsf_component_peda_ifs_entry(__vk_vfs_sync, vk_fs_sync)
+{
+    vsf_peda_begin();
+    vk_vfs_file_t *dir = (vk_vfs_file_t *)&vsf_this;
+    switch (evt) {
+    case VSF_EVT_INIT:
+        if (dir->attr & VSF_VFS_FILE_ATTR_MOUNTED) {
+            vsf_err_t err;
+            vk_fs_info_t *fsinfo = (vk_fs_info_t *)dir->subfs.data;
+            __vsf_component_call_peda_ifs(vk_fs_sync, err, dir->subfs.op->fn_sync,
+                dir->subfs.op->sync_local_size, &fsinfo->root);
+            if (VSF_ERR_NONE == err) {
+                break;
+            }
+            vsf_eda_return(err);
+            break;
+        }
+        vsf_eda_return(VSF_ERR_NONE);
+        break;
+    case VSF_EVT_RETURN:
+        vsf_eda_return(vsf_eda_get_return_value());
+        break;
+    }
+    vsf_peda_end();
+}
+#endif
 
 __vsf_component_peda_ifs_entry(__vk_vfs_lookup, vk_file_lookup)
 {

@@ -54,6 +54,16 @@ extern "C" {
     __vk_malfs_cache_node_t __cache_nodes[__number];                            \
     uint8_t __buffer[__size * __number];
 
+// cache blocks of one mounted volume. A single-block write to a cached block
+// stays in the cache until it is flushed or evicted, so the sectors a file
+// system patches for every data block written have to fit at the same time:
+// for FAT the FAT sector, its copy in the second FAT, the directory sector
+// and the FSInfo sector. One or two more spare the write-backs that follow
+// when the FAT moves on to its next sector
+#ifndef VSF_MALFS_CFG_CACHE_NUM
+#   define VSF_MALFS_CFG_CACHE_NUM                4
+#endif
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
@@ -64,9 +74,10 @@ vsf_dcl_class(vk_malfs_mounter_t)
 
 typedef struct __vk_malfs_cache_node_t {
     uint64_t block_addr;
-    uint32_t access_time_sec    : 30;
-    uint32_t is_dirty           : 1;
-    uint32_t is_alloced         : 1;
+    // access sequence number: raised on every use, the lowest one is evicted
+    uint32_t access_seq            : 30;
+    uint32_t is_dirty               : 1;
+    uint32_t is_alloced             : 1;
 } __vk_malfs_cache_node_t;
 
 vsf_class(__vk_malfs_cache_t) {
@@ -133,9 +144,15 @@ vsf_class(vk_malfs_mounter_t) {
 extern void __vk_malfs_init(__vk_malfs_info_t *info);
 extern void __vk_malfs_cache_init(__vk_malfs_info_t *info, __vk_malfs_cache_t *cache);
 // read/write/get_cache will lock/unlock automatically
+// a single-block write to a block that is cached only marks the cache copy dirty;
+// __vk_malfs_flush, the eviction in __vk_malfs_alloc_cache and a direct read of
+// the block write it to the device
 extern vsf_err_t __vk_malfs_alloc_cache(__vk_malfs_info_t *info, __vk_malfs_cache_t *cache, uint_fast64_t block_addr);
 extern vsf_err_t __vk_malfs_read(__vk_malfs_info_t *info, uint_fast64_t block_addr, uint_fast32_t block_num, uint8_t *buff);
 extern vsf_err_t __vk_malfs_write(__vk_malfs_info_t *info, uint_fast64_t block_addr, uint_fast32_t block_num, uint8_t *buff);
+// write every dirty cache block to the device: the file system layer calls it
+// when a file is closed and before the volume is unmounted
+extern vsf_err_t __vk_malfs_flush(__vk_malfs_info_t *info);
 extern void __vk_malfs_unmount(__vk_malfs_info_t *info);
 
 #if VSF_USE_HEAP == ENABLED

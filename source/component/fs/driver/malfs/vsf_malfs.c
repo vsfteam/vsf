@@ -167,6 +167,105 @@ void __vk_malfs_cache_init(__vk_malfs_info_t *info, __vk_malfs_cache_t *cache)
     }
 }
 
+static __vk_malfs_cache_node_t * __vk_malfs_cache_find(__vk_malfs_info_t *info, uint_fast64_t block_addr)
+{
+    __vk_malfs_cache_node_t *nodes = info->cache.nodes;
+
+    for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+        if (nodes[i].is_alloced && (nodes[i].block_addr == block_addr)) {
+            return &nodes[i];
+        }
+    }
+    return NULL;
+}
+
+// first dirty cached block inside [block_addr, block_addr + block_num)
+static __vk_malfs_cache_node_t * __vk_malfs_cache_dirty_in(__vk_malfs_info_t *info,
+            uint_fast64_t block_addr, uint_fast32_t block_num)
+{
+    __vk_malfs_cache_node_t *nodes = info->cache.nodes;
+
+    for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+        if (    nodes[i].is_alloced && nodes[i].is_dirty
+            &&  (nodes[i].block_addr >= block_addr)
+            &&  (nodes[i].block_addr < block_addr + block_num)) {
+            return &nodes[i];
+        }
+    }
+    return NULL;
+}
+
+// forget the cached blocks inside [block_addr, block_addr + block_num): the
+// device is about to receive their new content from a direct write. The cached
+// copy is fully invalidated (address and dirty bit included): keeping the old
+// block_addr would let a later allocation hand this slot back as a valid hit
+// for the very block just overwritten, returning the stale buffer without
+// reading the device
+static void __vk_malfs_cache_drop_in(__vk_malfs_info_t *info,
+            uint_fast64_t block_addr, uint_fast32_t block_num)
+{
+    __vk_malfs_cache_node_t *nodes = info->cache.nodes;
+
+    for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+        if (    nodes[i].is_alloced
+            &&  (nodes[i].block_addr >= block_addr)
+            &&  (nodes[i].block_addr < block_addr + block_num)) {
+            nodes[i].is_alloced = false;
+            nodes[i].is_dirty = false;
+            nodes[i].block_addr = (uint64_t)-1;
+        }
+    }
+}
+
+// make node the most recently used one
+static void __vk_malfs_cache_touch(__vk_malfs_info_t *info, __vk_malfs_cache_node_t *node)
+{
+    __vk_malfs_cache_node_t *nodes = info->cache.nodes;
+    uint32_t seq = 0, min = (uint32_t)-1;
+    for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+        if (nodes[i].access_seq >= seq) {
+            seq = nodes[i].access_seq + 1;
+        }
+        if (nodes[i].access_seq < min) {
+            min = nodes[i].access_seq;
+        }
+    }
+    if (seq >= (1UL << 30)) {
+        // the sequence numbers would not fit any more: keep their order by
+        // counting from the smallest one again
+        for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+            nodes[i].access_seq -= min;
+        }
+        seq -= min;
+    }
+    node->access_seq = seq;
+}
+
+static vsf_err_t __vk_malfs_write_direct(__vk_malfs_info_t *info, uint_fast64_t block_addr,
+            uint_fast32_t block_num, uint8_t *buff)
+{
+    vsf_mal_capability_t cap = vk_mal_capability(info->mal);
+    uint16_t write_ptr_alignment = cap.write_data_ptr_alignment;
+    if (!write_ptr_alignment) {
+        write_ptr_alignment = cap.data_ptr_alignment;
+    }
+    if (!write_ptr_alignment) {
+        write_ptr_alignment = 1;
+    }
+    VSF_FS_ASSERT(!((uintptr_t)buff & (write_ptr_alignment - 1)));
+    return vk_mal_write(info->mal, info->block_size * block_addr, info->block_size * block_num, buff);
+}
+
+// write a dirty node back to the device and leave it clean. is_dirty is
+// cleared before the transfer starts: a write landing in the node while the
+// transfer is running sets it again, and the caller writes the node once more
+static vsf_err_t __vk_malfs_write_back(__vk_malfs_info_t *info, __vk_malfs_cache_node_t *node)
+{
+    node->is_dirty = false;
+    return __vk_malfs_write_direct(info, node->block_addr, 1,
+                __vk_malfs_get_cache_buff(&info->cache, node));
+}
+
 #if     __IS_COMPILER_GCC__
 #   pragma GCC diagnostic push
 #   pragma GCC diagnostic ignored "-Wcast-align"
@@ -190,10 +289,11 @@ __vsf_component_peda_private_entry(__vk_malfs_alloc_cache,
             for (uint_fast16_t i = 0; i < cache->number; i++) {
                 if (nodes[i].is_alloced) {
                     if (nodes[i].block_addr == vsf_local.block_addr) {
+                        __vk_malfs_cache_touch(info, &nodes[i]);
                         vsf_eda_return(&nodes[i]);
                         return;
                     }
-                    if (nodes[i].access_time_sec < least_node->access_time_sec) {
+                    if (nodes[i].access_seq < least_node->access_seq) {
                         least_node = &nodes[i];
                     }
                 } else if (NULL == unalloced_node) {
@@ -202,29 +302,40 @@ __vsf_component_peda_private_entry(__vk_malfs_alloc_cache,
             }
             if (unalloced_node != NULL) {
                 unalloced_node->is_alloced = true;
+                // hand the slot back invalid and clean: a recycled slot may
+                // still carry the previous block address / dirty bit, which
+                // the reader would otherwise mistake for a valid cache hit
+                unalloced_node->is_dirty = false;
+                unalloced_node->block_addr = (uint64_t)-1;
+                __vk_malfs_cache_touch(info, unalloced_node);
                 vsf_eda_return(unalloced_node);
                 return;
             }
 
             vsf_local.result = least_node;
-            // missed, get least cache
-            // TODO: add bit to indicate the node is not currently used
-            if (!least_node->is_dirty) {
-                vsf_eda_return(least_node);
-                return;
-            }
-
-            __vk_malfs_write(info, least_node->block_addr, 1, __vk_malfs_get_cache_buff(&info->cache, least_node));
+        }
+        // fall through
+    case VSF_EVT_RETURN:
+        if (    (VSF_EVT_RETURN == evt)
+            &&  ((int32_t)vsf_eda_get_return_value() != info->block_size)) {
+            // the content did not reach the device: keep it pending
+            vsf_local.result->is_dirty = true;
+            vsf_eda_return(NULL);
             break;
         }
-        break;
-    case VSF_EVT_RETURN:
-        if ((int32_t)vsf_eda_get_return_value() == info->block_size) {
-            vsf_local.result->is_dirty = false;
-            vsf_eda_return(vsf_local.result);
-        } else {
-            vsf_eda_return(NULL);
+        // missed, get least cache, a dirty one is written back before it is
+        // reused (and once more if it was dirtied again meanwhile)
+        // TODO: add bit to indicate the node is not currently used
+        if (vsf_local.result->is_dirty) {
+            __vk_malfs_write_back(info, vsf_local.result);
+            break;
         }
+        vsf_local.result->is_alloced = true;
+        // the evicted block address no longer matches this slot's content:
+        // invalidate it so the reader refills from the device
+        vsf_local.result->block_addr = (uint64_t)-1;
+        __vk_malfs_cache_touch(info, vsf_local.result);
+        vsf_eda_return(vsf_local.result);
         break;
     }
     vsf_peda_end();
@@ -247,6 +358,7 @@ __vsf_component_peda_private_entry(__vk_malfs_read,
     uint16_t read_ptr_alignment = cap.read_data_ptr_alignment;
     enum {
         STATE_GET_CACHE,
+        STATE_WRITE_BACK,
         STATE_COMMIT_READ,
         STATE_FINISH_READ,
     };
@@ -298,13 +410,35 @@ __vsf_component_peda_private_entry(__vk_malfs_read,
                 }
                 vsf_local.node->block_addr = (uint64_t)-1;
             }
-            // fall through
+            goto read_next_block;
         case STATE_COMMIT_READ:
+        check_cached:
+            // the caller's buffer is filled straight from the device, past the
+            // cache: a dirty cached copy of one of the blocks has to reach the
+            // device first, or the caller would read what the cache holds back
+            vsf_local.node = __vk_malfs_cache_dirty_in(info, vsf_local.block_addr,
+                                    vsf_local.read_block_num);
+            if (NULL != vsf_local.node) {
+                vsf_local.state = STATE_WRITE_BACK;
+                __vk_malfs_write_back(info, vsf_local.node);
+                break;
+            }
         read_next_block:
             vsf_local.state = STATE_FINISH_READ;
             vk_mal_read(info->mal, info->block_size * vsf_local.block_addr,
                         info->block_size * vsf_local.read_block_num, vsf_local.read_buff);
             break;
+        case STATE_WRITE_BACK:
+            if ((int32_t)vsf_eda_get_return_value() != info->block_size) {
+                // the content did not reach the device: keep it pending
+                vsf_local.node->is_dirty = true;
+                vsf_eda_return(NULL);
+                break;
+            }
+            // rescan: the node might have been dirtied again while it was
+            // written back, and other nodes can hold blocks of this request too
+            vsf_local.state = STATE_COMMIT_READ;
+            goto check_cached;
         case STATE_FINISH_READ:
             if ((int32_t)vsf_eda_get_return_value() <= 0) {
                 vsf_eda_return(NULL);
@@ -331,6 +465,78 @@ __vsf_component_peda_private_entry(__vk_malfs_read,
         }
         break;
     }
+    vsf_peda_end();
+}
+
+// a single-block write to a cached block stays in the cache, dirty: the file
+// system layers read a metadata sector through the cache, patch it and write
+// it back several times per data block written. Committing every one of them
+// to the device costs a device write each, for the same sector over and over.
+// __vk_malfs_flush() and the eviction in __vk_malfs_alloc_cache() write the
+// sector back. Everything else goes to the device directly
+__vsf_component_peda_private_entry(__vk_malfs_write,
+    uint64_t block_addr;
+    uint32_t block_num;
+    uint8_t *buff;
+) {
+    vsf_peda_begin();
+    __vk_malfs_info_t *info = (__vk_malfs_info_t *)&vsf_this;
+
+    switch (evt) {
+    case VSF_EVT_INIT:
+        if (1 == vsf_local.block_num) {
+            __vk_malfs_cache_node_t *node = __vk_malfs_cache_find(info, vsf_local.block_addr);
+            if (NULL != node) {
+                uint8_t *dst = __vk_malfs_get_cache_buff(&info->cache, node);
+                node->is_dirty = true;
+                if (dst != vsf_local.buff) {
+                    memcpy(dst, vsf_local.buff, info->block_size);
+                }
+                // the byte count the device write would have reported
+                vsf_eda_return(info->block_size);
+                break;
+            }
+        } else {
+            __vk_malfs_cache_drop_in(info, vsf_local.block_addr, vsf_local.block_num);
+        }
+        __vk_malfs_write_direct(info, vsf_local.block_addr, vsf_local.block_num, vsf_local.buff);
+        break;
+    case VSF_EVT_RETURN:
+        vsf_eda_return(vsf_eda_get_return_value());
+        break;
+    }
+    vsf_peda_end();
+}
+
+__vsf_component_peda_private_entry(__vk_malfs_flush,
+    uint16_t idx;
+) {
+    vsf_peda_begin();
+    __vk_malfs_info_t *info = (__vk_malfs_info_t *)&vsf_this;
+    __vk_malfs_cache_node_t *nodes = info->cache.nodes;
+
+    switch (evt) {
+    case VSF_EVT_INIT:
+        break;
+    case VSF_EVT_RETURN:
+        if ((int32_t)vsf_eda_get_return_value() != info->block_size) {
+            // the content did not reach the device: keep it pending
+            nodes[vsf_local.idx].is_dirty = true;
+            vsf_eda_return(VSF_ERR_FAIL);
+            break;
+        }
+        break;
+    }
+    // rescan from the start after every write-back: a block dirtied while an
+    // earlier one was written back is picked up as well
+    for (uint_fast16_t i = 0; i < info->cache.number; i++) {
+        if (nodes[i].is_alloced && nodes[i].is_dirty) {
+            vsf_local.idx = i;
+            __vk_malfs_write_back(info, &nodes[i]);
+            return;
+        }
+    }
+    vsf_eda_return(VSF_ERR_NONE);
     vsf_peda_end();
 }
 
@@ -364,16 +570,20 @@ vsf_err_t __vk_malfs_read(__vk_malfs_info_t *info, uint_fast64_t block_addr, uin
 vsf_err_t __vk_malfs_write(__vk_malfs_info_t *info, uint_fast64_t block_addr, uint_fast32_t block_num, uint8_t *buff)
 {
     // TODO: add lock and unlock
-    vsf_mal_capability_t cap = vk_mal_capability(info->mal);
-    uint16_t write_ptr_alignment = cap.write_data_ptr_alignment;
-    if (!write_ptr_alignment) {
-        write_ptr_alignment = cap.data_ptr_alignment;
-    }
-    if (!write_ptr_alignment) {
-        write_ptr_alignment = 1;
-    }
-    VSF_FS_ASSERT(!((uintptr_t)buff & (write_ptr_alignment - 1)));
-    return vk_mal_write(info->mal, info->block_size * block_addr, info->block_size * block_num, buff);
+    vsf_err_t err;
+    __vsf_component_call_peda(__vk_malfs_write, err, info,
+        .block_addr     = block_addr,
+        .block_num      = block_num,
+        .buff           = buff,
+    )
+    return err;
+}
+
+vsf_err_t __vk_malfs_flush(__vk_malfs_info_t *info)
+{
+    vsf_err_t err;
+    __vsf_component_call_peda(__vk_malfs_flush, err, info)
+    return err;
 }
 
 #if VSF_USE_HEAP == ENABLED
@@ -598,10 +808,11 @@ __vsf_component_peda_private_entry(__vk_malfs_mount,
                         vk_mim_mal_t fat_mal;
 #endif
                         char root_name[8];          // "rootxxx\0"
-                        implement_fatfs_info(0, 1);
+                        implement_fatfs_info(0, VSF_MALFS_CFG_CACHE_NUM);
                     } vk_malfs_fat_t;
 
-                    vk_malfs_fat_t *malfs_fat = (vk_malfs_fat_t *)vsf_heap_malloc(sizeof(vk_malfs_fat_t) + mal_block_size);
+                    vk_malfs_fat_t *malfs_fat = (vk_malfs_fat_t *)vsf_heap_malloc(sizeof(vk_malfs_fat_t)
+                        + mal_block_size * VSF_MALFS_CFG_CACHE_NUM);
                     if (NULL == malfs_fat) {
                         goto return_not_enough_resources;
                     }
@@ -623,7 +834,7 @@ __vsf_component_peda_private_entry(__vk_malfs_mount,
                     malfs_fat->fat_mal.offset = vsf_local.start_sector * mal_block_size;
                     malfs_fat->fat_mal.size = vsf_local.sector_count * mal_block_size;
                     malfs_fat->mal = &malfs_fat->fat_mal.use_as__vk_mal_t;
-                    init_fatfs_info_ex(malfs_fat, mal_block_size, 1, malfs_fat);
+                    init_fatfs_info_ex(malfs_fat, mal_block_size, VSF_MALFS_CFG_CACHE_NUM, malfs_fat);
 
                     vsf_local.mount_state = VSF_MOUNT_STATE_CREATE_ROOT;
                     strcpy(malfs_fat->root_name, "root");

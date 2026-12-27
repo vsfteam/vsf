@@ -1873,11 +1873,10 @@ __open_again_do:
         fdop = (vsf_linux_fd_op_t *)vfs_file->f.op;
     } else {
         fdop = (vsf_linux_fd_op_t *)&__vsf_linux_fs_fdop;
-        // check not supported flags here
-        if (flags & (O_NONBLOCK)) {
-            VSF_LINUX_ASSERT(false);
-            return -1;
-        }
+        // O_NONBLOCK is accepted: it has no effect on a regular file (the fs
+        // fdop never returns EAGAIN) and busybox opens with O_NONBLOCK for
+        // fsync/sync FILE. The assert that used to be here killed the NOFORK
+        // applet, i.e. the shell itself
     }
 
     if ((vfs_file != NULL) && (file->attr & __VSF_FILE_ATTR_SHARE_PRIV)) {
@@ -2210,24 +2209,61 @@ ssize_t pwritev(int fd, const struct iovec *iov, int iovcnt, off_t offset)
 
 ssize_t sendfile(int out_fd, int in_fd, off_t *offset, size_t count)
 {
-    char buffer[256];
+    // the copy unit is also the size of the writes going to out_fd: a small
+    // unit makes every write a partial block for block-backed file systems,
+    // which then read-modify-write the data block and the metadata on every
+    // call. 256 bytes here cost 2 reads + 8 writes per 512-byte block when cp
+    // copied a file to an SD card. Heap for larger chunks, allocated on
+    // demand up to VSF_LINUX_CFG_SENDFILE_BUF_SIZE: thread stacks can be as
+    // small as VSF_LINUX_CFG_STACKSIZE, and small counts do not need the heap
+    uint8_t stack_buffer[256];
+    size_t buffer_size = vsf_min(count, (size_t)VSF_LINUX_CFG_SENDFILE_BUF_SIZE);
+    uint8_t *buffer = stack_buffer;
     ssize_t cur_size, total_size = 0;
+
+    if (buffer_size > sizeof(stack_buffer)) {
+        uint8_t *heap_buffer = vsf_linux_malloc_res(buffer_size);
+        if (NULL != heap_buffer) {
+            buffer = heap_buffer;
+        } else {
+            buffer_size = sizeof(stack_buffer);
+        }
+    }
 
     if (offset != NULL) {
         lseek(in_fd, *offset, SEEK_SET);
     }
     while (count > 0) {
-        cur_size = vsf_min(count, sizeof(buffer));
+        ssize_t written;
+
+        cur_size = vsf_min(count, buffer_size);
         cur_size = read(in_fd, buffer, cur_size);
         if (cur_size <= 0) {
             break;
         }
-        total_size += cur_size;
+        // *offset tracks the read position in in_fd, so it advances by what
+        // was read; the return value tracks what actually reached out_fd
         if (offset != NULL) {
             *offset  += cur_size;
         }
         count -= cur_size;
-        write(out_fd, buffer, cur_size);
+
+        written = write(out_fd, buffer, cur_size);
+        if (written > 0) {
+            total_size += written;
+        }
+        if (written != cur_size) {
+            // failed (written < 0) or short write: the remaining data cannot be
+            // guaranteed on the target, stop instead of reporting it as copied.
+            // Report the error only when nothing was transferred at all
+            if ((0 == total_size) && (written < 0)) {
+                total_size = written;
+            }
+            break;
+        }
+    }
+    if (buffer != stack_buffer) {
+        vsf_linux_free_res(buffer);
     }
     return total_size;
 }
@@ -2292,23 +2328,46 @@ int utimes(const char *filename, const struct timeval times[2])
     return 0;
 }
 
+// commit what the file system behind fd still caches (FAT keeps its metadata
+// in a write-back block cache until close or fsync). Stream and terminal fds
+// carry the FS feature bit too but have no file: nothing to do for them
+static int __vsf_linux_fs_sync(int fd)
+{
+    vsf_linux_fd_t *sfd = vsf_linux_fd_get(fd);
+    if ((NULL == sfd) || !(sfd->op->feature & VSF_LINUX_FDOP_FEATURE_FS)) {
+        errno = EBADF;
+        return -1;
+    }
+
+#if VSF_FS_CFG_USE_CACHE == ENABLED
+    vsf_linux_fs_priv_t *priv = (vsf_linux_fs_priv_t *)sfd->priv;
+    if ((NULL != priv->file) && (VSF_ERR_NONE != vk_file_sync(priv->file))) {
+        errno = EIO;
+        return -1;
+    }
+#endif
+    return 0;
+}
+
 void sync(void)
 {
+    // TODO: commit every mounted file system: there is no way to enumerate
+    // them yet, only fsync() on an open fd reaches a file system
 }
 
 int syncfs(int fd)
 {
-    return 0;
+    return __vsf_linux_fs_sync(fd);
 }
 
 int fsync(int fd)
 {
-    return 0;
+    return __vsf_linux_fs_sync(fd);
 }
 
 int fdatasync(int fd)
 {
-    return 0;
+    return __vsf_linux_fs_sync(fd);
 }
 
 int ftruncate(int fd, off_t length)
