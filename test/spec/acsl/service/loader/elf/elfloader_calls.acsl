@@ -1,0 +1,9 @@
+function vsf_elfloader_cleanup:
+  at indirect_call 1: calls acsl_elf_free;
+  at indirect_call 2: calls acsl_elf_free_vplt;
+
+function vsf_elfloader_call_init_array:
+  at indirect_call 1: calls acsl_init_fn;
+
+function vsf_elfloader_call_fini_array:
+  at indirect_call 1: calls acsl_init_fn;

@@ -1,0 +1,11 @@
+function vsf_elfloader_call_init_array:
+  at loop 1:
+    loop invariant 0 <= i <= num && num == 0;
+    loop assigns i;
+    loop variant num - i;
+
+function vsf_elfloader_call_fini_array:
+  at loop 1:
+    loop invariant num == 0;
+    loop assigns num;
+    loop variant num;

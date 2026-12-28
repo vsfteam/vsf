@@ -1,0 +1,80 @@
+function acsl_elf_free:
+  contract:
+    assigns \nothing;
+
+function acsl_elf_free_vplt:
+  contract:
+    assigns \nothing;
+
+function acsl_init_fn:
+  contract:
+    assigns \nothing;
+
+function vsf_elfloader_arch_fini_plt:
+  contract:
+    assigns \nothing;
+
+function vsf_elfloader_cleanup:
+  contract:
+    requires valid_loader: \valid(elfloader);
+    requires valid_heap_op: elfloader->ram_base != \null ==>
+        (\valid_read(elfloader->heap_op) &&
+         \separated(elfloader, elfloader->heap_op) &&
+         elfloader->heap_op->fn_free == &acsl_elf_free);
+    requires valid_vplt_free: (elfloader->vplt_out != \null &&
+         elfloader->free_vplt != \null) ==>
+        elfloader->free_vplt == &acsl_elf_free_vplt;
+    assigns elfloader->target,
+            elfloader->initarr,
+            elfloader->finiarr,
+            elfloader->initarr_sz,
+            elfloader->finiarr_sz,
+            elfloader->initarr_done,
+            elfloader->finiarr_done,
+            elfloader->ram_base,
+            elfloader->vplt_out;
+    ensures target_null: elfloader->target == \null;
+    ensures initarr_null: elfloader->initarr == \null;
+    ensures finiarr_null: elfloader->finiarr == \null;
+    ensures initarr_sz_zero: elfloader->initarr_sz == 0;
+    ensures finiarr_sz_zero: elfloader->finiarr_sz == 0;
+    ensures initarr_not_done: !elfloader->initarr_done;
+    ensures finiarr_not_done: !elfloader->finiarr_done;
+    ensures ram_base_null: elfloader->ram_base == \null;
+    ensures vplt_out_null:
+        (elfloader->free_vplt != \null || \old(elfloader->vplt_out) == \null) ==>
+            elfloader->vplt_out == \null;
+
+function __vsf_elfloader_is_vaddr_loaded:
+  contract:
+    requires valid_loader: \valid_read(elfloader);
+    requires no_wrap: elfloader->ram_base_vaddr + elfloader->ram_base_size <= 0xFFFFFFFF;
+    assigns \nothing;
+    ensures loaded_range: \result <==>
+        (vaddr >= elfloader->ram_base_vaddr &&
+         vaddr < elfloader->ram_base_vaddr + elfloader->ram_base_size);
+
+function vsf_elfloader_call_init_array:
+  contract:
+    requires valid_loader: \valid(elfloader);
+    requires bounded_array: elfloader->initarr == \null || elfloader->initarr_done ||
+        elfloader->initarr_sz < sizeof(void (*)(void));
+    assigns elfloader->initarr_done;
+    ensures ret_zero: \result == 0;
+    ensures noop_when_null: \old(elfloader->initarr) == \null ==>
+        elfloader->initarr_done == \old(elfloader->initarr_done);
+    ensures done_when_armed: \old(elfloader->initarr) != \null && !\old(elfloader->initarr_done) ==>
+        elfloader->initarr_done;
+
+function vsf_elfloader_call_fini_array:
+  contract:
+    requires valid_loader: \valid(elfloader);
+    requires bounded_array: elfloader->finiarr == \null || !elfloader->initarr_done ||
+        elfloader->finiarr_done || elfloader->finiarr_sz < sizeof(void (*)(void));
+    assigns elfloader->finiarr_done;
+    ensures noop_before_init: !\old(elfloader->initarr_done) ==>
+        elfloader->finiarr_done == \old(elfloader->finiarr_done);
+    ensures noop_when_null: \old(elfloader->finiarr) == \null ==>
+        elfloader->finiarr_done == \old(elfloader->finiarr_done);
+    ensures done_when_armed: \old(elfloader->finiarr) != \null && \old(elfloader->initarr_done) &&
+        !\old(elfloader->finiarr_done) ==> elfloader->finiarr_done;

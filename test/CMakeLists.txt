@@ -29,6 +29,7 @@ add_subdirectory(unit/hal)
 add_subdirectory(unit/hal/sthal)
 add_subdirectory(unit/kernel)
 add_subdirectory(unit/service/dynarr)
+add_subdirectory(unit/service/elfloader)
 add_subdirectory(unit/service/json)
 add_subdirectory(unit/service/json_bounds)
 add_subdirectory(unit/service/mem_stream)
@@ -121,6 +122,7 @@ set(VSF_COV_SOURCES_crypto
 )
 set(VSF_COV_OBJECTS_service
     \"$<TARGET_FILE:test_dynarr>\"
+    \"$<TARGET_FILE:test_elfloader_unit>\"
     \"$<TARGET_FILE:test_json>\"
     \"$<TARGET_FILE:test_json_unit>\"
     \"$<TARGET_FILE:test_mem_stream_unit>\"
@@ -132,6 +134,7 @@ set(VSF_COV_OBJECTS_service
 )
 set(VSF_COV_SOURCES_service
     \"source/service/dynarr/vsf_dynarr.c\"
+    \"source/service/loader/elf/vsf_elfloader.c\"
     \"source/service/json/vsf_json.c\"
     \"source/service/simple_stream/mem_stream/vsf_mem_stream.c\"
     \"source/service/pbuf/vsf_pbuf.c\"
@@ -170,6 +173,7 @@ set(VSF_COV_SOURCES_usb
         test_audio
         test_crc
         test_dynarr
+        test_elfloader_unit
         test_evtq_list_no_timer
         test_input_touchscreen
         test_json
