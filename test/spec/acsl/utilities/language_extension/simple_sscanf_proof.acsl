@@ -1,17 +1,28 @@
 function __skip_space:
   contract:
     requires \valid(size);
-    requires \valid_read(str + (0 .. *size));
-    requires \separated(size, str + (0 .. *size));
-    requires \forall integer i; 0 <= i <= *size ==> -1 <= str[i] <= 127;
+    requires *size > 0 ==> \valid_read(str + (0 .. *size - 1));
+    requires *size > 0 ==> \separated(size, str + (0 .. *size - 1));
     assigns *size;
     ensures *size <= \old(*size);
     ensures \result == str + (\old(*size) - *size);
-    ensures \valid_read(\result);
+    ensures *size > 0 ==> \valid_read(\result);
+    behavior empty:
+      assumes *size == 0;
+      assigns *size;
+      ensures *size == 0;
+      ensures \result == str;
+    behavior non_empty:
+      assumes *size > 0;
+      assigns *size;
+      ensures *size <= \old(*size);
+      ensures \result == str + (\old(*size) - *size);
+    complete behaviors;
+    disjoint behaviors;
   at loop 1:
     loop invariant 0 <= *size <= \at(*size, Pre);
     loop invariant str == \at(str, Pre) + (\at(*size, Pre) - *size);
-    loop invariant \valid_read(str + (0 .. *size));
+    loop invariant *size > 0 ==> \valid_read(str + (0 .. *size - 1));
     loop assigns str, *size;
     loop variant *size;
 
@@ -21,6 +32,14 @@ function __is_in_seq:
     requires seq_len > 0 ==> \valid_read(seq + (0 .. seq_len - 1));
     assigns \nothing;
     ensures \result <==> (\exists integer i; 0 <= i < seq_len && seq[i] == ch);
+    behavior found:
+      assumes \exists integer i; 0 <= i < seq_len && seq[i] == ch;
+      ensures \result == \true;
+    behavior not_found:
+      assumes \forall integer i; 0 <= i < seq_len ==> seq[i] != ch;
+      ensures \result == \false;
+    complete behaviors;
+    disjoint behaviors;
   at loop 1:
     loop invariant 0 <= i <= seq_len;
     loop invariant \forall integer k; 0 <= k < i ==> seq[k] != ch;
