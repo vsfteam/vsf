@@ -142,7 +142,6 @@ static VSF_CAL_NO_INIT vsf_default_heap_t __vsf_heap;
 
 /*============================ PROTOTYPES ====================================*/
 
-extern vsf_dlist_t * vsf_heap_get_freelist(vsf_heap_t *heap, uint_fast32_t size, bool is_alloc);
 
 /*============================ IMPLEMENTATION ================================*/
 
@@ -253,9 +252,16 @@ static void __vsf_heap_mcb_truncate(vsf_heap_t *heap, vsf_heap_mcb_t *mcb, uintp
         mcb_next->linear.next = mcb->linear.next - margin_size;
         mcb_next->linear.prev = mcb->linear.next = margin_size;
 
-        margin_size = mcb_next->linear.next;
-        mcb = __vsf_heap_mcb_get_next(mcb_next);
-        mcb->linear.prev = margin_size;
+        vsf_heap_mcb_t *mcb_after = __vsf_heap_mcb_get_next(mcb_next);
+        if (!__vsf_heap_mcb_is_allocated(heap, mcb_after)) {
+            __vsf_heap_mcb_remove_from_freelist(heap, mcb_after);
+            mcb_next->linear.next += mcb_after->linear.next;
+#if VSF_HEAP_CFG_MCB_MAGIC_EN == ENABLED
+            mcb_after->magic = 0;
+#endif
+            mcb_after = __vsf_heap_mcb_get_next(mcb_next);
+        }
+        mcb_after->linear.prev = mcb_next->linear.next;
 
         __vsf_heap_mcb_add_to_freelist(heap, mcb_next);
     }
@@ -275,7 +281,6 @@ static void * __vsf_heap_mcb_malloc(vsf_heap_t *heap, vsf_heap_mcb_t *mcb,
     if (alignment) {
         unaligned_size = __vsf_heap_calc_unaligned_size(buffer, alignment);
         if (unaligned_size) {
-        fix_alignment:
             if (buffer_size < unaligned_size) {
                 return NULL;
             }
@@ -284,7 +289,7 @@ static void * __vsf_heap_mcb_malloc(vsf_heap_t *heap, vsf_heap_mcb_t *mcb,
         }
     }
 
-    if (buffer_size >= size) {
+    while (buffer_size >= size) {
         vsf_heap_mcb_t *mcb_new;
         uint_fast32_t margin_size, temp_size;
 
@@ -297,8 +302,12 @@ static void * __vsf_heap_mcb_malloc(vsf_heap_t *heap, vsf_heap_mcb_t *mcb,
             __vsf_heap_mcb_remove_from_freelist(heap, mcb);
             temp_size = mcb->linear.prev;
         } else if (margin_size <= sizeof(vsf_heap_mcb_t)) {
-            unaligned_size = alignment;
-            goto fix_alignment;
+            if ((0 == alignment) || (buffer_size < alignment)) {
+                return NULL;
+            }
+            buffer += alignment;
+            buffer_size -= alignment;
+            continue;
         } else {
             // split mcb: remove from old freelist (using current/old size),
             //  update size, then re-add to the correct freelist for the new
@@ -453,19 +462,28 @@ void __vsf_heap_add_buffer(vsf_heap_t *heap, uint8_t *buffer, uint_fast32_t size
 
 void * __vsf_heap_malloc_aligned(vsf_heap_t *heap, uint_fast32_t size, uint_fast32_t alignment)
 {
-    uint_fast32_t freelist_size = sizeof(vsf_heap_mcb_t) + alignment - 1 + size;
-    vsf_dlist_t *freelist = heap->get_freelist(heap, freelist_size, true);
-    vsf_dlist_t *freelist_last = &heap->freelist[heap->freelist_num - 1];
-    void *buffer;
-
     if (alignment) {
         VSF_SERVICE_ASSERT(!(alignment & (alignment - 1)));
     }
 
+    uint_fast32_t max_alloc = ~(uint_fast32_t)0 - sizeof(vsf_heap_mcb_t) - VSF_HEAP_CFG_MCB_ALIGN - 3;
+    if ((size > max_alloc) || (alignment > (max_alloc - size))) {
+        vsf_trace_error("fail to allocate %u bytes with %u alignment" VSF_TRACE_CFG_LINEEND,
+                        (unsigned)size, (unsigned)alignment);
+        return NULL;
+    }
+
     size = (size + 3) & ~(uint_fast32_t)3;
+    uint_fast32_t fit_size = (sizeof(vsf_heap_mcb_t) + size + VSF_HEAP_CFG_MCB_ALIGN - 1)
+                           & ~(uint_fast32_t)(VSF_HEAP_CFG_MCB_ALIGN - 1);
+    vsf_dlist_t *freelist_fast = heap->get_freelist(heap, sizeof(vsf_heap_mcb_t) + alignment - 1 + size, true);
+    vsf_dlist_t *freelist_fit = heap->get_freelist(heap, fit_size, false);
+    vsf_dlist_t *freelist_last = &heap->freelist[heap->freelist_num - 1];
+    vsf_dlist_t *freelist;
+    void *buffer;
 
     vsf_protect_t state = __vsf_heap_protect();
-    while (freelist <= freelist_last) {
+    for (freelist = freelist_fast; freelist <= freelist_last; freelist++) {
         if (!vsf_dlist_is_empty(freelist)) {
             buffer = __vsf_heap_freelist_malloc(heap, freelist, size, alignment);
             if (buffer != NULL) {
@@ -473,7 +491,15 @@ void * __vsf_heap_malloc_aligned(vsf_heap_t *heap, uint_fast32_t size, uint_fast
                 return buffer;
             }
         }
-        freelist++;
+    }
+    for (freelist = freelist_fit; freelist < freelist_fast; freelist++) {
+        if (!vsf_dlist_is_empty(freelist)) {
+            buffer = __vsf_heap_freelist_malloc(heap, freelist, size, alignment);
+            if (buffer != NULL) {
+                __vsf_heap_unprotect(state);
+                return buffer;
+            }
+        }
     }
     __vsf_heap_unprotect(state);
     vsf_trace_error("fail to allocate %d bytes with %d alignment" VSF_TRACE_CFG_LINEEND, size, alignment);
@@ -522,14 +548,17 @@ void * __vsf_heap_realloc_aligned(vsf_heap_t *heap, void *buffer, uint_fast32_t 
             void *new_buffer = __vsf_heap_malloc_aligned(heap, size, alignment);
             if (new_buffer != NULL) {
                 memcpy(new_buffer, buffer, vsf_min(memory_size, size));
+                __vsf_heap_mcb_free(heap, mcb);
             }
-            __vsf_heap_mcb_free(heap, mcb);
             return new_buffer;
         } else {
             __vsf_heap_mcb_remove_from_freelist(heap, mcb_next);
 
             mcb->linear.next += mcb_next->linear.next;
-            mcb_next = __vsf_heap_mcb_get_next(mcb_next);
+#if VSF_HEAP_CFG_MCB_MAGIC_EN == ENABLED
+            mcb_next->magic = 0;
+#endif
+            mcb_next = __vsf_heap_mcb_get_next(mcb);
             mcb_next->linear.prev = mcb->linear.next;
 
             __vsf_heap_mcb_truncate(heap, mcb, (uintptr_t)buffer + size);

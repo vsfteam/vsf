@@ -1,0 +1,108 @@
+function vsf_heap_get_freelist:
+  contract:
+    requires \valid_read(heap);
+    requires heap->freelist != \null;
+    requires 0 < heap->freelist_num <= 32;
+    requires \valid_read(heap->freelist + (0 .. heap->freelist_num - 1));
+    requires is_alloc ==> size > 0;
+    assigns \nothing;
+    ensures in_bounds:
+      \base_addr(\result) == \base_addr(heap->freelist) &&
+      heap->freelist <= \result <= heap->freelist + (heap->freelist_num - 1);
+    ensures small_floor:
+      !is_alloc && size < 32 ==> \result == heap->freelist;
+    ensures fit_under_64:
+      !is_alloc && size < 64 && heap->freelist_num >= 2 ==> \result <= heap->freelist + 1;
+    ensures alloc_over_64:
+      is_alloc && 65 <= size < 0x80000000u && heap->freelist_num >= 4 ==> \result >= heap->freelist + 3;
+
+function __vsf_heap_freelist_malloc:
+  contract:
+    requires \valid(heap);
+    requires \valid_read(plist);
+    requires vsf_acsl_freelist_calls < 1000u;
+    assigns vsf_acsl_freelist_calls, vsf_acsl_min_freelist;
+    ensures calls_inc: vsf_acsl_freelist_calls == \old(vsf_acsl_freelist_calls) + 1u;
+    ensures min_tracked:
+      vsf_acsl_min_freelist ==
+        ((\old(vsf_acsl_min_freelist) == \null || plist < \old(vsf_acsl_min_freelist))
+         ? plist : \old(vsf_acsl_min_freelist));
+    ensures ret_model: \result == vsf_acsl_alloc_ret;
+
+function __vsf_heap_mcb_free:
+  contract:
+    requires \valid(heap);
+    requires \valid(mcb);
+    requires vsf_acsl_free_calls < 1000u;
+    assigns vsf_acsl_free_calls;
+    ensures freed_inc: vsf_acsl_free_calls == \old(vsf_acsl_free_calls) + 1u;
+
+function __vsf_heap_malloc_aligned:
+  contract:
+    requires \valid(heap);
+    requires heap->freelist != \null;
+    requires 0 < heap->freelist_num <= 32;
+    requires \valid_read(heap->freelist + (0 .. heap->freelist_num - 1));
+    requires heap->get_freelist == &vsf_heap_get_freelist;
+    requires alignment == 0 || (alignment & (alignment - 1)) == 0;
+    requires vsf_acsl_freelist_calls == 0u;
+    requires vsf_acsl_min_freelist == \null;
+    behavior overflow_rejected:
+      assumes size > 0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u ||
+              alignment > (0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u) - size;
+      assigns \nothing;
+      ensures overflow_null: \result == \null;
+      ensures no_scan_on_overflow: vsf_acsl_freelist_calls == 0u;
+    behavior fit_fallback_oom:
+      assumes size <= 0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u &&
+              alignment <= (0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u) - size;
+      assumes vsf_acsl_alloc_ret == \null;
+      assumes \forall vsf_dlist_t *p; \base_addr(p) == \base_addr(heap->freelist) && heap->freelist <= p < heap->freelist + heap->freelist_num ==> p->head != \null;
+      assigns vsf_acsl_freelist_calls, vsf_acsl_min_freelist;
+      ensures oom_null: \result == \null;
+      ensures all_fit_buckets_scanned: vsf_acsl_freelist_calls > 0u;
+      ensures fit_buckets_scanned:
+        (heap->freelist_num >= 4 &&
+         alignment >= 1u &&
+         alignment <= 256u &&
+         sizeof(vsf_heap_mcb_t) + size + 10u < 64u &&
+         sizeof(vsf_heap_mcb_t) + alignment + size > 65u)
+        ==> (vsf_acsl_min_freelist != \null && vsf_acsl_min_freelist <= heap->freelist + 1);
+    behavior fit_found:
+      assumes size <= 0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u &&
+              alignment <= (0xFFFFFFFFFFFFFFFFu - (uint_fast32_t)sizeof(vsf_heap_mcb_t) - 8u - 3u) - size;
+      assumes vsf_acsl_alloc_ret != \null;
+      assumes \forall vsf_dlist_t *p; \base_addr(p) == \base_addr(heap->freelist) && heap->freelist <= p < heap->freelist + heap->freelist_num ==> p->head != \null;
+      assigns vsf_acsl_freelist_calls, vsf_acsl_min_freelist;
+      ensures alloc_ok: \result == vsf_acsl_alloc_ret;
+    disjoint behaviors;
+  at loop 1:
+    loop invariant \base_addr(freelist) == \base_addr(heap->freelist);
+    loop invariant heap->freelist <= freelist <= heap->freelist + heap->freelist_num;
+    loop invariant freelist_fast <= freelist;
+    loop invariant vsf_acsl_min_freelist == \null ||
+      (\base_addr(vsf_acsl_min_freelist) == \base_addr(heap->freelist) &&
+       heap->freelist <= vsf_acsl_min_freelist < heap->freelist + heap->freelist_num);
+    loop invariant vsf_acsl_freelist_calls <= (freelist - freelist_fast);
+    for fit_fallback_oom:
+      loop invariant freelist > freelist_fast ==> vsf_acsl_freelist_calls >= 1u;
+    for fit_found:
+      loop invariant freelist == freelist_fast;
+    loop assigns freelist, buffer, vsf_acsl_freelist_calls, vsf_acsl_min_freelist;
+    loop variant (heap->freelist + heap->freelist_num) - freelist;
+  at loop 2:
+    loop invariant \base_addr(freelist) == \base_addr(heap->freelist);
+    loop invariant heap->freelist <= freelist <= heap->freelist + heap->freelist_num;
+    loop invariant freelist_fit <= freelist;
+    loop invariant vsf_acsl_min_freelist == \null ||
+      (\base_addr(vsf_acsl_min_freelist) == \base_addr(heap->freelist) &&
+       heap->freelist <= vsf_acsl_min_freelist < heap->freelist + heap->freelist_num);
+    loop invariant vsf_acsl_freelist_calls <= 32 + (freelist - freelist_fit);
+    for fit_fallback_oom:
+      loop invariant vsf_acsl_freelist_calls >= 1u;
+      loop invariant freelist > freelist_fit ==>
+        (vsf_acsl_min_freelist != \null && vsf_acsl_min_freelist <= freelist_fit);
+    for fit_found:
+      loop invariant \false;
+    loop assigns freelist, buffer, vsf_acsl_freelist_calls, vsf_acsl_min_freelist;
+    loop variant (heap->freelist + heap->freelist_num) - freelist;

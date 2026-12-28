@@ -1,0 +1,3 @@
+function __vsf_heap_malloc_aligned:
+  at indirect_call 1: calls vsf_heap_get_freelist;
+  at indirect_call 2: calls vsf_heap_get_freelist;
