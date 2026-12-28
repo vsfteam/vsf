@@ -396,11 +396,21 @@ static void * __vk_usbh_msc_probe(vk_usbh_t *usbh, vk_usbh_dev_t *dev, vk_usbh_i
         }
         epaddr = desc_ep->bEndpointAddress;
         if ((epaddr & USB_DIR_MASK) == USB_DIR_IN) {
+            if (vk_usbh_urb_is_alloced(&msc->urb_in)) {
+                goto free_all;
+            }
             vk_usbh_urb_prepare(&msc->urb_in, dev, desc_ep);
-            vk_usbh_alloc_urb(usbh, dev, &msc->urb_in);
+            if (VSF_ERR_NONE != vk_usbh_alloc_urb(usbh, dev, &msc->urb_in)) {
+                goto free_all;
+            }
         } else {
+            if (vk_usbh_urb_is_alloced(&msc->urb_out)) {
+                goto free_all;
+            }
             vk_usbh_urb_prepare(&msc->urb_out, dev, desc_ep);
-            vk_usbh_alloc_urb(usbh, dev, &msc->urb_out);
+            if (VSF_ERR_NONE != vk_usbh_alloc_urb(usbh, dev, &msc->urb_out)) {
+                goto free_all;
+            }
         }
 
         desc_ep = vk_usbh_get_next_ep_descriptor(desc_ep,
