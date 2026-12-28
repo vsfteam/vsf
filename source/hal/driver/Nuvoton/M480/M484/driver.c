@@ -22,16 +22,17 @@
 
 /*============================ MACROS ========================================*/
 
-#define M480_PLLSRC                         M480_PLLSRC_HXT
-#define M480_HCLKSRC                        M480_HCLKSRC_PLLFOUT
-#define M480_LXT_FREQ_HZ                    0
-#define M480_HIRC_FREQ_HZ                   (22 * 1000 * 1000)
-#define M480_LIRC_FREQ_HZ                   (10 * 1000 * 1000)
-
-
-
-
-
+#ifndef M480_PLLSRC
+#   define M480_PLLSRC                      M480_PLLSRC_HXT
+#endif
+#ifndef M480_HCLKSRC
+#   define M480_HCLKSRC                     M480_HCLKSRC_PLLFOUT
+#endif
+#ifndef M480_LXT_FREQ_HZ
+#   define M480_LXT_FREQ_HZ                 0
+#endif
+#define M480_HIRC_FREQ_HZ                   (12 * 1000 * 1000)
+#define M480_LIRC_FREQ_HZ                   (10 * 1000)
 
 #define M480_CLK_PLLCTL_NO_1                (0x0UL << CLK_PLLCTL_OUTDIV_Pos)
 #define M480_CLK_PLLCTL_NO_2                (0x1UL << CLK_PLLCTL_OUTDIV_Pos)
@@ -47,7 +48,7 @@
 #define M480_CLK_CLKSEL1_TIM0SEL_LXT        (0x01UL << CLK_CLKSEL1_TMR0SEL_Pos)
 #define M480_CLK_CLKSEL1_TIM0SEL_PCLK       (0x02UL << CLK_CLKSEL1_TMR0SEL_Pos)
 #define M480_CLK_CLKSEL1_TIM0SEL_EXTTRG     (0x03UL << CLK_CLKSEL1_TMR0SEL_Pos)
-#define NM480_CLK_CLKSEL1_TIM0SEL_LIRC      (0x05UL << CLK_CLKSEL1_TMR0SEL_Pos)
+#define M480_CLK_CLKSEL1_TIM0SEL_LIRC       (0x05UL << CLK_CLKSEL1_TMR0SEL_Pos)
 #define M480_CLK_CLKSEL1_TIM0SEL_HIRC       (0x07UL << CLK_CLKSEL1_TMR0SEL_Pos)
 
 #define M480_TCSR_MODE_ONESHOT              (0x00UL << TIMER_CTL_OPMODE_Pos)
@@ -62,7 +63,6 @@
 
 /*============================ TYPES =========================================*/
 
-// test only, remove later
 typedef enum m480_hclksrc_t {
     M480_HCLKSRC_HIRC = 7,
     M480_HCLKSRC_PLL2FOUT = 4,
@@ -84,6 +84,11 @@ typedef enum m480_pllsrc_t {
 } m480_pllsrc_t;
 
 /*============================ GLOBAL VARIABLES ==============================*/
+
+uint32_t SystemCoreClock = __HIRC; // vsf-qa: allow-hal-mutable-static (CMSIS system_M480.h required clock global)
+uint32_t CyclesPerUs = (__HIRC / 1000000UL); // vsf-qa: allow-hal-mutable-static (CMSIS system_M480.h required clock global)
+uint32_t PllClock = __HIRC; // vsf-qa: allow-hal-mutable-static (CMSIS system_M480.h required clock global)
+
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ PROTOTYPES ====================================*/
 /*============================ IMPLEMENTATION ================================*/
@@ -105,76 +110,100 @@ int __low_level_init(void)
  */
 bool vsf_driver_init(void)
 {
-    // test only, remove later
     uint32_t temp32;
     uint32_t freq_in;
     bool state = m480_reg_unlock();
+    bool hxt_ready = false;
 
-    // enable clocks
-    CLK->PWRCTL |= CLK_PWRCTL_HXTEN_Msk;
-    while ((CLK->STATUS & CLK_STATUS_HXTSTB_Msk) != CLK_STATUS_HXTSTB_Msk);
-
+    // Enable HIRC first and switch HCLK to HIRC safely before modifying PLL
     CLK->PWRCTL |= CLK_PWRCTL_HIRCEN_Msk;
-    while ((CLK->STATUS & CLK_STATUS_HXTSTB_Msk) != CLK_STATUS_HXTSTB_Msk);
-    CLK->CLKSEL0 |= CLK_CLKSEL0_HCLKSEL_Msk;
+    // vsf-qa: allow-non-fifo-hw-wait (HIRC oscillator stabilization during early driver init)
+    for (uint32_t timeout = 500000u; (timeout > 0u) && ((CLK->STATUS & CLK_STATUS_HIRCSTB_Msk) != CLK_STATUS_HIRCSTB_Msk); timeout--) {}
+    if ((CLK->STATUS & CLK_STATUS_HIRCSTB_Msk) != CLK_STATUS_HIRCSTB_Msk) {
+        m480_reg_lock(state);
+        return false;
+    }
+    CLK->CLKSEL0 = (CLK->CLKSEL0 & (~CLK_CLKSEL0_HCLKSEL_Msk)) | M480_CLK_CLKSEL0_HCLKSEL_HIRC;
     CLK->CLKDIV0 &= (~CLK_CLKDIV0_HCLKDIV_Msk);
 
-    // enable PLLs
-    if (1) {
+    // Try HXT if selected
+    if ((M480_PLLSRC == M480_PLLSRC_HXT) || (M480_HCLKSRC == M480_HCLKSRC_HXT)) {
+        CLK->PWRCTL |= CLK_PWRCTL_HXTEN_Msk;
+        // vsf-qa: allow-non-fifo-hw-wait (bounded wait for optional external crystal)
+        for (uint32_t timeout = 500000u; timeout > 0u; timeout--) {
+            if ((CLK->STATUS & CLK_STATUS_HXTSTB_Msk) == CLK_STATUS_HXTSTB_Msk) {
+                hxt_ready = true;
+                break;
+            }
+        }
+    }
+
+    // Enable PLL
+    if (M480_HCLKSRC == M480_HCLKSRC_PLLFOUT) {
         uint8_t no;
         uint32_t no_mask;
 
         switch (M480_PLLSRC) {
         case M480_PLLSRC_HXT:
-            temp32 = 0;
-            freq_in = M480_HXT_FREQ_HZ;
+            if (hxt_ready) {
+                temp32 = 0;
+                freq_in = M480_HXT_FREQ_HZ;
+            } else {
+                // Fallback to internal 12MHz HIRC when external crystal is absent
+                temp32 = CLK_PLLCTL_PLLSRC_Msk;
+                freq_in = M480_HIRC_FREQ_HZ;
+            }
             break;
         case M480_PLLSRC_HIRC:
             temp32 = CLK_PLLCTL_PLLSRC_Msk;
             freq_in = M480_HIRC_FREQ_HZ;
             break;
         default:
-            return VSF_ERR_INVALID_PARAMETER;
+            m480_reg_lock(state);
+            return false;
         }
-        // Fin/NR: 2MHz
+
         if ((M480_PLL_FREQ_HZ * 1 > (200 * 1000 * 1000)) &&
                 (M480_PLL_FREQ_HZ * 1 < (500 * 1000 * 1000))) {
             no = 1;
-            no_mask = M480_CLK_PLLCTL_NO_1;            
+            no_mask = M480_CLK_PLLCTL_NO_1;
         } else if ((M480_PLL_FREQ_HZ * 2 > (200 * 1000 * 1000)) &&
-                (M480_PLL_FREQ_HZ * 2 < (500 * 1000 * 1000)))
-        {
+                (M480_PLL_FREQ_HZ * 2 < (500 * 1000 * 1000))) {
             no = 2;
             no_mask = M480_CLK_PLLCTL_NO_2;
         } else if ((M480_PLL_FREQ_HZ * 4 > (200 * 1000 * 1000)) &&
-                (M480_PLL_FREQ_HZ * 4 < (500 * 1000 * 1000)))
-        {
+                (M480_PLL_FREQ_HZ * 4 < (500 * 1000 * 1000))) {
             no = 4;
             no_mask = M480_CLK_PLLCTL_NO_4;
         } else {
-            return VSF_ERR_INVALID_PARAMETER;
+            m480_reg_lock(state);
+            return false;
         }
+
         CLK->PLLCTL |= CLK_PLLCTL_PD_Msk;
         CLK->PLLCTL = temp32 | no_mask |
-        M480_CLK_PLLCTL_NR(freq_in / 6000000) |
-        M480_CLK_PLLCTL_NF(M480_PLL_FREQ_HZ * no / 12000000);
-        while ((CLK->STATUS & CLK_STATUS_PLLSTB_Msk) != CLK_STATUS_PLLSTB_Msk);
+            M480_CLK_PLLCTL_NR(freq_in / 6000000) |
+            M480_CLK_PLLCTL_NF(M480_PLL_FREQ_HZ * no / 12000000);
+        // vsf-qa: allow-non-fifo-hw-wait (PLL lock stabilization during early driver init)
+        for (uint32_t timeout = 500000u; (timeout > 0u) && ((CLK->STATUS & CLK_STATUS_PLLSTB_Msk) != CLK_STATUS_PLLSTB_Msk); timeout--) {}
+        if ((CLK->STATUS & CLK_STATUS_PLLSTB_Msk) != CLK_STATUS_PLLSTB_Msk) {
+            m480_reg_lock(state);
+            return false;
+        }
     }
 
-    if (M480_HCLK_FREQ_HZ < 27 * 1000 * 1000) {
+    if (M480_HCLK_FREQ_HZ <= 27 * 1000 * 1000) {
         FMC->CYCCTL = 1;
-    } else if (M480_HCLK_FREQ_HZ < 54 * 1000 * 1000) {
+    } else if (M480_HCLK_FREQ_HZ <= 54 * 1000 * 1000) {
         FMC->CYCCTL = 2;
-    } else if (M480_HCLK_FREQ_HZ < 81 * 1000 * 1000) {
+    } else if (M480_HCLK_FREQ_HZ <= 81 * 1000 * 1000) {
         FMC->CYCCTL = 3;
-    } else if (M480_HCLK_FREQ_HZ < 108 * 1000 * 1000) {
+    } else if (M480_HCLK_FREQ_HZ <= 108 * 1000 * 1000) {
         FMC->CYCCTL = 4;
-    } else if (M480_HCLK_FREQ_HZ < 135 * 1000 * 1000) {
+    } else if (M480_HCLK_FREQ_HZ <= 135 * 1000 * 1000) {
         FMC->CYCCTL = 5;
-    } else if (M480_HCLK_FREQ_HZ < 162 * 1000 * 1000) {
+    } else if (M480_HCLK_FREQ_HZ <= 162 * 1000 * 1000) {
         FMC->CYCCTL = 6;
-    } else if (M480_HCLK_FREQ_HZ < 192 * 1000 * 1000) {
-        FMC->CYCCTL = 7;
     } else {
         FMC->CYCCTL = 8;
     }
@@ -202,14 +231,9 @@ bool vsf_driver_init(void)
         temp32 = M480_CLK_CLKSEL0_HCLKSEL_HXT;
         break;
     default:
-        return VSF_ERR_INVALID_PARAMETER;
+        m480_reg_lock(state);
+        return false;
     }
-
-    CLK->PWRCTL |= CLK_PWRCTL_HIRCEN_Msk;
-    while ((CLK->STATUS & CLK_STATUS_HXTSTB_Msk) != CLK_STATUS_HXTSTB_Msk);
-
-    // enable hclk from hirc
-    CLK->CLKSEL0 = (CLK->CLKSEL0 & (~CLK_CLKSEL0_HCLKSEL_Msk)) | M480_CLK_CLKSEL0_HCLKSEL_HIRC;
 
     // hclk div
     CLK->CLKDIV0 = (CLK->CLKDIV0 & ~CLK_CLKDIV0_HCLKDIV_Msk) | ((freq_in / M480_HCLK_FREQ_HZ) - 1);
@@ -238,9 +262,61 @@ bool vsf_driver_init(void)
     CLK->CLKSEL0 = (CLK->CLKSEL0 & ~CLK_CLKSEL0_HCLKSEL_Msk) | temp32;
 
     m480_reg_lock(state);
+    SystemCoreClockUpdate();
 
     return true;
 }
 
+static uint32_t __m480_calc_pll_clk(void)
+{
+    uint32_t pll_reg = CLK->PLLCTL;
+    if (pll_reg & CLK_PLLCTL_PD_Msk) {
+        return 0u;
+    }
+
+    static const uint8_t no_tbl[4] = { 1u, 2u, 2u, 4u };
+    uint32_t fin = M480_HIRC_FREQ_HZ;
+    if (!(pll_reg & CLK_PLLCTL_PLLSRC_Msk)) {
+        fin = M480_HXT_FREQ_HZ;
+    }
+    uint32_t nr = ((pll_reg & CLK_PLLCTL_INDIV_Msk) >> CLK_PLLCTL_INDIV_Pos) + 1u;
+    uint32_t nf = ((pll_reg & CLK_PLLCTL_FBDIV_Msk) >> CLK_PLLCTL_FBDIV_Pos) + 2u;
+    uint32_t no = no_tbl[(pll_reg & CLK_PLLCTL_OUTDIV_Msk) >> CLK_PLLCTL_OUTDIV_Pos];
+    return (((fin >> 2) * nf) / (nr * no) << 2) * 2u;
+}
+
+void SystemCoreClockUpdate(void)
+{
+    uint32_t freq;
+    PllClock = __m480_calc_pll_clk();
+
+    switch (CLK->CLKSEL0 & CLK_CLKSEL0_HCLKSEL_Msk) {
+    case M480_CLK_CLKSEL0_HCLKSEL_HXT:
+        freq = M480_HXT_FREQ_HZ;
+        break;
+    case M480_CLK_CLKSEL0_HCLKSEL_LXT:
+        freq = M480_LXT_FREQ_HZ;
+        break;
+    case M480_CLK_CLKSEL0_HCLKSEL_PLL:
+        freq = PllClock;
+        break;
+    case M480_CLK_CLKSEL0_HCLKSEL_LIRC:
+        freq = M480_LIRC_FREQ_HZ;
+        break;
+    case M480_CLK_CLKSEL0_HCLKSEL_HIRC:
+    default:
+        freq = M480_HIRC_FREQ_HZ;
+        break;
+    }
+
+    uint32_t div = ((CLK->CLKDIV0 & CLK_CLKDIV0_HCLKDIV_Msk) >> CLK_CLKDIV0_HCLKDIV_Pos) + 1u;
+    SystemCoreClock = freq / div;
+    CyclesPerUs = (SystemCoreClock + 500000UL) / 1000000UL;
+}
+
+void SystemInit(void)
+{
+    SystemCoreClockUpdate();
+}
 
 /* EOF */

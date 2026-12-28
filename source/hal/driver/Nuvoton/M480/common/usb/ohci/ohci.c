@@ -18,7 +18,8 @@
 /*============================ INCLUDES ======================================*/
 
 #include "./ohci.h"
-#include "../../pm/pm.h"
+
+#if VSF_USE_USB_HOST == ENABLED
 
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/
@@ -32,28 +33,20 @@ vsf_err_t m480_ohci_init(m480_ohci_t *hc, usb_hc_ip_cfg_t *cfg)
 {
     const m480_ohci_const_t *hc_cfg = hc->param;
     bool state = m480_reg_unlock();
-        vsf_hw_pm_sclk_enable(hc_cfg->sclk);
+        CLK->AHBCLK |= CLK_AHBCLK_USBHCKEN_Msk;
         do {
-//            uint_fast32_t clk = vsf_pm_pll_get_clk_out(PLL0_idx);
-            // TODO: remove later
             uint_fast32_t clk = M480_PLL_FREQ_HZ;
-            vsf_pm_pclk_cfg_t cfg = {
-                .clk_src    = (vsf_pm_clk_src_sel_t)0,
-                .div        = clk / (48 * 1000 * 1000) - 1,
-            };
-            vsf_hw_pm_pclk_config(hc_cfg->pclk, &cfg);
+            uint32_t div = (clk / (48 * 1000 * 1000)) - 1;
+            CLK->CLKDIV0 = (CLK->CLKDIV0 & ~CLK_CLKDIV0_USBDIV_Msk) |
+                ((div << CLK_CLKDIV0_USBDIV_Pos) & CLK_CLKDIV0_USBDIV_Msk);
         } while (0);
 
         CLK->APBCLK0 |= CLK_APBCLK0_USBDCKEN_Msk | CLK_APBCLK0_OTGCKEN_Msk;
-//        vsf_pm_sclk_enable(SCLK_USBD_IDX);
-//        vsf_pm_sclk_enable(SCLK_OTG_IDX);
 
-        // TODO: use vsf_gpio_config instead
 #define SYS_GPA_MFPH_PA13MFP_USB_D_N        (0x0EUL<<SYS_GPA_MFPH_PA13MFP_Pos) /*!< USB Full speed differential signal D-. \hideinitializer */
 #define SYS_GPA_MFPH_PA14MFP_USB_D_P        (0x0EUL<<SYS_GPA_MFPH_PA14MFP_Pos) /*!< USB Full speed differential signal D+. \hideinitializer */
         SYS->GPA_MFPH &= ~(SYS_GPA_MFPH_PA13MFP_Msk | SYS_GPA_MFPH_PA14MFP_Msk);
         SYS->GPA_MFPH |= SYS_GPA_MFPH_PA13MFP_USB_D_N | SYS_GPA_MFPH_PA14MFP_USB_D_P;
-        // vsf_gpio_config(&hc_cfg->dp, 2);
 
         m480_enable_usbphy(hc_cfg->phy, M480_USBPHY_HOST);
     m480_reg_lock(state);
@@ -62,7 +55,7 @@ vsf_err_t m480_ohci_init(m480_ohci_t *hc, usb_hc_ip_cfg_t *cfg)
     hc->callback.param = cfg->param;
 
     if (cfg->priority >= 0) {
-        NVIC_SetPriority(hc_cfg->irq, cfg->priority);
+        NVIC_SetPriority(hc_cfg->irq, (uint32_t)cfg->priority);
         NVIC_EnableIRQ(hc_cfg->irq);
     } else {
         NVIC_DisableIRQ(hc_cfg->irq);
@@ -77,9 +70,21 @@ void m480_ohci_get_info(m480_ohci_t *hc, usb_hc_ip_info_t *info)
     }
 }
 
+void m480_ohci_irq_enable(m480_ohci_t *hc)
+{
+    NVIC_EnableIRQ(hc->param->irq);
+}
+
+void m480_ohci_irq_disable(m480_ohci_t *hc)
+{
+    NVIC_DisableIRQ(hc->param->irq);
+}
+
 void m480_ohci_irq(m480_ohci_t *hc)
 {
     if (hc->callback.irqhandler != NULL) {
         hc->callback.irqhandler(hc->callback.param);
     }
 }
+
+#endif

@@ -28,7 +28,11 @@
 
 // CMSIS headers which will not be included in core_xxx.h
 //  and arm_math.h CAN ONLY be included after core_xxx.h
-#include "arm_math.h"
+#if defined(__has_include)
+#   if __has_include("arm_math.h")
+#       include "arm_math.h"
+#   endif
+#endif
 
 /*============================ MACROS ========================================*/
 /*============================ MACROFIED FUNCTIONS ===========================*/

@@ -29,9 +29,12 @@
 #       include "hal/vsf_hal_cfg.h"
 #       include "./device.h"
 #       include "./interrupt_swi.h"
-#       include "../common/io/io.h"
-#       include "../common/pm/pm.h"
+#       include "../common/gpio/gpio.h"
+#       include "../common/dma/dma.h"
+//#       include "../common/pm/pm.h"
+#if VSF_USE_USB_DEVICE == ENABLED || VSF_USE_USB_HOST == ENABLED
 #       include "../common/usb/usb.h"
+#endif
 #       include "../common/usart/usart.h"
 #       include "../common/spi/spi.h"
 
@@ -41,6 +44,40 @@
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ PROTOTYPES ====================================*/
+/*============================ INCLUDES ======================================*/
+
+#if VSF_HAL_USE_GPIO == ENABLED
+#   include "hal/driver/common/template/vsf_template_gpio.h"
+
+#   define VSF_GPIO_CFG_DEC_PREFIX                      vsf_hw
+#   define VSF_GPIO_CFG_DEC_UPCASE_PREFIX               VSF_HW
+#   include "hal/driver/common/gpio/gpio_template.h"
+#endif
+
+#if VSF_HAL_USE_DMA == ENABLED
+#   include "hal/driver/common/template/vsf_template_dma.h"
+
+#   define VSF_DMA_CFG_DEC_PREFIX                       vsf_hw
+#   define VSF_DMA_CFG_DEC_UPCASE_PREFIX                VSF_HW
+#   include "hal/driver/common/dma/dma_template.h"
+#endif
+
+#if VSF_HAL_USE_SPI == ENABLED
+#   include "hal/driver/common/template/vsf_template_spi.h"
+
+#   define VSF_SPI_CFG_DEC_PREFIX                       vsf_hw
+#   define VSF_SPI_CFG_DEC_UPCASE_PREFIX                VSF_HW
+#   include "hal/driver/common/spi/spi_template.h"
+#endif
+
+#if VSF_HAL_USE_USART == ENABLED
+#   include "hal/driver/common/template/vsf_template_usart.h"
+
+#   define VSF_USART_CFG_DEC_PREFIX                     vsf_hw
+#   define VSF_USART_CFG_DEC_UPCASE_PREFIX              VSF_HW
+#   include "hal/driver/common/usart/usart_template.h"
+#endif
+
 #   endif
 
 #endif

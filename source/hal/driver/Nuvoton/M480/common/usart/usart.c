@@ -15,294 +15,592 @@
  *                                                                           *
  ****************************************************************************/
 
-#define VSF_USART_CFG_IMP_PREFIX                vsf_hw
-#define VSF_USART_CFG_IMP_UPCASE_PREFIX         VSF_HW
-#define VSF_USART_CFG_REQUEST_API               DISABLED
-
 /*============================ INCLUDES ======================================*/
 
-#include "./usart.h"
+#include "hal/vsf_hal_cfg.h"
 
 #if VSF_HAL_USE_USART == ENABLED
 
-//! include the infrastructure
-#include "../io/io.h"
-#include "../pm/pm.h"
+#include "hal/vsf_hal.h"
 
 /*============================ MACROS ========================================*/
+
+#ifndef VSF_HW_USART_CFG_MULTI_CLASS
+#   define VSF_HW_USART_CFG_MULTI_CLASS         VSF_USART_CFG_MULTI_CLASS
+#endif
+
+#define VSF_USART_CFG_IMP_PREFIX                vsf_hw
+#define VSF_USART_CFG_IMP_UPCASE_PREFIX         VSF_HW
+
+#define VSF_HW_USART_FIFO_DEPTH                 16u
+
 /*============================ MACROFIED FUNCTIONS ===========================*/
 /*============================ TYPES =========================================*/
 
-typedef struct vsf_hw_usart_const_t {
-    UART_T    *usart;
-    IRQn_Type  irq;
-    uint32_t   module;
-    uint32_t   clock_source;
-    uint32_t   uartx_rst;
-} vsf_hw_usart_const_t;
+typedef struct VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t) {
+    UART_T              *usart;
+    __IO uint32_t       *clksel_reg;
+    __IO uint32_t       *clkdiv_reg;
+    IRQn_Type           irqn;
+    uint32_t            module;
+    uint32_t            clock_source;
+    uint32_t            uartx_rst;
+    uint32_t            clksel_msk;
+    uint8_t             clksel_pos;
+    uint32_t            clkdiv_msk;
+    uint8_t             clkdiv_pos;
+} VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t);
 
-typedef struct vsf_hw_usart_t {
-    vsf_usart_status_t              status;
-    uint8_t                    *tx_buf;
-    uint8_t                    *rx_buf;
-    vsf_usart_cfg_t                 cfg;
-    uint8_t                     is_enabled : 1;
-    const vsf_hw_usart_const_t *usart_const;
-} vsf_hw_usart_t;
+typedef struct VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) {
+#if VSF_HW_USART_CFG_MULTI_CLASS == ENABLED
+    vsf_usart_t         vsf_usart;
+#endif
+    const VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t) *usart_const;
+    vsf_usart_cfg_t     cfg;
+    vsf_usart_irq_mask_t irq_mask;
+    bool                is_enabled;
+} VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t);
 
 /*============================ GLOBAL VARIABLES ==============================*/
 /*============================ LOCAL VARIABLES ===============================*/
 /*============================ PROTOTYPES ====================================*/
+/*============================ IMPLEMENTATION ================================*/
 
-static uint32_t __clk_get_pllclockfreq(void)
+static uint32_t __vsf_hw_usart_get_pll_freq_hz(void)
 {
-    uint32_t u32_pll_freq = 0ul, u32_pll_reg;
-    uint32_t u32_fin, u32_nf, u32_nr, u32_no;
-    uint8_t au8NoTbl[4] = {1ul, 2ul, 2ul, 4ul};
-
-    u32_pll_reg = CLK->PLLCTL;
-    if (u32_pll_reg & (CLK_PLLCTL_PD_Msk | CLK_PLLCTL_OE_Msk)) {
-        u32_pll_freq = 0ul;
-    } else if ((u32_pll_reg & CLK_PLLCTL_BP_Msk) == CLK_PLLCTL_BP_Msk) {
-        if ((u32_pll_reg & 0x00080000ul) == 0x00080000ul) {
-            u32_fin = __HIRC;
-        } else {
-            u32_fin = __HXT;
-        }
-        u32_pll_freq = u32_fin;
-    } else {
-        if ((u32_pll_reg & 0x00080000ul) == 0x00080000ul) {
-            u32_fin = __HIRC;
-        } else {
-            u32_fin = __HXT;
-        }
-        u32_no = au8NoTbl[((u32_pll_reg & CLK_PLLCTL_OUTDIV_Msk) >> CLK_PLLCTL_OUTDIV_Pos)];
-        u32_nf = ((u32_pll_reg & CLK_PLLCTL_FBDIV_Msk) >> CLK_PLLCTL_FBDIV_Pos) + 2ul;
-        u32_nr = ((u32_pll_reg & CLK_PLLCTL_INDIV_Msk) >> CLK_PLLCTL_INDIV_Pos) + 1ul;
-        u32_pll_freq = (((u32_fin >> 2) * u32_nf) / (u32_nr * u32_no) << 2) * 2ul;
+    uint32_t pll_reg = CLK->PLLCTL;
+    if (pll_reg & (CLK_PLLCTL_PD_Msk | CLK_PLLCTL_OE_Msk)) {
+        return 0u;
     }
-    return u32_pll_freq;
+
+    uint32_t fin = (pll_reg & CLK_PLLCTL_PLLSRC_Msk) ? __HIRC : M480_HXT_FREQ_HZ;
+    if (pll_reg & CLK_PLLCTL_BP_Msk) {
+        return fin;
+    }
+
+    static const uint8_t no_tbl[4] = { 1u, 2u, 2u, 4u };
+    uint32_t no = no_tbl[(pll_reg & CLK_PLLCTL_OUTDIV_Msk) >> CLK_PLLCTL_OUTDIV_Pos];
+    uint32_t nf = ((pll_reg & CLK_PLLCTL_FBDIV_Msk) >> CLK_PLLCTL_FBDIV_Pos) + 2u;
+    uint32_t nr = ((pll_reg & CLK_PLLCTL_INDIV_Msk) >> CLK_PLLCTL_INDIV_Pos) + 1u;
+    return (((fin >> 2) * nf) / (nr * no) << 2) * 2u;
 }
 
-vsf_err_t vsf_hw_usart_init(vsf_hw_usart_t *usart_ptr, vsf_usart_cfg_t *cfg_ptr)
+static uint32_t __vsf_hw_usart_get_src_clk_hz(
+    const VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t) *c
+) {
+    uint32_t sel = (*c->clksel_reg & c->clksel_msk) >> c->clksel_pos;
+    uint32_t div = (*c->clkdiv_reg & c->clkdiv_msk) >> c->clkdiv_pos;
+    uint32_t src_hz = 0u;
+
+    switch (sel) {
+    case 0u:
+        src_hz = M480_HXT_FREQ_HZ;
+        break;
+    case 1u:
+        src_hz = __vsf_hw_usart_get_pll_freq_hz();
+        break;
+    case 2u:
+        src_hz = M480_LXT_FREQ_HZ;
+        break;
+    case 3u:
+        src_hz = __HIRC;
+        break;
+    default:
+        break;
+    }
+    return src_hz / (div + 1u);
+}
+
+static bool __vsf_hw_usart_encode_line(vsf_usart_mode_t mode, uint32_t *line_out)
 {
-    uint32_t u32_sel = 0ul, u32_div = 0ul;
-    uint32_t u32_tmp_val = 0ul, u32_tmp_addr = 0ul;
-    uint32_t u32_uart_clk_src_sel = 0ul, u32_uart_clk_div_num = 0ul;
-    uint32_t u32_baud_div = 0ul;
-    uint32_t u32_clk_tbl[4] = {__HXT, 0ul, __LXT, __HIRC};
+    uint32_t line = 0u;
 
-    usart_ptr->status.is_busy = true;
-    if (((usart_ptr->usart_const->module >> 10) & 0xfful) != 0) {
-        if (((usart_ptr->usart_const->module >> 18) & 0x3ul) == 2ul) {
-            u32_div = (uint32_t)&CLK->CLKDIV3;
-        } else if (((usart_ptr->usart_const->module >> 18) & 0x3ul) == 3ul) {
-            u32_div = (uint32_t)&CLK->CLKDIV4;
-        } else {
-            u32_div = (uint32_t)&CLK->CLKDIV0 + (((usart_ptr->usart_const->module >> 18) & 0x3ul) * 4ul);
+    switch (mode & VSF_USART_BIT_LENGTH_MASK) {
+    case VSF_USART_5_BIT_LENGTH:    line |= 0x0ul << UART_LINE_WLS_Pos; break;
+    case VSF_USART_6_BIT_LENGTH:    line |= 0x1ul << UART_LINE_WLS_Pos; break;
+    case VSF_USART_7_BIT_LENGTH:    line |= 0x2ul << UART_LINE_WLS_Pos; break;
+    case VSF_USART_8_BIT_LENGTH:    line |= 0x3ul << UART_LINE_WLS_Pos; break;
+    default:                        return false;
+    }
+
+    switch (mode & VSF_USART_STOPBIT_MASK) {
+    case VSF_USART_1_STOPBIT:       break;
+    case VSF_USART_1_5_STOPBIT:
+    case VSF_USART_2_STOPBIT:       line |= UART_LINE_NSB_Msk; break;
+    default:                        return false;
+    }
+
+    switch (mode & VSF_USART_PARITY_MASK) {
+    case VSF_USART_NO_PARITY:       break;
+    case VSF_USART_ODD_PARITY:      line |= UART_LINE_PBE_Msk; break;
+    case VSF_USART_EVEN_PARITY:     line |= UART_LINE_PBE_Msk | UART_LINE_EPE_Msk; break;
+    case VSF_USART_FORCE_1_PARITY:  line |= UART_LINE_PBE_Msk | UART_LINE_SPE_Msk; break;
+    case VSF_USART_FORCE_0_PARITY:  line |= UART_LINE_PBE_Msk | UART_LINE_EPE_Msk | UART_LINE_SPE_Msk; break;
+    default:                        return false;
+    }
+
+    *line_out = line;
+    return true;
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_init)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_cfg_t *cfg_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT(NULL != cfg_ptr);
+    if ((NULL == usart_ptr) || (NULL == cfg_ptr) || (0u == cfg_ptr->baudrate)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
+
+    uint32_t line_val = 0u;
+    if (!__vsf_hw_usart_encode_line(cfg_ptr->mode, &line_val)) {
+        return VSF_ERR_NOT_SUPPORT;
+    }
+
+    const VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t) *c = usart_ptr->usart_const;
+    UART_T *reg = c->usart;
+
+    bool rlock = m480_reg_unlock();
+    if (((c->module >> 10) & 0xFFul) != 0u) {
+        volatile uint32_t *div_reg = c->clkdiv_reg;
+        *div_reg = (*div_reg & ~c->clkdiv_msk);
+    }
+    if (((c->module >> 25) & 0x7ul) != 0u) {
+        volatile uint32_t *sel_reg = c->clksel_reg;
+        *sel_reg = (*sel_reg & ~c->clksel_msk) | c->clock_source;
+    }
+    uint32_t clken_bit = 1ul << (c->module & 0x1Ful);
+    volatile uint32_t *clken_reg = &CLK->AHBCLK + ((c->module >> 30) & 0x3ul);
+    *clken_reg |= clken_bit;
+
+    uint32_t rst_bit = 1ul << (c->uartx_rst & 0x00FFFFFFul);
+    volatile uint32_t *rst_reg = (volatile uint32_t *)((uintptr_t)&SYS->IPRST0 + (c->uartx_rst >> 24));
+    *rst_reg |= rst_bit;
+    *rst_reg &= ~rst_bit;
+    m480_reg_lock(rlock);
+
+    uint32_t src_clk = __vsf_hw_usart_get_src_clk_hz(c);
+    if (0u == src_clk) {
+        return VSF_ERR_FAIL;
+    }
+
+    uint32_t baud_div = ((src_clk + cfg_ptr->baudrate / 2u) / cfg_ptr->baudrate);
+    if (baud_div < 2u) {
+        return VSF_ERR_NOT_SUPPORT;
+    }
+    baud_div -= 2u;
+
+    reg->FUNCSEL = 0x0ul << UART_FUNCSEL_FUNCSEL_Pos;
+    reg->LINE = line_val;
+    reg->FIFO = (reg->FIFO & ~(UART_FIFO_RFITL_Msk | UART_FIFO_RTSTRGLV_Msk | UART_FIFO_RXOFF_Msk))
+              | UART_FIFO_RXRST_Msk | UART_FIFO_TXRST_Msk;
+
+    if (baud_div > 0xFFFFul) {
+        uint32_t div16 = ((src_clk + cfg_ptr->baudrate * 8u) / (cfg_ptr->baudrate * 16u));
+        if (div16 < 2u) {
+            return VSF_ERR_NOT_SUPPORT;
         }
-        M32(u32_div) = (M32(u32_div) & (~(((usart_ptr->usart_const->module >> 10) & 0xfful) << ((usart_ptr->usart_const->module >> 5) & 0x1ful)))) | 0;
+        reg->BAUD = (div16 - 2u) & UART_BAUD_BRD_Msk;
+    } else {
+        reg->BAUD = UART_BAUD_BAUDM1_Msk | UART_BAUD_BAUDM0_Msk | baud_div;
     }
-    if (((usart_ptr->usart_const->module >> 25) & 0x7ul) != 0) {
-        u32_sel = (uint32_t)&CLK->CLKSEL0 + (((usart_ptr->usart_const->module >> 28) & 0x3ul) * 4ul);
-        M32(u32_sel) = (M32(u32_sel) & (~(((usart_ptr->usart_const->module >> 25) & 0x7ul) << ((usart_ptr->usart_const->module >> 20) &0x1ful)))) | usart_ptr->usart_const->clock_source;
-    }
-    u32_tmp_val = (1ul << ((usart_ptr->usart_const->module >> 0) & 0x1ful));
-    u32_tmp_addr = (uint32_t)&CLK->AHBCLK;
-    u32_tmp_addr += (((usart_ptr->usart_const->module >> 30) & 0x3ul) * 4ul);
-    *(volatile uint32_t *)u32_tmp_addr |= u32_tmp_val;
-    u32_tmp_val = (1ul << (usart_ptr->usart_const->uartx_rst & 0x00fffffful));
-    u32_tmp_addr = (uint32_t)&SYS->IPRST0 + ((usart_ptr->usart_const->uartx_rst >> 24ul));
-    *(uint32_t *)u32_tmp_addr |= u32_tmp_val;
-    u32_tmp_val = ~(1ul << (usart_ptr->usart_const->uartx_rst & 0x00fffffful));
-    *(uint32_t *)u32_tmp_addr &= u32_tmp_val;
 
-    if (usart_ptr->usart_const->usart == (UART_T *)UART0) {
-        u32_uart_clk_src_sel = ((uint32_t)(CLK->CLKSEL1 & CLK_CLKSEL1_UART0SEL_Msk)) >> CLK_CLKSEL1_UART0SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV0 & CLK_CLKDIV0_UART0DIV_Msk) >> CLK_CLKDIV0_UART0DIV_Pos;
-    } else if (usart_ptr->usart_const->usart == (UART_T *)UART1) {
-        u32_uart_clk_src_sel = (CLK->CLKSEL1 & CLK_CLKSEL1_UART1SEL_Msk) >> CLK_CLKSEL1_UART1SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV0 & CLK_CLKDIV0_UART1DIV_Msk) >> CLK_CLKDIV0_UART1DIV_Pos;
-    } else if (usart_ptr->usart_const->usart == (UART_T *)UART2) {
-        u32_uart_clk_src_sel = (CLK->CLKSEL3 & CLK_CLKSEL3_UART2SEL_Msk) >> CLK_CLKSEL3_UART2SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV4 & CLK_CLKDIV4_UART2DIV_Msk) >> CLK_CLKDIV4_UART2DIV_Pos;
-    } else if (usart_ptr->usart_const->usart == (UART_T *)UART3) {
-        u32_uart_clk_src_sel = (CLK->CLKSEL3 & CLK_CLKSEL3_UART3SEL_Msk) >> CLK_CLKSEL3_UART3SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV4 & CLK_CLKDIV4_UART3DIV_Msk) >> CLK_CLKDIV4_UART3DIV_Pos;
-    } else if (usart_ptr->usart_const->usart == (UART_T *)UART4) {
-        u32_uart_clk_src_sel = (CLK->CLKSEL3 & CLK_CLKSEL3_UART4SEL_Msk) >> CLK_CLKSEL3_UART4SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV4 & CLK_CLKDIV4_UART4DIV_Msk) >> CLK_CLKDIV4_UART4DIV_Pos;
-    } else if (usart_ptr->usart_const->usart == (UART_T *)UART5) {
-        u32_uart_clk_src_sel = (CLK->CLKSEL3 & CLK_CLKSEL3_UART5SEL_Msk) >> CLK_CLKSEL3_UART5SEL_Pos;
-        u32_uart_clk_div_num = (CLK->CLKDIV4 & CLK_CLKDIV4_UART5DIV_Msk) >> CLK_CLKDIV4_UART5DIV_Pos;
+    if (cfg_ptr->rx_timeout != 0u) {
+        reg->TOUT = (reg->TOUT & ~UART_TOUT_TOIC_Msk) | ((cfg_ptr->rx_timeout & 0xFFul) << UART_TOUT_TOIC_Pos);
+        reg->INTEN |= UART_INTEN_TOCNTEN_Msk;
+    } else {
+        reg->INTEN &= ~UART_INTEN_TOCNTEN_Msk;
     }
-    if (0 != cfg_ptr->rx_timeout) {
-        usart_ptr->usart_const->usart->INTEN |= UART_INTEN_TOCNTEN_Msk;
-        usart_ptr->usart_const->usart->TOUT |= ((cfg_ptr->rx_timeout & 0xfful) << UART_TOUT_TOIC_Pos);
-    }
-    usart_ptr->usart_const->usart->FUNCSEL = 0x0ul << UART_FUNCSEL_FUNCSEL_Pos;
-    usart_ptr->usart_const->usart->LINE =      (cfg_ptr->mode & USART_BIT_LENGTH)
-                                    |   (((cfg_ptr->mode & USART_PARITY) >> 16) << UART_LINE_PBE_Pos)
-                                    |   (((cfg_ptr->mode & USART_STOPBIT) >> 8) << UART_LINE_NSB_Pos)
-                                    |   ((cfg_ptr->mode & USART_TX_INVERTED >> 26) << UART_LINE_TXDINV_Pos)
-                                    |   ((cfg_ptr->mode & USART_RX_INVERTED >> 27) << UART_LINE_RXDINV_Pos);
-    usart_ptr->usart_const->usart->FIFO &= ~(UART_FIFO_RFITL_Msk | UART_FIFO_RTSTRGLV_Msk| UART_FIFO_RXOFF_Msk);
 
-    if (u32_uart_clk_src_sel == 1ul) {
-        u32_clk_tbl[u32_uart_clk_src_sel] = __clk_get_pllclockfreq();
+    if ((cfg_ptr->mode & VSF_USART_HWCONTROL_MASK) == VSF_USART_RTS_HWCONTROL) {
+        reg->INTEN |= UART_INTEN_ATORTSEN_Msk;
+    } else if ((cfg_ptr->mode & VSF_USART_HWCONTROL_MASK) == VSF_USART_CTS_HWCONTROL) {
+        reg->INTEN |= UART_INTEN_ATOCTSEN_Msk;
+    } else if ((cfg_ptr->mode & VSF_USART_HWCONTROL_MASK) == VSF_USART_RTS_CTS_HWCONTROL) {
+        reg->INTEN |= UART_INTEN_ATORTSEN_Msk | UART_INTEN_ATOCTSEN_Msk;
     }
-    if (cfg_ptr->baudrate != 0ul) {
-        u32_baud_div = (((u32_clk_tbl[u32_uart_clk_src_sel] / (u32_uart_clk_div_num + 1ul)) + cfg_ptr->baudrate / 2ul) / cfg_ptr->baudrate) - 2ul;
-        if (u32_baud_div > 0xFFFFul) {
-            usart_ptr->usart_const->usart->BAUD = (0ul | (((u32_clk_tbl[u32_uart_clk_src_sel] / (u32_uart_clk_div_num + 1ul) + cfg_ptr->baudrate * 8ul) / cfg_ptr->baudrate >> 4ul) - 2ul));
-        } else {
-            usart_ptr->usart_const->usart->BAUD = (UART_BAUD_BAUDM1_Msk | UART_BAUD_BAUDM0_Msk | u32_baud_div);
-        }
+
+    usart_ptr->cfg = *cfg_ptr;
+    usart_ptr->irq_mask = 0;
+
+    if (cfg_ptr->isr.handler_fn != NULL) {
+        NVIC_SetPriority(c->irqn, (uint32_t)cfg_ptr->isr.prio);
+        NVIC_EnableIRQ(c->irqn);
+    } else {
+        NVIC_DisableIRQ(c->irqn);
     }
-    usart_ptr->status.is_busy = false;
+
     return VSF_ERR_NONE;
 }
 
-fsm_rt_t vsf_hw_usart_enable(vsf_hw_usart_t *usart_ptr)
-{
+void VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_fini)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    if (NULL == usart_ptr) {
+        return;
+    }
+
+    const VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_const_t) *c = usart_ptr->usart_const;
+    NVIC_DisableIRQ(c->irqn);
+    c->usart->INTEN = 0u;
+    usart_ptr->is_enabled = false;
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_get_configuration)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_cfg_t *cfg_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT(NULL != cfg_ptr);
+    if ((NULL == usart_ptr) || (NULL == cfg_ptr)) {
+        return VSF_ERR_INVALID_PARAMETER;
+    }
+    *cfg_ptr = usart_ptr->cfg;
+    return VSF_ERR_NONE;
+}
+
+fsm_rt_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_enable)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
     usart_ptr->is_enabled = true;
     return fsm_rt_cpl;
 }
 
-fsm_rt_t vsf_hw_usart_disable(vsf_hw_usart_t *usart_ptr)
-{
+fsm_rt_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_disable)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
     usart_ptr->is_enabled = false;
     return fsm_rt_cpl;
 }
 
-vsf_usart_status_t vsf_hw_usart_status(vsf_hw_usart_t *usart_ptr)
-{
-    return  usart_ptr->status;
-    //todo: write status
-}
-
-uint_fast16_t vsf_hw_usart_rxfifo_get_data_count(vsf_hw_usart_t *usart_ptr)
-{
-    // TODO: CHECK M484 USART FIFO DEPTH
-    return (usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_RXEMPTY_Msk) ? 0 : 1;
-}
-
-uint_fast16_t vsf_hw_usart_rxfifo_read(vsf_hw_usart_t *usart_ptr, void *buffer_ptr, uint_fast16_t count)
-{
-    uint_fast16_t ret_count;
-    usart_ptr->status.is_busy = true;
-    if (!(usart_ptr->is_enabled)) {
-        return 0;
-    }
-    for (ret_count = 0u; ret_count < count;) {
-        if ((usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_RXEMPTY_Msk) != 0) {
-            usart_ptr->status.rx_error_detected = true;
-            return ret_count;
-        }
-        *((uint8_t *)buffer_ptr + ret_count) = usart_ptr->usart_const->usart->DAT;
-        ret_count++;
-    }
-    usart_ptr->status.is_busy = false;
-    return ret_count;
-}
-
-uint_fast16_t vsf_hw_usart_txfifo_get_free_count(vsf_hw_usart_t *usart_ptr)
-{
-    // TODO: CHECK M484 USART FIFO DEPTH
-    return (usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_TXEMPTY_Msk) ? 1 : 0;
-}
-
-uint_fast16_t vsf_hw_usart_txfifo_write(vsf_hw_usart_t *usart_ptr, void *buffer_ptr, uint_fast16_t count)
-{
-    uint_fast16_t ret_count;
-    usart_ptr->status.is_busy = true;
-    if (!(usart_ptr->is_enabled)) {
-        return 0;
-    }
-    for (ret_count = 0u; ret_count < count; ret_count++) {
-        if(!(usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_TXEMPTY_Msk)) {
-            usart_ptr->status.tx_error_detected = true;
-            return ret_count;
-        }
-        usart_ptr->usart_const->usart->DAT = 0x5500;
-    }
-    usart_ptr->status.is_busy = false;
-    return ret_count;
-}
-
-bool vsf_hw_usart_fifo_flush(vsf_hw_usart_t *usart_ptr)
-{
-    while (     (!(usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_TXEMPTY_Msk))
-           &&   ((usart_ptr->usart_const->usart->FIFOSTS & UART_FIFOSTS_RXEMPTY_Msk) != 0));
-    return true;
-}
-
-void vsf_hw_usart_irq_enable(vsf_hw_usart_t *usart_ptr, vsf_usart_irq_mask_t irq_mask)
-{
-    if (irq_mask & VSF_USART_IRQ_MASK_RX) {
-        usart_ptr->usart_const->usart->INTEN |= UART_INTEN_RDAIEN_Msk;
-    }
-    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
-        usart_ptr->usart_const->usart->INTEN |= UART_INTEN_THREIEN_Msk;
-    }
-    //todo:
-//    if (irq_mask & VSF_USART_IRQ_MASK_RX_CPL) {
-//
-//    }
-//    if (irq_mask & VSF_USART_IRQ_MASK_TX_CPL) {
-//
-//    }
-//    if (irq_mask & VSF_USART_IRQ_MASK_RX_ERROR) {
-//
-//    }
-//    if (irq_mask & VSF_USART_IRQ_MASK_TX_ERROR) {
-//
-//    }
-}
-void vsf_hw_usart_irq_disable(vsf_hw_usart_t *usart_ptr, vsf_usart_irq_mask_t irq_mask)
-{
-    if (irq_mask & VSF_USART_IRQ_MASK_RX) {
-        usart_ptr->usart_const->usart->INTEN &= ~(UART_INTEN_RDAIEN_Msk | 0xffffffff);
-    }
-    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
-        usart_ptr->usart_const->usart->INTEN &= ~(UART_INTEN_THREIEN_Msk | 0xffffffff);
-    }
-}
-
-vsf_err_t vsf_hw_usart_request_rx(vsf_hw_usart_t *usart_ptr, void *buffer_ptr, uint_fast32_t count)
-{
-    if (!(usart_ptr->is_enabled)) {
-        return VSF_ERR_NOT_READY;
-    }
-    //todo:
-    return VSF_ERR_NONE;
-}
-
-vsf_err_t vsf_hw_usart_request_tx(vsf_hw_usart_t *usart_ptr, void *buffer_ptr, uint_fast32_t count)
-{
-    if (!(usart_ptr->is_enabled)) {
-        return VSF_ERR_NOT_READY;
-    }
-    //todo:
-    return VSF_ERR_NONE;
-}
-
-/*============================ IMPLEMENTATION ================================*/
-
-#define VSF_USART_CFG_REIMPLEMENT_API_CAPABILITY        DISABLED
-#define VSF_USART_CFG_REIMPLEMENT_API_REQUEST           ENABLED
-#define VSF_USART_CFG_IMP_LV0(__IDX, __HAL_OP)                                                  \
-    static const vsf_hw_usart_const_t vsf_hw_usart ## __IDX ## _const = {                       \
-        .usart = (UART ## __IDX),                                                               \
-        .irq = (UART ## __IDX ##_IRQn),                                                         \
-        .module = (VSF_HW_USART ## __IDX ##_MODULE),                                            \
-        .uartx_rst = VSF_HW_USART ## __IDX ##_RST,                                              \
-        .clock_source = VSF_MCONNECT(VSF_HW_USART, __IDX, SEL_, VSF_CFG_USART_CLOCK_SOURCE),    \
-    };                                                                                          \
-    vsf_hw_usart_t vsf_hw_usart ## __IDX = {                                                    \
-        .usart_const = &vsf_hw_usart ## __IDX ## _const,                                        \
-        __HAL_OP                                                                                \
+vsf_usart_status_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_status)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    UART_T *reg = usart_ptr->usart_const->usart;
+    uint32_t fifosts = reg->FIFOSTS;
+    bool tx_busy = !(fifosts & UART_FIFOSTS_TXEMPTYF_Msk);
+    bool rx_busy = !(fifosts & UART_FIFOSTS_RXIDLE_Msk);
+    return (vsf_usart_status_t){
+        .is_busy        = tx_busy || rx_busy,
+        .is_tx_busy     = tx_busy,
+        .is_rx_busy     = rx_busy,
     };
+}
+
+uint_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_rxfifo_get_data_count)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    uint32_t fifosts = usart_ptr->usart_const->usart->FIFOSTS;
+    if (fifosts & UART_FIFOSTS_RXFULL_Msk) {
+        return VSF_HW_USART_FIFO_DEPTH;
+    }
+    return (fifosts & UART_FIFOSTS_RXPTR_Msk) >> UART_FIFOSTS_RXPTR_Pos;
+}
+
+uint_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_rxfifo_read)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    void *buffer_ptr,
+    uint_fast32_t count
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT(NULL != buffer_ptr);
+    if ((NULL == usart_ptr) || (NULL == buffer_ptr) || !usart_ptr->is_enabled) {
+        return 0;
+    }
+
+    UART_T *reg = usart_ptr->usart_const->usart;
+    uint8_t *dst = (uint8_t *)buffer_ptr;
+    uint_fast32_t ret_count = 0u;
+    while ((ret_count < count) && !(reg->FIFOSTS & UART_FIFOSTS_RXEMPTY_Msk)) {
+        dst[ret_count++] = (uint8_t)reg->DAT;
+    }
+    return ret_count;
+}
+
+uint_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_txfifo_get_free_count)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    uint32_t fifosts = usart_ptr->usart_const->usart->FIFOSTS;
+    if (fifosts & UART_FIFOSTS_TXFULL_Msk) {
+        return 0u;
+    }
+    uint32_t used = (fifosts & UART_FIFOSTS_TXPTR_Msk) >> UART_FIFOSTS_TXPTR_Pos;
+    return VSF_HW_USART_FIFO_DEPTH - used;
+}
+
+uint_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_txfifo_write)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    void *buffer_ptr,
+    uint_fast32_t count
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT(NULL != buffer_ptr);
+    if ((NULL == usart_ptr) || (NULL == buffer_ptr) || !usart_ptr->is_enabled) {
+        return 0;
+    }
+
+    UART_T *reg = usart_ptr->usart_const->usart;
+    const uint8_t *src = (const uint8_t *)buffer_ptr;
+    uint_fast32_t ret_count = 0u;
+    while ((ret_count < count) && !(reg->FIFOSTS & UART_FIFOSTS_TXFULL_Msk)) {
+        reg->DAT = src[ret_count++];
+    }
+    return ret_count;
+}
+
+void VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_irq_enable)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_irq_mask_t irq_mask
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT((irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0);
+
+    UART_T *reg = usart_ptr->usart_const->usart;
+    usart_ptr->irq_mask |= irq_mask;
+
+    if (irq_mask & VSF_USART_IRQ_MASK_RX) {
+        reg->INTEN |= UART_INTEN_RDAIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
+        reg->INTEN |= UART_INTEN_THREIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_RX_TIMEOUT) {
+        reg->INTEN |= UART_INTEN_RXTOIEN_Msk | UART_INTEN_TOCNTEN_Msk;
+    }
+    if (irq_mask & (VSF_USART_IRQ_MASK_FRAME_ERR | VSF_USART_IRQ_MASK_BREAK_ERR | VSF_USART_IRQ_MASK_PARITY_ERR)) {
+        reg->INTEN |= UART_INTEN_RLSIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_RX_OVERFLOW_ERR) {
+        reg->INTEN |= UART_INTEN_BUFERRIEN_Msk;
+    }
+}
+
+void VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_irq_disable)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_irq_mask_t irq_mask
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    VSF_HAL_ASSERT((irq_mask & ~VSF_USART_IRQ_ALL_BITS_MASK) == 0);
+
+    UART_T *reg = usart_ptr->usart_const->usart;
+    usart_ptr->irq_mask &= ~irq_mask;
+
+    if (irq_mask & VSF_USART_IRQ_MASK_RX) {
+        reg->INTEN &= ~UART_INTEN_RDAIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_TX) {
+        reg->INTEN &= ~UART_INTEN_THREIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_RX_TIMEOUT) {
+        reg->INTEN &= ~UART_INTEN_RXTOIEN_Msk;
+    }
+    if (!(usart_ptr->irq_mask & (VSF_USART_IRQ_MASK_FRAME_ERR | VSF_USART_IRQ_MASK_BREAK_ERR | VSF_USART_IRQ_MASK_PARITY_ERR))) {
+        reg->INTEN &= ~UART_INTEN_RLSIEN_Msk;
+    }
+    if (irq_mask & VSF_USART_IRQ_MASK_RX_OVERFLOW_ERR) {
+        reg->INTEN &= ~UART_INTEN_BUFERRIEN_Msk;
+    }
+}
+
+vsf_usart_irq_mask_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_irq_clear)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_irq_mask_t irq_mask
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    UART_T *reg = usart_ptr->usart_const->usart;
+    uint32_t intsts = reg->INTSTS;
+    uint32_t fifosts = reg->FIFOSTS;
+    vsf_usart_irq_mask_t pending = 0;
+
+    if (intsts & UART_INTSTS_RDAIF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_RX;
+    }
+    if (intsts & UART_INTSTS_THREIF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_TX;
+    }
+    if (intsts & UART_INTSTS_RXTOIF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_RX_TIMEOUT;
+    }
+    if (fifosts & UART_FIFOSTS_FEF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_FRAME_ERR;
+    }
+    if (fifosts & UART_FIFOSTS_BIF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_BREAK_ERR;
+    }
+    if (fifosts & UART_FIFOSTS_PEF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_PARITY_ERR;
+    }
+    if (fifosts & UART_FIFOSTS_RXOVIF_Msk) {
+        pending |= VSF_USART_IRQ_MASK_RX_OVERFLOW_ERR;
+    }
+
+    vsf_usart_irq_mask_t to_clear = pending & irq_mask;
+    uint32_t fifo_clr = 0;
+    if (to_clear & VSF_USART_IRQ_MASK_FRAME_ERR) {
+        fifo_clr |= UART_FIFOSTS_FEF_Msk;
+    }
+    if (to_clear & VSF_USART_IRQ_MASK_BREAK_ERR) {
+        fifo_clr |= UART_FIFOSTS_BIF_Msk;
+    }
+    if (to_clear & VSF_USART_IRQ_MASK_PARITY_ERR) {
+        fifo_clr |= UART_FIFOSTS_PEF_Msk;
+    }
+    if (to_clear & VSF_USART_IRQ_MASK_RX_OVERFLOW_ERR) {
+        fifo_clr |= UART_FIFOSTS_RXOVIF_Msk;
+    }
+    if (fifo_clr != 0u) {
+        reg->FIFOSTS = fifo_clr;
+    }
+
+    return to_clear;
+}
+
+vsf_usart_capability_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_capability)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    uint32_t src_clk = __vsf_hw_usart_get_src_clk_hz(usart_ptr->usart_const);
+    return (vsf_usart_capability_t){
+        .irq_mask                    = VSF_USART_IRQ_MASK_RX
+                                     | VSF_USART_IRQ_MASK_TX
+                                     | VSF_USART_IRQ_MASK_RX_TIMEOUT
+                                     | VSF_USART_IRQ_MASK_FRAME_ERR
+                                     | VSF_USART_IRQ_MASK_BREAK_ERR
+                                     | VSF_USART_IRQ_MASK_PARITY_ERR
+                                     | VSF_USART_IRQ_MASK_RX_OVERFLOW_ERR,
+        .max_baudrate                = src_clk / 16u,
+        .min_baudrate                = src_clk / 65536u,
+        .min_data_bits               = 5,
+        .max_data_bits               = 8,
+        .txfifo_depth                = VSF_HW_USART_FIFO_DEPTH,
+        .rxfifo_depth                = VSF_HW_USART_FIFO_DEPTH,
+        .support_rx_timeout          = 1,
+        .support_send_break          = 0,
+        .support_set_and_clear_break = 1,
+#ifdef VSF_USART_IRQ_MASK_TX_IDLE
+        .support_tx_idle             = 1,
+#endif
+#ifdef VSF_USART_IRQ_MASK_RX_IDLE
+        .support_rx_idle             = 1,
+#endif
+    };
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_ctrl)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    vsf_usart_ctrl_t ctrl,
+    void *param
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    UART_T *reg = usart_ptr->usart_const->usart;
+
+    switch (ctrl) {
+    case VSF_USART_CTRL_SET_BREAK:
+        reg->LINE |= UART_LINE_BCB_Msk;
+        return VSF_ERR_NONE;
+    case VSF_USART_CTRL_CLEAR_BREAK:
+        reg->LINE &= ~UART_LINE_BCB_Msk;
+        return VSF_ERR_NONE;
+    default:
+        return VSF_ERR_NOT_SUPPORT;
+    }
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_request_rx)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    void *buffer_ptr,
+    uint_fast32_t count
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return VSF_ERR_NOT_SUPPORT;
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_request_tx)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr,
+    void *buffer_ptr,
+    uint_fast32_t count
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return VSF_ERR_NOT_SUPPORT;
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_cancel_rx)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return VSF_ERR_NOT_SUPPORT;
+}
+
+vsf_err_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_cancel_tx)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return VSF_ERR_NOT_SUPPORT;
+}
+
+int_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_get_rx_count)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return 0;
+}
+
+int_fast32_t VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_get_tx_count)(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    VSF_HAL_ASSERT(NULL != usart_ptr);
+    return 0;
+}
+
+static void __vsf_hw_usart_irqhandler(
+    VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_t) *usart_ptr
+) {
+    vsf_usart_irq_mask_t irq_mask = VSF_MCONNECT(VSF_USART_CFG_IMP_PREFIX, _usart_irq_clear)(
+        usart_ptr, usart_ptr->irq_mask);
+    if ((irq_mask != 0) && (usart_ptr->cfg.isr.handler_fn != NULL)) {
+        usart_ptr->cfg.isr.handler_fn(usart_ptr->cfg.isr.target_ptr, (vsf_usart_t *)usart_ptr, irq_mask);
+    }
+}
+
+/*============================ INCLUDES ======================================*/
+
+#define VSF_USART_CFG_REIMPLEMENT_API_CAPABILITY        ENABLED
+#define VSF_USART_CFG_REIMPLEMENT_API_REQUEST           ENABLED
+#define VSF_USART_CFG_REIMPLEMENT_API_CTRL              ENABLED
+#define VSF_USART_CFG_REIMPLEMENT_API_GET_CONFIGURATION ENABLED
+#define VSF_USART_CFG_REIMPLEMENT_API_IRQ_CLEAR         ENABLED
+
+#define VSF_USART_CFG_IMP_LV0(__IDX, __HAL_OP)                                  \
+    static const vsf_hw_usart_const_t vsf_hw_usart##__IDX##_const = {           \
+        .usart = (UART##__IDX),                                                 \
+        .clksel_reg = VSF_HW_USART##__IDX##_CLKSEL_REG,                         \
+        .clkdiv_reg = VSF_HW_USART##__IDX##_CLKDIV_REG,                         \
+        .irqn = (UART##__IDX##_IRQn),                                           \
+        .module = (VSF_HW_USART##__IDX##_MODULE),                               \
+        .uartx_rst = VSF_HW_USART##__IDX##_RST,                                 \
+        .clock_source = VSF_MCONNECT(VSF_HW_USART, __IDX, SEL_,                 \
+                                     VSF_CFG_USART_CLOCK_SOURCE),               \
+        .clksel_msk = VSF_HW_USART##__IDX##_CLKSEL_MSK,                         \
+        .clksel_pos = VSF_HW_USART##__IDX##_CLKSEL_POS,                         \
+        .clkdiv_msk = VSF_HW_USART##__IDX##_CLKDIV_MSK,                         \
+        .clkdiv_pos = VSF_HW_USART##__IDX##_CLKDIV_POS,                         \
+    };                                                                          \
+    vsf_hw_usart_t vsf_hw_usart##__IDX = {                                      \
+        .usart_const = &vsf_hw_usart##__IDX##_const, __HAL_OP};                 \
+    void UART##__IDX##_IRQHandler(void) {                                       \
+        uintptr_t ctx = vsf_hal_irq_enter();                                    \
+        __vsf_hw_usart_irqhandler(&vsf_hw_usart##__IDX);                        \
+        vsf_hal_irq_leave(ctx);                                                 \
+    }
+
 #include "hal/driver/common/usart/usart_template.inc"
 
-#endif
+#endif /* VSF_HAL_USE_USART == ENABLED */
+/* EOF */

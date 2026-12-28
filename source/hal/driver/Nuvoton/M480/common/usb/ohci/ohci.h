@@ -21,11 +21,10 @@
 /*============================ INCLUDES ======================================*/
 
 #include "hal/vsf_hal_cfg.h"
-#include "../../../__device.h"
 
-//! include the infrastructure
-#include "../../io/io.h"
-#include "../../pm/pm.h"
+#if VSF_USE_USB_HOST == ENABLED
+
+#include "../../../__device.h"
 
 #include "hal/driver/common/template/vsf_template_usb.h"
 
@@ -36,12 +35,8 @@
 typedef struct m480_ohci_const_t {
     m480_usbphy_t phy;
     IRQn_Type irq;
-    vsf_pm_sclk_no_t sclk;
-    vsf_pm_pclk_no_t pclk;
 
     USBH_T *reg;
-    vsf_io_cfg_t dp;
-    vsf_io_cfg_t dm;
 } m480_ohci_const_t;
 
 typedef struct m480_ohci_t {
@@ -59,7 +54,10 @@ typedef struct m480_ohci_t {
 
 extern vsf_err_t m480_ohci_init(m480_ohci_t *hc, usb_hc_ip_cfg_t *cfg);
 extern void m480_ohci_get_info(m480_ohci_t *hc, usb_hc_ip_info_t *info);
+extern void m480_ohci_irq_enable(m480_ohci_t *hc);
+extern void m480_ohci_irq_disable(m480_ohci_t *hc);
 extern void m480_ohci_irq(m480_ohci_t *hc);
 
+#endif
 #endif
 /* EOF */

@@ -18,6 +18,8 @@
 /*============================ INCLUDES ======================================*/
 #include "./usbd_hs.h"
 
+#if VSF_USE_USB_DEVICE == ENABLED
+
 #if VSF_HAL_USBD_TRACE_EN == ENABLED
 #include "./service/trace/vsf_trace.h"
 #endif
@@ -86,12 +88,12 @@ static int_fast8_t m480_usbd_hs_get_idx(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep
     }
 
     reg = m480_usbd_hs_get_reg(usbd_hs);
-    for (int_fast8_t cfg, idx = 0; idx < ep_num; idx++) {
-        cfg = M480_USBD_EP_REG(idx, EP[0].EPCFG);
+    for (uint_fast8_t idx = 0; idx < ep_num; idx++) {
+        uint32_t cfg = reg->EP[idx].EPCFG;
         if (cfg & USB_EP_CFG_VALID) {
-            cfg = ((cfg & 0xF0) >> 4) | ((cfg & 0x08) << 4);
+            cfg = ((cfg & 0xF0u) >> 4) | ((cfg & 0x08u) << 4);
             if (ep == cfg) {
-                return idx + 2;
+                return (int_fast8_t)(idx + 2);
             }
         }
     }
@@ -122,6 +124,32 @@ static int_fast8_t m480_usbd_hs_get_free_idx(m480_usbd_hs_t *usbd_hs, uint_fast8
 #   pragma diag_suppress=pe111
 #endif
 
+static void m480_usbd_hs_reset_eps(m480_usbd_hs_t *usbd_hs)
+{
+    uint8_t ep_num = usbd_hs->param->ep_num - 2;
+    HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
+
+    if (ep_num > M480_USBD_HS_EP_MAX) {
+        ep_num = M480_USBD_HS_EP_MAX;
+    }
+
+    usbd_hs->ep_buf_ptr = 0x1000;
+#ifdef M480_USBD_HS_WROKAROUND_ISO
+    usbd_hs->ep_tx_mask = 0;
+#endif
+    for (uint_fast8_t i = 0; i < ep_num; i++) {
+        reg->EP[i].EPCFG = 0;
+        reg->EP[i].EPINTEN = 0;
+        reg->EP[i].EPINTSTS = 0x1FFFul;
+        reg->EP[i].EPMPS = 0;
+    }
+    reg->FADDR = 0;
+    reg->CEPCTL = USB_CEPCTL_FLUSH;
+    reg->DMACNT = 0;
+    reg->DMACTL = HSUSBD_DMACTL_DMARST_Msk;
+    reg->DMACTL = 0;
+}
+
 vsf_err_t m480_usbd_hs_init(m480_usbd_hs_t *usbd_hs, usb_dc_cfg_t *cfg)
 {
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
@@ -129,18 +157,23 @@ vsf_err_t m480_usbd_hs_init(m480_usbd_hs_t *usbd_hs, usb_dc_cfg_t *cfg)
     usbd_hs->callback.evthandler = cfg->evthandler;
     usbd_hs->callback.param = cfg->param;
 
-    m480_enable_usbphy(M480_USBPHY_HS, M480_USBPHY_DEV);
+    m480_enable_usbphy(usbd_hs->param->phy, M480_USBPHY_DEV);
 
-    // TODO: use pm to config clock
     CLK->AHBCLK |= CLK_AHBCLK_HSUSBDCKEN_Msk;
 
-    reg->PHYCTL |= HSUSBD_PHYCTL_PHYEN_Msk;
-    while (1) {
+    reg->PHYCTL = (reg->PHYCTL & ~HSUSBD_PHYCTL_DPPUEN_Msk) | HSUSBD_PHYCTL_PHYEN_Msk;
+    // vsf-qa: allow-non-fifo-hw-wait (HSUSBD PHY clock ready wait during controller init)
+    for (uint32_t timeout = 500000u; timeout > 0u; timeout--) {
         reg->EP[0ul].EPMPS = 0x20ul;
         if (reg->EP[0ul].EPMPS == 0x20ul) {
             break;
         }
     }
+    if (reg->EP[0ul].EPMPS != 0x20ul) {
+        return VSF_ERR_FAIL;
+    }
+
+    m480_usbd_hs_reset_eps(usbd_hs);
 
     switch (cfg->speed) {
     case USB_DC_SPEED_FULL:
@@ -162,10 +195,13 @@ vsf_err_t m480_usbd_hs_init(m480_usbd_hs_t *usbd_hs, usb_dc_cfg_t *cfg)
     __asm("nop");
     __asm("nop");
     __asm("nop");
+    __asm("nop");
 
-    // Enable USB interrupt
+    // Disable & clear pending USB interrupts
     reg->GINTEN = 0;
-    // Enable BUS interrupt
+    reg->BUSINTSTS = 0x1FFul;
+    reg->CEPINTSTS = 0x1FFEul;
+    // Enable BUS & CEP interrupts
     reg->BUSINTEN = HSUSBD_BUSINTEN_RSTIEN_Msk;
     reg->CEPINTEN = HSUSBD_CEPINTEN_SETUPPKIEN_Msk | HSUSBD_CEPINTEN_RXPKIEN_Msk |
             HSUSBD_CEPINTEN_TXPKIEN_Msk | HSUSBD_CEPINTEN_STSDONEIEN_Msk;
@@ -188,26 +224,31 @@ vsf_err_t m480_usbd_hs_init(m480_usbd_hs_t *usbd_hs, usb_dc_cfg_t *cfg)
 void m480_usbd_hs_fini(m480_usbd_hs_t *usbd_hs)
 {
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
-    reg->PHYCTL &= ~HSUSBD_PHYCTL_PHYEN_Msk;
+    reg->PHYCTL &= ~(HSUSBD_PHYCTL_PHYEN_Msk | HSUSBD_PHYCTL_DPPUEN_Msk);
     reg->GINTEN = 0;
     NVIC_DisableIRQ(usbd_hs->param->irq);
-    // TODO: use pm to config clock
     CLK->AHBCLK &= ~CLK_AHBCLK_HSUSBDCKEN_Msk;
+    m480_disable_usbphy(usbd_hs->param->phy);
 }
 
 void m480_usbd_hs_reset(m480_usbd_hs_t *usbd_hs, usb_dc_cfg_t *cfg)
 {
-    uint8_t ep_num = usbd_hs->param->ep_num - 2;
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
-    usbd_hs->ep_buf_ptr = 0x1000;
-#ifdef M480_USBD_HS_WROKAROUND_ISO
-    usbd_hs->ep_tx_mask = 0;
-#endif
-    for (uint_fast8_t i = 0; i < ep_num; i++) {
-        M480_USBD_EP_REG(i, EP[0].EPCFG) = 0;
-        M480_USBD_EP_REG(i, EP[0].EPINTEN) = 0;
+
+    if (cfg != NULL) {
+        usbd_hs->callback.evthandler = cfg->evthandler;
+        usbd_hs->callback.param = cfg->param;
     }
-    m480_usbd_hs_init(usbd_hs, cfg);
+
+    reg->GINTEN = 0;
+    m480_usbd_hs_reset_eps(usbd_hs);
+
+    reg->BUSINTSTS = 0x1FFul;
+    reg->CEPINTSTS = 0x1FFEul;
+    reg->BUSINTEN = HSUSBD_BUSINTEN_RSTIEN_Msk;
+    reg->CEPINTEN = HSUSBD_CEPINTEN_SETUPPKIEN_Msk | HSUSBD_CEPINTEN_RXPKIEN_Msk |
+            HSUSBD_CEPINTEN_TXPKIEN_Msk | HSUSBD_CEPINTEN_STSDONEIEN_Msk;
+    reg->GINTEN = HSUSBD_GINTEN_USBIEN_Msk | HSUSBD_GINTEN_CEPIEN_Msk;
 }
 
 void m480_usbd_hs_connect(m480_usbd_hs_t *usbd_hs)
@@ -222,10 +263,14 @@ void m480_usbd_hs_disconnect(m480_usbd_hs_t *usbd_hs)
     reg->PHYCTL &= ~HSUSBD_PHYCTL_DPPUEN_Msk;
 }
 
-void m480_usbd_hs_wakeup(m480_usbd_hs_t *usbd_hs)
+void m480_usbd_hs_wakeup(m480_usbd_hs_t *usbd_hs, bool set)
 {
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
-    reg->OPER |= HSUSBD_OPER_RESUMEEN_Msk;
+    if (set) {
+        reg->OPER |= HSUSBD_OPER_RESUMEEN_Msk;
+    } else {
+        reg->OPER &= ~HSUSBD_OPER_RESUMEEN_Msk;
+    }
 }
 
 void m480_usbd_hs_set_address(m480_usbd_hs_t *usbd_hs, uint_fast8_t addr)
@@ -272,28 +317,16 @@ void m480_usbd_hs_get_setup(m480_usbd_hs_t *usbd_hs, uint8_t *buffer)
 void m480_usbd_hs_status_stage(m480_usbd_hs_t *usbd_hs, bool is_in)
 {
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
+    VSF_UNUSED_PARAM(is_in);
     reg->CEPCTL = USB_CEPCTL_NAKCLR;
 }
 
 uint_fast8_t m480_usbd_hs_ep_get_feature(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep, uint_fast8_t feature)
 {
-/*    HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
-    if (    (feature & USB_DC_FEATURE_TRANSFER)
-        &&  !(reg->DMACTL & HSUSBD_DMACTL_DMAEN_Msk)) {
-
-        int_fast8_t idx;
-
-        reg = m480_usbd_hs_get_reg(usbd_hs);
-        idx = m480_usbd_hs_get_idx(usbd_hs, ep);
-        VSF_HAL_ASSERT(idx >= 2);
-        idx -= 2;
-
-        if ((M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) & USB_EP_RSPCTL_MODE_MASK) != USB_EP_RSPCTL_MODE_AUTO) {
-            M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) = USB_EP_RSPCTL_MODE_AUTO;
-        }
-        return USB_DC_FEATURE_TRANSFER;
-    }
-*/    return 0;
+    VSF_UNUSED_PARAM(usbd_hs);
+    VSF_UNUSED_PARAM(ep);
+    VSF_UNUSED_PARAM(feature);
+    return 0;
 }
 
 #if __IS_COMPILER_IAR__
@@ -305,8 +338,9 @@ vsf_err_t m480_usbd_hs_ep_add(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep, usb_ep_t
 {
     HSUSBD_T *reg;
     int_fast8_t idx;
+    uint_fast16_t alloc_size = (size & 1) ? (size + 1) : size;
 
-    if (usbd_hs->ep_buf_ptr < size) {
+    if ((0 == size) || (usbd_hs->ep_buf_ptr < alloc_size)) {
         VSF_HAL_ASSERT(false);
         return VSF_ERR_NOT_ENOUGH_RESOURCES;
     }
@@ -320,21 +354,28 @@ vsf_err_t m480_usbd_hs_ep_add(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep, usb_ep_t
 
     if (idx <= 1) {
         if (0 == idx) {
-            usbd_hs->ep_buf_ptr -= size & 1 ? size + 1 : size;
+            usbd_hs->ep_buf_ptr -= alloc_size;
             reg->CEPBUFST = usbd_hs->ep_buf_ptr;
             reg->CEPBUFEND = usbd_hs->ep_buf_ptr + size - 1;
         }
     } else {
         idx -= 2;
+        if (idx >= M480_USBD_HS_EP_MAX) {
+            VSF_HAL_ASSERT(false);
+            return VSF_ERR_NOT_ENOUGH_RESOURCES;
+        }
         ep = ((ep & 0x80) >> 4) | ((ep & 0x0F) << 4);
-        usbd_hs->ep_buf_ptr -= size & 1 ? size + 1 : size;
-        M480_USBD_EP_REG(idx, EP[0].EPBUFST)    = usbd_hs->ep_buf_ptr;
-        M480_USBD_EP_REG(idx, EP[0].EPBUFEND)   = usbd_hs->ep_buf_ptr + size - 1;
-        M480_USBD_EP_REG(idx, EP[0].EPMPS)      = size;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL)   = USB_EP_RSPCTL_FLUSH | USB_EP_RSPCTL_MODE_MANUAL;
-        M480_USBD_EP_REG(idx, EP[0].EPCFG)      = ep | m480_usbd_hs_ep_type[type] | USB_EP_CFG_VALID;
+        usbd_hs->ep_buf_ptr -= alloc_size;
+        reg->EP[idx].EPBUFST    = usbd_hs->ep_buf_ptr;
+        reg->EP[idx].EPBUFEND   = usbd_hs->ep_buf_ptr + size - 1;
+        reg->EP[idx].EPMPS      = size;
+        reg->EP[idx].EPRSPCTL   = USB_EP_RSPCTL_FLUSH | USB_EP_RSPCTL_MODE_MANUAL;
+        reg->EP[idx].EPINTSTS   = 0x1FFFul;
+        reg->EP[idx].EPCFG      = ep | m480_usbd_hs_ep_type[type] | USB_EP_CFG_VALID;
         if (ep & 0x08) {
-            M480_USBD_EP_REG(idx, EP[0].EPINTEN)= HSUSBD_EPINTEN_TXPKIEN_Msk;
+            reg->EP[idx].EPINTEN = HSUSBD_EPINTEN_TXPKIEN_Msk;
+        } else {
+            reg->EP[idx].EPINTEN = 0;
         }
         reg->GINTEN |= HSUSBD_GINTEN_EPAIEN_Msk << idx;
     }
@@ -372,13 +413,12 @@ vsf_err_t m480_usbd_hs_ep_set_stall(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep)
     }
 
     if (idx <= 1) {
-        reg->CEPCTL = USB_CEPCTL_STALL;
-        reg->CEPCTL |= USB_CEPCTL_FLUSH;
+        reg->CEPCTL = USB_CEPCTL_STALL | USB_CEPCTL_FLUSH;
     } else {
         idx -= 2;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) =
-            (M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) & 0xF7) | USB_EP_RSPCTL_HALT;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) |= USB_EP_RSPCTL_FLUSH;
+        reg->EP[idx].EPRSPCTL =
+            (reg->EP[idx].EPRSPCTL & ~HSUSBD_EPRSPCTL_TOGGLE_Msk)
+            | USB_EP_RSPCTL_HALT | USB_EP_RSPCTL_FLUSH;
     }
     return VSF_ERR_NONE;
 }
@@ -412,12 +452,12 @@ vsf_err_t m480_usbd_hs_ep_clear_stall(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep)
     }
 
     if (idx <= 1) {
-        reg->CEPCTL &= ~(USB_CEPCTL_STALL | USB_CEPCTL_NAKCLR);
+        reg->CEPCTL &= ~(HSUSBD_CEPCTL_STALLEN_Msk | HSUSBD_CEPCTL_NAKCLR_Msk);
     } else {
         idx -= 2;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) |= USB_EP_RSPCTL_FLUSH;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) &= ~USB_EP_RSPCTL_HALT;
-        M480_USBD_EP_REG(idx, EP[0].EPRSPCTL) |= USB_EP_RSPCTL_TOGGLE;
+        reg->EP[idx].EPRSPCTL =
+            (reg->EP[idx].EPRSPCTL & ~USB_EP_RSPCTL_HALT)
+            | USB_EP_RSPCTL_FLUSH | USB_EP_RSPCTL_TOGGLE;
     }
     return VSF_ERR_NONE;
 }
@@ -459,15 +499,19 @@ vsf_err_t m480_usbd_hs_ep_transaction_read_buffer(m480_usbd_hs_t *usbd_hs, uint_
     } else {
         idx -= 2;
         // EPJ - EPL has BUG in DWORD read
-        if ((idx < 8) && !((uint32_t)buffer & 0x03)) {
-            while (size > 4) {
-                *(uint32_t *)buffer = M480_USBD_EP_REG(idx, EP[0].EPDAT);
+        if ((idx < 8) && !((uintptr_t)buffer & 0x03u)) {
+            while (size >= 4) {
+                uint32_t val = reg->EP[idx].EPDAT;
+                buffer[0] = (uint8_t)(val & 0xFFu);
+                buffer[1] = (uint8_t)((val >> 8) & 0xFFu);
+                buffer[2] = (uint8_t)((val >> 16) & 0xFFu);
+                buffer[3] = (uint8_t)((val >> 24) & 0xFFu);
                 size -= 4;
                 buffer += 4;
             }
         }
         while (size > 0) {
-            *buffer = M480_USBD_EP_REG8(idx, EP[0].EPDAT_BYTE);
+            *buffer = reg->EP[idx].EPDAT_BYTE;
             size -= 1;
             buffer += 1;
         }
@@ -510,16 +554,24 @@ vsf_err_t m480_usbd_hs_ep_transaction_set_data_size(m480_usbd_hs_t *usbd_hs, uin
     } else {
         idx -= 2;
 #ifdef M480_USBD_HS_WROKAROUND_ISO
-        uint32_t ep_int_en = M480_USBD_EP_REG(idx, EP[0].EPINTEN) & HSUSBD_EPINTEN_TXPKIEN_Msk;
-        M480_USBD_EP_REG(idx, EP[0].EPINTEN) &= ~HSUSBD_EPINTEN_TXPKIEN_Msk;
-            VSF_HAL_ASSERT(!(usbd_hs->ep_tx_mask & (1 << idx)));
-            M480_USBD_EP_REG(idx, EP[0].EPTXCNT) = size;
-            usbd_hs->param->tx_retry_cnt[idx] = 0;
-            usbd_hs->param->tx_size[idx] = size;
-            usbd_hs->ep_tx_mask |= 1 << idx;
-        M480_USBD_EP_REG(idx, EP[0].EPINTEN) |= ep_int_en;
+        uint32_t ep_int_en = reg->EP[idx].EPINTEN & HSUSBD_EPINTEN_TXPKIEN_Msk;
+        reg->EP[idx].EPINTEN &= ~HSUSBD_EPINTEN_TXPKIEN_Msk;
+            VSF_HAL_ASSERT(!(usbd_hs->ep_tx_mask & (1u << idx)));
+            if (0 == size) {
+                reg->EP[idx].EPRSPCTL = (reg->EP[idx].EPRSPCTL & 0xF7ul) | USB_EP_RSPCTL_ZEROLEN;
+            } else {
+                reg->EP[idx].EPTXCNT = size;
+            }
+            usbd_hs->tx_retry_cnt[idx] = 0;
+            usbd_hs->tx_size[idx] = size;
+            usbd_hs->ep_tx_mask |= (uint16_t)(1u << idx);
+        reg->EP[idx].EPINTEN |= ep_int_en;
 #else
-        M480_USBD_EP_REG(idx, EP[0].EPTXCNT) = size;
+        if (0 == size) {
+            reg->EP[idx].EPRSPCTL = (reg->EP[idx].EPRSPCTL & 0xF7ul) | USB_EP_RSPCTL_ZEROLEN;
+        } else {
+            reg->EP[idx].EPTXCNT = size;
+        }
 #endif
 
 #if VSF_HAL_USBD_TRACE_EN == ENABLED
@@ -544,7 +596,8 @@ vsf_err_t m480_usbd_hs_ep_transaction_write_buffer(m480_usbd_hs_t *usbd_hs, uint
     }
 
     if (idx <= 1) {
-        reg->CEPCTL = USB_CEPCTL_FLUSH;
+        // Keep CEPCTL[1:0] == 2'b01 so FLUSH does not prematurely clear NAKCLR
+        reg->CEPCTL = USB_CEPCTL_FLUSH | HSUSBD_CEPCTL_NAKCLR_Msk;
         for (uint_fast16_t i = 0; i < size; i++) {
             reg->CEPDAT_BYTE = buffer[i];
         }
@@ -556,15 +609,19 @@ vsf_err_t m480_usbd_hs_ep_transaction_write_buffer(m480_usbd_hs_t *usbd_hs, uint
 #endif
 
         // EPJ - EPL has BUG in DWORD write
-        if ((idx < 8) && !((uint32_t)buffer & 0x03)) {
-            while (size > 4) {
-                M480_USBD_EP_REG(idx, EP[0].EPDAT) = *(uint32_t *)buffer;
+        if ((idx < 8) && !((uintptr_t)buffer & 0x03u)) {
+            while (size >= 4) {
+                uint32_t val = (uint32_t)buffer[0]
+                             | ((uint32_t)buffer[1] << 8)
+                             | ((uint32_t)buffer[2] << 16)
+                             | ((uint32_t)buffer[3] << 24);
+                reg->EP[idx].EPDAT = val;
                 size -= 4;
                 buffer += 4;
             }
         }
         while (size > 0) {
-            M480_USBD_EP_REG8(idx, EP[0].EPDAT_BYTE) = *buffer;
+            reg->EP[idx].EPDAT_BYTE = *buffer;
             size -= 1;
             buffer += 1;
         }
@@ -598,6 +655,7 @@ vsf_err_t m480_usbd_hs_ep_transfer_recv(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep
 
 vsf_err_t m480_usbd_hs_ep_transfer_send(m480_usbd_hs_t *usbd_hs, uint_fast8_t ep, uint8_t *buffer, uint_fast32_t size, bool zlp)
 {
+    VSF_UNUSED_PARAM(zlp);
     VSF_HAL_ASSERT((ep & 0x80) && !(size & ~HSUSBD_DMACNT_DMACNT_Msk));
     HSUSBD_T *reg = m480_usbd_hs_get_reg(usbd_hs);
 
@@ -635,6 +693,7 @@ void m480_usbd_hs_irq(m480_usbd_hs_t *usbd_hs)
 
         if (status & HSUSBD_BUSINTSTS_SOFIF_Msk) {
             status &= ~HSUSBD_BUSINTSTS_SOFIF_Msk;
+            reg->BUSINTSTS = HSUSBD_BUSINTSTS_SOFIF_Msk;
             m480_usbd_hs_notify(usbd_hs, USB_ON_SOF, 0);
         }
         if (status & HSUSBD_BUSINTSTS_RSTIF_Msk) {
@@ -645,28 +704,32 @@ void m480_usbd_hs_irq(m480_usbd_hs_t *usbd_hs)
             reg->DMACTL = HSUSBD_DMACTL_DMARST_Msk;
             reg->DMACTL = 0;
 
-            m480_usbd_hs_notify(usbd_hs, USB_ON_RESET, 0);
             reg->BUSINTSTS = HSUSBD_BUSINTSTS_RSTIF_Msk;
-            reg->CEPINTSTS = 0x1ffc;
+            reg->CEPINTSTS = 0x1FFEul;
+            m480_usbd_hs_notify(usbd_hs, USB_ON_RESET, 0);
         }
         if (status & HSUSBD_BUSINTSTS_RESUMEIF_Msk) {
             status &= ~HSUSBD_BUSINTSTS_RESUMEIF_Msk;
-            m480_usbd_hs_notify(usbd_hs, USB_ON_RESUME, 0);
+            reg->BUSINTEN = (reg->BUSINTEN & ~HSUSBD_BUSINTEN_RESUMEIEN_Msk) | HSUSBD_BUSINTEN_SUSPENDIEN_Msk;
             reg->BUSINTSTS = HSUSBD_BUSINTSTS_RESUMEIF_Msk;
+            m480_usbd_hs_notify(usbd_hs, USB_ON_RESUME, 0);
         }
         if (status & HSUSBD_BUSINTSTS_SUSPENDIF_Msk) {
             status &= ~HSUSBD_BUSINTSTS_SUSPENDIF_Msk;
-            m480_usbd_hs_notify(usbd_hs, USB_ON_SUSPEND, 0);
+            reg->BUSINTEN = (reg->BUSINTEN & ~HSUSBD_BUSINTEN_SUSPENDIEN_Msk) | HSUSBD_BUSINTEN_RESUMEIEN_Msk;
             reg->BUSINTSTS = HSUSBD_BUSINTSTS_SUSPENDIF_Msk;
+            m480_usbd_hs_notify(usbd_hs, USB_ON_SUSPEND, 0);
         }
         if (status & HSUSBD_BUSINTSTS_DMADONEIF_Msk) {
             uint_fast8_t ep = (reg->DMACTL & HSUSBD_DMACTL_EPNUM_Msk) >> HSUSBD_DMACTL_EPNUM_Pos;
-            if (reg->DMACTL & HSUSBD_DMACTL_SVINEP_Msk) {
+            bool is_in = (reg->DMACTL & HSUSBD_DMACTL_SVINEP_Msk) != 0;
+            status &= ~HSUSBD_BUSINTSTS_DMADONEIF_Msk;
+            reg->BUSINTSTS = HSUSBD_BUSINTSTS_DMADONEIF_Msk;
+            if (is_in) {
                 m480_usbd_hs_notify(usbd_hs, USB_ON_IN, ep);
             } else {
                 m480_usbd_hs_notify(usbd_hs, USB_ON_OUT, ep);
             }
-            reg->BUSINTSTS = HSUSBD_BUSINTSTS_DMADONEIF_Msk;
         }
         if (status) {
             reg->BUSINTSTS = status;
@@ -709,29 +772,32 @@ void m480_usbd_hs_irq(m480_usbd_hs_t *usbd_hs)
     }
 
     // EP interrupt
-    if (gstatus & (~3)) {
+    if (gstatus & (~3ul)) {
         uint8_t ep_num = usbd_hs->param->ep_num - 2;
+        if (ep_num > M480_USBD_HS_EP_MAX) {
+            ep_num = M480_USBD_HS_EP_MAX;
+        }
 
         for (uint_fast8_t ep, idx = 0; idx < ep_num; idx++) {
-            ep = M480_USBD_EP_REG(idx, EP[0].EPCFG);
+            ep = reg->EP[idx].EPCFG;
             if (!(ep & USB_EP_CFG_VALID)) {
                 continue;
             }
             ep = (ep >> 4) & 0x0F;
 
-            if (gstatus & (1 << (idx + 2))) {
-                status = M480_USBD_EP_REG(idx, EP[0].EPINTSTS);
-                status &= M480_USBD_EP_REG(idx, EP[0].EPINTEN);
+            if (gstatus & (1ul << (idx + 2))) {
+                status = reg->EP[idx].EPINTSTS;
+                status &= reg->EP[idx].EPINTEN;
 
                 if (status & HSUSBD_EPINTSTS_TXPKIF_Msk) {
-                    M480_USBD_EP_REG(idx, EP[0].EPINTSTS) = HSUSBD_EPINTSTS_TXPKIF_Msk;
+                    reg->EP[idx].EPINTSTS = HSUSBD_EPINTSTS_TXPKIF_Msk;
 
 #if VSF_HAL_USBD_TRACE_EN == ENABLED
                     vsf_trace(0, "%ctxpkif%d: EPTXCNT=%d,EPDATCNT=%d\r\n",
-                              (usbd_hs->ep_tx_mask & (1 << idx)) ? ' ' : '*',
+                              (usbd_hs->ep_tx_mask & (1u << idx)) ? ' ' : '*',
                               idx,
-                              M480_USBD_EP_REG(idx, EP[0].EPTXCNT),
-                              M480_USBD_EP_REG(idx, EP[0].EPDATCNT) & 0xFFFF);
+                              reg->EP[idx].EPTXCNT,
+                              reg->EP[idx].EPDATCNT & 0xFFFF);
 #endif
 
 #ifdef M480_USBD_HS_WROKAROUND_ISO
@@ -739,15 +805,14 @@ void m480_usbd_hs_irq(m480_usbd_hs_t *usbd_hs)
                     // and there is possibility that the EP handed even if TXCNT is written
                     // so if ep_tx_mask is enabled, and received 10 TXIF interrupt with no data sent
                     // re-write the EPTXCNT register
-                    if (usbd_hs->ep_tx_mask & (1 << idx)) {
-                        if (0 == M480_USBD_EP_REG(idx, EP[0].EPDATCNT)) {
-                            usbd_hs->ep_tx_mask &= ~(1 << idx);
+                    if (usbd_hs->ep_tx_mask & (1u << idx)) {
+                        if (0 == (reg->EP[idx].EPDATCNT & 0xFFFFul)) {
+                            usbd_hs->ep_tx_mask &= ~(uint16_t)(1u << idx);
                             m480_usbd_hs_notify(usbd_hs, USB_ON_IN, ep);
                         } else {
-                            if (++usbd_hs->param->tx_retry_cnt[idx] > 2) {
-                                usbd_hs->param->tx_retry_cnt[idx] = 0;
-                                M480_USBD_EP_REG(idx, EP[0].EPTXCNT) = usbd_hs->param->tx_size[idx];
-//                                vsf_trace(0, "resend EP%c %d\r\n", 'A' + idx, usbd_hs->tx_size[idx]);
+                            if (++usbd_hs->tx_retry_cnt[idx] > 2) {
+                                usbd_hs->tx_retry_cnt[idx] = 0;
+                                reg->EP[idx].EPTXCNT = usbd_hs->tx_size[idx];
                             }
                         }
                     }
@@ -756,15 +821,17 @@ void m480_usbd_hs_irq(m480_usbd_hs_t *usbd_hs)
 #endif
                 }
                 if (status & HSUSBD_EPINTSTS_RXPKIF_Msk) {
-                    M480_USBD_EP_REG(idx, EP[0].EPINTEN) &= ~HSUSBD_EPINTEN_RXPKIEN_Msk;
-                    M480_USBD_EP_REG(idx, EP[0].EPINTSTS) = HSUSBD_EPINTSTS_RXPKIF_Msk;
+                    reg->EP[idx].EPINTEN &= ~HSUSBD_EPINTEN_RXPKIEN_Msk;
+                    reg->EP[idx].EPINTSTS = HSUSBD_EPINTSTS_RXPKIF_Msk;
                     m480_usbd_hs_notify(usbd_hs, USB_ON_OUT, ep);
                 }
                 if (status & HSUSBD_EPINTSTS_NAKIF_Msk) {
-                    M480_USBD_EP_REG(idx, EP[0].EPINTSTS) = HSUSBD_EPINTSTS_NAKIF_Msk;
+                    reg->EP[idx].EPINTSTS = HSUSBD_EPINTSTS_NAKIF_Msk;
                     m480_usbd_hs_notify(usbd_hs, USB_ON_NAK, ep);
                 }
             }
         }
     }
 }
+
+#endif
