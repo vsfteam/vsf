@@ -1106,6 +1106,10 @@ static void __vsf_kernel_evthandler(vsf_eda_t *eda, vsf_evt_t evt)
             vsf_callback_timer_t *timer = vsf_eda_get_cur_msg();
             VSF_KERNEL_ASSERT(timer != NULL);
 
+            if (0 == timer->due) {
+                break;
+            }
+
             vsf_systimer_tick_t now = vsf_systimer_get_tick();
 
             if (now >= timer->due) {

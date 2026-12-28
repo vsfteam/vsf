@@ -99,6 +99,34 @@ function vsf_callback_timer_remove:
     ensures timer->due == 0;
     ensures vsf_acsl_sched_prio == \old(vsf_acsl_sched_prio);
     ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior pending_non_member:
+      assumes timer->due != 0;
+      assumes timer->timer_node.prev == \null && timer->timer_node.next == \null;
+      assumes __vsf_eda.timer.callback_timq.head != &timer->timer_node;
+      assigns vsf_acsl_sched_prio, vsf_acsl_mask_prio, timer->due;
+      ensures __vsf_eda.timer.callback_timq.head == \old(__vsf_eda.timer.callback_timq.head);
+      ensures __vsf_eda.timer.callback_timq.tail == \old(__vsf_eda.timer.callback_timq.tail);
+
+function vsf_callback_timer_add_due_isr:
+  contract:
+    requires \valid(timer);
+    requires due != 0;
+    requires vsf_acsl_mask_prio == VSF_ACSL_PRIO_IDLE ||
+             vsf_acsl_mask_prio == VSF_ACSL_PRIO_INT_MASK;
+    ensures vsf_acsl_mask_prio == \old(vsf_acsl_mask_prio);
+    behavior already_armed:
+      assumes timer->due != 0;
+      assigns \nothing;
+      ensures \result == VSF_ERR_FAIL;
+      ensures timer->due == \old(timer->due);
+    behavior queued:
+      assumes timer->due == 0;
+      assigns timer->due, timer->timer_node;
+      ensures \result == VSF_ERR_NONE || \result == VSF_ERR_FAIL;
+      ensures timer->due == due;
+      ensures timer->timer_node.prev == \null && timer->timer_node.next == \null;
+    complete behaviors;
+    disjoint behaviors;
 
 function vsf_systimer_get_duration:
   contract:
