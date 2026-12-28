@@ -723,7 +723,10 @@ int socketpair(int domain, int type, int protocol, int socket_vector[2])
         goto fail;
     }
 
-    return ((vsf_linux_socket_op_t *)sfd[0]->op)->fn_socketpair(sfd[0], sfd[1]);
+    if (((vsf_linux_socket_op_t *)sfd[0]->op)->fn_socketpair(sfd[0], sfd[1]) != 0) {
+        goto fail;
+    }
+    return 0;
 
 fail:
     if (socket_vector[0] >= 0) {

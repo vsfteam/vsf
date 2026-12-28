@@ -37,12 +37,12 @@ from spec_autodiscover import (  # noqa: E402
     split_csv_values,
     split_kv_line,
 )
-from vsf_cpp_plooc import lower_plooc_ms_anon  # noqa: E402
+from vsf_cpp_plooc import flatten_plooc_ms_anon, lower_plooc_ms_anon  # noqa: E402
 
 CBMC_VERIFICATION_FAILED_RC = 10
 _KNOWN_CBMC_KEYS = frozenset({
     "name", "case", "group", "cfg", "cfg_dir", "unwind", "defines",
-    "flags", "extra_args", "sources", "lower_plooc", "is_script", "mutant",
+    "flags", "extra_args", "sources", "lower_plooc", "flatten_plooc", "is_script", "mutant",
 })
 
 
@@ -64,6 +64,7 @@ class HarnessSpec:
     cfg: str = ""
     cfg_dir: str = ""
     lower_plooc: bool = False
+    flatten_plooc: bool = False
     is_script: bool = False
     mutants: tuple[MutantSpec, ...] = ()
 
@@ -83,7 +84,7 @@ def _parse_cbmc_metadata(text: str, *, is_python: bool = False) -> dict[str, obj
     for kind, item in directives:
         if kind == "json":
             payload = item
-            for k in ("name", "case", "group", "cfg", "cfg_dir", "unwind", "lower_plooc", "is_script"):
+            for k in ("name", "case", "group", "cfg", "cfg_dir", "unwind", "lower_plooc", "flatten_plooc", "is_script"):
                 if k in payload:
                     meta[k] = payload[k]
             if "defines" in payload:
@@ -111,7 +112,7 @@ def _parse_cbmc_metadata(text: str, *, is_python: bool = False) -> dict[str, obj
                     meta[k] = v
                 elif k == "unwind":
                     meta["unwind"] = int(v)
-                elif k in ("lower_plooc", "is_script"):
+                elif k in ("lower_plooc", "flatten_plooc", "is_script"):
                     meta[k] = parse_bool_flag(v)
                 elif k == "defines":
                     meta["flags"].extend(normalize_defines(v))
@@ -175,6 +176,7 @@ def discover_cbmc_harnesses(spec_root: Path, source_root: Path) -> tuple[Harness
             cfg=str(meta.get("cfg", "")),
             cfg_dir=str(meta.get("cfg_dir", "")),
             lower_plooc=bool(meta.get("lower_plooc", False)),
+            flatten_plooc=bool(meta.get("flatten_plooc", False)),
             is_script=bool(meta.get("is_script", is_py)),
             mutants=tuple(meta["mutants"]),
         ))
@@ -430,7 +432,12 @@ def _run_cbmc_pipeline(
             return "TIMEOUT", -1, f"cpp timeout {timeout}s"
         if pp.returncode != 0:
             return "CPP_FAIL", pp.returncode, (pp.stderr or pp.stdout).strip()
-        if spec.lower_plooc:
+        if spec.flatten_plooc:
+            out.write_text(
+                flatten_plooc_ms_anon(out.read_text(encoding="utf-8", errors="replace")),
+                encoding="utf-8",
+            )
+        elif spec.lower_plooc:
             out.write_text(
                 lower_plooc_ms_anon(out.read_text(encoding="utf-8", errors="replace")),
                 encoding="utf-8",

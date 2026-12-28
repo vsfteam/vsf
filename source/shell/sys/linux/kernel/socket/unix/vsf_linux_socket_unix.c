@@ -190,7 +190,7 @@ static ssize_t __vsf_linux_socket_unix_write(vsf_linux_fd_t *sfd, const void *bu
     if ((msg != NULL) && (msg->msg_control != NULL) && (msg->msg_controllen > 0)) {
         VSF_LINUX_ASSERT(NULL == priv->target);
         struct msghdr *tx_msg = __malloc_ex(vsf_linux_resources_process(), sizeof(*msg) + msg->msg_controllen);
-        if (NULL == priv->target) {
+        if (NULL == tx_msg) {
             return -1;
         }
 
@@ -225,7 +225,27 @@ static int __vsf_linux_socket_unix_fini(vsf_linux_socket_priv_t *socket_priv, in
         vsf_protect_t orig = vsf_protect_sched();
         priv->rw.listener->listener.backlog++;
         vsf_dlist_remove(vsf_linux_socket_unix_priv_t, sock_node, &priv->rw.listener->listener.child_list, priv);
+        priv->rw.listener = NULL;
         vsf_unprotect_sched(orig);
+    }
+
+    if (how & SHUT_RD) {
+        vsf_stream_t *rx_stream = priv->stream_rx;
+        __vsf_linux_rx_stream_fini(&priv->use_as__vsf_linux_stream_priv_t);
+        priv->stream_rx = NULL;
+        priv->stream_rx_allocated = false;
+        if (rx_stream != NULL) {
+            vsf_protect_t orig = vsf_protect_sched();
+            if ((priv->pipe_remote != NULL) && (priv->pipe_remote->stream_tx == rx_stream)) {
+                priv->pipe_remote->stream_tx = NULL;
+            }
+            vsf_unprotect_sched(orig);
+        }
+    }
+    if (how & SHUT_WR) {
+        __vsf_linux_tx_stream_fini(&priv->use_as__vsf_linux_stream_priv_t);
+        priv->stream_tx = NULL;
+        priv->stream_tx_allocated = false;
     }
 
     bool is_to_close = ((how & SHUT_RDWR) == SHUT_RDWR)
@@ -234,18 +254,13 @@ static int __vsf_linux_socket_unix_fini(vsf_linux_socket_priv_t *socket_priv, in
     if (is_to_close) {
         vsf_protect_t orig = vsf_protect_sched();
         if (priv->pipe_remote != NULL) {
-            priv->pipe_remote->pipe_remote = NULL;
-            vsf_linux_fd_set_events(&priv->pipe_remote->use_as__vsf_linux_fd_priv_t, POLLIN, orig);
+            vsf_linux_pipe_priv_t *remote = priv->pipe_remote;
+            priv->pipe_remote = NULL;
+            remote->pipe_remote = NULL;
+            vsf_linux_fd_set_events(&remote->use_as__vsf_linux_fd_priv_t, POLLIN, orig);
         } else {
             vsf_unprotect_sched(orig);
         }
-    }
-
-    if (how & SHUT_RD) {
-        __vsf_linux_rx_stream_fini(&priv->use_as__vsf_linux_stream_priv_t);
-    }
-    if (how & SHUT_WR) {
-        __vsf_linux_tx_stream_fini(&priv->use_as__vsf_linux_stream_priv_t);
     }
     return 0;
 }

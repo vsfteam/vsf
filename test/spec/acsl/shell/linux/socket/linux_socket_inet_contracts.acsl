@@ -1,0 +1,80 @@
+function __vsf_dlist_remove_imp:
+  contract:
+    assigns \nothing;
+
+function vsf_heap_free_imp:
+  contract:
+    assigns \nothing;
+
+function netconn_join_leave_group:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+
+function pbuf_free_header:
+  contract:
+    assigns \nothing;
+    ensures \result == \null;
+
+function __vsf_linux_socket_inet_fd_release:
+  contract:
+    assigns \nothing;
+
+function netconn_delete:
+  contract:
+    requires wp_netconn_delete_cnt < 1000;
+    assigns wp_netconn_delete_cnt;
+    ensures wp_netconn_delete_cnt == \old(wp_netconn_delete_cnt) + 1;
+    ensures \result == 0;
+
+function netbuf_delete:
+  contract:
+    requires wp_netbuf_delete_cnt < 1000;
+    assigns wp_netbuf_delete_cnt;
+    ensures wp_netbuf_delete_cnt == \old(wp_netbuf_delete_cnt) + 1;
+
+function lwip_getaddrinfo:
+  contract:
+    assigns \nothing;
+    ensures \result == wp_lwip_gai_ret;
+
+function netconn_prepare_delete:
+  contract:
+    assigns \nothing;
+    ensures \result == 0;
+    ensures wp_netconn_delete_cnt == \old(wp_netconn_delete_cnt);
+
+function __wrap_getaddrinfo:
+  contract:
+    requires wp_lwip_gai_ret != 0;
+    assigns \nothing;
+    ensures \result == wp_lwip_gai_ret;
+
+function __vsf_linux_socket_inet_close:
+  at loop 1:
+    loop invariant ((vsf_linux_socket_inet_priv_t *)sfd->priv)->group_list.head == \null;
+    loop assigns \nothing;
+  contract:
+    requires \valid_read(sfd);
+    requires \valid((vsf_linux_socket_inet_priv_t *)sfd->priv);
+    requires \valid(((vsf_linux_socket_inet_priv_t *)sfd->priv)->conn);
+    requires ((vsf_linux_socket_inet_priv_t *)sfd->priv)->conn->__wrap_socket < 0;
+    requires ((vsf_linux_socket_inet_priv_t *)sfd->priv)->group_list.head == \null;
+    requires ((vsf_linux_socket_inet_priv_t *)sfd->priv)->last.netbuf != \null;
+    requires wp_netbuf_delete_cnt == 0;
+    requires wp_netconn_delete_cnt == 0;
+    requires \separated(sfd,
+                        (vsf_linux_socket_inet_priv_t *)sfd->priv,
+                        ((vsf_linux_socket_inet_priv_t *)sfd->priv)->conn,
+                        &wp_netbuf_delete_cnt,
+                        &wp_netconn_delete_cnt);
+    assigns ((vsf_linux_socket_inet_priv_t *)sfd->priv)->last.netbuf,
+            ((vsf_linux_socket_inet_priv_t *)sfd->priv)->last.pbuf,
+            ((vsf_linux_socket_inet_priv_t *)sfd->priv)->conn->__wrap_socket,
+            wp_netbuf_delete_cnt,
+            wp_netconn_delete_cnt;
+    ensures \result == 0;
+    ensures ((vsf_linux_socket_inet_priv_t *)sfd->priv)->last.netbuf == \null;
+    ensures ((vsf_linux_socket_inet_priv_t *)sfd->priv)->last.pbuf == \null;
+    ensures wp_netbuf_delete_cnt == 1;
+    ensures wp_netconn_delete_cnt == 1;
