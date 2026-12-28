@@ -54,8 +54,12 @@ vsf_eda_t * __vsf_eda_sync_set_timeout(vsf_eda_t *eda, vsf_timeout_tick_t timeou
         //  __vsf_evtq_post(evtq_list) will ignore the VSF_EVT_TIMER event.
         // So just record due and set is_to_set_due,
         //  timer will be set after eda->is_ready cleared in vsf_evtq_poll(evtq_list).
-        eda->flag.state.is_to_set_due = true;
-        ((vsf_teda_t *)eda)->due = vsf_systimer_get_tick() + timeout;
+        if (eda->is_ready) {
+            eda->flag.state.is_to_set_due = true;
+            ((vsf_teda_t *)eda)->due = vsf_systimer_get_tick() + timeout;
+        } else {
+            vsf_teda_set_timer_ex((vsf_teda_t *)eda, timeout);
+        }
 #   else
         vsf_teda_set_timer_ex((vsf_teda_t *)eda, timeout);
 #   endif
