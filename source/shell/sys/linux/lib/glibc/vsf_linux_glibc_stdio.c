@@ -214,21 +214,35 @@ int fileno(FILE *stream)
 
 int fseeko64(FILE *f, off64_t offset, int fromwhere)
 {
-    int fd = ((vsf_linux_fd_t *)f)->fd;
+    vsf_linux_fd_t *sfd = (vsf_linux_fd_t *)f;
+    int fd = sfd->fd;
     if (fd < 0) {
         return -1;
     }
-    lseek64(fd, offset, fromwhere);
+    if ((SEEK_CUR == fromwhere) && (sfd->unget_buff != EOF)) {
+        offset--;
+    }
+    if (lseek64(fd, offset, fromwhere) < 0) {
+        return -1;
+    }
+    sfd->unget_buff = EOF;
     return 0;
 }
 
 int fseeko(FILE *f, off_t offset, int fromwhere)
 {
-    int fd = ((vsf_linux_fd_t *)f)->fd;
+    vsf_linux_fd_t *sfd = (vsf_linux_fd_t *)f;
+    int fd = sfd->fd;
     if (fd < 0) {
         return -1;
     }
-    lseek(fd, offset, fromwhere);
+    if ((SEEK_CUR == fromwhere) && (sfd->unget_buff != EOF)) {
+        offset--;
+    }
+    if (lseek(fd, offset, fromwhere) < 0) {
+        return -1;
+    }
+    sfd->unget_buff = EOF;
     return 0;
 }
 
@@ -239,12 +253,17 @@ int fseek(FILE *f, long offset, int fromwhere)
 
 off64_t ftello64(FILE *f)
 {
-    int fd = ((vsf_linux_fd_t *)f)->fd;
+    vsf_linux_fd_t *sfd = (vsf_linux_fd_t *)f;
+    int fd = sfd->fd;
     if (fd < 0) {
         return -1;
     }
 
-    return lseek64(fd, 0, SEEK_CUR);
+    off64_t pos = lseek64(fd, 0, SEEK_CUR);
+    if ((pos > 0) && (sfd->unget_buff != EOF)) {
+        pos--;
+    }
+    return pos;
 }
 
 off_t ftello(FILE *f)
@@ -259,8 +278,7 @@ long ftell(FILE *f)
 
 void rewind(FILE *f)
 {
-    int fd = ((vsf_linux_fd_t *)f)->fd;
-    lseek(fd, 0, SEEK_SET);
+    fseek(f, 0, SEEK_SET);
 }
 
 int fgetpos64(FILE *f, fpos_t *pos)
@@ -383,7 +401,10 @@ char * fgets(char *str, int n, FILE *f)
         if (term_priv != NULL) {
             term_priv->line_start = !rsize;
         }
-        if (read(fd, &ch, 1) != 1) {
+        if (sfd->unget_buff != EOF) {
+            ch = (char)sfd->unget_buff;
+            sfd->unget_buff = EOF;
+        } else if (read(fd, &ch, 1) != 1) {
             break;
         }
         if (rsize < n - 1) {
