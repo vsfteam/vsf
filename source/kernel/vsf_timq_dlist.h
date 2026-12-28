@@ -58,7 +58,8 @@ extern "C" {
                 vsf_teda_t, timer_node,                                         \
                 (__queue),                                                      \
                 (__teda),                                                       \
-                _->due >= (__teda)->due)
+                ((vsf_systimer_tick_t)(_->due - (__teda)->due)                  \
+                    <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1)))
 
 /**
  * \~english
@@ -167,7 +168,8 @@ extern "C" {
                 vsf_callback_timer_t, timer_node,                               \
                 (__queue),                                                      \
                 (__timer),                                                      \
-                _->due >= (__timer)->due)
+                ((vsf_systimer_tick_t)(_->due - (__timer)->due)                 \
+                    <= ((vsf_systimer_tick_t)~(vsf_systimer_tick_t)0 >> 1)))
 
 /**
  * \~english
