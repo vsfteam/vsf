@@ -76,6 +76,9 @@ extern void vsf_test_assert_fail(const char *expr, const char *file, int line);
 #define VSF_USE_PBUF                                    ENABLED
 #define VSF_PBUF_CFG_SUPPORT_REF_COUNTING               ENABLED
 #define VSF_PBUF_CFG_INDIRECT_RW_SUPPORT                DISABLED
+#define VSF_USE_DISTBUS                                 ENABLED
+#define VSF_DISTBUS_CFG_DEBUG                           DISABLED
+#define VSF_DISTBUS_CFG_DEBUG_MSG                       DISABLED
 
 #define VSF_FIFO_CFG_PROTECT_LEVEL                      none
 #define VSF_MEM_STREAM_CFG_PROTECT_LEVEL                none

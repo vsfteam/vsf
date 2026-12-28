@@ -56,7 +56,6 @@
     "test/spec/cbmc/hal/common/vsf_hal_core_dispatch_cbmc.c::main": 121,
     "test/spec/cbmc/kernel/vsf_eda_sync_cbmc.c::main": 125,
     "test/spec/cbmc/kernel/vsf_teda_cbmc.c::main": 133,
-    "test/spec/cbmc/service/distbus/vsf_distbus_cbmc.c::main": 146,
     "test/spec/diff/hal/exti/exti_gpio_diff.c::main": 188,
     "test/spec/diff/hal/i2c/mrequest_i2c_diff.c::main": 196,
     "test/spec/diff/hal/i2c/multiplex_i2c_diff.c::check_invariants": 189,

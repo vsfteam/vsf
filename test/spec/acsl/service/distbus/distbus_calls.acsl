@@ -1,0 +1,18 @@
+function vsf_distbus_alloc_msg:
+  at indirect_call 1: calls __acsl_alloc_msg;
+
+function vsf_distbus_free_msg:
+  at indirect_call 1: calls __acsl_free_msg;
+
+function __vsf_distbus_send_msg:
+  at indirect_call 1: calls __acsl_bus_send;
+
+function vsf_distbus_is_sending:
+  at indirect_call 1: calls __acsl_bus_is_sending;
+
+function __vsf_distbus_on_inited:
+  at indirect_call 1: calls __acsl_on_connected;
+  at indirect_call 2: calls __acsl_bus_recv;
+
+function vsf_distbus_start:
+  at indirect_call 1: calls __acsl_bus_init;
