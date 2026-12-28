@@ -202,6 +202,14 @@ void vsf_evtq_clean_evt(vsf_evt_t evt)
 #endif
         if ((node->eda == eda) && ((VSF_EVT_NONE == evt) || (node_evt == evt))) {
             node->eda = NULL;
+            orig = vsf_protect_int();
+                eda->evt_cnt--;
+#if VSF_KERNEL_CFG_TRACE == ENABLED
+                if (!eda->evt_cnt) {
+                    vsf_kernel_trace_eda_idle(eda);
+                }
+#endif
+            vsf_unprotect_int(orig);
         }
         head_idx = (head_idx + 1) & (size - 1);
     }
@@ -235,7 +243,7 @@ vsf_err_t vsf_evtq_poll(vsf_evtq_t *pthis)
                     uintptr_t value = node->evt_union.value;
                     if (value & 1) {
                         pthis->cur.evt = (vsf_evt_t)(value >> 1);
-                        pthis->cur.msg = NULL;
+                        pthis->cur.msg = (uintptr_t)NULL;
                     } else {
                         pthis->cur.evt = VSF_EVT_MESSAGE;
                         pthis->cur.msg = value;
