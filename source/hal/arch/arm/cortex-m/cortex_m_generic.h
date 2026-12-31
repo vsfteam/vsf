@@ -79,11 +79,16 @@ extern "C" {
 
 #if (__ARM_ARCH >= 7) || (__TARGET_ARCH_7_M == 1) || (__TARGET_ARCH_7E_M == 1)
 
-#   if __ARM_ARCH == 7
-#       define __STREX_FAIL         0U
-#   else
-#       define __STREX_FAIL         1U
-#   endif
+// STREX returns 0 when the store was performed and 1 when it was not, on every Armv7-M and
+//  Armv8-M core alike (CMSIS __STREXW: "0 Function succeeded / 1 Function failed").  The
+//  loops below stop when the result equals __STREX_FAIL, so it is 0: they retry while the
+//  store keeps failing.
+//  STREX returns 1 when the PE has no exclusive access to the address: the exclusive
+//  monitor was cleared after the LDREX (CLREX), or the memory system has no exclusive
+//  monitor for the address at all.  Exclusive access is defined for Normal memory only,
+//  so implementations need not provide it for peripheral registers or the PPB; where they
+//  do not, STREX never stores there and the loops below never finish.
+#define __STREX_FAIL         0U
 
 #   define vsf_atom32_op(__ptr, ...)                                            \
         ({                                                                      \
